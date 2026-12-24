@@ -9065,6 +9065,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/maps/{map_id}/story-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Story Address
+         * @description Where an address is on a real-world map, for a news story written by the troupe's
+         *     staff. Not found, outside the map, and a failure are answers too, each with words to
+         *     show. Nothing is saved but what the lookup keeps.
+         */
+        post: operations["find_story_address_api_maps__map_id__story_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nominations/{nomination_id}/remove": {
         parameters: {
             query?: never;
@@ -9690,7 +9712,8 @@ export interface paths {
         put?: never;
         /**
          * Duplicate Post
-         * @description A new draft with the same words, agency and picture.
+         * @description A new draft with the same words, agency, picture and place on the map, counting
+         *     from its own day.
          */
         post: operations["duplicate_post_api_posts__post_id__duplicate_post"];
         delete?: never;
@@ -36656,6 +36679,11 @@ export interface components {
             placeable: components["schemas"]["PlaceableOut"][];
             /** Position */
             position: number;
+            /**
+             * Stories
+             * @default []
+             */
+            stories: components["schemas"]["MapStoryOut"][];
             tile_area: components["schemas"]["AreaOut"] | null;
             /**
              * Troupe Id
@@ -36790,6 +36818,40 @@ export interface components {
             /**
              * When
              * @default now
+             * @enum {string}
+             */
+            when: "now" | "ended" | "to_come";
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * MapStoryOut
+         * @description A news story on the map, where it happened (#1639; horatio.map_news).
+         */
+        MapStoryOut: {
+            /** Agency */
+            agency: string;
+            /** Colour */
+            colour: string;
+            /** Ends On */
+            ends_on: string | null;
+            /** Fade Days */
+            fade_days: number | null;
+            /** Faded */
+            faded: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Starts On */
+            starts_on: string | null;
+            /** Title */
+            title: string;
+            /**
+             * When
              * @enum {string}
              */
             when: "now" | "ended" | "to_come";
@@ -37798,6 +37860,7 @@ export interface components {
             kind: "news" | "announcement";
             /** Pinned Until */
             pinned_until?: string | null;
+            place?: components["schemas"]["StoryPlaceIn"] | null;
             /** Title */
             title: string;
         };
@@ -40935,6 +40998,7 @@ export interface components {
             important: boolean;
             /** Pinned Until */
             pinned_until?: string | null;
+            place?: components["schemas"]["StoryPlaceIn"] | null;
             /** Title */
             title: string;
         };
@@ -40975,6 +41039,7 @@ export interface components {
             pinned: boolean;
             /** Pinned Until */
             pinned_until: string | null;
+            place?: components["schemas"]["StoryPlaceOut"] | null;
             /** Proposed By */
             proposed_by: string | null;
             /** Publish At */
@@ -47078,6 +47143,25 @@ export interface components {
              */
             user_id: string;
         };
+        /** StoryAddressOut */
+        StoryAddressOut: {
+            /** Credit */
+            credit: string;
+            /** Message */
+            message: string | null;
+            /** Place */
+            place: string | null;
+            /** Point */
+            point: [
+                number,
+                number
+            ] | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "found" | "not_found" | "outside" | "failed" | "busy" | "unavailable";
+        };
         /** StoryBibleLocaleOut */
         StoryBibleLocaleOut: {
             /** Address */
@@ -47151,6 +47235,65 @@ export interface components {
             npcs: components["schemas"]["CharacterOut"][];
             /** Troupe */
             troupe: string;
+        };
+        /**
+         * StoryPlaceIn
+         * @description Where a story happened: a point on one of the troupe's maps.
+         */
+        StoryPlaceIn: {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /** Counts From */
+            counts_from?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
+            /**
+             * Fades
+             * @default true
+             */
+            fades: boolean;
+            /**
+             * Map Id
+             * Format: uuid
+             */
+            map_id: string;
+            /** Point */
+            point: [
+                number,
+                number
+            ];
+        };
+        /** StoryPlaceOut */
+        StoryPlaceOut: {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /** Counts From */
+            counts_from?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
+            /**
+             * Fades
+             * @default true
+             */
+            fades: boolean;
+            /** Map */
+            map: string;
+            /**
+             * Map Id
+             * Format: uuid
+             */
+            map_id: string;
+            /** Point */
+            point: [
+                number,
+                number
+            ];
         };
         /** SuggestedRequirementOut */
         SuggestedRequirementOut: {
@@ -49136,6 +49279,10 @@ export interface components {
             description?: string | null;
             /** Downtime Xp */
             downtime_xp?: number | null;
+            /** Map News */
+            map_news?: boolean | null;
+            /** Map News Days */
+            map_news_days?: number | null;
             /** Name */
             name?: string | null;
             /** New Character Incentive */
@@ -49504,6 +49651,16 @@ export interface components {
              * Format: uuid
              */
             lead_user_id: string;
+            /**
+             * Map News
+             * @default false
+             */
+            map_news: boolean;
+            /**
+             * Map News Days
+             * @default 90
+             */
+            map_news_days: number;
             /** My Characters */
             my_characters: string[];
             /**
@@ -68552,6 +68709,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_story_address_api_maps__map_id__story_address_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryAddressOut"];
+                };
             };
             /** @description Validation Error */
             422: {

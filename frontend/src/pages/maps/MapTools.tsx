@@ -316,7 +316,7 @@ function SectsUnsaid({ map, onChoose }: { map: MapOut; onChoose: (id: string) =>
 }
 
 /** The staff's switch for what has ended (#1637), kept as history: off the map until it is on. Named for claims where only claims have. */
-export function PastSwitch({ map, on, onChange }: { map: Pick<MapOut, "areas" | "pins">; on: boolean; onChange: (on: boolean) => void }) {
+export function PastSwitch({ map, on, onChange }: { map: MapOut; on: boolean; onChange: (on: boolean) => void }) {
   const { count, claims } = pastOn(map);
   if (count === 0) return null;
   const label = claims ? "Show past claims" : "Show what has ended";

@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema";
-import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
+import type { MapAreaOut, MapOut, MapPinOut, MapStoryOut } from "../../api/types";
 
 /*
  * The staff's map tools (#1522), the parts with no screen: what has ended, a shape's points,
@@ -27,21 +27,24 @@ export function today(now: Date = new Date()): string {
 }
 
 /** Something on the map that has ended by the troupe's own clock (#1637), a claim or anything else: kept as history, and off the map until staff show it. */
-export function isPast(thing: Pick<MapAreaOut | MapPinOut, "when">): boolean {
+export function isPast(thing: Pick<MapAreaOut | MapPinOut | MapStoryOut, "when">): boolean {
   return thing.when === "ended";
 }
 
+type Drawn = Pick<MapOut, "areas" | "pins"> & Partial<Pick<MapOut, "stories">>;
+
 /** What the map keeps that has ended: how many, and whether they are all claims. */
-export function pastOn(map: Pick<MapOut, "areas" | "pins">): { count: number; claims: boolean } {
+export function pastOn(map: Drawn): { count: number; claims: boolean } {
   const areas = map.areas.filter(isPast);
-  const pins = map.pins.filter(isPast);
-  return { count: areas.length + pins.length, claims: !pins.length && areas.every((a) => a.kind === "claim") };
+  // Its pins, and the news stories that have faded away (#1639).
+  const others = map.pins.filter(isPast).length + (map.stories ?? []).filter(isPast).length;
+  return { count: areas.length + others, claims: !others && areas.every((a) => a.kind === "claim") };
 }
 
 /** The map without what has ended, unless it is to be shown. */
-export function withPast<T extends Pick<MapOut, "areas" | "pins">>(map: T, show: boolean): T {
+export function withPast<T extends Drawn>(map: T, show: boolean): T {
   if (show || !pastOn(map).count) return map;
-  return { ...map, areas: map.areas.filter((a) => !isPast(a)), pins: map.pins.filter((p) => !isPast(p)) };
+  return { ...map, areas: map.areas.filter((a) => !isPast(a)), pins: map.pins.filter((p) => !isPast(p)), ...(map.stories ? { stories: map.stories.filter((s) => !isPast(s)) } : {}) };
 }
 
 /** Dates and a fade as the fields hold them (#1637), and as the API takes them: only what ends can fade. */

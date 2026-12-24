@@ -4,6 +4,7 @@ import type { MapAreaOut } from "../../api/types";
 import { Icon, type IconName } from "../../components/Icon";
 import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
+import { NewsSwatch } from "./newsOnMap";
 import { PinAbout } from "./PinDetails";
 import { PIN_TYPES, type PinType } from "./pinTypes";
 import { baseLayer, feedingLines, placeDates, placeName, placeWhat, recordLink, strength, territoryFacts, type BaseLayer, type LayerKey, type Place } from "./mapLayers";
@@ -25,6 +26,7 @@ export const LAYER_COLOUR: Record<BaseLayer, Token> = {
   locations: "parchment",
   havens: "blood-bright",
   labels: "mist",
+  news: "mist",
 };
 
 export const colourVar = (layer: LayerKey) => `var(--color-${LAYER_COLOUR[baseLayer(layer)]})`;
@@ -87,6 +89,7 @@ function Shape({ layer, x, y, r, chosen = false }: { layer: LayerKey; x: number;
 /** A layer's mark at the size of a line of text, for the switches and the List. */
 export function Swatch({ layer, colour }: { layer: LayerKey; colour?: string | null }) {
   const base = baseLayer(layer);
+  if (base === "news") return <NewsSwatch colour={colour} />;
   const area = base === "districts" || base === "claims" || base === "territories";
   const fill = colour ?? colourVar(layer);
   return (
@@ -171,8 +174,8 @@ export function TerritoryAbout({ area }: { area: MapAreaOut }) {
   );
 }
 
-/** The card a tapped place opens: its name, what it is, and its record where the viewer may open it. */
-export function PlaceCard({ place, troupeId, staff, onClose, children }: { place: Place; troupeId: string; staff: boolean; onClose: () => void; children?: ReactNode }) {
+/** The card a tapped place opens: its name, what it is, and its record where the viewer may open it. A news story has its own (StoriesCard). */
+export function PlaceCard({ place, troupeId, staff, onClose, children }: { place: Exclude<Place, { what: "story" }>; troupeId: string; staff: boolean; onClose: () => void; children?: ReactNode }) {
   const name = placeName(place) || "Unnamed";
   const link = recordLink(place, troupeId, staff);
   const { day } = useDates();

@@ -124,7 +124,7 @@ from horatio.models.play import (
     PlayNotepad,
     PoolModifier,
 )
-from horatio.models.posts import NewsAgency, Post, PostDismissal, PostRead
+from horatio.models.posts import NewsAgency, NewsPlace, Post, PostDismissal, PostRead
 from horatio.models.quests import (
     Quest,
     QuestLogEntry,
@@ -272,6 +272,7 @@ __all__ = [
     "Remembrance",
     "Notification",
     "NewsAgency",
+    "NewsPlace",
     "Post",
     "PostDismissal",
     "PostRead",

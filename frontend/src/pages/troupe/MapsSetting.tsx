@@ -261,7 +261,7 @@ function MapRow({
   const remove = async () => {
     const yes = await confirmed({
       title: `Delete ${map.name}?`,
-      body: "Everything drawn on it goes with it: its districts, domain claims, territories' shapes and pins. The locations and territories themselves stay.",
+      body: "Everything drawn on it goes with it: its districts, domain claims, territories' shapes and pins, and where news stories happened. The locations, territories and stories themselves stay.",
       action: "Delete the map",
     });
     if (yes) void keep.keep(() => keep.remove(map.id), `Deleted the map ${map.name}.`);

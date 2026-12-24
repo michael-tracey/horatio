@@ -215,7 +215,7 @@ function WritePost({ troupeId, kind, writes }: { troupeId: string; kind: Kind; w
   const back = postId ? "../../desk" : "../desk";
 
   const save = async (fields: Fields, post?: PostOut): Promise<PostOut> => {
-    const body = { agency_id: fields.agency_id, title: fields.title, dateline: fields.dateline, body: fields.body, pinned_until: fields.pinned_until, important: fields.important };
+    const body = { agency_id: fields.agency_id, title: fields.title, dateline: fields.dateline, body: fields.body, pinned_until: fields.pinned_until, important: fields.important, place: fields.place };
     if (post) return unwrap(api.PUT("/api/posts/{post_id}", { ...postPath(post.id), body }));
     return unwrap(api.POST("/api/troupes/{troupe_id}/posts", { params: { path: { troupe_id: troupeId } }, body: { ...body, kind } }));
   };
@@ -248,6 +248,7 @@ function WritePost({ troupeId, kind, writes }: { troupeId: string; kind: Kind; w
     <Card title={heading} className="mx-auto max-w-3xl">
       <PostForm
         key={post?.id ?? "new"}
+        troupeId={troupeId}
         kind={kind}
         post={post}
         writes={writes}

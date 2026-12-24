@@ -11,6 +11,7 @@ channel is managing connectors, a storyteller's.
 
 import shutil
 import uuid
+from dataclasses import replace
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -21,9 +22,10 @@ from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, delivery, pictures, posts
+from horatio import audit, delivery, map_news, pictures, posts
 from horatio.api.connectors import connector_row
 from horatio.api.discord import ChannelOut
+from horatio.api.map_news import StoryPlaceIn, StoryPlaceOut, place_out, set_place
 from horatio.api.pictures import CropIn, as_fractions, uploads
 from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import read_upload
@@ -119,6 +121,9 @@ class PostOut(BaseModel):
     # For its storytellers and assistant storytellers: where it is on Discord, or
     # (not yet published) why it will be in the app only. None for anyone else.
     discord: DiscordOut | None
+    # Where a news story happened, on one of the troupe's maps (#1639), for whoever may
+    # change it. None for anyone else, who sees it on the map or not at all.
+    place: StoryPlaceOut | None = None
 
 
 class PostPage(BaseModel):
@@ -144,6 +149,9 @@ class PostIn(BaseModel):
     # An announcement's: pinned to the front page until then, and important.
     pinned_until: AwareDatetime | None = None
     important: bool = False
+    # Where a news story happened (#1639): null for nowhere; left out of a change, it
+    # stays as it is.
+    place: StoryPlaceIn | None = None
 
 
 class NewPost(PostIn):
@@ -301,6 +309,15 @@ def posts_out(db: Session, user: User, troupe: Troupe, found: list[Post]) -> lis
         i: n for i, n in db.execute(select(User.id, User.display_name).where(User.id.in_(people)))
     }
     targets = posts.Targets(db, troupe.id) if writes else None
+    # Only for who may change the story: nobody else learns it has a place, but on a map.
+    placed = map_news.places(
+        db,
+        [
+            p
+            for p in found
+            if writes or (p.status in ("proposed", "declined") and proposing(db, user, troupe, p))
+        ],
+    )
     latest: dict[uuid.UUID, Delivery] = {}
     if writes and found:
         for d in db.scalars(
@@ -334,6 +351,7 @@ def posts_out(db: Session, user: User, troupe: Troupe, found: list[Post]) -> lis
             dismissed=p.id in dismissed,
             important=p.important,
             discord=discord_out(p, targets, latest.get(p.id)) if targets else None,
+            place=place_out(*placed[p.id]) if p.id in placed else None,
         )
         for p in found
     ]
@@ -489,6 +507,9 @@ def new_post(troupe_id: uuid.UUID, body: NewPost, db: DbSession, user: CurrentUs
         important=body.important if body.kind == "announcement" else False,
     )
     db.add(post)
+    if body.place is not None:
+        db.flush()
+        set_place(db, troupe, post, body.place)
     db.commit()
     return post_out(db, user, post)
 
@@ -512,8 +533,18 @@ def change_post(post_id: uuid.UUID, body: PostIn, db: DbSession, user: CurrentUs
         post.important = body.important
     if said != (post.agency_id, post.title, post.body, post.dateline):
         edited(db, user, post)
+    if "place" in body.model_fields_set:
+        moved(db, user, post, set_place(db, troupe, post, body.place))
     db.commit()
     return post_out(db, user, post)
+
+
+def moved(db: Session, user: User, post: Post, change: map_news.Change | None) -> None:
+    """A published story's place changed (#1639): the log says so. Its post on Discord
+    never says where it happened, so it stays as it is."""
+    if change is None or post.status != "published":
+        return
+    audit.record(db, user, f"post.{change}", troupe_id=post.troupe_id, **posts.described(db, post))
 
 
 def check_pin(body: PostIn) -> None:
@@ -665,7 +696,8 @@ def decline_proposal(post_id: uuid.UUID, body: NoteIn, db: DbSession, user: Curr
 
 @router.post("/posts/{post_id}/duplicate", status_code=status.HTTP_201_CREATED)
 def duplicate_post(post_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PostOut:
-    """A new draft with the same words, agency and picture."""
+    """A new draft with the same words, agency, picture and place on the map, counting
+    from its own day."""
     post, troupe = writer_post(db, user, post_id)
     copy = Post(
         troupe_id=troupe.id,
@@ -686,6 +718,10 @@ def duplicate_post(post_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Post
             shutil.copytree(source, pictures.post_picture_dir(root, troupe.id, new))
             copy.picture_id = new
     db.add(copy)
+    placed = map_news.places(db, [post]).get(post.id)
+    if placed is not None:
+        db.flush()
+        map_news.set_place(db, copy, replace(map_news.spec_of(placed[0]), counts_from=None))
     db.commit()
     return post_out(db, user, copy)
 

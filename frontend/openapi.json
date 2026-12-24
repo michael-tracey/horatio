@@ -45676,6 +45676,14 @@
             "title": "Position",
             "type": "integer"
           },
+          "stories": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MapStoryOut"
+            },
+            "title": "Stories",
+            "type": "array"
+          },
           "tile_area": {
             "anyOf": [
               {
@@ -46210,6 +46218,99 @@
           "details_shown"
         ],
         "title": "MapPinOut",
+        "type": "object"
+      },
+      "MapStoryOut": {
+        "description": "A news story on the map, where it happened (#1639; horatio.map_news).",
+        "properties": {
+          "agency": {
+            "title": "Agency",
+            "type": "string"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
+          "faded": {
+            "title": "Faded",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "when": {
+            "enum": [
+              "now",
+              "ended",
+              "to_come"
+            ],
+            "title": "When",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "agency",
+          "colour",
+          "x",
+          "y",
+          "starts_on",
+          "ends_on",
+          "when",
+          "fade_days",
+          "faded"
+        ],
+        "title": "MapStoryOut",
         "type": "object"
       },
       "MapSummaryOut": {
@@ -48592,6 +48693,16 @@
               }
             ],
             "title": "Pinned Until"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryPlaceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "maxLength": 200,
@@ -56402,6 +56513,16 @@
             ],
             "title": "Pinned Until"
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryPlaceIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "maxLength": 200,
             "minLength": 1,
@@ -56510,6 +56631,16 @@
               }
             ],
             "title": "Pinned Until"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoryPlaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "proposed_by": {
             "anyOf": [
@@ -72481,6 +72612,78 @@
         "title": "StoppedOut",
         "type": "object"
       },
+      "StoryAddressOut": {
+        "properties": {
+          "credit": {
+            "title": "Credit",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "point": {
+            "anyOf": [
+              {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point"
+          },
+          "result": {
+            "enum": [
+              "found",
+              "not_found",
+              "outside",
+              "failed",
+              "busy",
+              "unavailable"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "point",
+          "place",
+          "message",
+          "credit"
+        ],
+        "title": "StoryAddressOut",
+        "type": "object"
+      },
       "StoryBibleLocaleOut": {
         "properties": {
           "address": {
@@ -72674,6 +72877,142 @@
           "locales"
         ],
         "title": "StoryBibleOut",
+        "type": "object"
+      },
+      "StoryPlaceIn": {
+        "description": "Where a story happened: a point on one of the troupe's maps.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Address",
+            "type": "string"
+          },
+          "counts_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts From"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
+          "fades": {
+            "default": true,
+            "title": "Fades",
+            "type": "boolean"
+          },
+          "map_id": {
+            "format": "uuid",
+            "title": "Map Id",
+            "type": "string"
+          },
+          "point": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Point",
+            "type": "array"
+          }
+        },
+        "required": [
+          "map_id",
+          "point"
+        ],
+        "title": "StoryPlaceIn",
+        "type": "object"
+      },
+      "StoryPlaceOut": {
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Address",
+            "type": "string"
+          },
+          "counts_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts From"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
+          "fades": {
+            "default": true,
+            "title": "Fades",
+            "type": "boolean"
+          },
+          "map": {
+            "title": "Map",
+            "type": "string"
+          },
+          "map_id": {
+            "format": "uuid",
+            "title": "Map Id",
+            "type": "string"
+          },
+          "point": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Point",
+            "type": "array"
+          }
+        },
+        "required": [
+          "map_id",
+          "point",
+          "map"
+        ],
+        "title": "StoryPlaceOut",
         "type": "object"
       },
       "SuggestedRequirementOut": {
@@ -77597,6 +77936,30 @@
             ],
             "title": "Downtime Xp"
           },
+          "map_news": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map News"
+          },
+          "map_news_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map News Days"
+          },
           "name": {
             "anyOf": [
               {
@@ -78540,6 +78903,16 @@
             "format": "uuid",
             "title": "Lead User Id",
             "type": "string"
+          },
+          "map_news": {
+            "default": false,
+            "title": "Map News",
+            "type": "boolean"
+          },
+          "map_news_days": {
+            "default": 90,
+            "title": "Map News Days",
+            "type": "integer"
           },
           "my_characters": {
             "items": {
@@ -110079,6 +110452,60 @@
         ]
       }
     },
+    "/api/maps/{map_id}/story-address": {
+      "post": {
+        "description": "Where an address is on a real-world map, for a news story written by the troupe's\nstaff. Not found, outside the map, and a failure are answers too, each with words to\nshow. Nothing is saved but what the lookup keeps.",
+        "operationId": "find_story_address_api_maps__map_id__story_address_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryAddressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Story Address",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
     "/api/nominations/{nomination_id}/remove": {
       "post": {
         "operationId": "remove_nomination_api_nominations__nomination_id__remove_post",
@@ -111592,7 +112019,7 @@
     },
     "/api/posts/{post_id}/duplicate": {
       "post": {
-        "description": "A new draft with the same words, agency and picture.",
+        "description": "A new draft with the same words, agency, picture and place on the map, counting\nfrom its own day.",
         "operationId": "duplicate_post_api_posts__post_id__duplicate_post",
         "parameters": [
           {

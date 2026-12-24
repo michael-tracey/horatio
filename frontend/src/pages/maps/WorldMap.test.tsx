@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MapAreaOut, MapPinOut } from "../../api/types";
+import type { MapAreaOut, MapPinOut, MapStoryOut } from "../../api/types";
 import type { Editing } from "./mapEdit";
 
 // MapLibre draws with WebGL, which jsdom hasn't: a stand-in records what the map is
@@ -349,7 +349,7 @@ describe("a real-world map (#1521)", () => {
   it("draws the areas and pins it is given once loaded, and again when the layers change", () => {
     const { map, rerender } = draw();
     act(() => map.fire("load"));
-    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-dotted", "areas-chosen", "areas-names", "pins-hit", "pins", "pins-types", "pins-chosen", "pins-unlocked", "pins-names"]);
+    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-dotted", "areas-chosen", "areas-names", "pins-hit", "pins", "pins-types", "pins-chosen", "pins-unlocked", "pins-names", "news-hit", "news"]);
     expect((map.sources.areas!.data as { features: unknown[] }).features).toHaveLength(1);
     expect((map.sources.pins!.data as { features: { properties: { id: string } }[] }).features[0]!.properties.id).toBe("h1");
     rerender(<WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={[haven]} chosen={null} onChoose={vi.fn()} />);
@@ -367,6 +367,33 @@ describe("a real-world map (#1521)", () => {
     map.hits = [];
     map.fire("click", { point: { x: 1, y: 1 } });
     expect(onChoose).toHaveBeenLastCalledWith(null);
+  });
+
+  it("marks each spot where news happened, over the pins, and a tap on it chooses its newest story (#1639)", () => {
+    const pen = new Proxy({}, { get: (_, key) => (key === "getImageData" ? () => "a mark" : () => undefined), set: () => true });
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(pen as never);
+    vi.stubGlobal("Path2D", class {});
+    const fire: MapStoryOut = { id: "s1", title: "Fire", agency: "The Herald", colour: "#8b1e1e", x: -79.38, y: 43.65, starts_on: "2026-12-01", ends_on: null, when: "now", fade_days: null, faded: 0 };
+    const onChoose = vi.fn();
+    const at = (stories: MapStoryOut[], onPoint?: () => void) => <WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={[haven]} stories={stories} chosen={null} onChoose={onChoose} onPoint={onPoint} />;
+    const { rerender } = render(at([fire, { ...fire, id: "s2" }, { ...fire, id: "s3", y: 43.66, colour: "#204080" }]));
+    const map = made[made.length - 1]!;
+    act(() => map.fire("load"));
+    expect(Object.keys(map.images)).toEqual(["news-#8b1e1e-2", "news-#204080-1"]);
+    const drawn = () => (map.sources.news!.data as { features: { properties: { id: string } }[] }).features.map((f) => f.properties.id);
+    expect(drawn()).toEqual(["s3", "s1"]);
+    map.hits = [{ properties: { what: "pin", id: "h1" } }, { properties: { what: "story", id: "s1" } }];
+    map.fire("click", { point: { x: 1, y: 1 } });
+    expect(onChoose).toHaveBeenLastCalledWith({ what: "story", id: "s1" });
+    // While a pin is being placed, a tap there places it.
+    const onPoint = vi.fn();
+    rerender(at([], onPoint));
+    expect(drawn()).toEqual([]);
+    map.fire("click", { point: { x: 1, y: 1 }, lngLat: { lng: -79.38, lat: 43.65 } });
+    expect(onPoint).toHaveBeenCalledWith(-79.38, 43.65);
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    canvas.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it("outlines the chosen place", () => {

@@ -441,6 +441,8 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
             "npcs_choose_from_lists",
             "written_rules_public",
             "location_limit",
+            "map_news",
+            "map_news_days",
         ):
             # Set as their editors set them: the value alone, checked by its type.
             if key in values:

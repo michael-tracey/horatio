@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, UniqueConstraint
@@ -84,6 +84,34 @@ class Post(Record):
     important: Mapped[bool] = mapped_column(default=False, server_default="false")
     # Where it is on Discord while published: {"channel": id, "message_ids": [...]}.
     discord: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+
+
+class NewsPlace(Record):
+    """Where a news story happened (#1639; horatio.map_news): a point on one of its
+    troupe's maps, at most one a story. It goes with the story, or with the map."""
+
+    __tablename__ = "news_places"
+    __table_args__ = (
+        UniqueConstraint("post_id"),
+        CheckConstraint(
+            "fade_days is null or (fades and fade_days between 1 and 3650)", name="fade"
+        ),
+    )
+
+    post_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
+    map_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("maps.id", ondelete="CASCADE"), index=True)
+    # As a pin's: fractions of a picture, or longitude and latitude.
+    x: Mapped[float]
+    y: Mapped[float]
+    # The address it was found from; empty when it was tapped.
+    address: Mapped[str] = mapped_column(default="", server_default="")
+    # The day it counts from on the map, for something of another time; None: the day
+    # the story is published.
+    counts_from: Mapped[date | None]
+    # Whether it fades from the map, and over how many days; None: as many as the
+    # troupe's stories do (Troupe.map_news_days).
+    fades: Mapped[bool] = mapped_column(default=True, server_default="true")
+    fade_days: Mapped[int | None]
 
 
 class PostRead(Record):

@@ -58,6 +58,10 @@ its feeding territories inside its border, or its border too (`may_edit_domain`,
 `may_change_area`). Its player sees the map as a player does, but for that domain,
 shown to them while it holds, though it is secret.
 
+News stories (#1639; horatio.map_news) are on the map where they happened, on a layer of
+their own, while the troupe has them there: only those published, which every member may
+read, and to players only once their day has come and until they have faded (`sees_story`).
+
 Staff see a map as one of the troupe's players sees it (#1625), to check it before a
 game: `as_player` is that player's own Viewer, given to the same `seen`. It only ever
 reads: what staff may change is asked of staff themselves.
@@ -72,7 +76,16 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, domain_editors, map_dates, map_tiles, shapes, territories, troupe_zones
+from horatio import (
+    audit,
+    domain_editors,
+    map_dates,
+    map_news,
+    map_tiles,
+    shapes,
+    territories,
+    troupe_zones,
+)
 from horatio.models import (
     Character,
     FeedingTerritory,
@@ -126,6 +139,8 @@ class Viewer:
     venues: frozenset[uuid.UUID] = field(default_factory=frozenset[uuid.UUID])
     # Today, on the troupe's clock: what has begun and not ended.
     today: date = date.min
+    # The troupe has its news stories on its maps (#1639).
+    news: bool = False
     # The domains they edit (#1542; horatio.domain_editors), each at its highest level:
     # "feeding" or "borders". Never staff's, who edit every domain.
     domains: frozenset[tuple[uuid.UUID, str]] = field(
@@ -190,6 +205,7 @@ def _viewer(db: Session, user: User, troupe: Troupe, *, staff: bool) -> Viewer:
         territories=territories.on(troupe),
         venues=frozenset(v for v in venues if v is not None),
         today=troupe_zones.rule_day(troupe),
+        news=troupe.map_news,
         domains=frozenset(domains.items()),
     )
 
@@ -272,6 +288,15 @@ def sees_location(who: Viewer, location: Location) -> bool:
     if not map_dates.there(location, who.today):
         return False
     return location.elysium_since is not None or location.id in who.venues or who.owns(location)
+
+
+def sees_story(who: Viewer, story: map_news.Story) -> bool:
+    """Whether they see the news story on the map (#1639): on nobody's while the troupe's
+    switch is off, or unless it is a published story, never an announcement; then staff,
+    always, and everyone else from the day it counts from until it has faded."""
+    if not who.news or story.post.kind != "news" or story.post.status != "published":
+        return False
+    return who.staff or map_dates.there(story.dates, who.today)
 
 
 def sees_details(who: Viewer, location: Location) -> bool:
@@ -444,6 +469,8 @@ class Seen:
     viewer: Viewer
     areas: list[tuple[MapArea, FeedingTerritory | None]]
     pins: list[tuple[MapPin, Location | None]]
+    # The news stories that happened there, the newest first (#1639).
+    stories: list[map_news.Story] = field(default_factory=list[map_news.Story])
 
 
 def seen(db: Session, who: Viewer, the_map: Map) -> Seen:
@@ -460,11 +487,15 @@ def seen(db: Session, who: Viewer, the_map: Map) -> Seen:
         .where(MapPin.map_id == the_map.id)
         .order_by(func.coalesce(Location.name, MapPin.label), MapPin.id)
     ).all()
+    stories: list[map_news.Story] = []
+    if who.news:
+        stories = map_news.on_map(db, db.get_one(Troupe, the_map.troupe_id), the_map)
     return Seen(
         map=the_map,
         viewer=who,
         areas=[(a, t) for a, t in areas if sees_area(who, the_map, a, t)],
         pins=[(p, loc) for p, loc in pins if sees_pin(who, p, loc)],
+        stories=[s for s in stories if sees_story(who, s)],
     )
 
 

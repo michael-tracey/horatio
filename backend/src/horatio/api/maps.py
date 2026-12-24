@@ -18,6 +18,7 @@ from horatio import (
     feeding,
     location_pictures,
     map_dates,
+    map_news,
     map_placement,
     maps,
     pictures,
@@ -243,6 +244,26 @@ class MapPinOut(BaseModel):
     faded: float = 0
 
 
+class MapStoryOut(BaseModel):
+    """A news story on the map, where it happened (#1639; horatio.map_news)."""
+
+    # The story's, whose page is /news/<id> in the troupe.
+    id: uuid.UUID
+    title: str
+    # Its news agency, and the colour the map shows it in.
+    agency: str
+    colour: str
+    x: float
+    y: float
+    # The day it counts from, and the day it has faded away: see DatesOut.
+    starts_on: date | None
+    ends_on: date | None
+    when: map_dates.When
+    # For staff: over how many days it fades; None for one that stays.
+    fade_days: int | None
+    faded: float
+
+
 class PlaceableOut(BaseModel):
     """A location the viewer may put on the map by hand, not on it yet (#1523)."""
 
@@ -263,6 +284,8 @@ class MapOut(MapSummaryOut):
     claims_shown: bool
     areas: list[MapAreaOut]
     pins: list[MapPinOut]
+    # The troupe's news stories that happened there, the newest first (#1639).
+    stories: list[MapStoryOut] = []
     # The locations the viewer may place by hand that aren't on it yet: a player's
     # own Haven, and on a real-world map the locations their characters control; for
     # staff, any of the troupe's.
@@ -669,6 +692,18 @@ def pin_out(who: maps.Viewer, the_map: Map, pin: MapPin, location: Location | No
     )
 
 
+def story_out(who: maps.Viewer, story: map_news.Story) -> MapStoryOut:
+    return MapStoryOut(
+        id=story.post.id,
+        title=story.post.title,
+        agency=story.agency.name,
+        colour=story.agency.colour,
+        x=story.place.x,
+        y=story.place.y,
+        **dates_out(who, story.dates),
+    )
+
+
 def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
     """The map as `who` sees it: through horatio.maps.seen, as every read of one is."""
     shown = maps.seen(db, who, the_map)
@@ -694,6 +729,7 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
         claims_shown=the_map.claims_shown,
         areas=[area_out(db, who, troupe, a, t, claims, feeders) for a, t in shown.areas],
         pins=[pin_out(who, the_map, p, loc) for p, loc in shown.pins],
+        stories=[story_out(who, s) for s in shown.stories],
         placeable=[
             PlaceableOut(
                 location_id=loc.id,
