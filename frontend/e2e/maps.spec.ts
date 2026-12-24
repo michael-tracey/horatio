@@ -1556,11 +1556,13 @@ type Person = Awaited<ReturnType<typeof person>>;
  * made through the API, on tiles from the e2e stack's file of Toronto: making one by hand in Setup
  * has a test of its own (#1598). The test signs up the people and names the troupe itself, in full, so
  * `e2eNames.test.ts` can check the names. `areas` are drawn on it, and `location` is there to pin.
+ * With `territories`, the troupe plays feeding territories.
  */
-async function atWorldMap(custodian: Person, lead: Person, troupeName: string, { areas = [], location }: { areas?: object[]; location?: string } = {}) {
+async function atWorldMap(custodian: Person, lead: Person, troupeName: string, { areas = [], location, territories = false }: { areas?: object[]; location?: string; territories?: boolean } = {}) {
   makeCustodian(custodian.email);
   const troupe = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
   const l = lead.page;
+  if (territories) await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
   const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, { west: -79.5, south: 43.6, east: -79.25, north: 43.72 });
   await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
   const { id } = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Toronto", kind: "world", view: { lat: 43.655, lon: -79.38, zoom: 13 }, tile_area_id: area.id });
@@ -1690,6 +1692,65 @@ test.describe("maps: real-world maps in Setup", () => {
     const { areas } = await saved();
     expect(areas.map((a) => [a.name, a.kind]).sort()).toEqual([["Barony of Yonge", "claim"], ["St Lawrence", "district"]]);
     for (const [lon, lat] of areas.flatMap((a) => a.points)) expectInTheCity(lon, lat);
+  });
+
+  test("maps: a territory drawn along a domain's sloping border on a real-world map snaps to it and is saved inside it, warned of where it overlaps another, until a corner is dragged to that one's (#1624)", async ({ browser }) => {
+    const custodian = await person(browser, "worldsnap-cust");
+    const lead = await person(browser, "worldsnap-lead");
+    const [west, east] = [[-79.39, 43.662], [-79.372, 43.658]] as const;
+    const { l, drawn, tools, tap, saved } = await atWorldMap(custodian, lead, `Bordered Court ${run}`, {
+      territories: true,
+      areas: [
+        { kind: "claim", name: "Barony of Bay", claimant: "named", claimant_name: "The Wharf Rats", points: [west, east, [-79.372, 43.646], [-79.39, 43.646]] },
+        { kind: "territory", new_territory: { name: "Kensington Row", size: "small" }, points: [[-79.388, 43.654], [-79.383, 43.654], [-79.383, 43.648], [-79.388, 43.648]] },
+      ],
+    });
+    const view = { lat: 43.655, lon: -79.38, zoom: 13 };
+    // Where the border is at a longitude; and a tap a few pixels from a place.
+    const border = (lon: number) => west[1] + ((lon - west[0]) / (east[0] - west[0])) * (east[1] - west[1]);
+    const tapNear = async (lon: number, lat: number, down = 0) => {
+      const { x, y } = await onScreen(drawn, view, lon, lat);
+      if (isPhone(l)) await l.touchscreen.tap(x, y + down);
+      else await l.mouse.click(x, y + down);
+    };
+    await tap(l.getByRole("button", { name: "Edit the map" }));
+    await tap(tools.getByRole("button", { name: "Draw an area" }));
+    await expect(tools.getByText(/: 0 of at least 3\.$/)).toBeVisible();
+    const corners = [[-79.385, border(-79.385), 6], [-79.375, border(-79.375), 6], [-79.375, 43.65, 0], [-79.385, 43.651, 0]] as const;
+    for (const [i, [lon, lat, down]] of corners.entries()) {
+      await tapNear(lon, lat, down);
+      await expect(tools.getByText(new RegExp(i < 2 ? `: ${i + 1} of at least 3\\.$` : `^${i + 1} points\\.`))).toBeVisible();
+      if (i < 2) await expect(tools.getByText("Snapped to the border of Barony of Bay")).toBeVisible();
+      else await expect(tools.getByText(/^Snapped/)).toHaveCount(0);
+      if (i === 1) {
+        await expect(drawn.locator("[data-snapped]")).toHaveCount(1);
+        await l.screenshot(shots("world-map-snapped"));
+      }
+    }
+    await tap(drawn.getByRole("button", { name: "Finish the shape at its first point" }));
+
+    // It overlaps, and says so; the domain whose border it runs along holds it, as the server agrees.
+    const form = l.getByRole("form", { name: "The new area" });
+    await tap(form.getByRole("radio", { name: "Territory" }));
+    await expect(form.getByRole("note", { name: "Overlap" })).toContainText("It overlaps Kensington Row.");
+    await form.getByLabel("Territory name").fill("Harbour Row");
+    await expect(form.getByLabel("Domain").locator("option:checked")).toHaveText("Barony of Bay");
+    await tap(form.getByRole("button", { name: "Save the feeding territory" }));
+    await expect(l.getByText("Drew Harbour Row. It overlaps Kensington Row.")).toBeVisible();
+    const points = async () => (await saved()).areas.find((a) => a.name === "Harbour Row")!.points;
+    for (const [lon, lat] of (await points()).slice(0, 2)) expect(Math.abs(lat - border(lon))).toBeLessThan(1e-9);
+
+    // Its corner dragged near the other's lands on it, and they only touch.
+    const from = await onScreen(drawn, view, -79.385, 43.651);
+    const to = await onScreen(drawn, view, -79.383, 43.654);
+    await l.mouse.move(from.x, from.y);
+    await l.mouse.down();
+    await l.mouse.move(to.x + 6, to.y - 4, { steps: 6 });
+    await expect(tools.getByText("Snapped to a corner of Kensington Row")).toBeVisible();
+    await l.mouse.up();
+    await expect(l.getByText("Moved a point of Harbour Row.", { exact: true })).toBeVisible();
+    await expect(l.getByRole("region", { name: "Harbour Row", exact: true }).getByRole("note", { name: "Overlap" })).toHaveCount(0);
+    expect((await points())[3]).toEqual([-79.383, 43.654]);
   });
 
   test("maps: a storyteller zooms a real-world map out past its part of the world and back, and puts a location's pin on it and drags it (#1534, #1548)", async ({ browser }) => {
@@ -2295,6 +2356,114 @@ test("maps: staff let a Prince's player and a Baron's each edit their own domain
   await expect(p.getByRole("button", { name: "Edit my domain" })).toHaveCount(0);
   const kept = (await send(l, "GET", `/api/maps/${mapId}`)).areas.find((a: { name: string }) => a.name === "Camarilla Domain");
   expect(kept.points).toHaveLength(5);
+});
+
+test("maps: on a picture map a point snaps to a border near it unless that is switched off, an overlap is warned of, and a domain's editor learns nothing of a secret claim by either (#1624)", async ({ browser }) => {
+  const custodian = await person(browser, "snapedge-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "snapedge-lead");
+  const prince = await person(browser, "snapedge-prince");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Bordering Court ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
+  const editor = await havenVampire(prince.page, l, troupe.id, "Isolde Marchetti");
+  const { id } = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "The bordered city", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  // A domain with a sloping border, a territory in it, and a secret claim over the domain's east.
+  type Areas = { areas: { id: string; name: string; points: [number, number][] }[] };
+  const border = (x: number) => 0.5 - ((x - 0.1) / 0.8) * 0.1;
+  const court: Areas = await send(l, "POST", `/api/maps/${id}/areas`, { kind: "claim", name: "Marchetti Court", claimant: "sect", claimant_name: "Camarilla", points: [[0.1, border(0.1)], [0.9, border(0.9)], [0.9, 0.95], [0.1, 0.95]] });
+  const courtId = court.areas.find((a) => a.name === "Marchetti Court")!.id;
+  await send(l, "POST", `/api/maps/${id}/areas`, { kind: "territory", new_territory: { name: "Lantern Row", size: "small" }, domain_id: courtId, points: [[0.15, 0.6], [0.4, 0.6], [0.4, 0.8], [0.15, 0.8]] });
+  await send(l, "POST", `/api/maps/${id}/areas`, { kind: "claim", name: "Hidden Chantry", claimant: "named", claimant_name: "The Tremere", public: false, points: [[0.6, 0.6], [0.8, 0.6], [0.8, 0.8], [0.6, 0.8]] });
+  await send(l, "PUT", `/api/maps/${id}/areas/${courtId}/editors/${editor}`, { level: "feeding" });
+
+  // The map as one of them sees it, and a press `right` and `down` pixels from a place on it.
+  const at = async (page: Page) => {
+    if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/troupes/${troupe.id}/map`);
+    const drawn = page.getByRole("group", { name: "Map: The bordered city" });
+    await expect(drawn).toBeVisible();
+    const press = async (target: Locator) => (isPhone(page) ? target.tap() : target.click());
+    const spot = async (x: number, y: number, right = 0, down = 0) => {
+      await toMiddle(drawn);
+      const box = (await drawn.locator("image").first().boundingBox())!;
+      return { x: box.x + x * box.width + right, y: box.y + y * box.height + down };
+    };
+    const tools = page.getByRole("toolbar", { name: "Map tools" });
+    const draw = async (points: [x: number, y: number, right: number, down: number, says: string][]) => {
+      for (const [i, [x, y, right, down, says]] of points.entries()) {
+        const point = await spot(x, y, right, down);
+        if (isPhone(page)) await page.touchscreen.tap(point.x, point.y);
+        else await page.mouse.click(point.x, point.y);
+        await expect(tools.getByText(new RegExp(i < 2 ? `: ${i + 1} of at least 3\\.$` : `^${i + 1} points\\.`))).toBeVisible();
+        if (says) await expect(tools.getByText(says, { exact: true })).toBeVisible();
+        else await expect(tools.getByText(/^Snapped/)).toHaveCount(0);
+        await expect(drawn.locator("[data-snapped]")).toHaveCount(says ? 1 : 0);
+      }
+    };
+    return { drawn, press, spot, tools, draw };
+  };
+
+  // The lead draws a territory along the sloping border and over Lantern Row, and is warned.
+  const { drawn, press, spot, tools, draw } = await at(l);
+  await press(l.getByRole("button", { name: "Edit the map" }));
+  await press(tools.getByRole("button", { name: "Draw an area" }));
+  const along = "Snapped to the border of Marchetti Court";
+  await draw([[0.28, 0.7, 0, 0, ""], [0.52, 0.87, 0, 0, ""], [0.7, border(0.7), 0, 6, along], [0.3, border(0.3), 0, 6, along]]);
+  await l.screenshot(shots("map-snapped"));
+  await press(drawn.getByRole("button", { name: "Finish the shape at its first point" }));
+  const form = l.getByRole("form", { name: "The new area" });
+  await press(form.getByRole("radio", { name: "Territory" }));
+  await expect(form.getByRole("note", { name: "Overlap" })).toContainText("It overlaps Lantern Row.");
+  await l.screenshot(shots("map-overlap"));
+  await form.getByLabel("Territory name").fill("Gallows Row");
+  await expect(form.getByLabel("Domain").locator("option:checked")).toHaveText("Marchetti Court");
+  await press(form.getByRole("button", { name: "Save the feeding territory" }));
+  await expect(l.getByText("Drew Gallows Row. It overlaps Lantern Row.")).toBeVisible();
+
+  // Its point dragged near Lantern Row's corner lands on it: they touch, and nothing is warned of.
+  const point = async () => ((await send(l, "GET", `/api/maps/${id}`)) as Areas).areas.find((a) => a.name === "Gallows Row")!.points[0]!;
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await l.mouse.move(from.x, from.y);
+    await l.mouse.down();
+    await l.mouse.move(to.x, to.y, { steps: 6 });
+  };
+  await drag(await spot(0.28, 0.7), await spot(0.4, 0.6, 5, -4));
+  await expect(tools.getByText("Snapped to a corner of Lantern Row", { exact: true })).toBeVisible();
+  await l.mouse.up();
+  await expect(l.getByText("Moved a point of Gallows Row.", { exact: true })).toBeVisible();
+  expect(await point()).toEqual([0.4, 0.6]);
+  await expect(l.getByRole("region", { name: "Gallows Row" }).getByRole("note", { name: "Overlap" })).toHaveCount(0);
+
+  // With snapping off it goes where it is put, a few pixels away.
+  const snapping = tools.getByRole("switch", { name: "Snap to borders" });
+  await expect(snapping).toBeChecked();
+  await press(snapping);
+  await expect(snapping).not.toBeChecked();
+  await drag(await spot(0.4, 0.6), await spot(0.4, 0.6, 8, -3));
+  await expect(tools.getByText(/^Snapped/)).toHaveCount(0);
+  await l.mouse.up();
+  await expect.poll(async () => (await point())[0]).toBeGreaterThan(0.405);
+
+  // The domain's editor snaps to what she sees, and not to the secret claim, nor hears of it.
+  const p = prince.page;
+  const hers = await at(p);
+  await hers.press(p.getByRole("button", { name: "Edit my domain" }));
+  await hers.press(hers.tools.getByRole("button", { name: "Draw a territory" }));
+  await hers.draw([[0.8, 0.8, 4, 4, ""], [0.4, 0.8, 4, 4, "Snapped to a corner of Lantern Row"], [0.7, 0.7, 0, 0, ""]]);
+  await hers.press(hers.drawn.getByRole("button", { name: "Finish the shape at its first point" }));
+  const yard = p.getByRole("form", { name: "The new territory" });
+  await expect(yard.getByRole("note", { name: "Overlap" })).toContainText("It overlaps Gallows Row.");
+  await yard.getByLabel("Territory name").fill("Quiet Yard");
+  await hers.press(yard.getByRole("button", { name: "Save the territory" }));
+  await expect(p.getByText("Drew Quiet Yard. It overlaps Gallows Row.", { exact: true })).toBeVisible();
+  await expect(p.getByText("Hidden Chantry")).toHaveCount(0);
 });
 
 type Pin = { name: string; x: number; y: number; auto: boolean; placed_from: string; locked: boolean };

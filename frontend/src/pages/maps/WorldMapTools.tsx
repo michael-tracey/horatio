@@ -1,5 +1,6 @@
 import { Marker, type GeoJSONSource, type Map as Maplibre, type MapMouseEvent } from "maplibre-gl";
 import { useEffect, useRef } from "react";
+import { samePoint, WITHIN, type Reach } from "./borders";
 import type { Editing, Point } from "./mapEdit";
 
 /*
@@ -16,13 +17,17 @@ type HandleSpec = {
   label: string;
   strong?: boolean;
   chosen?: boolean;
+  /** It has snapped to a border (#1624): ringed. */
+  snapped?: boolean;
   onTap?: () => void;
-  onDrag: (p: Point, done: boolean) => void;
+  /** Dragged to `p`, answering with where it goes: there, or the border it snaps to. */
+  onDrag: (p: Point, done: boolean, by: Reach) => Point;
 };
 
 /** The handles to show for what is being done. */
 export function handles(editing: Editing): HandleSpec[] {
   const { tool, area } = editing;
+  const snapped = (p: Point) => !!editing.snapped && samePoint(p, editing.snapped);
   if (tool.kind === "draw" || tool.kind === "drawn") {
     return tool.points.map((p, i) => {
       const closes = i === 0 && tool.kind === "draw" && tool.points.length >= 3;
@@ -30,22 +35,24 @@ export function handles(editing: Editing): HandleSpec[] {
         key: `draft-${i}`,
         at: p,
         strong: closes,
+        snapped: snapped(p),
         label: closes ? "Finish the shape at its first point" : `Point ${i + 1} of the new shape`,
         onTap: () => editing.tapDraft(i),
-        onDrag: (q) => editing.dragDraft(i, q),
+        onDrag: (q, _done, by) => editing.dragDraft(i, q, by),
       };
     });
   }
-  if (tool.kind === "pin") return tool.at ? [{ key: "new-pin", at: tool.at, label: "Where the new pin goes", onDrag: (q) => editing.tap(q) }] : [];
+  if (tool.kind === "pin") return tool.at ? [{ key: "new-pin", at: tool.at, label: "Where the new pin goes", onDrag: (q, _done, by) => (editing.tap(q, by), q) }] : [];
   const out: HandleSpec[] = [];
   area?.points.forEach((p, i) =>
     out.push({
       key: `${area.id}-${i}`,
       at: p,
       chosen: area.vertex === i,
+      snapped: snapped(p),
       label: `Point ${i + 1} of ${area.name || "the area"}`,
       onTap: () => editing.tapPoint(i),
-      onDrag: (q, done) => editing.dragPoint(i, q, done),
+      onDrag: (q, done, by) => editing.dragPoint(i, q, done, by),
     }),
   );
   return out;
@@ -84,17 +91,36 @@ function dress(el: HTMLButtonElement, h: HandleSpec) {
   const dot = el.firstElementChild as HTMLElement;
   dot.style.background = h.chosen || h.strong ? "var(--color-gold)" : "";
   dot.style.width = dot.style.height = h.strong ? "1.25rem" : "";
+  dot.style.boxShadow = h.snapped ? "0 0 0 5px var(--color-night), 0 0 0 8px var(--color-gold)" : "";
+  el.toggleAttribute("data-snapped", !!h.snapped);
 }
 
 export default function WorldMapTools({ map: m, editing }: { map: Maplibre; editing: Editing }) {
   const latest = useRef(editing);
   latest.current = editing;
   const placing = editing.tool.kind === "draw" || editing.tool.kind === "pin";
+  // How near a point snaps to a border (#1624): wider for a finger, which the last press on the map was, or not.
+  const finger = useRef(false);
+  useEffect(() => {
+    const el = m.getContainer();
+    const press = (e: PointerEvent) => {
+      finger.current = e.pointerType === "touch";
+    };
+    el.addEventListener("pointerdown", press, true);
+    return () => el.removeEventListener("pointerdown", press, true);
+  }, [m]);
+  const reach = (): Reach => ({
+    on: (p) => {
+      const { x, y } = m.project(p);
+      return [x, y];
+    },
+    within: finger.current ? WITHIN.finger : WITHIN.mouse,
+  });
 
   // While drawing or placing a pin, a tap on the map is a point, and a double tap is two.
   useEffect(() => {
     if (!placing) return;
-    const tap = (e: MapMouseEvent) => latest.current.tap([e.lngLat.lng, e.lngLat.lat]);
+    const tap = (e: MapMouseEvent) => latest.current.tap([e.lngLat.lng, e.lngLat.lat], reach());
     m.on("click", tap);
     m.doubleClickZoom.disable();
     m.getCanvas().style.cursor = "crosshair";
@@ -122,7 +148,7 @@ export default function WorldMapTools({ map: m, editing }: { map: Maplibre; edit
   // The handles, kept by key so the one being dragged stays as it is.
   const markers = useRef(new Map<string, { marker: Marker; el: HTMLButtonElement; dragging: boolean }>());
   const specs = handles(editing);
-  const shape = JSON.stringify(specs.map((h) => [h.key, h.at, h.label, h.chosen, h.strong]));
+  const shape = JSON.stringify(specs.map((h) => [h.key, h.at, h.label, h.chosen, h.strong, h.snapped]));
   useEffect(() => {
     const now = markers.current;
     const wanted = new Set(specs.map((h) => h.key));
@@ -139,14 +165,20 @@ export default function WorldMapTools({ map: m, editing }: { map: Maplibre; edit
         const marker = new Marker({ element: el, draggable: true }).setLngLat(h.at).addTo(m);
         const made = { marker, el, dragging: false };
         const spec = () => handles(latest.current).find((s) => s.key === h.key);
-        const at = (): Point => {
-          const ll = marker.getLngLat();
-          return [ll.lng, ll.lat];
+        // Where it was dragged to, which isn't where it is once it has snapped to a border.
+        let at: Point = h.at;
+        const put = (done: boolean) => {
+          const to = spec()?.onDrag(at, done, reach());
+          if (to) marker.setLngLat(to);
         };
         marker.on("dragstart", () => (made.dragging = true));
-        marker.on("drag", () => spec()?.onDrag(at(), false));
+        marker.on("drag", () => {
+          const ll = marker.getLngLat();
+          at = [ll.lng, ll.lat];
+          put(false);
+        });
         marker.on("dragend", () => {
-          spec()?.onDrag(at(), true);
+          put(true);
           // The click that ends a drag isn't a tap.
           setTimeout(() => (made.dragging = false));
         });

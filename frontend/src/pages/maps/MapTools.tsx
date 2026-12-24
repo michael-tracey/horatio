@@ -11,8 +11,10 @@ import { DomainAreaPanel, DomainEditorsSection, NewDomainTerritory, PointActions
 import { editsDomain, mayEditArea } from "./domainEdit";
 import { SIZES, TerritoryFields, territoryReady } from "../troupe/FeedingTerritories";
 import { claimantBody, claimantDraft, ClaimantFields, type ClaimantDraft } from "./ClaimantFields";
+import { overlapNote, samePoint, snapTo, snapWords, thereNow, type Reach, type Snap } from "./borders";
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
 import { ToolIcon } from "./mapParts";
+import { OverlapWarning } from "./OverlapWarning";
 import { PinDetailsForm, placeAgain } from "./PinDetails";
 import { borderIn, bordersApi, NewOldBorder, PastBorders, type BorderPeriodOut } from "./PastBorders";
 import { DateFields } from "./PlaceDates";
@@ -43,7 +45,7 @@ import {
   type Tool,
   withPast,
 } from "./mapEdit";
-import { domainName, isDomain, placeDates, placeWhat, recordLink, type Chosen } from "./mapLayers";
+import { domainName, isDomain, placeDates, placeWhat, recordLink, shown, type Chosen, type LayerKey } from "./mapLayers";
 import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type HolderDraft } from "./TerritoryHolder";
 
 /*
@@ -73,6 +75,7 @@ export function useMapTools({
   chosen,
   choose,
   past,
+  hidden,
   pinActions,
 }: {
   map: MapOut;
@@ -81,6 +84,8 @@ export function useMapTools({
   choose: (c: Chosen | null) => void;
   /** What has ended is shown: what's hidden can't be chosen. */
   past: boolean;
+  /** The layers switched off: a point doesn't snap to what isn't shown (#1624). */
+  hidden: ReadonlySet<LayerKey>;
   /** A pin's Unlock to move (#1627), on its panel. */
   pinActions?: (pin: MapPinOut) => ReactNode;
 }) {
@@ -94,6 +99,9 @@ export function useMapTools({
   const [older, setOlder] = useState<MapAreaOut | null>(null);
   const [vertex, setVertex] = useState<number | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
+  // Points snap to the borders near them (#1624) unless this is off; and the last that did.
+  const [snapping, setSnapping] = useState(true);
+  const [snap, setSnap] = useState<Snap | null>(null);
   const changes = useMapChanges(map.id);
   const offered = withPast(map, past);
   const area = on && chosen?.what === "area" ? (offered.areas.find((a) => a.id === chosen.id) ?? null) : null;
@@ -101,7 +109,10 @@ export function useMapTools({
   // A domain's editor (#1542): their tools change only what their grant allows.
   const editor = editsDomain(map);
   const editable = area && mayEditArea(map, area) ? area : null;
-  useEffect(() => setVertex(null), [chosen?.id]);
+  useEffect(() => {
+    setVertex(null);
+    setSnap(null);
+  }, [chosen?.id]);
 
   const preview = (m: MapOut): MapOut => {
     if (!moving) return m;
@@ -112,41 +123,62 @@ export function useMapTools({
   const begin = (next: Tool) => {
     choose(null);
     changes.clearError();
+    setSnap(null);
     setTool(next);
   };
   const look = () => {
     setTool({ kind: "look" });
+    setSnap(null);
     setTerritory(null);
     setOlder(null);
   };
 
+  /** Where a point put at `p` goes: to the border of another area shown there now, if it is near one. `own` are the shape's other points. */
+  const settled = (p: Point, by: Reach, own: readonly Point[]): Point => {
+    const near = snapping ? snapTo(p, shown(map, hidden).areas.filter((a) => thereNow(a) && a.id !== editable?.id), by, own) : null;
+    setSnap(near);
+    return near?.at ?? p;
+  };
+  // Said and ringed only while the point is still there: not once it is taken back, or a move is refused or undone.
+  const points = tool.kind === "draw" || tool.kind === "drawn" ? tool.points : tool.kind === "look" ? shownArea?.points : undefined;
+  const snapped = snap && points?.some((p) => samePoint(p, snap.at)) ? snap : null;
+
   const editing: Editing = {
     tool,
+    snapped: snapped && snapped.at,
     area: shownArea && { id: shownArea.id, name: shownArea.name, points: shownArea.points, vertex },
-    tap: (p) => {
-      if (tool.kind === "draw") setTool({ kind: "draw", points: [...tool.points, p] });
+    tap: (p, by) => {
+      if (tool.kind === "draw") setTool({ kind: "draw", points: [...tool.points, settled(p, by, tool.points)] });
       else if (tool.kind === "pin") setTool({ kind: "pin", at: p });
     },
     tapDraft: (i) => {
       if (tool.kind === "draw" && i === 0 && tool.points.length >= FEWEST_POINTS) setTool({ kind: "drawn", points: tool.points });
     },
-    dragDraft: (i, p) => {
-      if (tool.kind === "draw" || tool.kind === "drawn") setTool({ ...tool, points: movePoint(tool.points, i, p) });
+    dragDraft: (i, p, by) => {
+      if (tool.kind !== "draw" && tool.kind !== "drawn") return p;
+      const to = settled(p, by, tool.points.filter((_, j) => j !== i));
+      setTool({ ...tool, points: movePoint(tool.points, i, to) });
+      return to;
     },
     tapPoint: (i) => setVertex((v) => (v === i ? null : i)),
-    dragPoint: (i, p, done) => {
-      if (!editable) return;
-      if (!done) return setMoving({ what: "point", id: editable.id, at: i, to: p });
+    dragPoint: (i, p, done, by) => {
+      if (!editable) return p;
+      const to = settled(p, by, editable.points.filter((_, j) => j !== i));
+      if (!done) {
+        setMoving({ what: "point", id: editable.id, at: i, to });
+        return to;
+      }
       setMoving(null);
       setVertex(i);
       const before = editable.points;
-      const points = movePoint(before, i, p);
+      const points = movePoint(before, i, to);
       void changes.run({
         optimistic: (m) => ({ ...m, areas: m.areas.map((a) => (a.id === editable.id ? { ...a, points } : a)) }),
         save: () => drawing.changeArea(map.id, editable.id, { points }),
-        message: `Moved a point of ${areaName(editable)}.`,
+        message: (m) => `Moved a point of ${areaName(editable)}.${overlapNote(m, editable.id)}`,
         undo: () => drawing.changeArea(map.id, editable.id, { points: before }),
       });
+      return to;
     },
   };
 
@@ -178,6 +210,9 @@ export function useMapTools({
       older={!!older}
       editor={editor}
       error={changes.error}
+      snapping={snapping}
+      snapped={snapped}
+      onSnapping={setSnapping}
       onDraw={() => begin({ kind: "draw", points: [] })}
       onPin={() => begin({ kind: "pin", at: null })}
       onBack={() => tool.kind === "draw" && setTool({ kind: "draw", points: tool.points.slice(0, -1) })}
@@ -352,6 +387,9 @@ function Toolbar({
   older,
   editor,
   error,
+  snapping,
+  snapped,
+  onSnapping,
   onDraw,
   onPin,
   onBack,
@@ -366,6 +404,10 @@ function Toolbar({
   /** A domain's editor (#1542), who neither draws districts or claims nor places pins. */
   editor: boolean;
   error: unknown;
+  /** Whether points snap to the borders near them (#1624), and what the last one snapped to. */
+  snapping: boolean;
+  snapped: Snap | null;
+  onSnapping: (on: boolean) => void;
   onDraw: () => void;
   onPin: () => void;
   onBack: () => void;
@@ -447,6 +489,13 @@ function Toolbar({
           {say}
         </p>
       )}
+      {/* One row whatever it says, as a map that shifted would move the point being dragged. */}
+      <div className="flex h-11 items-center gap-3">
+        <Toggle className="shrink-0" label="Snap to borders" checked={snapping} onChange={onSnapping} />
+        <span aria-live="polite" className="line-clamp-2 min-w-0 text-sm text-gold">
+          {snapped && snapWords(snapped)}
+        </span>
+      </div>
       <ErrorText error={error} />
     </div>
   );
@@ -572,13 +621,19 @@ function NewArea({
   const territory = kind === "territory";
   const newTerritory = territory && draft.territory_new;
   const holderChanged = newTerritory || !listedHolder || !sameHolder(listedHolder, draft.holder);
+  // By its dates, on the map once it is saved: what isn't overlaps nothing there.
+  const on = today();
+  const thereSoon = (!draft.starts_on || draft.starts_on <= on) && (!draft.ends_on || draft.ends_on > on);
   const ready = !territory || ((draft.territory_new ? !!draft.new_name.trim() : !!draft.territory_id) && holderReady(draft.holder));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const before = map.areas;
     const after = await changes.run({
       save: () => drawing.addArea(map.id, { ...detailsOf(kind, draft, holderChanged), kind, points }),
-      message: (m) => `Drew ${areaName(added(before, m.areas) ?? { kind, name: draft.name })}.`,
+      message: (m) => {
+        const made = added(before, m.areas);
+        return `Drew ${areaName(made ?? { kind, name: draft.name })}.${overlapNote(m, made?.id)}`;
+      },
       undo: async (m) => {
         const made = added(before, m.areas)!;
         // A territory made with its shape leaves the list with it.
@@ -603,6 +658,7 @@ function NewArea({
         onChange={setKind}
         className="[&>button]:min-h-11 [&>button]:px-3"
       />
+      {territory && thereSoon && <OverlapWarning map={map} points={points} />}
       <AreaFields
         kind={kind}
         draft={draft}
@@ -671,7 +727,7 @@ function AreaPanel({
     void changes
       .run({
         save: () => drawing.changeArea(map.id, area.id, { ...detailsOf(area.kind, draft, holderChanged), ...ofTerritory(draft) }),
-        message: `Saved ${areaName({ kind: area.kind, name: draft.name.trim() || area.name })}.${draft.ends_on === saved.ends_on ? "" : endedNote(draft.ends_on, today())}`,
+        message: (m) => `Saved ${areaName({ kind: area.kind, name: draft.name.trim() || area.name })}.${draft.ends_on === saved.ends_on ? "" : endedNote(draft.ends_on, today())}${overlapNote(m, area.id)}`,
         undo: () => drawing.changeArea(map.id, area.id, before),
       })
       .then((after) => after && setEdits({}));
@@ -687,7 +743,7 @@ function AreaPanel({
   const revoke = (off: boolean) =>
     void changes.run({
       save: () => drawing.changeArea(map.id, area.id, { revoked: off }),
-      message: off ? `Revoked ${areaName(area)}: it's off the list of feeding territories and every map.` : `Put ${areaName(area)} back on the list of feeding territories.`,
+      message: (m) => (off ? `Revoked ${areaName(area)}: it's off the list of feeding territories and every map.` : `Put ${areaName(area)} back on the list of feeding territories.${overlapNote(m, area.id)}`),
       undo: () => drawing.changeArea(map.id, area.id, { revoked: !off }),
     });
   const rubOut = () => {
@@ -723,6 +779,7 @@ function AreaPanel({
         </Button>
       </header>
 
+      {territory && thereNow(area) && <OverlapWarning map={map} points={area.points} id={area.id} />}
       <div className="flex flex-col gap-2">
         <p className="text-mist">
           Drag a point on the map to move it.{" "}

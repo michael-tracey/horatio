@@ -1,5 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Reach } from "./borders";
 import type { Editing, Tool } from "./mapEdit";
 
 // MapLibre draws with WebGL, which jsdom hasn't: stand-ins for the map and its markers
@@ -32,8 +33,8 @@ class FakeMarker {
     return this;
   }
   drag(to: [number, number]) {
-    for (const event of ["dragstart", "drag"]) for (const h of this.handlers[event] ?? []) h();
     this.at = to;
+    for (const event of ["dragstart", "drag"]) for (const h of this.handlers[event] ?? []) h();
     for (const h of this.handlers.dragend ?? []) h();
   }
   remove() {
@@ -60,6 +61,14 @@ class FakeMap {
   }
   getCanvas() {
     return this.canvas;
+  }
+  container = document.createElement("div");
+  getContainer() {
+    return this.container;
+  }
+  // Ten thousand pixels to a degree.
+  project([lng, lat]: [number, number]) {
+    return { x: lng * 10_000, y: -lat * 10_000 };
   }
   addSource(id: string, source: { data: unknown }) {
     const entry = { data: source.data, setData: (d: unknown) => (entry.data = d) };
@@ -91,6 +100,7 @@ function editing(tool: Tool, over: Partial<Editing> = {}): Editing {
   return {
     tool,
     area: null,
+    snapped: null,
     tap: vi.fn(),
     tapDraft: vi.fn(),
     dragDraft: vi.fn(),
@@ -118,7 +128,7 @@ describe("the staff's tools on a real-world map (#1522)", () => {
     });
     const shown = await tools(map, e);
     map.fire("click", { lngLat: { lng: -79.39, lat: 43.67 } });
-    expect(e.tap).toHaveBeenCalledWith([-79.39, 43.67]);
+    expect(e.tap).toHaveBeenCalledWith([-79.39, 43.67], expect.objectContaining({ within: 10 }));
     expect(map.doubleClickZoom.on).toBe(false);
     expect((map.sources["edit-draft"]!.data as { features: { geometry: { type: string } }[] }).features[0]!.geometry.type).toBe("LineString");
 
@@ -160,9 +170,33 @@ describe("the staff's tools on a real-world map (#1522)", () => {
     ]);
     expect(markers.every((m) => m.draggable)).toBe(true);
     markers[2]!.drag([-79.36, 43.646]);
-    expect(e.dragPoint).toHaveBeenLastCalledWith(2, [-79.36, 43.646], true);
+    expect(e.dragPoint).toHaveBeenLastCalledWith(2, [-79.36, 43.646], true, expect.objectContaining({ within: 10 }));
     // The click that ends a drag isn't a tap.
     markers[2]!.element.click();
     expect(e.tapPoint).not.toHaveBeenCalled();
+  });
+
+  it("put a dragged point where it snapped, ringed, and let it go from where the finger was (#1624)", async () => {
+    const map = new FakeMap();
+    const points: [number, number][] = [
+      [-79.39, 43.64],
+      [-79.37, 43.64],
+      [-79.37, 43.645],
+    ];
+    const corner: [number, number] = [-79.36, 43.65];
+    const dragPoint = vi.fn((_at: number, _p: [number, number], _done: boolean, _by: Reach) => corner);
+    const e = editing({ kind: "look" }, { area: { id: "d1", name: "Harbourfront", points, vertex: null }, snapped: points[1], dragPoint });
+    await tools(map, e);
+    expect(markers.map((m) => m.element.hasAttribute("data-snapped"))).toEqual([false, true, false]);
+
+    map.container.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch" }));
+    markers[2]!.drag([-79.361, 43.651]);
+    expect(markers[2]!.at).toEqual(corner);
+    expect(dragPoint.mock.calls.map(([at, p, done, by]) => [at, p, done, by.within])).toEqual([
+      [2, [-79.361, 43.651], false, 20],
+      [2, [-79.361, 43.651], true, 20],
+    ]);
+    const [x, y] = dragPoint.mock.calls[0]![3].on([1, 2]);
+    expect([x, y]).toEqual([10_000, -20_000]);
   });
 });

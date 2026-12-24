@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { samePoint, WITHIN, type Reach } from "./borders";
 import type { ImageOverlay } from "./ImageMap";
 import { onPicture, type Editing, type Point } from "./mapEdit";
 import { PinMark } from "./mapParts";
@@ -10,6 +11,8 @@ const TARGET = 22;
 const SLOP = 6;
 // How far an arrow key moves a handle, in screen pixels.
 const NUDGE = 10;
+// The ring round a point that has snapped to a border (#1624), in screen pixels.
+const RING = 14;
 
 /**
  * The staff's tools on a picture map (#1522), drawn over its places in the picture's
@@ -29,6 +32,10 @@ export function ImageMapTools({ o, editing }: { o: ImageOverlay; editing: Editin
   };
   const nudged = ([x, y]: Point, dx: number, dy: number): Point => onPicture([x + (dx * px) / w, y + (dy * px) / h]);
   const placing = tool.kind === "draw" || tool.kind === "pin";
+  // How near a point snaps to a border (#1624), by what is moving it.
+  const reach = (by: keyof typeof WITHIN): Reach => ({ on: ([x, y]) => [(x * w) / px, (y * h) / px], within: WITHIN[by] });
+  const finger = useRef(false);
+  const ringed = (p: Point) => !!editing.snapped && samePoint(p, editing.snapped);
   const draft = tool.kind === "draw" || tool.kind === "drawn" ? tool.points : null;
 
   return (
@@ -40,10 +47,11 @@ export function ImageMapTools({ o, editing }: { o: ImageOverlay; editing: Editin
           height={h}
           fill="transparent"
           className="cursor-crosshair"
+          onPointerDown={(e) => (finger.current = e.pointerType === "touch")}
           onClick={(e) => {
             e.stopPropagation();
             const p = to(e.clientX, e.clientY);
-            if (p) editing.tap(p);
+            if (p) editing.tap(p, reach(finger.current ? "finger" : "mouse"));
           }}
         />
       )}
@@ -69,11 +77,12 @@ export function ImageMapTools({ o, editing }: { o: ImageOverlay; editing: Editin
                 strong={closes}
                 label={closes ? "Finish the shape at its first point" : `Point ${i + 1} of the new shape`}
                 onTap={() => editing.tapDraft(i)}
-                onDrag={(x, y) => {
+                snapped={ringed(p)}
+                onDrag={(x, y, _done, by) => {
                   const q = to(x, y);
-                  if (q) editing.dragDraft(i, q);
+                  if (q) editing.dragDraft(i, q, reach(by));
                 }}
-                onNudge={(dx, dy) => editing.dragDraft(i, nudged(p, dx, dy))}
+                onNudge={(dx, dy) => editing.dragDraft(i, nudged(p, dx, dy), reach("key"))}
               />
             );
           })}
@@ -89,11 +98,12 @@ export function ImageMapTools({ o, editing }: { o: ImageOverlay; editing: Editin
             chosen={area.vertex === i}
             label={`Point ${i + 1} of ${area.name || "the area"}`}
             onTap={() => editing.tapPoint(i)}
-            onDrag={(x, y, done) => {
+            snapped={ringed(p)}
+            onDrag={(x, y, done, by) => {
               const q = to(x, y);
-              if (q) editing.dragPoint(i, q, done);
+              if (q) editing.dragPoint(i, q, done, reach(by));
             }}
-            onNudge={(dx, dy) => editing.dragPoint(i, nudged(p, dx, dy), true)}
+            onNudge={(dx, dy) => editing.dragPoint(i, nudged(p, dx, dy), true, reach("key"))}
           />
         ))}
     </g>
@@ -111,6 +121,7 @@ function Handle({
   label,
   strong = false,
   chosen = false,
+  snapped,
   onTap,
   onDrag,
   onNudge,
@@ -121,8 +132,10 @@ function Handle({
   /** The point that finishes the shape: drawn larger. */
   strong?: boolean;
   chosen?: boolean;
+  /** It has snapped to a border: ringed. */
+  snapped: boolean;
   onTap?: () => void;
-  onDrag: (clientX: number, clientY: number, done: boolean) => void;
+  onDrag: (clientX: number, clientY: number, done: boolean, by: "finger" | "mouse") => void;
   onNudge: (dx: number, dy: number) => void;
 }) {
   const press = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -131,18 +144,19 @@ function Handle({
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
     press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
   };
+  const by = (e: PointerEvent) => (e.pointerType === "touch" ? "finger" : "mouse");
   const move = (e: PointerEvent) => {
     const p = press.current;
     if (!p || p.id !== e.pointerId) return;
     if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < SLOP) return;
     p.moved = true;
-    onDrag(e.clientX, e.clientY, false);
+    onDrag(e.clientX, e.clientY, false, by(e));
   };
   const up = (e: PointerEvent) => {
     const p = press.current;
     press.current = null;
     if (!p || p.id !== e.pointerId) return;
-    if (p.moved) onDrag(e.clientX, e.clientY, true);
+    if (p.moved) onDrag(e.clientX, e.clientY, true, by(e));
     else onTap?.();
   };
   const keys = (e: KeyboardEvent) => {
@@ -159,6 +173,7 @@ function Handle({
   return (
     <g
       data-map-drag
+      data-snapped={snapped || undefined}
       role="button"
       tabIndex={0}
       aria-label={label}
@@ -172,6 +187,7 @@ function Handle({
       onKeyDown={keys}
     >
       <circle cx={x} cy={y} r={TARGET * px} fill="transparent" />
+      {snapped && <circle cx={x} cy={y} r={RING * px} fill="none" stroke="var(--color-gold)" strokeWidth={3} vectorEffect="non-scaling-stroke" />}
       <circle
         cx={x}
         cy={y}
