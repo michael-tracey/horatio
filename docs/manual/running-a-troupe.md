@@ -562,6 +562,7 @@ On the map:
 - **Layers** switches each kind of place on and off: Districts, Domain claims, Feeding territories, Elysiums and the venue, Locations, Havens and Labelled points. Only the layers with something on them are offered. On a phone they open from below; on a wide screen they sit beside the map.
 - **To find a place**, open its layer with the arrow beside its name: it lists what is on it by name, with the icon of each pin's type. Press a place and the map zooms to it and opens its card, switching the layer on if it was off. While you're drawing or placing a pin, only the map moves.
 - **List** shows the same places, by layer, following the switches. **Show on the map** goes back to the map, zoomed to that place, with its card open.
+- A feeding territory's card, and its row in **List**, give its size, vessels and area. They also tell anyone with a character of their own at home in the troupe whether that character may feed there or would be poaching. Who patrols it is never on the map.
 - When the troupe has more than one map, choose one at the top. It opens on the main map.
 
 ### Locations

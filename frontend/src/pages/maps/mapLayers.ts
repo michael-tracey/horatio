@@ -205,6 +205,25 @@ export function territoryWhat(holder: Holder | null): string {
   return "Feeding territory, unassigned";
 }
 
+/** A territory's size, vessels and area (#1621), as the territories' list says them: "Notable, 6 vessels · north of the river". */
+export function territoryFacts(area: Pick<MapAreaOut, "territory">): string {
+  const t = area.territory;
+  if (!t) return "";
+  return [`${t.size_name}, ${t.vessels} vessels`, t.area].filter(Boolean).join(" · ");
+}
+
+const andList = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
+
+/** Whether the viewer's own characters may feed in a territory (#1621), a line each way, naming them where there are several; nothing for a viewer with none. */
+export function feedingLines(area: Pick<MapAreaOut, "territory" | "holder">): string[] {
+  const feeders = area.territory?.feeders ?? [];
+  if (!feeders.length) return [];
+  if (area.holder?.kind === "rack") return ["The Rack: anyone may feed here"];
+  if (feeders.length === 1) return [feeders[0]!.may_feed ? "You may feed here" : "Feeding here is poaching"];
+  const names = (may: boolean) => andList(feeders.filter((f) => f.may_feed === may).map((f) => f.name));
+  return [names(true) && `${names(true)} may feed here`, names(false) && `Feeding here is poaching for ${names(false)}`].filter(Boolean);
+}
+
 /** Who holds a territory, in a line under its name on the map: "Toreador", "Kit's domain", "The Rack". */
 export function holderLine(holder: Holder | null | undefined): string {
   if (!holder) return "";

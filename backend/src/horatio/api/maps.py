@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from horatio import (
     clan_colours,
     domain_editors,
+    feeding,
     location_pictures,
     map_placement,
     maps,
@@ -136,6 +137,27 @@ class TerritoryHolderOut(BaseModel):
     holder_ids: list[uuid.UUID] = []
 
 
+class TerritoryFeederOut(BaseModel):
+    """One of the viewer's own characters at home in the troupe, and whether it may feed
+    in the territory: feeding there is poaching otherwise (horatio.feeding.poaches)."""
+
+    character_id: uuid.UUID
+    name: str
+    may_feed: bool
+
+
+class TerritoryFactsOut(BaseModel):
+    """What a feeding territory is (#1621), as the territories' list has it."""
+
+    size: Size
+    size_name: str
+    vessels: int
+    # Where it is, in words.
+    area: str
+    # The viewer's own characters who feed; none for a territory off the list.
+    feeders: list[TerritoryFeederOut] = []
+
+
 class MapAreaOut(BaseModel):
     id: uuid.UUID
     kind: AreaKind
@@ -152,6 +174,8 @@ class MapAreaOut(BaseModel):
     territory_id: uuid.UUID | None
     # The territory has been taken off the list (staff see its shape still).
     territory_archived: bool
+    # A territory's: its size and area, and whether the viewer's characters may feed there.
+    territory: TerritoryFactsOut | None = None
     # A territory's: who holds it, and the domain claim whose border holds it (#1543),
     # given only to a viewer who sees that claim.
     holder: TerritoryHolderOut | None = None
@@ -480,6 +504,28 @@ def holder_out(db: Session, troupe: Troupe, territory: FeedingTerritory) -> Terr
     )
 
 
+def territory_facts(
+    db: Session, territory: FeedingTerritory, feeders: list[feeding.Feeder]
+) -> TerritoryFactsOut:
+    size = territories.SIZES[territory.size]
+    return TerritoryFactsOut(
+        size=territory.size,  # type: ignore[arg-type]  # checked by the database
+        size_name=size.name,
+        vessels=size.vessels,
+        area=territory.area,
+        feeders=[
+            TerritoryFeederOut(
+                character_id=f.character_id,
+                name=f.name,
+                may_feed=not feeding.poaches(db, territory, f.character_id, anywhere=f.anywhere),
+            )
+            for f in feeders
+        ]
+        if territory.archived_at is None
+        else [],
+    )
+
+
 def area_out(
     db: Session,
     who: maps.Viewer,
@@ -487,9 +533,10 @@ def area_out(
     area: MapArea,
     territory: FeedingTerritory | None,
     claims: set[uuid.UUID] | None = None,
+    feeders: list[feeding.Feeder] | None = None,
 ) -> MapAreaOut:
     """The area as `who` sees it; a territory's domain only if it is among the `claims`
-    they see."""
+    they see, and where their own characters, the `feeders`, may feed."""
     domain = area.domain_id if area.domain_id in (claims or set()) else None
     return MapAreaOut(
         id=area.id,
@@ -503,6 +550,7 @@ def area_out(
         current=area.kind == "claim" and maps.current(area, who.today),
         territory_id=area.territory_id,
         territory_archived=territory is not None and territory.archived_at is not None,
+        territory=territory_facts(db, territory, feeders or []) if territory is not None else None,
         holder=holder_out(db, troupe, territory) if territory is not None else None,
         domain_id=domain,
         notes=area.notes if who.staff else "",
@@ -558,13 +606,16 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
     tiles = db.get(MapTileArea, the_map.tile_area_id) if the_map.tile_area_id else None
     troupe = db.get_one(Troupe, the_map.troupe_id)
     claims = {a.id for a, _ in shown.areas if a.kind == "claim"}
+    # The viewer's own characters, while territories are played and one is on the map.
+    feeds = who.territories and any(t is not None for _, t in shown.areas)
+    feeders = feeding.feeders(db, troupe, who.characters) if feeds else []
     return MapOut(
         **summary_out(the_map).model_dump(),
         view=view,
         bounds=(bounds[0], bounds[1], bounds[2], bounds[3]) if bounds else None,
         tile_area=tiles_out(tiles) if tiles else None,
         claims_shown=the_map.claims_shown,
-        areas=[area_out(db, who, troupe, a, t, claims) for a, t in shown.areas],
+        areas=[area_out(db, who, troupe, a, t, claims, feeders) for a, t in shown.areas],
         pins=[pin_out(who, the_map, p, loc) for p, loc in shown.pins],
         placeable=[
             PlaceableOut(location_id=loc.id, name=loc.name, layer=maps.layer(who, loc))

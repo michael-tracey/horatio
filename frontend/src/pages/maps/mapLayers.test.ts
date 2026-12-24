@@ -7,6 +7,7 @@ import {
   claimantText,
   counted,
   drawable,
+  feedingLines,
   find,
   grouped,
   offered,
@@ -16,6 +17,7 @@ import {
   recordLink,
   shown,
   switched,
+  territoryFacts,
   territoryWhat,
   type LayerKey,
 } from "./mapLayers";
@@ -158,6 +160,27 @@ describe("domains and their feeding territories (#1543)", () => {
     expect(territoryWhat({ ...toreador, kind: "rack", words: "the Rack" })).toBe("The Rack, the domain's best feeding ground");
     expect(territoryWhat({ ...toreador, kind: "unassigned", words: "" })).toBe("Feeding territory, unassigned");
     expect(territoryWhat(null)).toBe("Feeding territory");
+  });
+
+  it("says a territory's size, vessels and area, and whether the viewer's own characters may feed there (#1621)", () => {
+    const kit = { character_id: "ch1", name: "Kit", may_feed: true };
+    const bram = { character_id: "ch2", name: "Bram", may_feed: false };
+    const dora = { character_id: "ch3", name: "Dora", may_feed: true };
+    const facts = { size: "notable" as const, size_name: "Notable", vessels: 6, area: "north of the river", feeders: [] };
+    const fed = (...feeders: (typeof kit)[]) => ({ ...rose, territory: { ...facts, feeders } });
+    expect(territoryFacts(fed())).toBe("Notable, 6 vessels · north of the river");
+    expect(territoryFacts({ territory: { ...facts, area: "" } })).toBe("Notable, 6 vessels");
+    expect(territoryFacts(claim)).toBe("");
+    // No character of theirs feeds here: no line, on the Rack either.
+    expect(feedingLines(fed())).toEqual([]);
+    const rack = { ...toreador, kind: "rack" as const, words: "the Rack" };
+    expect(feedingLines({ ...fed(), holder: rack })).toEqual([]);
+    expect(feedingLines(fed(kit))).toEqual(["You may feed here"]);
+    expect(feedingLines(fed(bram))).toEqual(["Feeding here is poaching"]);
+    expect(feedingLines({ ...fed(kit, dora), holder: rack })).toEqual(["The Rack: anyone may feed here"]);
+    // With several, each is named.
+    expect(feedingLines(fed(kit, bram, dora))).toEqual(["Kit and Dora may feed here", "Feeding here is poaching for Bram"]);
+    expect(feedingLines(fed(kit, dora))).toEqual(["Kit and Dora may feed here"]);
   });
 });
 

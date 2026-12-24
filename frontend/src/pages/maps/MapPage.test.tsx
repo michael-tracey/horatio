@@ -276,6 +276,28 @@ describe("the map screen (#1521)", () => {
     expect(screen.queryByText(/isn't drawn on this map/)).toBeNull();
   });
 
+  it("says a territory's size, area and whether the player may feed there, on its card and in the List (#1621)", async () => {
+    const docks = {
+      ...picture.areas[0]!,
+      id: "a9",
+      kind: "territory" as const,
+      name: "Docks",
+      territory_id: "ft1",
+      territory: { size: "small" as const, size_name: "Small", vessels: 2, area: "by the lake", feeders: [{ character_id: "c1", name: "Agnes", may_feed: false }] },
+    };
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, areas: [...picture.areas, docks] } });
+    show(false, "/troupes/t1/map?map=m1&territory=ft1");
+    const card = await screen.findByRole("region", { name: "Docks" });
+    expect(within(card).getByText("Small, 2 vessels · by the lake")).toBeTruthy();
+    expect(within(card).getByText("Feeding here is poaching")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    const row = screen.getByRole("listitem", { name: "Docks" });
+    expect(within(row).getByText("Small, 2 vessels · by the lake")).toBeTruthy();
+    expect(within(row).getByText("Feeding here is poaching")).toBeTruthy();
+    // A district has neither.
+    expect(screen.getByRole("listitem", { name: "Old Town" }).textContent).not.toMatch(/vessels|poaching|feed/);
+  });
+
   it("says a territory asked for isn't on the map, in the same words whatever the reason, and never lets a player draw (#1623)", async () => {
     answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": picture });
     for (const asked of ["territory", "draw"]) {

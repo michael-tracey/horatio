@@ -36418,6 +36418,7 @@ export interface components {
             public: boolean;
             /** Starts On */
             starts_on: string | null;
+            territory?: components["schemas"]["TerritoryFactsOut"] | null;
             /** Territory Archived */
             territory_archived: boolean;
             /** Territory Id */
@@ -47830,6 +47831,44 @@ export interface components {
              * @default
              */
             source: string;
+        };
+        /**
+         * TerritoryFactsOut
+         * @description What a feeding territory is (#1621), as the territories' list has it.
+         */
+        TerritoryFactsOut: {
+            /** Area */
+            area: string;
+            /**
+             * Feeders
+             * @default []
+             */
+            feeders: components["schemas"]["TerritoryFeederOut"][];
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "small" | "moderate" | "notable" | "significant" | "large";
+            /** Size Name */
+            size_name: string;
+            /** Vessels */
+            vessels: number;
+        };
+        /**
+         * TerritoryFeederOut
+         * @description One of the viewer's own characters at home in the troupe, and whether it may feed
+         *     in the territory: feeding there is poaching otherwise (horatio.feeding.poaches).
+         */
+        TerritoryFeederOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** May Feed */
+            may_feed: boolean;
+            /** Name */
+            name: string;
         };
         /**
          * TerritoryHolderIn

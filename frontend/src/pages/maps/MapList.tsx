@@ -6,7 +6,7 @@ import { Chevron } from "../../components/TraitInfo";
 import { Button, Empty } from "../../components/ui";
 import { useDates } from "../../dates";
 import { areaStyle, claimDates, counted, grouped, layerOf, offered, placeId, placeName, placeWhat, recordLink, type LayerKey, type Place } from "./mapLayers";
-import { Swatch, TypeIcon } from "./mapParts";
+import { Swatch, TerritoryAbout, TypeIcon } from "./mapParts";
 
 // A button as a line of a list, its focus ring inside it, clear of the row that sticks above.
 const ROW = "min-h-11 justify-start! text-left font-normal! text-parchment! hover:text-gold! focus-visible:-outline-offset-2!";
@@ -138,6 +138,7 @@ export function MapList({
                       {placeWhat(place)}
                     </span>
                     {dates && <span className="text-mist">{dates}</span>}
+                    {place.what === "area" && <TerritoryAbout area={place.area} />}
                   </div>
                   {link && (
                     <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">

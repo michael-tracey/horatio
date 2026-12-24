@@ -44990,6 +44990,16 @@
             ],
             "title": "Starts On"
           },
+          "territory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerritoryFactsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "territory_archived": {
             "title": "Territory Archived",
             "type": "boolean"
@@ -74163,6 +74173,75 @@
           "name"
         ],
         "title": "TemporaryDerangementIn",
+        "type": "object"
+      },
+      "TerritoryFactsOut": {
+        "description": "What a feeding territory is (#1621), as the territories' list has it.",
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "feeders": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TerritoryFeederOut"
+            },
+            "title": "Feeders",
+            "type": "array"
+          },
+          "size": {
+            "enum": [
+              "small",
+              "moderate",
+              "notable",
+              "significant",
+              "large"
+            ],
+            "title": "Size",
+            "type": "string"
+          },
+          "size_name": {
+            "title": "Size Name",
+            "type": "string"
+          },
+          "vessels": {
+            "title": "Vessels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size",
+          "size_name",
+          "vessels",
+          "area"
+        ],
+        "title": "TerritoryFactsOut",
+        "type": "object"
+      },
+      "TerritoryFeederOut": {
+        "description": "One of the viewer's own characters at home in the troupe, and whether it may feed\nin the territory: feeding there is poaching otherwise (horatio.feeding.poaches).",
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "may_feed": {
+            "title": "May Feed",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "may_feed"
+        ],
+        "title": "TerritoryFeederOut",
         "type": "object"
       },
       "TerritoryHolderIn": {

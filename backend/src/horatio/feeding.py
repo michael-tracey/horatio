@@ -24,7 +24,7 @@ gives the Resonance and any Dyscrasia (horatio.resonance).
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -479,6 +479,51 @@ def received(db: Session, cycle: DowntimeCycle, character_id: uuid.UUID) -> list
     return found
 
 
+def poaches(
+    db: Session, territory: FeedingTerritory, character_id: uuid.UUID, *, anywhere: bool
+) -> bool:
+    """Whether the character would poach feeding there: it does not hold the territory,
+    and may not feed `anywhere` (Triumphant)."""
+    from horatio.territories import holds
+
+    return not (anywhere or holds(db, territory, character_id))
+
+
+@dataclass(frozen=True)
+class Feeder:
+    character_id: uuid.UUID
+    name: str
+    # It may feed in any territory without poaching (Triumphant).
+    anywhere: bool
+
+
+def feeders(db: Session, troupe: Troupe, character_ids: Collection[uuid.UUID]) -> list[Feeder]:
+    """Those of the characters at home in the troupe that feed, by name, to say where they
+    poach (#1621): as the open cycle has them, for one taking part, and so as its downtime
+    does; else as they are now."""
+    from horatio.downtimes import allowance_sheet, current_participation, held_statuses
+
+    found: list[Feeder] = []
+    for character in db.scalars(
+        select(Character)
+        .where(Character.id.in_(character_ids), Character.home_troupe_id == troupe.id)
+        .order_by(Character.name, Character.id)
+    ):
+        taking_part = current_participation(db, character)
+        if taking_part is not None:
+            cycle, participant = taking_part
+            basis = participant_basis(db, participant, character, cycle)
+        else:
+            basis = rules.basis(
+                read_troupe_rules(db, character.splat, troupe.id),
+                allowance_sheet(db, character),
+                held_statuses(db, character),
+            )
+        if basis.get("clan") is not None:
+            found.append(Feeder(character.id, character.name, rules.feeds_anywhere(basis)))
+    return found
+
+
 def territory_fed(
     db: Session, answer: FeedingAnswer, character_id: uuid.UUID, *, anywhere: bool = False
 ) -> tuple[FeedingTerritory, bool] | None:
@@ -489,9 +534,7 @@ def territory_fed(
     found = db.get(FeedingTerritory, uuid.UUID(answer.territory))
     if found is None:
         return None
-    from horatio.territories import holds
-
-    return found, not (anywhere or holds(db, found, character_id))
+    return found, poaches(db, found, character_id, anywhere=anywhere)
 
 
 def tally(
@@ -621,8 +664,6 @@ def poached(
     card from, that it does not hold."""
     if not show.territories:
         return None
-    from horatio import territories
-
     if show.rack:
         from horatio import rack
 
@@ -631,11 +672,11 @@ def poached(
     else:
         fed = territory_fed(db, answer, participant.character_id)
         territory = fed[0] if fed else None
-    if territory is None or territories.holds(db, territory, participant.character_id):
+    if territory is None:
         return None
-    if rules.feeds_anywhere(participant.feeding):
-        return None
-    return territory
+    anywhere = rules.feeds_anywhere(participant.feeding)
+    poaching = poaches(db, territory, participant.character_id, anywhere=anywhere)
+    return territory if poaching else None
 
 
 def patrols_of(
