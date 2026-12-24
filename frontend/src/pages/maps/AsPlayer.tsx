@@ -6,6 +6,7 @@ import { Dialog } from "../../components/Dialog";
 import { Button, ErrorText, Loading, Select } from "../../components/ui";
 import type { SearchParamsChange } from "../../useSearchParamsUpdate";
 import { roleLabel } from "../troupe/roles";
+import { andList } from "./mapLayers";
 
 /*
  * Staff see the map as one of the troupe's players sees it (#1625), to check it before a
@@ -13,8 +14,6 @@ import { roleLabel } from "../troupe/roles";
  * (horatio.maps.as_player): nothing is hidden here. The page's address says whose it is
  * (`?as=<user id>`), so Back and a reload keep to it.
  */
-
-const andList = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
 
 /** What a preview gives nobody to do: the player's flags say what the player may change, and looking changes nothing. */
 export const lookOnly = (map: MapOut): MapOut => ({

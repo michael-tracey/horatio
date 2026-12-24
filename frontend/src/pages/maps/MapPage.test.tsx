@@ -276,6 +276,28 @@ describe("the map screen (#1521)", () => {
     expect(screen.queryByText(/isn't drawn on this map/)).toBeNull();
   });
 
+  it("says a territory's size, area and whether the player may feed there, on its card and in the List (#1621)", async () => {
+    const docks = {
+      ...picture.areas[0]!,
+      id: "a9",
+      kind: "territory" as const,
+      name: "Docks",
+      territory_id: "ft1",
+      territory: { size: "small" as const, size_name: "Small", vessels: 2, area: "by the lake", feeders: [{ character_id: "c1", name: "Agnes", may_feed: false }] },
+    };
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, areas: [...picture.areas, docks] } });
+    show(false, "/troupes/t1/map?map=m1&territory=ft1");
+    const card = await screen.findByRole("region", { name: "Docks" });
+    expect(within(card).getByText("Small, 2 vessels · by the lake")).toBeTruthy();
+    expect(within(card).getByText("Feeding here is poaching")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    const row = screen.getByRole("listitem", { name: "Docks" });
+    expect(within(row).getByText("Small, 2 vessels · by the lake")).toBeTruthy();
+    expect(within(row).getByText("Feeding here is poaching")).toBeTruthy();
+    // A district has neither.
+    expect(screen.getByRole("listitem", { name: "Old Town" }).textContent).not.toMatch(/vessels|poaching|feed/);
+  });
+
   it("says a territory asked for isn't on the map, in the same words whatever the reason, and never lets a player draw (#1623)", async () => {
     answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": picture });
     for (const asked of ["territory", "draw"]) {
@@ -323,11 +345,24 @@ describe("the map as a player sees it (#1625)", () => {
     { user_id: "u4", name: "Vic", handle: "vic", role: null, keeps_maps: false, characters: [{ id: "c4", name: "Wanda", home: false }] },
   ];
   const secret = { ...picture.areas[0]!, id: "d2", name: "Secret quarter" };
-  const staffs: MapOut = { ...picture, can_edit: true, areas: [...picture.areas, secret] };
+  // The docks, where staff's own character may feed and the player's may not (#1621).
+  const docks = (name: string, may_feed: boolean) => ({
+    ...picture.areas[0]!,
+    id: "a9",
+    kind: "territory" as const,
+    name: "Docks",
+    territory_id: "ft1",
+    territory: { size: "small" as const, size_name: "Small", vessels: 2, area: "", feeders: [{ character_id: name, name, may_feed }] },
+  });
+  const staffs: MapOut = { ...picture, can_edit: true, areas: [...picture.areas, secret, docks("Boris", true)] };
   // The player's own flags: they edit a domain, move their Haven's pin and have a place to put on the map.
   const players: MapOut = {
     ...picture,
-    areas: [...picture.areas, { ...picture.areas[0]!, id: "k1", kind: "claim", name: "The Barony", claimant: { kind: "named", character_id: null, name: "Morrow", title: "" }, current: true }],
+    areas: [
+      ...picture.areas,
+      { ...picture.areas[0]!, id: "k1", kind: "claim", name: "The Barony", claimant: { kind: "named", character_id: null, name: "Morrow", title: "", sect: "Anarch", colour: "#123456" }, current: true },
+      docks("Agnes", false),
+    ],
     editing: [{ domain_id: "k1", level: "borders" }],
     placeable: [{ location_id: "l9", name: "Clara's Haven", layer: "havens" }],
     pins: [...picture.pins, { ...picture.pins[0]!, id: "h1", layer: "havens", location_id: "l2", name: "Agnes's Haven", x: 0.2, y: 0.8, mine: true, movable: true }],
@@ -368,6 +403,19 @@ describe("the map as a player sees it (#1625)", () => {
     expect(await screen.findByRole("button", { name: "Secret quarter, District" })).toBeTruthy();
     expect(screen.queryByRole("status", { name: "Whose map this is" })).toBeNull();
     expect(screen.getByRole("button", { name: "Edit the map" })).toBeTruthy();
+  });
+
+  it("says where the player's characters may feed, not staff's, and draws a claim in its sect's colour", async () => {
+    answering(answers);
+    show(true, "/troupes/t1/map?as=u1");
+    const barony = await screen.findByRole("button", { name: "The Barony, Domain claimed by Morrow (Anarch)" });
+    expect(barony.parentElement!.querySelector('[stroke="#123456"]')).not.toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    const row = () => within(screen.getByRole("listitem", { name: "Docks" }));
+    expect(row().getByText("Feeding here is poaching")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to yours" }));
+    expect(await screen.findByRole("listitem", { name: "Secret quarter" })).toBeTruthy();
+    expect(row().getByText("You may feed here")).toBeTruthy();
   });
 
   it("offers nothing to change, whatever the player may", async () => {

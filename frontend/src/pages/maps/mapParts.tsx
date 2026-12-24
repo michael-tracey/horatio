@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import type { MapAreaOut } from "../../api/types";
 import { Icon, type IconName } from "../../components/Icon";
 import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
 import { PinAbout } from "./PinDetails";
 import { PIN_TYPES, type PinType } from "./pinTypes";
-import { baseLayer, claimDates, placeName, placeWhat, recordLink, type BaseLayer, type LayerKey, type Place } from "./mapLayers";
+import { baseLayer, claimDates, feedingLines, placeName, placeWhat, recordLink, territoryFacts, type BaseLayer, type LayerKey, type Place } from "./mapLayers";
 
 /*
  * What both kinds of map share (#1521): each layer's colour and mark, the zoom buttons,
@@ -15,10 +16,10 @@ import { baseLayer, claimDates, placeName, placeWhat, recordLink, type BaseLayer
 
 type Token = "mist" | "gold" | "blood-bright" | "parchment" | "line";
 
-/** Each layer's colour: districts faint, claims gold, feeding red; the pins likewise. */
+/** Each layer's colour: districts faint, feeding red; the pins likewise. A claim is in its own (#1628): this is the layer's as a whole. */
 export const LAYER_COLOUR: Record<BaseLayer, Token> = {
   districts: "mist",
-  claims: "gold",
+  claims: "parchment",
   territories: "blood-bright",
   elysiums: "gold",
   locations: "parchment",
@@ -88,9 +89,9 @@ export function Swatch({ layer, colour }: { layer: LayerKey; colour?: string | n
           height="12"
           rx="2"
           fill={fill}
-          fillOpacity={base === "districts" ? 0.15 : 0.3}
+          fillOpacity={base === "districts" ? 0.15 : base === "claims" ? 0.05 : 0.3}
           stroke={fill}
-          strokeWidth="1.5"
+          strokeWidth={base === "claims" ? 3 : 1.5}
           strokeDasharray={base === "districts" ? "3 2" : undefined}
         />
       ) : (
@@ -145,6 +146,21 @@ export function ZoomButtons({ onIn, onOut, onFit }: { onIn: () => void; onOut: (
   );
 }
 
+/** A feeding territory's size, vessels and area, and whether the viewer's own characters may feed there (#1621): on its card and in the List. */
+export function TerritoryAbout({ area }: { area: MapAreaOut }) {
+  const facts = territoryFacts(area);
+  return (
+    <>
+      {facts && <p className="text-mist wrap-anywhere">{facts}</p>}
+      {feedingLines(area).map((line) => (
+        <p key={line} className="text-parchment wrap-anywhere">
+          {line}
+        </p>
+      ))}
+    </>
+  );
+}
+
 /** The card a tapped place opens: its name, what it is, and its record where the viewer may open it. */
 export function PlaceCard({ place, troupeId, staff, onClose, children }: { place: Place; troupeId: string; staff: boolean; onClose: () => void; children?: ReactNode }) {
   const name = placeName(place) || "Unnamed";
@@ -158,6 +174,7 @@ export function PlaceCard({ place, troupeId, staff, onClose, children }: { place
         <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
         <p className="text-mist">{placeWhat(place)}</p>
         {dates && <p className="text-mist">{dates}</p>}
+        {place.what === "area" && <TerritoryAbout area={place.area} />}
         {place.what === "pin" && <PinAbout pin={place.pin} staff={staff} />}
         {notes && <p className="whitespace-pre-line">{notes}</p>}
         {link && (

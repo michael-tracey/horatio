@@ -17,11 +17,16 @@ from horatio.models import Character
 from horatio.models import Troupe as TroupeRecord
 from tests.api_helpers import Person, Troupe, new_character, sign_up
 from tests.test_api_downtimes import member_character
+from tests.test_api_feeding import set_feeding, vampire
 from tests.test_api_location_pictures import WORDS, described, id_of
 from tests.test_api_maps import (
     PUBLIC_AREAS,
     PUBLIC_PINS,
     Domain,
+    area_named,
+    drawn,
+    feeds,
+    grounds,
     made_map,
     names,
     pin_named,
@@ -159,6 +164,53 @@ def test_a_domain_editors_view_has_their_own_domain_and_no_other(domains: Domain
     assert same(troupe, domains.map, troupe.narrator)["editing"] == [
         {"domain_id": domains.domain, "level": "feeding"}
     ]
+
+
+def test_a_territorys_card_speaks_of_the_players_characters_not_staffs(troupe: Troupe) -> None:
+    """Whether they may feed there (#1621), to staff who play a character here too."""
+    set_feeding(troupe, feeding="book", territories=True)
+    agnes = vampire(troupe, troupe.player, "Agnes", "Toreador")
+    vampire(troupe, troupe.assistant, "Sable", "Brujah")
+    city = grounds(troupe, agnes)
+
+    theirs = feeds(same(troupe, city, troupe.player))
+    assert {n: f["Agnes"] for n, f in theirs.items()} == {
+        "Rose Quarter": True,
+        "Agnes's Alley": True,
+        "Docks": True,
+        "Gold Coast": False,
+        "Union Square": True,
+        "Old Mill": False,
+    }
+    assert {tuple(f) for f in theirs.values()} == {("Agnes",)}
+    # A member with none has no line; and staff's own map is still about Sable.
+    assert all(f == {} for f in feeds(same(troupe, city, troupe.narrator)).values())
+    own = feeds(read(troupe.assistant, city))
+    assert {tuple(f) for f in own.values()} == {("Sable",)}
+    assert own["Rose Quarter"] == {"Sable": False}
+    # Staff's own view as a player is about Sable too.
+    assert feeds(preview(troupe.storyteller, city, troupe.assistant).json()) == own
+
+
+def test_a_claim_has_the_sect_and_colour_the_player_sees(domains: Domains) -> None:
+    """As staff said it, in the troupe's own colour for it (#1628)."""
+    troupe = domains.troupe
+    drawn(
+        troupe,
+        domains.map,
+        kind="claim",
+        claimant="character",
+        claimant_id=domains.prince,
+        claimant_sect="Anarch",
+        name="Lucretia's ground",
+    )
+    changed = troupe.storyteller.client.put(
+        f"/troupes/{troupe.id}/sect-colours", json={"sect": "Anarch", "colour": "#123456"}
+    )
+    assert changed.status_code == 200, changed.text
+    seen = same(troupe, domains.map, domains.other)
+    claimant = area_named(seen, "Lucretia's ground")["claimant"]
+    assert (claimant["sect"], claimant["colour"]) == ("Anarch", "#123456")
 
 
 def test_running_staff_are_shown_as_a_player_with_their_characters(domain: Domain) -> None:

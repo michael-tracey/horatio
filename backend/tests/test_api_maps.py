@@ -17,11 +17,19 @@ from sqlalchemy.orm import Session
 
 from horatio import troupe_zones
 from horatio.config import get_settings
-from horatio.models import AuditEvent, Character, MapPin, MapTileArea, ScheduledGame
+from horatio.models import AuditEvent, Character, HeldStatus, MapPin, MapTileArea, ScheduledGame
 from horatio.models import Troupe as TroupeRecord
 from tests.api_helpers import Person, Troupe, new_character, sign_up
-from tests.test_api_downtimes import member_character
-from tests.test_api_feeding import set_feeding
+from tests.test_api_downtimes import member_character, new_cycle, open_cycle
+from tests.test_api_feeding import (
+    character_view,
+    feeding_form,
+    save_feeding,
+    set_feeding,
+    submit,
+    territory,
+    vampire,
+)
 from tests.test_api_pictures import photo
 
 SQUARE = [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]]
@@ -346,6 +354,8 @@ def test_areas_are_checked_and_a_claim_ended_is_kept_as_history(troupe: Troupe) 
         "character_id": agnes,
         "name": "Agnes",
         "title": "Baron",
+        "sect": None,
+        "colour": "#7f7f7f",
     }
     assert claim["current"] is True and claim["territory_id"] is None
 
@@ -375,6 +385,7 @@ def test_a_claim_outlives_its_claimant_npc_by_name(troupe: Troupe) -> None:
         claimant="character",
         claimant_id=jacques,
         claimant_title="Baron",
+        claimant_sect="Sabbat",
     )
     assert troupe.storyteller.client.delete(f"/characters/{jacques}").status_code == 204
     [claim] = read(troupe.assistant, city)["areas"]
@@ -383,6 +394,8 @@ def test_a_claim_outlives_its_claimant_npc_by_name(troupe: Troupe) -> None:
         "character_id": None,
         "name": "Jacques",
         "title": "Baron",
+        "sect": "Sabbat",
+        "colour": "#fa1900",
     }
 
 
@@ -648,6 +661,151 @@ def test_domains_hold_their_own_clan_territories_personal_domains_and_racks(
     assert area_named(theirs, "Jacques's Docks")["holder"]["words"] == "Jacques"
 
 
+# --- what a territory's card says (#1621) -----------------------------------------------
+
+
+def feeds(seen: dict[str, Any]) -> dict[str, dict[str, bool]]:
+    """For each territory on the map, the reader's own characters, and whether each may
+    feed there."""
+    return {
+        a["name"]: {f["name"]: f["may_feed"] for f in a["territory"]["feeders"]}
+        for a in seen["areas"]
+        if a["kind"] == "territory"
+    }
+
+
+def grounds(troupe: Troupe, agnes: str) -> str:
+    """A map with a territory of each kind of holder, one of them Agnes's own."""
+    city = made_map(troupe)["id"]
+    for held in (
+        territory(troupe, "Rose Quarter", "notable", holder_kind="clan", holder_clan="Toreador"),
+        territory(troupe, "Agnes's Alley", "small", agnes, holder_kind="character"),
+        territory(troupe, "Docks", "small", agnes, held_by="the Harbour Coterie"),
+        territory(troupe, "Gold Coast", "large", held_by="the Prince", area="Lakeside mansions"),
+        territory(troupe, "Union Square", "large", holder_kind="rack"),
+        territory(troupe, "Old Mill", "moderate"),
+    ):
+        drawn(troupe, city, kind="territory", territory_id=held)
+    return city
+
+
+def test_a_territorys_card_says_what_the_downtime_form_does(troupe: Troupe) -> None:
+    set_feeding(troupe, feeding="book", territories=True)
+    agnes = vampire(troupe, troupe.player, "Agnes", "Toreador: Ishtarri")
+    bram = vampire(troupe, troupe.player, "Bram", "Brujah")
+    city = grounds(troupe, agnes)
+
+    seen = read(troupe.player, city)
+    coast = area_named(seen, "Gold Coast")["territory"]
+    assert {k: v for k, v in coast.items() if k != "feeders"} == {
+        "size": "large",
+        "size_name": "Large",
+        "vessels": 10,
+        "area": "Lakeside mansions",
+    }
+    assert feeds(seen) == {
+        "Rose Quarter": {"Agnes": True, "Bram": False},
+        "Agnes's Alley": {"Agnes": True, "Bram": False},
+        "Docks": {"Agnes": True, "Bram": False},
+        "Gold Coast": {"Agnes": False, "Bram": False},
+        "Union Square": {"Agnes": True, "Bram": True},
+        "Old Mill": {"Agnes": False, "Bram": False},
+    }
+
+    # The downtime form says the same of each.
+    open_cycle(troupe, new_cycle(troupe))
+    for name, character in (("Agnes", agnes), ("Bram", bram)):
+        form = feeding_form(troupe.player, character)["territories"]
+        assert {t["name"]: t["mine"] for t in form} == {t: f[name] for t, f in feeds(seen).items()}
+    assert feeds(read(troupe.player, city)) == feeds(seen)
+
+
+def test_a_triumphant_character_poaches_nowhere_on_the_map(troupe: Troupe) -> None:
+    """As its downtime counts it: from when it joined the open cycle, or now with none."""
+    set_feeding(troupe, feeding="book", territories=True)
+    agnes = vampire(troupe, troupe.player, "Agnes", "Toreador")
+    bram = vampire(troupe, troupe.player, "Bram", "Brujah")
+    city = grounds(troupe, agnes)
+
+    def hold(character: str) -> None:
+        troupe.session.add(
+            HeldStatus(
+                character_id=uuid.UUID(character), name="Triumphant", given_on=date(2026, 11, 1)
+            )
+        )
+        troupe.session.flush()
+
+    hold(bram)
+    assert all(f["Bram"] for f in feeds(read(troupe.player, city)).values())
+    cycle = open_cycle(troupe, new_cycle(troupe))
+    # Agnes gains it once the cycle is open, which her downtime doesn't count.
+    hold(agnes)
+    seen = feeds(read(troupe.player, city))
+    assert seen["Gold Coast"] == {"Agnes": False, "Bram": True}
+    coast = next(
+        t["id"]
+        for t in feeding_form(troupe.player, agnes)["territories"]
+        if t["name"] == "Gold Coast"
+    )
+    for character in (agnes, bram):
+        assert save_feeding(troupe.player, character, territory=coast).status_code == 200
+        submit(troupe.player, character)
+    assert character_view(troupe, cycle["id"], "Agnes")["poaching"] == "Gold Coast"
+    assert character_view(troupe, cycle["id"], "Bram")["poaching"] is None
+    troupe.storyteller.client.post(f"/cycles/{cycle['id']}/close")
+    assert feeds(read(troupe.player, city))["Gold Coast"] == {"Agnes": True, "Bram": True}
+
+
+def test_a_territorys_card_speaks_only_of_the_viewers_own_characters_at_home(
+    troupe: Troupe,
+) -> None:
+    set_feeding(troupe, feeding="book", territories=True)
+    other = sign_up(troupe.client_for, "other")
+    agnes = vampire(troupe, troupe.player, "Agnes", "Toreador")
+    vampire(troupe, other, "Bram", "Brujah")
+    # Not at home here; and one with no clan, which does not feed.
+    new_character(troupe, troupe.player, "Wanda", clan="Toreador")
+    member_character(troupe, troupe.player, "Clanless")
+    city = grounds(troupe, agnes)
+    claim = {"kind": "claim", "claimant": "sect", "claimant_name": "Camarilla", "name": "Domain"}
+    domain = area_named(drawn(troupe, city, **claim), "Domain")["id"]
+
+    # Bram's player edits the domain, and reads no more than a player.
+    bram = troupe.session.scalars(select(Character).where(Character.name == "Bram")).one()
+    granted = troupe.storyteller.client.put(
+        f"/maps/{city}/areas/{domain}/editors/{bram.id}", json={"level": "feeding"}
+    )
+    assert granted.status_code == 200, granted.text
+    # Agnes patrols her territory, which the map never says.
+    open_cycle(troupe, new_cycle(troupe))
+    docks = area_named(read(troupe.player, city), "Docks")["territory_id"]
+    patrol = [{"territory_id": docks, "actions": 1}]
+    assert save_feeding(troupe.player, agnes, patrols=patrol).status_code == 200
+
+    assert {tuple(f) for f in feeds(read(troupe.player, city)).values()} == {("Agnes",)}
+    edits = read(other, city)
+    assert [e["domain_id"] for e in edits["editing"]] == [domain]
+    assert {tuple(f) for f in feeds(edits).values()} == {("Bram",)}
+    # Staff with no character here have the facts alone, until they play one.
+    seen = read(troupe.storyteller, city)
+    assert area_named(seen, "Gold Coast")["territory"]["vessels"] == 10
+    assert {tuple(f) for f in feeds(seen).values()} == {()}
+    vampire(troupe, troupe.storyteller, "Stella", "Toreador")
+    seen = read(troupe.storyteller, city)
+    assert feeds(seen)["Rose Quarter"] == {"Stella": True}
+    assert feeds(seen)["Docks"] == {"Stella": False}
+    for person in (troupe.player, other, troupe.storyteller):
+        assert "patrol" not in str(read(person, city)).lower()
+
+    # One off the list, which staff alone see, is no one's to feed in; nor is any while
+    # territories aren't played.
+    gone = troupe.storyteller.client.delete(f"/troupes/{troupe.id}/feeding-territories/{docks}")
+    assert gone.status_code == 204
+    assert feeds(read(troupe.storyteller, city))["Docks"] == {}
+    set_feeding(troupe, feeding="book", territories=False)
+    assert {tuple(f) for f in feeds(read(troupe.storyteller, city)).values()} == {()}
+
+
 def territory_by(troupe: Troupe, city: str, person: Person) -> Any:
     return draw(
         troupe,
@@ -695,6 +853,75 @@ def test_staff_choose_the_colours_of_clan_territories(troupe: Troupe) -> None:
     back = troupe.storyteller.client.put(url, json={"clan": "Toreador", "colour": None})
     toreador = next(c for c in back.json()["clans"] if c["clan"] == "Toreador")
     assert (toreador["colour"], toreador["changed"]) == ("#e72b99", False)
+
+
+def sect_colour(colours: dict[str, Any], sect: str) -> tuple[str, bool]:
+    return next((c["colour"], c["changed"]) for c in colours["sects"] if c["sect"] == sect)
+
+
+def test_staff_choose_the_colours_of_sects_domains(troupe: Troupe) -> None:
+    """#1628: as the clans', and in the troupe's log."""
+    url = f"/troupes/{troupe.id}/sect-colours"
+    member_character(troupe, troupe.player, "Agnes")
+    colours = troupe.player.client.get(url).json()
+    assert colours["can_edit"] is False
+    assert sect_colour(colours, "Camarilla") == ("#0578ff", False)
+    assert troupe.stranger.client.get(url).status_code == 404
+
+    city = made_map(troupe)["id"]
+    drawn(troupe, city, kind="claim", claimant="sect", claimant_name="Camarilla")
+    body = {"sect": "Camarilla", "colour": "#3366CC"}
+    assert troupe.player.client.put(url, json=body).status_code == 403
+    changed = troupe.assistant.client.put(url, json=body)
+    assert changed.status_code == 200, changed.text
+    assert sect_colour(changed.json(), "Camarilla") == ("#3366cc", True)
+    [claim] = read(troupe.player, city)["areas"]
+    assert (claim["claimant"]["sect"], claim["claimant"]["colour"]) == ("Camarilla", "#3366cc")
+    for refused in ({"sect": "Pirates", "colour": "#000000"}, {"sect": "Sabbat", "colour": "red"}):
+        assert troupe.storyteller.client.put(url, json=refused).status_code == 422
+    setup = troupe.storyteller.client.get(f"/troupes/{troupe.id}/setup").json()
+    assert "sect_colours" in setup["changed"]
+    messages = [e["message"] for e in troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()]
+    assert any(
+        m.endswith("changed the colour of Camarilla domains on the troupe's maps to #3366cc.")
+        for m in messages
+    ), messages
+
+    back = troupe.storyteller.client.put(url, json={"sect": "Camarilla", "colour": None})
+    assert sect_colour(back.json(), "Camarilla") == ("#0578ff", False)
+
+
+def test_a_claim_by_a_character_or_someone_named_is_given_a_sect(troupe: Troupe) -> None:
+    """#1628: staff say the sect; the claim is grey until they do."""
+    city = made_map(troupe)["id"]
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    seen = drawn(troupe, city, kind="claim", claimant="named", claimant_name="The Wharf Rats")
+    [claim] = seen["areas"]
+    assert (claim["claimant"]["sect"], claim["claimant"]["colour"]) == (None, "#7f7f7f")
+
+    def change(**body: Any) -> tuple[str | None, str]:
+        changed = troupe.assistant.client.patch(f"/maps/{city}/areas/{claim['id']}", json=body)
+        assert changed.status_code == 200, changed.text
+        [now] = changed.json()["areas"]
+        return now["claimant"]["sect"], now["claimant"]["colour"]
+
+    assert change(claimant_sect=" Anarch ") == ("Anarch", "#558c41")
+    assert change(claimant="character", claimant_id=agnes) == ("Anarch", "#558c41")
+    # Any other change leaves it; a sect of the troupe's own has a colour too.
+    assert change(name="The Docks") == ("Anarch", "#558c41")
+    assert change(claimant_sect="Court of Ash") == ("Court of Ash", "#eb2d7d")
+    messages = [e["message"] for e in troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()]
+    assert any("The Docks, claimed by Agnes (Court of Ash)" in m for m in messages), messages
+    assert change(claimant_sect="") == (None, "#7f7f7f")
+    # Land declared unclaimed is no sect's, and a sect's claim is that sect's.
+    assert change(claimant="unclaimed", claimant_id=None, claimant_sect="Anarch") == (
+        None,
+        "#7f7f7f",
+    )
+    assert change(claimant="sect", claimant_name="Sabbat", claimant_sect="Anarch") == (
+        "Sabbat",
+        "#fa1900",
+    )
 
 
 def test_pins_are_placed_for_locations_or_labelled(troupe: Troupe, session: Session) -> None:

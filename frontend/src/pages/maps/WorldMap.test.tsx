@@ -214,6 +214,21 @@ describe("a real-world map (#1521)", () => {
     expect(protocols).toContain("pmtiles");
   });
 
+  it("draws a domain as a thick border with little inside, in its own colour, dashed if secret (#1628)", () => {
+    const { map } = draw();
+    act(() => map.fire("load"));
+    type Drawn = { id: string; filter?: unknown; paint: Record<string, unknown> };
+    const layer = (id: string) => map.layers.find((l) => l.id === id) as Drawn;
+    const claim = ["==", ["get", "style"], "claim"];
+    const rack = ["==", ["get", "style"], "rack"];
+    expect(layer("areas-line").paint["line-width"]).toEqual(["case", ["any", rack, claim], 4, 2]);
+    expect(layer("areas-dashed").paint["line-width"]).toEqual(["case", claim, 4, 2]);
+    expect(JSON.stringify(layer("areas-dashed").filter)).toContain("secret");
+    const opacity = layer("areas-fill").paint["fill-opacity"] as unknown[];
+    expect(opacity[opacity.indexOf("claims") + 1]).toBeLessThan(opacity[opacity.indexOf("territories") + 1] as number);
+    expect(JSON.stringify(layer("areas-fill").paint["fill-color"])).toContain('["get","colour"]');
+  });
+
   it("pans and zooms out past its part of the world, by that part's longer side on every side (#1548)", () => {
     const { map } = draw();
     const [west, south, east, north] = map.options.maxBounds as number[];

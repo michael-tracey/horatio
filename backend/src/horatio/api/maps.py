@@ -15,10 +15,12 @@ from sqlalchemy.orm import Session
 from horatio import (
     clan_colours,
     domain_editors,
+    feeding,
     location_pictures,
     map_placement,
     maps,
     pictures,
+    sect_colours,
     territories,
     whos_who,
 )
@@ -91,6 +93,11 @@ class ClaimantOut(BaseModel):
     name: str
     # The title it is claimed under, such as Baron.
     title: str
+    # The sect it is for, as staff said it with the claim, never as a character's sheet
+    # has it; None for none (#1628). And the colour the map shows the claim in
+    # (horatio.sect_colours): its sect's, or grey.
+    sect: str | None = None
+    colour: str | None = None
 
 
 EditorLevel = Literal["feeding", "borders"]
@@ -130,6 +137,27 @@ class TerritoryHolderOut(BaseModel):
     holder_ids: list[uuid.UUID] = []
 
 
+class TerritoryFeederOut(BaseModel):
+    """One of the viewer's own characters at home in the troupe, and whether it may feed
+    in the territory: feeding there is poaching otherwise (horatio.feeding.poaches)."""
+
+    character_id: uuid.UUID
+    name: str
+    may_feed: bool
+
+
+class TerritoryFactsOut(BaseModel):
+    """What a feeding territory is (#1621), as the territories' list has it."""
+
+    size: Size
+    size_name: str
+    vessels: int
+    # Where it is, in words.
+    area: str
+    # The viewer's own characters who feed; none for a territory off the list.
+    feeders: list[TerritoryFeederOut] = []
+
+
 class MapAreaOut(BaseModel):
     id: uuid.UUID
     kind: AreaKind
@@ -146,6 +174,8 @@ class MapAreaOut(BaseModel):
     territory_id: uuid.UUID | None
     # The territory has been taken off the list (staff see its shape still).
     territory_archived: bool
+    # A territory's: its size and area, and whether the viewer's characters may feed there.
+    territory: TerritoryFactsOut | None = None
     # A territory's: who holds it, and the domain claim whose border holds it (#1543),
     # given only to a viewer who sees that claim.
     holder: TerritoryHolderOut | None = None
@@ -306,6 +336,8 @@ class MapAreaIn(BaseModel):
     claimant_id: uuid.UUID | None = None
     claimant_name: str = Field(default="", max_length=120)
     claimant_title: str = Field(default="", max_length=80)
+    # The sect a character's claim, or one by someone named, is for: players see it.
+    claimant_sect: str = Field(default="", max_length=120)
     public: bool = True
     starts_on: date | None = None
     ends_on: date | None = None
@@ -327,6 +359,7 @@ class MapAreaChange(BaseModel):
     claimant_id: uuid.UUID | None = None
     claimant_name: str | None = Field(default=None, max_length=120)
     claimant_title: str | None = Field(default=None, max_length=80)
+    claimant_sect: str | None = Field(default=None, max_length=120)
     public: bool | None = None
     starts_on: date | None = None
     # Set to end a claim: it stays, as the domain's history.
@@ -372,6 +405,28 @@ class ClanColoursOut(BaseModel):
 
 class ClanColourIn(BaseModel):
     clan: str = Field(min_length=1, max_length=80)
+    # "#rrggbb"; null puts Horatio's back.
+    colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class SectColourOut(BaseModel):
+    sect: str
+    # The colour the troupe's maps show the sect's domains in, and Horatio's own.
+    colour: str
+    default: str
+    changed: bool
+
+
+class SectColoursOut(BaseModel):
+    """The colours of the sects' domains on the troupe's maps (#1628)."""
+
+    sects: list[SectColourOut]
+    # The viewer may change them.
+    can_edit: bool
+
+
+class SectColourIn(BaseModel):
+    sect: str = Field(min_length=1, max_length=120)
     # "#rrggbb"; null puts Horatio's back.
     colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
@@ -423,7 +478,7 @@ def summary_out(the_map: Map) -> MapSummaryOut:
     )
 
 
-def claimant_out(db: Session, area: MapArea) -> ClaimantOut | None:
+def claimant_out(db: Session, troupe: Troupe, area: MapArea) -> ClaimantOut | None:
     if area.claimant is None:
         return None
     name = area.claimant_name
@@ -434,6 +489,8 @@ def claimant_out(db: Session, area: MapArea) -> ClaimantOut | None:
         character_id=area.claimant_id,
         name=name,
         title=area.claimant_title,
+        sect=sect_colours.sect_of(area) or None,
+        colour=sect_colours.claim_colour(troupe, area),
     )
 
 
@@ -462,9 +519,31 @@ def holder_out(db: Session, troupe: Troupe, territory: FeedingTerritory) -> Terr
         if kind == "character" and territory.holder_ids
         else None,
         words=territories.holder_words(db, territory),
-        colour=clan_colours.colour_of(troupe, territory.holder_clan) if kind == "clan" else None,
+        colour=clan_colours.COLOURS.of(troupe, territory.holder_clan) if kind == "clan" else None,
         held_by=territory.held_by if kind == "named" else "",
         holder_ids=[uuid.UUID(i) for i in territory.holder_ids] if kind == "named" else [],
+    )
+
+
+def territory_facts(
+    db: Session, territory: FeedingTerritory, feeders: list[feeding.Feeder]
+) -> TerritoryFactsOut:
+    size = territories.SIZES[territory.size]
+    return TerritoryFactsOut(
+        size=territory.size,  # type: ignore[arg-type]  # checked by the database
+        size_name=size.name,
+        vessels=size.vessels,
+        area=territory.area,
+        feeders=[
+            TerritoryFeederOut(
+                character_id=f.character_id,
+                name=f.name,
+                may_feed=not feeding.poaches(db, territory, f.character_id, anywhere=f.anywhere),
+            )
+            for f in feeders
+        ]
+        if territory.archived_at is None
+        else [],
     )
 
 
@@ -475,22 +554,24 @@ def area_out(
     area: MapArea,
     territory: FeedingTerritory | None,
     claims: set[uuid.UUID] | None = None,
+    feeders: list[feeding.Feeder] | None = None,
 ) -> MapAreaOut:
     """The area as `who` sees it; a territory's domain only if it is among the `claims`
-    they see."""
+    they see, and where their own characters, the `feeders`, may feed."""
     domain = area.domain_id if area.domain_id in (claims or set()) else None
     return MapAreaOut(
         id=area.id,
         kind=area.kind,  # type: ignore[arg-type]
         name=area.name or (territory.name if territory else ""),
         points=[(p[0], p[1]) for p in area.points],
-        claimant=claimant_out(db, area),
+        claimant=claimant_out(db, troupe, area),
         public=area.public,
         starts_on=area.starts_on,
         ends_on=area.ends_on,
         current=area.kind == "claim" and maps.current(area, who.today),
         territory_id=area.territory_id,
         territory_archived=territory is not None and territory.archived_at is not None,
+        territory=territory_facts(db, territory, feeders or []) if territory is not None else None,
         holder=holder_out(db, troupe, territory) if territory is not None else None,
         domain_id=domain,
         notes=area.notes if who.staff else "",
@@ -546,13 +627,16 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
     tiles = db.get(MapTileArea, the_map.tile_area_id) if the_map.tile_area_id else None
     troupe = db.get_one(Troupe, the_map.troupe_id)
     claims = {a.id for a, _ in shown.areas if a.kind == "claim"}
+    # The viewer's own characters, while territories are played and one is on the map.
+    feeds = who.territories and any(t is not None for _, t in shown.areas)
+    feeders = feeding.feeders(db, troupe, who.characters) if feeds else []
     return MapOut(
         **summary_out(the_map).model_dump(),
         view=view,
         bounds=(bounds[0], bounds[1], bounds[2], bounds[3]) if bounds else None,
         tile_area=tiles_out(tiles) if tiles else None,
         claims_shown=the_map.claims_shown,
-        areas=[area_out(db, who, troupe, a, t, claims) for a, t in shown.areas],
+        areas=[area_out(db, who, troupe, a, t, claims, feeders) for a, t in shown.areas],
         pins=[pin_out(who, the_map, p, loc) for p, loc in shown.pins],
         placeable=[
             PlaceableOut(location_id=loc.id, name=loc.name, layer=maps.layer(who, loc))
@@ -1178,8 +1262,8 @@ def colours_out(db: Session, user: User, troupe: Troupe) -> ClanColoursOut:
     who = looking(db, user, troupe, "No such troupe.")
     return ClanColoursOut(
         clans=[
-            ClanColourOut(clan=c.clan, colour=c.colour, default=c.default, changed=c.changed)
-            for c in clan_colours.palette(db, troupe)
+            ClanColourOut(clan=c.name, colour=c.colour, default=c.default, changed=c.changed)
+            for c in clan_colours.COLOURS.palette(db, troupe)
         ],
         can_edit=who.staff and troupe.archived_at is None,
     )
@@ -1199,6 +1283,39 @@ def change_clan_colour(
     troupe = troupe_of(db, troupe_id)
     looking(db, user, troupe, "No such troupe.")
     require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
-    clan_colours.change(db, user, troupe, body.clan, body.colour)
+    clan_colours.COLOURS.change(db, user, troupe, body.clan, body.colour)
     db.commit()
     return colours_out(db, user, troupe)
+
+
+# --- sect colours -----------------------------------------------------------------------
+
+
+def sect_colours_out(db: Session, user: User, troupe: Troupe) -> SectColoursOut:
+    who = looking(db, user, troupe, "No such troupe.")
+    return SectColoursOut(
+        sects=[
+            SectColourOut(sect=c.name, colour=c.colour, default=c.default, changed=c.changed)
+            for c in sect_colours.COLOURS.palette(db, troupe)
+        ],
+        can_edit=who.staff and troupe.archived_at is None,
+    )
+
+
+@router.get("/troupes/{troupe_id}/sect-colours")
+def read_sect_colours(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> SectColoursOut:
+    """The colours the troupe's maps show the sects' domains in, for its members."""
+    return sect_colours_out(db, user, troupe_of(db, troupe_id))
+
+
+@router.put("/troupes/{troupe_id}/sect-colours")
+def change_sect_colour(
+    troupe_id: uuid.UUID, body: SectColourIn, db: DbSession, user: CurrentUser
+) -> SectColoursOut:
+    """Show a sect's domains in a colour of the troupe's own, or in Horatio's again."""
+    troupe = troupe_of(db, troupe_id)
+    looking(db, user, troupe, "No such troupe.")
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
+    sect_colours.COLOURS.change(db, user, troupe, body.sect, body.colour)
+    db.commit()
+    return sect_colours_out(db, user, troupe)

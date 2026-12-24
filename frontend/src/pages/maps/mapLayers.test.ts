@@ -3,9 +3,11 @@ import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 import {
   areaFeatures,
   centre,
+  areaStyle,
   claimantText,
   counted,
   drawable,
+  feedingLines,
   find,
   grouped,
   offered,
@@ -15,6 +17,7 @@ import {
   recordLink,
   shown,
   switched,
+  territoryFacts,
   territoryWhat,
   type LayerKey,
 } from "./mapLayers";
@@ -158,6 +161,27 @@ describe("domains and their feeding territories (#1543)", () => {
     expect(territoryWhat({ ...toreador, kind: "unassigned", words: "" })).toBe("Feeding territory, unassigned");
     expect(territoryWhat(null)).toBe("Feeding territory");
   });
+
+  it("says a territory's size, vessels and area, and whether the viewer's own characters may feed there (#1621)", () => {
+    const kit = { character_id: "ch1", name: "Kit", may_feed: true };
+    const bram = { character_id: "ch2", name: "Bram", may_feed: false };
+    const dora = { character_id: "ch3", name: "Dora", may_feed: true };
+    const facts = { size: "notable" as const, size_name: "Notable", vessels: 6, area: "north of the river", feeders: [] };
+    const fed = (...feeders: (typeof kit)[]) => ({ ...rose, territory: { ...facts, feeders } });
+    expect(territoryFacts(fed())).toBe("Notable, 6 vessels · north of the river");
+    expect(territoryFacts({ territory: { ...facts, area: "" } })).toBe("Notable, 6 vessels");
+    expect(territoryFacts(claim)).toBe("");
+    // No character of theirs feeds here: no line, on the Rack either.
+    expect(feedingLines(fed())).toEqual([]);
+    const rack = { ...toreador, kind: "rack" as const, words: "the Rack" };
+    expect(feedingLines({ ...fed(), holder: rack })).toEqual([]);
+    expect(feedingLines(fed(kit))).toEqual(["You may feed here"]);
+    expect(feedingLines(fed(bram))).toEqual(["Feeding here is poaching"]);
+    expect(feedingLines({ ...fed(kit, dora), holder: rack })).toEqual(["The Rack: anyone may feed here"]);
+    // With several, each is named.
+    expect(feedingLines(fed(kit, bram, dora))).toEqual(["Kit and Dora may feed here", "Feeding here is poaching for Bram"]);
+    expect(feedingLines(fed(kit, dora))).toEqual(["Kit and Dora may feed here"]);
+  });
 });
 
 describe("what a place is", () => {
@@ -166,6 +190,16 @@ describe("what a place is", () => {
     expect(placeWhat({ what: "area", area: { ...claim, public: false, current: false } })).toBe("Domain claimed by Kit, Baron, secret, not current");
     expect(placeWhat({ what: "area", area: { ...claim, claimant: { kind: "unclaimed", character_id: null, name: "", title: "" } } })).toBe("Declared unclaimed");
     expect(claimantText({ kind: "sect", character_id: null, name: "Camarilla", title: "" })).toBe("Camarilla");
+  });
+
+  it("names the sect a claim is for, and draws it in the sect's colour (#1628)", () => {
+    const said = { ...claim, claimant: { ...claim.claimant!, sect: "Camarilla", colour: "#0578ff" } };
+    expect(placeWhat({ what: "area", area: said })).toBe("Domain claimed by Kit, Baron (Camarilla)");
+    expect(areaStyle(said)).toEqual({ style: "claim", colour: "#0578ff" });
+    expect(areaFeatures([said]).features[0]!.properties).toMatchObject({ style: "claim", colour: "#0578ff" });
+    // A sect's own claim is named once.
+    const sects = { ...claim, claimant: { kind: "sect" as const, character_id: null, name: "Sabbat", title: "", sect: "Sabbat", colour: "#fa1900" } };
+    expect(placeWhat({ what: "area", area: sects })).toBe("Domain claimed by Sabbat");
   });
 
   it("says whose Haven and what the venue is", () => {
@@ -214,7 +248,7 @@ describe("drawing", () => {
     expect(out.features).toHaveLength(1);
     const ring = (out.features[0]!.geometry as { coordinates: [number, number][][] }).coordinates[0]!;
     expect(ring[0]).toEqual(ring[ring.length - 1]);
-    expect(out.features[0]!.properties).toEqual({ id: "c1", what: "area", layer: "claims", name: "Barony", secret: false, label: "Barony", style: "plain", colour: "" });
+    expect(out.features[0]!.properties).toEqual({ id: "c1", what: "area", layer: "claims", name: "Barony", secret: false, label: "Barony", style: "claim", colour: "" });
     expect(areaFeatures([{ ...claim, public: false }]).features[0]!.properties.secret).toBe(true);
     expect(pinFeatures([haven]).features[0]).toMatchObject({ properties: { id: "h1", layer: "havens" }, geometry: { type: "Point", coordinates: [0.3, 0.4] } });
   });
