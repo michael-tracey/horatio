@@ -1176,6 +1176,120 @@ test("maps: staff see a downtime cycle's feeding on a picture and a real-world m
   expect((await p.request.get(`/api/cycles/${cycle.id}/feeding/territories`)).status()).toBe(403);
 });
 
+test("maps: staff see who controls each location on a picture map, by its flag, card and Controlled by, now and through time, and its controller's player none of it (#1655)", async ({ browser }) => {
+  const custodian = await person(browser, "whoserooms-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "whoserooms-lead");
+  const player = await person(browser, "whoserooms-play");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Whose Rooms ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  const isolde = await havenVampire(p, l, troupe.id, "Isolde Marsh");
+  const { id } = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "The held city", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  // A theatre Isolde shares, which was Corwin's; a mill of Corwin's; and a yard nobody controls.
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const place = async (x: number, y: number, body: object) => {
+    const made = await send(l, "POST", `/api/troupes/${troupe.id}/locations`, body);
+    await send(l, "POST", `/api/maps/${id}/pins`, { x, y, location_id: made.id });
+    return made.id as string;
+  };
+  const theatre = await place(0.3, 0.75, { name: "Lyric Theatre", pin_type: "theatre", control: "character", controller_id: isolde, joint_name: "Corwin Tate" });
+  await send(l, "POST", `/api/locations/${theatre}/holders`, { kind: "people", starts_on: daysAgo(300), ends_on: daysAgo(100), people: [{ name: "Corwin Tate" }] });
+  await place(0.7, 0.75, { name: "Tate's Mill", control: "named", controller_name: "Corwin Tate" });
+  await place(0.5, 0.9, { name: "Empty Yard" });
+  await send(l, "PATCH", `/api/troupes/${troupe.id}`, { map_past: true });
+  for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+
+  let asked = 0;
+  l.on("request", (r) => {
+    if (new URL(r.url()).pathname.startsWith(`/api/maps/${id}`) && !r.url().includes("/image")) asked += 1;
+  });
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const map = l.getByRole("group", { name: "Map: The held city" });
+  const shared = map.getByRole("button", { name: "Lyric Theatre, Location · Theatre, controlled by Isolde Marsh (Brujah), jointly with Corwin Tate", exact: true });
+  const mill = map.getByRole("button", { name: "Tate's Mill, Location, controlled by Corwin Tate", exact: true });
+  const yard = map.getByRole("button", { name: "Empty Yard, Location", exact: true });
+  await expect(shared.locator("[data-flag]")).toHaveCount(2);
+  await expect(mill.locator("[data-flag=empty]")).toHaveCount(1);
+  await expect(yard.locator("[data-flag]")).toHaveCount(0);
+  await l.screenshot(shots("map-control-picture"));
+  await tap(shared);
+  const card = l.getByRole("region", { name: "Lyric Theatre" });
+  await expect(card.getByText("Controlled by Isolde Marsh (Brujah), jointly with Corwin Tate")).toBeVisible();
+  await l.screenshot(shots("map-control-card"));
+  await tap(card.getByRole("button", { name: "Close" }));
+
+  // Only what Isolde holds; before her, it was Corwin's alone, all from one more request.
+  await openLayers(l);
+  await l.getByRole("combobox", { name: "Controlled by" }).selectOption({ label: "Isolde Marsh" });
+  await l.screenshot(shots("map-control-layers"));
+  if (isNarrow(l)) await tap(l.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: "Close" }));
+  const bar = l.getByRole("region", { name: "Controlled by" });
+  await expect(bar).toContainText("Only what Isolde Marsh controls: 1 location");
+  await expect(shared).toBeVisible();
+  await expect(mill).toHaveCount(0);
+  const before = asked;
+  await tap(l.getByRole("button", { name: "Through time" }));
+  await l.getByLabel("Or go to a day").fill(daysAgo(200));
+  await expect(bar).toContainText("nothing on this map");
+  await tap(bar.getByRole("button", { name: "Show every location" }));
+  await expect(map.getByRole("button", { name: "Lyric Theatre, Location · Theatre, controlled by Corwin Tate", exact: true })).toBeVisible();
+  await expect(yard).toBeVisible();
+  await tap(l.getByRole("button", { name: "Play", exact: true }));
+  await expect(l.getByRole("slider", { name: "Date" })).toHaveAttribute("aria-valuetext", "Today", { timeout: 20_000 });
+  await expect(shared).toBeVisible();
+  expect(asked).toBe(before + 1);
+
+  // Isolde's player has their theatre as theirs, and nothing of who shares it or had it before.
+  const sent = [p.waitForResponse((r) => r.url().endsWith(`/api/maps/${id}`)), p.waitForResponse((r) => r.url().endsWith(`/api/maps/${id}/past`))];
+  await p.goto(`/troupes/${troupe.id}/map`);
+  await expect(p.getByRole("button", { name: "Lyric Theatre, A location your character controls · Theatre", exact: true })).toBeVisible();
+  await tap(p.getByRole("button", { name: "Through time" }));
+  for (const answer of sent) {
+    const said = await (await answer).text();
+    for (const hidden of ["Corwin", "Tate", daysAgo(300), daysAgo(100)]) expect(said).not.toContain(hidden);
+  }
+  await expect(p.locator("[data-flag]")).toHaveCount(0);
+  await openLayers(p);
+  await expect(p.getByRole("combobox", { name: "Controlled by" })).toHaveCount(0);
+});
+
+test("maps: staff see who controls a location on a real-world map by its flag, and who did on a day gone by (#1655)", async ({ browser }) => {
+  const custodian = await person(browser, "heldstreets-cus");
+  const lead = await person(browser, "heldstreets-lea");
+  const { l, drawn, tap, tapAt, saved } = await atWorldMap(custodian, lead, `Held Streets ${run}`, { location: "Spire Hotel" });
+  const { id, troupe_id } = (await saved()) as unknown as { id: string; troupe_id: string };
+  const [hotel] = await send(l, "GET", `/api/troupes/${troupe_id}/locations`);
+  await send(l, "PATCH", `/api/locations/${hotel.id}`, { control: "named", controller_name: "Odile Renn", joint_name: "Father Pike" });
+  await send(l, "POST", `/api/locations/${hotel.id}/holders`, { kind: "people", starts_on: "1987-01-01", ends_on: "2004-06-01", people: [{ name: "Baron Teague" }] });
+  await send(l, "POST", `/api/maps/${id}/pins`, { x: -79.38, y: 43.655, location_id: hotel.id });
+  const tiles = tilesFrom(l);
+  await l.reload();
+  await expectStreets(drawn, tiles);
+  await atRest(drawn);
+  await l.screenshot(shots("map-control-world"));
+
+  // A tap on the flags, clear of the pin's own 44 px, is a tap on the pin.
+  await tapAt(6, -26);
+  const card = l.getByRole("region", { name: "Spire Hotel" });
+  await expect(card.getByText("Controlled by Odile Renn, jointly with Father Pike")).toBeVisible();
+  await tap(card.getByRole("button", { name: "Close" }));
+  await tap(l.getByRole("button", { name: "Through time" }));
+  await l.getByLabel("Or go to a day").fill("1994-03-05");
+  await expect(l.getByRole("region", { name: "Through time" })).toContainText("1994");
+  await atRest(drawn);
+  await tapAt(0, 0);
+  await expect(card.getByText("Controlled by Baron Teague, since 1 Jan 1987")).toBeVisible();
+  await l.screenshot(shots("map-control-world-past"));
+});
+
 test("maps: a location fades up to its end date, then leaves the players' maps, and is kept on the list as ended, on a picture and a real-world map (#1637)", async ({ browser }) => {
   const custodian = await person(browser, "mapdates-cust");
   makeCustodian(custodian.email);

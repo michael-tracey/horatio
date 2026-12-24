@@ -67,8 +67,12 @@ for staff, and for players where the troupe lets them (`may_look_back`), who are
 sent nothing of it. `looking_back` is the viewer of such a day, asked of the same rules, by
 which a player sees only what the whole troupe could: a claim public that day and still
 public now (`saw_claim`), and none for being a domain's editor; a location for being an
-Elysium that year, or one of their own now, and none for a game to come. Who controlled a
-location is on no map, staff's either.
+Elysium that year, or one of their own now, and none for a game to come.
+
+Who controls a location (#1655; horatio.map_control), with whoever shares it, since when,
+their clans and the quests under way there, is told only to the staff who keep the troupe's
+locations (`sees_control`): today and on any day gone by. Nobody else is told even that a
+location is controlled, of one their own character controls either, but that it is theirs.
 
 Staff see a map as one of the troupe's players sees it (#1625), to check it before a
 game: `as_player` is that player's own Viewer, given to the same `seen`. It only ever
@@ -140,6 +144,9 @@ class Viewer:
 
     # Running staff, or the custodian with custodian access on: everything.
     staff: bool
+    # They keep the troupe's locations too, and so are told who controls each
+    # (`sees_control`).
+    controllers: bool = False
     # Their own characters, active PCs: their Havens, and what they control.
     characters: frozenset[uuid.UUID] = field(default_factory=frozenset[uuid.UUID])
     # The troupe plays feeding territories (horatio.territories.on).
@@ -182,8 +189,12 @@ def viewer(db: Session, user: User, troupe: Troupe) -> Viewer | None:
     maps aren't there. An archived troupe's are only the custodian's."""
     if not (is_member(db, user, troupe) or acting_as_custodian(user, troupe)):
         return None
-    staff = may(user, troupe_role(db, user, troupe), TroupeAction.MANAGE_MAPS, troupe)
-    return _viewer(db, user, troupe, staff=staff)
+    role = troupe_role(db, user, troupe)
+    staff = may(user, role, TroupeAction.MANAGE_MAPS, troupe)
+    who = _viewer(db, user, troupe, staff=staff)
+    if staff and may(user, role, TroupeAction.MANAGE_LOCATIONS, troupe):
+        return replace(who, controllers=True)
+    return who
 
 
 def as_player(db: Session, user: User, troupe: Troupe) -> Viewer | None:
@@ -332,6 +343,12 @@ def sees_location(who: Viewer, location: Location) -> bool:
     if not map_dates.there(location, who.today):
         return False
     return is_elysium(who, location) or location.id in who.venues or who.owns(location)
+
+
+def sees_control(who: Viewer) -> bool:
+    """Whether they are told who controls the locations on a map, and of the quests under
+    way there (#1655): only staff who keep the troupe's locations, as on their list."""
+    return who.staff and who.controllers
 
 
 def sees_story(who: Viewer, story: map_news.Story) -> bool:

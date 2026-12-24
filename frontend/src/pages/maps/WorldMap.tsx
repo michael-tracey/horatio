@@ -14,6 +14,7 @@ import { WOBBLE } from "./pinDrag";
 import WorldMapTools from "./WorldMapTools";
 import { keptTo, reaching, roomAround, type Box } from "./worldLimits";
 import { addFeeding, FEEDING, showFeeding } from "./worldFeeding";
+import { addFlags, flagImages, FLAGS } from "./worldFlags";
 import { addMarks } from "./worldMarks";
 import { addNews, NEWS_HIT, showNews } from "./worldNews";
 import { dragPins, pinKeys } from "./worldPinDrag";
@@ -210,6 +211,9 @@ export default function WorldMap({
       addFeeding(m);
       // The tap target, 44 px across, unseen.
       m.addLayer({ id: "pins-hit", type: "circle", source: "pins", paint: { "circle-radius": 22, "circle-opacity": 0 } });
+      // Who controls each location (#1655), sent to staff alone: a flag standing on its pin.
+      flagImages(m, p, colour);
+      addFlags(m, ifTyped(["literal", [0, -markSize("bar")]], ["literal", [0, -markSize(null)]]), STRENGTH);
       m.addLayer({
         id: "pins",
         type: "circle",
@@ -250,7 +254,7 @@ export default function WorldMap({
     });
     m.on("click", (e) => {
       const { onPoint: placing, unlocked: free } = latest.current;
-      const hit = m.queryRenderedFeatures(e.point, { layers: [NEWS_HIT, "pins-hit", FEEDING, "areas-fill"] });
+      const hit = m.queryRenderedFeatures(e.point, { layers: [NEWS_HIT, "pins-hit", FLAGS, FEEDING, "areas-fill"] });
       const pin = hit.find((f) => f.properties?.what === "pin");
       // While a pin is moved, a tap on it leaves it be, and one on another chooses that.
       if (free && hit.some((f) => f.properties?.id === free)) return;
@@ -276,6 +280,7 @@ export default function WorldMap({
     if (!m || !loaded) return;
     (m.getSource("areas") as GeoJSONSource | undefined)?.setData(areaFeatures(areas));
     addMarks(m, pins, markColours);
+    flagImages(m, pins, colour);
     (m.getSource("pins") as GeoJSONSource | undefined)?.setData(pinFeatures(pins));
   }, [areas, pins, loaded]);
 

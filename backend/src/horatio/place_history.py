@@ -30,9 +30,9 @@ Staff add older periods, correct them and take them out (`add`, `change`, `remov
 the one now, only when it began, for the rest is the thing's own.
 
 **Who sees it**: running staff alone (horatio.api.place_history); and what of it the maps
-show of a past day, by horatio.map_past, which says who may see that. `of_map` leaves it
-to its caller: who controlled a location is never a player's, and a claim's past is only
-for who may see the claim, then and now.
+show, by horatio.map_past and horatio.map_control, for whom horatio.maps says may see it.
+`of_map` and `controlled` leave that to their caller: who controls a location, or did, is
+never a player's, and a claim's past is only for who may see the claim, then and now.
 """
 
 import uuid
@@ -127,6 +127,42 @@ def _named(db: Session, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
     return {i: name for i, name in rows}  # noqa: C416
 
 
+def _controllers(location: Location) -> list[tuple[uuid.UUID | None, str]]:
+    """A location's controller, then whoever shares it: a character's id, or a name."""
+    if location.control not in ("character", "named"):
+        return []
+    both = [
+        (location.controller_id, location.controller_name),
+        (location.joint_id, location.joint_name),
+    ]
+    return [(i, name) for i, name in both if i or name]
+
+
+def _controlled(location: Location, names: Mapping[uuid.UUID, str]) -> State | None:
+    who = _controllers(location)
+    if not who:
+        return None
+    return State("people", tuple(Person(i, names.get(i, "") if i else n) for i, n in who))
+
+
+def controlled(
+    db: Session, locations: Sequence[Location]
+) -> dict[uuid.UUID, tuple[State, date | None]]:
+    """Who controls each of the locations now, by its record, and since when, None for not
+    known; those nobody controls are left out."""
+    names = _named(db, (i for loc in locations for i, _ in _controllers(loc) if i))
+    held = {loc.id: state for loc in locations if (state := _controlled(loc, names))}
+    if not held:
+        return {}
+    rows = db.execute(
+        select(PlacePeriod.location_id, PlacePeriod.starts_on).where(
+            PlacePeriod.location_id.in_(held), PlacePeriod.ends_on.is_(None)
+        )
+    )
+    since = {i: starts_on for i, starts_on in rows}  # noqa: C416
+    return {i: (state, since.get(i)) for i, state in held.items()}
+
+
 def now_held(db: Session, thing: Thing) -> State | None:
     """Who holds the thing now, or a claim's border; None for nobody."""
     if isinstance(thing, MapArea):
@@ -141,14 +177,8 @@ def now_held(db: Session, thing: Thing) -> State | None:
         )
         return State("border", claimant, points=thing.points, claim=said)
     if isinstance(thing, Location):
-        if thing.control not in ("character", "named"):
-            return None
-        both = [(thing.controller_id, thing.controller_name), (thing.joint_id, thing.joint_name)]
-        names = _named(db, (i for i, _ in both if i))
-        return State(
-            "people",
-            tuple(Person(i, names.get(i, "") if i else name) for i, name in both if i or name),
-        )
+        names = _named(db, (i for i, _ in _controllers(thing) if i))
+        return _controlled(thing, names)
     if thing.archived_at is not None or thing.holder_kind == "unassigned":
         return None
     if thing.holder_kind in ("clan", "rack"):

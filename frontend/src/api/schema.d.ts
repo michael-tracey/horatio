@@ -37124,6 +37124,7 @@ export interface components {
         MapPinOut: {
             /** Auto */
             auto: boolean;
+            control?: components["schemas"]["PinControlOut"] | null;
             /** Description */
             description: string;
             /** Details Shown */
@@ -37167,6 +37168,11 @@ export interface components {
             placed_from: string;
             /** Public */
             public: boolean;
+            /**
+             * Quests
+             * @default []
+             */
+            quests: components["schemas"]["PinQuestOut"][];
             /** Starts On */
             starts_on?: string | null;
             /** Venue */
@@ -40078,6 +40084,43 @@ export interface components {
             height: number;
             /** Width */
             width: number;
+        };
+        /**
+         * PinControlOut
+         * @description Who controls the location a pin stands for (#1655; horatio.map_control).
+         */
+        PinControlOut: {
+            /** By */
+            by: components["schemas"]["PinControllerOut"][];
+            /** Since */
+            since: string | null;
+        };
+        /**
+         * PinControllerOut
+         * @description Who controls a location, or shares it.
+         */
+        PinControllerOut: {
+            /** Character Id */
+            character_id: string | null;
+            /** Clan */
+            clan: string | null;
+            /** Colour */
+            colour: string | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * PinQuestOut
+         * @description A quest under way at a location.
+         */
+        PinQuestOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** PinSpanOut */
         PinSpanOut: {

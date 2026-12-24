@@ -19,6 +19,8 @@ import { ImageMap } from "./ImageMap";
 import { ImageMapTools } from "./ImageMapTools";
 import type { CardBox } from "./inSight";
 import { isPast, withPast } from "./mapEdit";
+import { controllers, onlyControlledBy, type Controller } from "./controllers";
+import { ChooseController, ControllerBar } from "./LocationControl";
 import { LayerSwitches, MapList } from "./MapList";
 import { drawable, find, layerOf, opening, placeId, shown, switched, target, type Chosen, type LayerKey, type Place, type Target } from "./mapLayers";
 import { PlaceCard, ToolIcon } from "./mapParts";
@@ -45,7 +47,8 @@ const NO_NEWS: MapStoryOut[] = [];
  * what the API gives them (horatio.maps.seen); `running` staff are pointed to
  * Setup › The world when there is no map yet, and edit a map here (MapTools, #1522).
  * They can see it as one of the players does, too (AsPlayer, #1625), and a downtime
- * cycle's feeding on it (CycleFeeding, #1626), while the troupe plays `territories`.
+ * cycle's feeding on it (CycleFeeding, #1626), while the troupe plays `territories`. Who
+ * controls each location is on theirs alone (LocationControl, #1655).
  */
 export function MapPage({ troupeId, running, territories = false }: { troupeId: string; running: boolean; territories?: boolean }) {
   useWidePage();
@@ -158,6 +161,8 @@ function OneMap({ map, troupeId, as, feeds }: { map: MapOut; troupeId: string; a
   const [going, setGoing] = useState<Target | null>(null);
   // Staff's: what has ended, claims and all (#1637), is kept as history, off the map unless shown.
   const [past, setPast] = useState(false);
+  // Whose locations staff are shown, when not everyone's (#1655).
+  const [holder, setHolder] = useState<Controller | null>(null);
   // A real-world map is edited once it has loaded, with its tools on it from the first tap (#1541).
   const [worldReady, setWorldReady] = useState(false);
   // Players' own pins, and staff's any (#1523): placed with a tap, and unlocked to move (#1627).
@@ -199,7 +204,13 @@ function OneMap({ map, troupeId, as, feeds }: { map: MapOut; troupeId: string; a
 
   // The map as it is shown: what has ended as switched, and a point being dragged where it is.
   // The news is off it while it is edited (#1639): the desk changes that, and it would be in the way.
-  const seen = then ?? tools.preview(withPast(tools.on ? { ...map, stories: NO_NEWS } : map, past));
+  const all = then ?? tools.preview(withPast(tools.on ? { ...map, stories: NO_NEWS } : map, past));
+  // Only one controller's locations (#1655), today or on a day gone by; every one while it is edited.
+  const only = tools.on ? null : holder;
+  const seen = only ? onlyControlledBy(all, only.key) : all;
+  // Whoever holds one now, and while looking back, whoever ever did, so the choice stays put as it plays.
+  const looked = time.open ? time.past.data?.pins : undefined;
+  const everyone = useMemo(() => controllers([...withPast(map, past).pins, ...(looked ?? []).map((s) => s.pin)]), [map, past, looked]);
   const drawn = shown(seen, hidden);
   const place = find(seen, hidden, chosen);
   const plates = useMemo(() => (fed ? feedingMarks(drawn.areas, fed.territories) : undefined), [fed, map, hidden, past]);
@@ -273,6 +284,7 @@ function OneMap({ map, troupeId, as, feeds }: { map: MapOut; troupeId: string; a
         then={!!then}
       />
       {map.can_edit && !then && <PastSwitch map={map} on={past} onChange={setPast} />}
+      {!tools.on && <ChooseController everyone={everyone} chosen={holder} onChoose={setHolder} />}
       {feeding.offered && !then && !tools.on && <ChooseCycle feeding={feeding} />}
     </>
   );
@@ -411,6 +423,7 @@ function OneMap({ map, troupeId, as, feeds }: { map: MapOut; troupeId: string; a
         )}
       </div>
       {time.open && !tools.on && <TimeBar time={time} staff={map.can_edit} />}
+      {only && <ControllerBar who={only} map={seen} onClear={() => setHolder(null)} />}
       {!tools.on && <FeedingBar feeding={feeding} troupeId={troupeId} then={!!then} />}
       {view === "map" && tools.toolbar}
       {view === "map" && canvas === "ready" && !then && (pins.placing ? <PlacingBar placing={pins.placing} onCancel={pins.cancel} /> : <OwnPlaces map={map} onPlace={pins.start} />)}

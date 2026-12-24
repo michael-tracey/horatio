@@ -4,6 +4,7 @@ import type { MapAreaOut } from "../../api/types";
 import { Icon, type IconName } from "../../components/Icon";
 import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
+import { ControlAbout } from "./LocationControl";
 import { NewsSwatch } from "./newsOnMap";
 import { PinAbout } from "./PinDetails";
 import { PIN_TYPES, type PinType } from "./pinTypes";
@@ -188,6 +189,7 @@ export function PlaceCard({ place, troupeId, staff, onClose, children }: { place
         <p className="text-mist">{placeWhat(place)}</p>
         {dates && <p className="text-mist">{dates}</p>}
         {place.what === "area" && <TerritoryAbout area={place.area} />}
+        {place.what === "pin" && <ControlAbout pin={place.pin} troupeId={troupeId} />}
         {place.what === "pin" && <PinAbout pin={place.pin} staff={staff} />}
         {notes && <p className="whitespace-pre-line">{notes}</p>}
         {link && (

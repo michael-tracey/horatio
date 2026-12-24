@@ -151,6 +151,7 @@ describe("the staff's map tools' parts (#1522)", () => {
       picture: null,
       pin_type: null,
       details_shown: false,
+      quests: [],
       notes: "",
       when: "now",
       faded: 0,

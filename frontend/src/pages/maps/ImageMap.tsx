@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEve
 import type { MapAreaOut, MapImageOut, MapPinOut, MapStoryOut } from "../../api/types";
 import { useReducedMotion } from "../../charts/hooks";
 import { FeedingPlates } from "./CycleFeeding";
+import { controlText } from "./controllers";
+import { PinFlags } from "./LocationControl";
 import type { FeedingMark } from "./feedingMarks";
 import { toSight, type CardBox } from "./inSight";
 import { areaLabel, areaLayer, areaStyle, around, centre, placeWhat, strength, type Chosen, type Target } from "./mapLayers";
@@ -59,6 +61,9 @@ export type ImageOverlay = { w: number; h: number; px: number; at: (clientX: num
 
 /** Marks what the tools drag (`data-map-drag`): pressing it drags it, not the map. */
 const DRAGGED = "[data-map-drag]";
+
+/** Words to go on from others: "Controlled by Kit" as "controlled by Kit". */
+const sentence = (words: string) => words && words[0]!.toLowerCase() + words.slice(1);
 
 const press = (choose: () => void) => (e: KeyboardEvent) => {
   if (e.key !== "Enter" && e.key !== " ") return;
@@ -350,7 +355,7 @@ export function ImageMap({
                 key={p.id}
                 role="button"
                 tabIndex={0}
-                aria-label={`${p.name || "Unnamed"}, ${placeWhat({ what: "pin", pin: p })}${free ? ", unlocked to move" : ""}`}
+                aria-label={[p.name || "Unnamed", placeWhat({ what: "pin", pin: p }), sentence(controlText(p)), free && "unlocked to move"].filter(Boolean).join(", ")}
                 aria-pressed={on}
                 className={`focus:outline-none [&:focus-visible>circle:first-child]:stroke-parchment ${free ? "cursor-move" : "cursor-pointer"}`}
                 {...handlers}
@@ -364,6 +369,7 @@ export function ImageMap({
               >
                 {/* The tap target, 44 px across, unseen but for the keyboard's focus ring. */}
                 <circle cx={x} cy={y} r={TARGET * px} fill="transparent" stroke="transparent" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                <PinFlags pin={p} x={x} top={y - markSize(p.pin_type) * px} px={px} faded={on ? 0 : p.faded} />
                 <PinMark layer={p.layer} type={p.pin_type} x={x} y={y} r={markSize(p.pin_type) * px} chosen={on} faded={on ? 0 : p.faded} />
                 {free && (
                   <circle cx={x} cy={y} r={(markSize(p.pin_type) + UNLOCKED_ROOM) * px} fill="none" stroke="var(--color-gold)" strokeWidth={2.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" className="pointer-events-none" />
