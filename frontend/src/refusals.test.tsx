@@ -2,10 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useAction, useRatingRefusals, useRefusals, useUnavailable } from "./hooks";
+import { useAction, usePlannedOpened, usePlannedUnavailable, useRatingRefusals, useRefusals, useUnavailable } from "./hooks";
+import type { CartChange } from "./pages/character/cart";
 
 /** Each request made, in order, answered (with what is refused, and why) only when the test says. */
-const asked: { url: string; query: { picks?: string[]; rating?: number }; answer: (refused: Record<string, string>) => Promise<void>; fail: () => Promise<void> }[] = [];
+const asked: { url: string; query: { picks?: string[]; rating?: number }; changes?: CartChange[]; answer: (refused: Record<string, string>) => Promise<void>; fail: () => Promise<void> }[] = [];
 
 vi.mock(import("./api/client"), async (original) => ({
   ...(await original()),
@@ -18,6 +19,18 @@ vi.mock(import("./api/client"), async (original) => ({
           query: options.params.query,
           answer: (refused) =>
             send({ data: url.endsWith("unavailable") ? refused : Object.fromEntries(Object.entries(refused).map(([name, message]) => [name, { message, because: [] }])) }, 200),
+          fail: () => send({ error: { detail: "Something went wrong." } }, 500),
+        });
+      }),
+    // With the cart's changes: an answer for each category asked of.
+    POST: (url: string, { body }: { body: { categories: string[]; changes: CartChange[] } }) =>
+      new Promise((resolve) => {
+        const send = (answer: object, status: number) => act(async () => resolve({ ...answer, response: new Response(null, { status }) }));
+        asked.push({
+          url,
+          query: {},
+          changes: body.changes,
+          answer: (refused) => send({ data: Object.fromEntries(body.categories.map((category) => [category, refused])) }, 200),
           fail: () => send({ error: { detail: "Something went wrong." } }, 500),
         });
       }),
@@ -104,6 +117,36 @@ describe("the other lists of what the rules refuse, first asked as a change is s
     await saved(result);
     await asked[0]!.answer({ "Absent Sway": "Only for Toreador" });
     await waitFor(() => expect(result.current.shown).toEqual({ "Absent Sway": "Only for Toreador" }));
+    await waitFor(() => expect(asked).toHaveLength(2));
+  });
+});
+
+describe("what the sheet's Add panel is judged by, with the cart (#1656)", () => {
+  const inCart: CartChange[] = [{ kind: "set", category: "merits", name: "Burning Wrath", detail: "", rating: 3, from_rating: 0, teacher: "" }];
+
+  it("shows the first answer for the cart though a change is saved while it is on its way, then asks again", async () => {
+    const { result, rerender } = page((changes: CartChange[]) => usePlannedUnavailable("agnes", ["merits"], changes).data, [] as CartChange[]);
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await asked[0]!.answer({});
+    rerender(inCart);
+    await waitFor(() => expect(asked).toHaveLength(2));
+
+    await saved(result);
+    await asked[1]!.answer({ "Iron Heart": WHY });
+    await waitFor(() => expect(result.current.shown).toEqual({ merits: { "Iron Heart": WHY } }));
+
+    await waitFor(() => expect(asked).toHaveLength(3));
+    expect(asked[2]!.changes).toEqual(inCart);
+    await asked[2]!.answer({ "Iron Heart": WHY, "Wisdom of Troile": "Barred by the save." });
+    await waitFor(() => expect(Object.keys(result.current.shown!.merits!)).toEqual(["Iron Heart", "Wisdom of Troile"]));
+  });
+
+  it("shows the first answer for the powers a merit opens too, which comes beside it", async () => {
+    const { result } = page(() => usePlannedOpened("agnes", ["elder_disciplines"], []).data, undefined);
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await saved(result);
+    await asked[0]!.answer({ "Fortitude: Personal Armor": "Hard as Steel: 20 XP" });
+    await waitFor(() => expect(result.current.shown).toEqual({ elder_disciplines: { "Fortitude: Personal Armor": "Hard as Steel: 20 XP" } }));
     await waitFor(() => expect(asked).toHaveLength(2));
   });
 });

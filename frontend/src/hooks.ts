@@ -134,8 +134,9 @@ export function useSetPreferences() {
  * trait bought or picked can't, and the catalogue is the biggest answer there is (#638). */
 export const RULES_QUERY = { rules: true } as const;
 
-/** Marks a query of what the rules refuse, which greys choices out: a change made while
- * its first answer is on its way (useAction) doesn't throw that answer away. */
+/** Marks a query of what the rules refuse, which greys choices out, or of what a merit
+ * opens past them: a change made while its first answer is on its way (useAction) doesn't
+ * throw that answer away. */
 const REFUSALS_QUERY = { refusals: true } as const;
 
 /**
@@ -283,6 +284,7 @@ export function usePlannedUnavailable(characterId: string, categories: string[],
         }),
       ),
     enabled: enabled && categories.length > 0,
+    meta: REFUSALS_QUERY,
     // While the cart changes, keep the last answer for the same categories rather than flashing everything open.
     placeholderData: (previous, query) => (JSON.stringify(query?.queryKey[3]) === JSON.stringify(categories) ? previous : undefined),
   });
@@ -304,6 +306,8 @@ export function usePlannedOpened(characterId: string, categories: string[], chan
         }),
       ),
     enabled: enabled && categories.length > 0,
+    // Kept with the answer above, or a power opened would be listed without its price.
+    meta: REFUSALS_QUERY,
     placeholderData: (previous, query) => (JSON.stringify(query?.queryKey[3]) === JSON.stringify(categories) ? previous : undefined),
   });
 }
