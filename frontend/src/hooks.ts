@@ -134,6 +134,10 @@ export function useSetPreferences() {
  * trait bought or picked can't, and the catalogue is the biggest answer there is (#638). */
 export const RULES_QUERY = { rules: true } as const;
 
+/** Marks a query of what the rules refuse, which greys choices out: a change made while
+ * its first answer is on its way (useAction) doesn't throw that answer away. */
+const REFUSALS_QUERY = { refusals: true } as const;
+
 /**
  * A change that, when it succeeds, refreshes everything on screen. Horatio's
  * data is small and interlinked (a purchase changes the sheet, the XP, the
@@ -167,7 +171,19 @@ export function useAction<TArgs, TResult>(
       const changed = (q: Query) => !q.meta?.bySheet && (rules || !q.meta?.rules) && !settled.has(q.queryHash);
       const leading = (q: Query) => first.some((key) => partialMatchKey(q.queryKey, key));
       if (first.length) await client.invalidateQueries({ predicate: (q) => changed(q) && leading(q) });
-      const rest = { predicate: (q: Query) => changed(q) && !leading(q) };
+      // What the rules refuse (REFUSALS_QUERY) is slow to work out, and a wizard step saves
+      // itself while it is: the first answer on its way is shown when it comes, then asked
+      // for again, rather than thrown away with nothing greyed until the next (#1648).
+      const coming = new Set(
+        client.getQueryCache().findAll({
+          predicate: (q) => !!q.meta?.refusals && changed(q) && !leading(q) && q.state.data === undefined && q.state.fetchStatus === "fetching",
+        }),
+      );
+      for (const q of coming) {
+        const again = () => client.invalidateQueries({ queryKey: q.queryKey, exact: true });
+        void q.promise?.then(again, again);
+      }
+      const rest = { predicate: (q: Query) => changed(q) && !leading(q) && !coming.has(q) };
       await client.cancelQueries(rest);
       await client.invalidateQueries(rest);
     },
@@ -208,7 +224,7 @@ export function useUnavailable(characterId: string, category: string, enabled = 
     queryKey: ["unavailable", characterId, category, as?.asIf ?? "sheet", as?.picks ?? [], ...(of ? [of] : [])],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/unavailable", { params: { path: { character_id: characterId }, query } })),
     enabled: enabled && !!category,
-    meta: of ? { bySheet: true } : undefined,
+    meta: of ? { bySheet: true } : REFUSALS_QUERY,
     // Keep showing the last answer while ticks change, rather than flashing everything open.
     placeholderData: (previous) => previous,
   });
@@ -222,6 +238,7 @@ export function useRefusals(characterId: string, category: string, enabled = tru
     queryKey: ["refusals", characterId, category, as?.asIf ?? "sheet", as?.picks ?? []],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/refusals", { params: { path: { character_id: characterId }, query } })),
     enabled: enabled && !!category,
+    meta: REFUSALS_QUERY,
     placeholderData: (previous) => previous,
   });
 }
@@ -239,6 +256,7 @@ export function useRatingRefusals(characterId: string, category: string, ratings
       queryFn: () =>
         unwrap(api.GET("/api/characters/{character_id}/refusals", { params: { path: { character_id: characterId }, query: { category, rating, as_if: asIf } } })),
       enabled: enabled && !!category,
+      meta: REFUSALS_QUERY,
       placeholderData: (previous: Record<string, RefusalOut> | undefined) => previous,
     })),
   });

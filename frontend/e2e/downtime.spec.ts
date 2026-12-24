@@ -117,7 +117,10 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   // Burning Wrath (2) greys out Iron Heart (2), with why; unticking frees it again.
   await p.getByRole("button", { name: "Brujah merits" }).click();
   await expect(p.getByRole("button", { name: "Brujah merits" })).toHaveAttribute("aria-pressed", "true");
+  // The greying waits on the server's answer for these ticks, slow when the server is busy (#1648).
+  const greying = p.waitForResponse((r) => r.url().includes("/refusals?") && new URL(r.url()).searchParams.getAll("picks").includes("Burning Wrath"));
   await p.getByRole("checkbox", { name: /^Burning Wrath/ }).check();
+  await greying;
   await expect(p.getByRole("checkbox", { name: /^Iron Heart/ })).toBeDisabled();
   await expect(p.getByText(/Burning Wrath is already a clan merit of this value/)).toBeVisible();
   await p.getByRole("checkbox", { name: /^Burning Wrath/ }).uncheck();
