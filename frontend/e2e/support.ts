@@ -628,13 +628,21 @@ export async function chooseIn(p: Page, label: string, option: string) {
 
 /**
  * Opens the sheet's Add panel's list of a category ("Merits", "Elder Disciplines"),
- * returning it: a tap on its search box, which a choice made outside it (a chip, the
- * Show filter) has closed. Typing in the box opens it too.
+ * returning it once the panel has finished checking what the character can take: with
+ * `search`, by typing that in its search box; without, by a tap on the box, which a
+ * choice made outside it (a chip, the Show filter) has closed.
+ *
+ * Until it has checked, the panel lists nothing (#1032), so a look for a trait can give up
+ * too soon on a busy server, and a look for none passes whatever it would list (#1657). The
+ * box says when it has: "Search Merits…" becomes "Search 96 Merits you can take…". That is
+ * read, not the server's answers waited for: a panel that has them already asks for none.
  */
-export async function addList(p: Page, category: string) {
+export async function addList(p: Page, category: string, search?: string) {
   const box = p.getByRole("combobox", { name: `Search ${category}`, exact: true });
   await box.scrollIntoViewIfNeeded();
-  await box.click();
+  if (search === undefined) await box.click();
+  else await box.fill(search);
+  await expect(box).toHaveAttribute("placeholder", /^Search \d+ /, { timeout: 30_000 });
   const list = p.locator(`[id="${await box.getAttribute("aria-controls")}"]`);
   await expect(list).toBeVisible();
   return list;

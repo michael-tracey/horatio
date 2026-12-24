@@ -146,7 +146,7 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   const cart = p.getByRole("list", { name: "Changes in the cart" });
   await makeChanges(p);
   await part("Backgrounds").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Backgrounds", exact: true }).fill("Elite");
+  await addList(p, "Backgrounds", "Elite");
   await p.getByRole("option", { name: "Influences: The Elite", exact: true }).click();
   await p.getByRole("button", { name: "Add to cart" }).click();
   await expect(cart.getByText("Add Influences: The Elite 1 · 1 XP")).toBeVisible();
@@ -168,7 +168,7 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await p.getByLabel("Show").selectOption({ label: "For Ventrue" });
   await expect((await addList(p, "Merits")).getByRole("option", { name: /^Aura of Command/ })).toBeDisabled();
   await p.getByLabel("Show").selectOption({ label: "What this character can take" });
-  await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Rugged");
+  await addList(p, "Merits", "Rugged");
   await p.getByRole("option", { name: /^Rugged/ }).click();
   await p.getByRole("button", { name: "Add to cart" }).click();
   await p.getByRole("button", { name: "Spend XP" }).click();
@@ -434,7 +434,7 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await expect(p.getByRole("button", { name: "Remove Police" })).toBeVisible();
   // Contacts, named freely: one per dot.
   await part("Backgrounds").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Backgrounds", exact: true }).fill("Contacts");
+  await addList(p, "Backgrounds", "Contacts");
   await p.getByRole("option", { name: /^Contacts/ }).click();
   await p.getByRole("button", { name: "Add to cart" }).click();
   await p.getByRole("button", { name: "Spend XP" }).click();

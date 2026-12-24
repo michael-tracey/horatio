@@ -319,7 +319,7 @@ test("the sheet shows XP first on a phone, lists a discipline's powers, counts h
   // The Add panel prices a trait as soon as it is chosen, and again when its rating changes.
   await makeChanges(p);
   await part("Skills").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Skills", exact: true }).fill("Computer");
+  await addList(p, "Skills", "Computer");
   await p.getByRole("option", { name: /^Computer/ }).click();
   await expect(p.getByText(/^Costs \d+ XP\.$/)).toBeVisible();
   const one = await p.getByText(/^Costs \d+ XP\.$/).textContent();
@@ -468,8 +468,8 @@ test("the sheet points to the techniques and elder powers a character can take",
   await expect(chips.getByRole("button", { name: /^Rituals/ })).toHaveCount(0);
   // What this character can take, by default: Celerity's elder powers, not Animalism's.
   await expect(p.getByLabel("Show")).toHaveValue("can");
-  await expect(p.getByPlaceholder(/you can take…$/)).toBeVisible();
   const elder = await addList(p, "Elder Disciplines");
+  await expect(p.getByPlaceholder(/you can take…$/)).toBeVisible();
   await expect(elder.getByRole("option", { name: "Celerity: Projectile", exact: true })).toBeVisible();
   await expect(elder.getByRole("option", { name: /^Animalism: / })).toHaveCount(0);
   await expect(p.getByText(/^\d+ more you can't take:/)).toBeVisible();
@@ -530,7 +530,7 @@ test("only a character with a ritual discipline sees rituals, up to its path's l
   await expect(disciplines.getByRole("button", { name: /^\d+ Rituals$/ })).toBeVisible();
   await disciplines.getByRole("button", { name: /^\d+ Rituals$/ }).click();
   await expect(chips.getByRole("button", { name: /^Rituals/ })).toHaveAttribute("aria-pressed", "true");
-  await p.getByRole("combobox", { name: "Search Rituals", exact: true }).fill(ritual(1));
+  await addList(p, "Rituals", ritual(1));
   await expect(p.getByRole("option", { name: new RegExp(`^${ritual(1)}`) })).toBeEnabled();
   // What a ritual does opens under the list, with its page, choosing nothing (#1024).
   await p.getByRole("combobox", { name: "Search Rituals", exact: true }).fill("Blood Mastery");
@@ -626,7 +626,7 @@ test("a player asks staff for an elder power the rules refuse, free, and a story
   await makeChanges(p);
   await part("Disciplines").getByRole("button", { name: "Add" }).click();
   await p.getByRole("navigation", { name: "Categories" }).getByRole("button", { name: /^Elder Disciplines/ }).click();
-  await p.getByRole("combobox", { name: "Search Elder Disciplines", exact: true }).fill("Celerity: Zephyr");
+  await addList(p, "Elder Disciplines", "Celerity: Zephyr");
   // Left out of what Wren can take: shown greyed, with the reason, a tap away.
   await expect(p.getByText("None you can take. 1 you can't:")).toBeVisible();
   await p.getByRole("button", { name: "show", exact: true }).click();
