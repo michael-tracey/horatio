@@ -62,6 +62,14 @@ News stories (#1639; horatio.map_news) are on the map where they happened, on a 
 their own, while the troupe has them there: only those published, which every member may
 read, and to players only once their day has come and until they have faded (`sees_story`).
 
+Looking back (#1640; horatio.map_past): a map on a day gone by, what was there then alone,
+for staff, and for players where the troupe lets them (`may_look_back`), who are otherwise
+sent nothing of it. `looking_back` is the viewer of such a day, asked of the same rules, by
+which a player sees only what the whole troupe could: a claim public that day and still
+public now (`saw_claim`), and none for being a domain's editor; a location for being an
+Elysium that year, or one of their own now, and none for a game to come. Who controlled a
+location is on no map, staff's either.
+
 Staff see a map as one of the troupe's players sees it (#1625), to check it before a
 game: `as_player` is that player's own Viewer, given to the same `seen`. It only ever
 reads: what staff may change is asked of staff themselves.
@@ -69,7 +77,7 @@ reads: what staff may change is asked of staff themselves.
 
 import uuid
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Literal
 
@@ -142,6 +150,10 @@ class Viewer:
     today: date = date.min
     # The troupe has its news stories on its maps (#1639).
     news: bool = False
+    # The troupe lets its players look back through its maps (#1640).
+    past: bool = False
+    # `today` is a day gone by, looked back at (`looking_back`).
+    back: bool = False
     # The domains they edit (#1542; horatio.domain_editors), each at its highest level:
     # "feeding" or "borders". Never staff's, who edit every domain.
     domains: frozenset[tuple[uuid.UUID, str]] = field(
@@ -207,6 +219,7 @@ def _viewer(db: Session, user: User, troupe: Troupe, *, staff: bool) -> Viewer:
         venues=frozenset(v for v in venues if v is not None),
         today=troupe_zones.rule_day(troupe),
         news=troupe.map_news,
+        past=troupe.map_past,
         domains=frozenset(domains.items()),
     )
 
@@ -259,6 +272,33 @@ def current(area: MapArea, today: date) -> bool:
     return map_dates.there(area, today)
 
 
+def may_look_back(who: Viewer) -> bool:
+    """Whether they may see the map on a day gone by (#1640): staff, always; a player, where
+    the troupe lets its players."""
+    return who.staff or who.past
+
+
+def looking_back(who: Viewer, day: date) -> Viewer:
+    """The viewer on a day gone by (#1640). What they are today gives them nothing of it: a
+    game to come is of today, and a domain's editor sees what any player does."""
+    return replace(who, today=day, back=True, venues=frozenset(), domains=frozenset())
+
+
+def saw_claim(then: Viewer, the_map: Map, area: MapArea, claim: place_history.Claim | None) -> bool:
+    """Whether they see the domain claim on a day gone by, as it was then (#1640): never
+    where that isn't known. A player, one public that day, and public now: one made secret
+    since is secret all through."""
+    if claim is None or not current(area, then.today):
+        return False
+    return then.staff or (claim.public and sees_area(then, the_map, area, None))
+
+
+def is_elysium(who: Viewer, location: Location) -> bool:
+    """An Elysium; on a day gone by, from the year it has been one since."""
+    since = location.elysium_since
+    return since is not None and (not who.back or since <= who.today.year)
+
+
 def sees_area(who: Viewer, the_map: Map, area: MapArea, territory: FeedingTerritory | None) -> bool:
     if who.staff:
         return True
@@ -271,7 +311,10 @@ def sees_area(who: Viewer, the_map: Map, area: MapArea, territory: FeedingTerrit
         if who.level(area.id) is not None:
             return True
         return the_map.claims_shown and area.public
-    return who.territories and territory is not None and territory.archived_at is None
+    if territory is None or not who.territories:
+        return False
+    # On its list; on a day gone by, whoever looks back has asked that of the day itself.
+    return territory.archived_at is None or who.back
 
 
 def sees_pin(who: Viewer, pin: MapPin, location: Location | None) -> bool:
@@ -288,7 +331,7 @@ def sees_location(who: Viewer, location: Location) -> bool:
         return True
     if not map_dates.there(location, who.today):
         return False
-    return location.elysium_since is not None or location.id in who.venues or who.owns(location)
+    return is_elysium(who, location) or location.id in who.venues or who.owns(location)
 
 
 def sees_story(who: Viewer, story: map_news.Story) -> bool:
@@ -454,7 +497,7 @@ def layer(who: Viewer, location: Location | None) -> Layer:
     locations; or labels, a plain pin's."""
     if location is None:
         return "labels"
-    if location.elysium_since is not None or location.id in who.venues:
+    if is_elysium(who, location) or location.id in who.venues:
         return "elysiums"
     if location.kind == "haven" or location.haven_of_id is not None:
         return "havens"
@@ -474,8 +517,9 @@ class Seen:
     stories: list[map_news.Story] = field(default_factory=list[map_news.Story])
 
 
-def seen(db: Session, who: Viewer, the_map: Map) -> Seen:
-    """The map as `who` may see it: the one place that says, for every read of a map."""
+def everything(db: Session, who: Viewer, the_map: Map) -> Seen:
+    """All that is on the map, whoever may see it: for `seen` and horatio.map_past, which
+    leave out what `who` may not. News stories only where the troupe has them there."""
     areas = db.execute(
         select(MapArea, FeedingTerritory)
         .outerjoin(FeedingTerritory, MapArea.territory_id == FeedingTerritory.id)
@@ -494,9 +538,21 @@ def seen(db: Session, who: Viewer, the_map: Map) -> Seen:
     return Seen(
         map=the_map,
         viewer=who,
-        areas=[(a, t) for a, t in areas if sees_area(who, the_map, a, t)],
-        pins=[(p, loc) for p, loc in pins if sees_pin(who, p, loc)],
-        stories=[s for s in stories if sees_story(who, s)],
+        areas=[(a, t) for a, t in areas],
+        pins=[(p, loc) for p, loc in pins],
+        stories=stories,
+    )
+
+
+def seen(db: Session, who: Viewer, the_map: Map) -> Seen:
+    """The map as `who` may see it: the one place that says, for every read of a map as it
+    is today. horatio.map_past asks the same rules of the days before."""
+    found = everything(db, who, the_map)
+    return replace(
+        found,
+        areas=[(a, t) for a, t in found.areas if sees_area(who, the_map, a, t)],
+        pins=[(p, loc) for p, loc in found.pins if sees_pin(who, p, loc)],
+        stories=[s for s in found.stories if sees_story(who, s)],
     )
 
 

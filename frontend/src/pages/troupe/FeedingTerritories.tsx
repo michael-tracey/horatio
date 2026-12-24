@@ -163,7 +163,7 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
             )}
             {canManage && editing === null && past === t.id && (
               <div className="w-full">
-                <p className="mb-2 text-xs text-mist">Only staff see this. Horatio keeps each holder as they change.</p>
+                <p className="mb-2 text-xs text-mist">Only staff see this list. Horatio keeps each holder as they change. If players may look back through the map (Setup › The world), they see there who held it.</p>
                 <TerritoryHolders territory={t} troupeId={troupeId} />
               </div>
             )}

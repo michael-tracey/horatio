@@ -261,6 +261,19 @@ class Claimed:
         return [(p["points"], p["starts_on"], p["ends_on"]) for p in found]
 
 
+def given_again(period: dict[str, Any]) -> dict[str, Any]:
+    """A claim's border as the screen gives it back for an Undo."""
+    who = period["claimant"]
+    return {
+        **{k: period[k] for k in ("starts_on", "ends_on", "points", "public")},
+        "claimant": who["kind"],
+        "claimant_id": who["character_id"],
+        "claimant_name": who["name"],
+        "claimant_title": who["title"],
+        "claimant_sect": who["sect"] or "",
+    }
+
+
 def test_a_claims_borders_are_kept_and_an_undo_leaves_none(troupe: Troupe, clock: Clock) -> None:
     claim = Claimed(troupe)
     claim.change(points=WIDER)
@@ -303,7 +316,7 @@ def test_a_claim_rubbed_out_and_undone_has_its_borders_again(troupe: Troupe, clo
     claim = Claimed(troupe)
     day = clock.on(5).isoformat()
     claim.change(points=WIDER)
-    kept = ok(troupe.assistant.client.get(claim.url))
+    kept = [given_again(p) for p in ok(troupe.assistant.client.get(claim.url))]
     area = f"/maps/{claim.map}/areas/{claim.area}"
     assert ok(troupe.assistant.client.delete(area))["areas"] == []
     again = {"kind": "claim", "claimant": "sect", "claimant_name": "Sabbat", "public": False}

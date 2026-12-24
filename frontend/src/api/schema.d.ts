@@ -8981,6 +8981,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/maps/{map_id}/as/{user_id}/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Past As Player
+         * @description The answer one of the troupe's members gets to that as a player (#1625), for its
+         *     running staff: refused where theirs is.
+         */
+        get: operations["read_past_as_player_api_maps__map_id__as__user_id__past_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/maps/{map_id}/characters": {
         parameters: {
             query?: never;
@@ -9036,6 +9057,28 @@ export interface paths {
          * @description One of a map's picture's files, for its troupe's members, while it is the map's.
          */
         get: operations["image_file_api_maps__map_id__images__image_id___name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maps/{map_id}/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Past
+         * @description What was on the map on every day before today: all of it for running staff, who
+         *     alone have it until the troupe lets its players look back; and for them, what the
+         *     troupe could see that day.
+         */
+        get: operations["read_past_api_maps__map_id__past_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20090,6 +20133,16 @@ export interface components {
             /** West */
             west: number;
         };
+        /** AreaSpanOut */
+        AreaSpanOut: {
+            area: components["schemas"]["MapAreaOut"];
+            /** Fades From */
+            fades_from: string | null;
+            /** Since */
+            since: string | null;
+            /** Until */
+            until: string | null;
+        };
         /** AskIn */
         AskIn: {
             /**
@@ -23949,9 +24002,29 @@ export interface components {
         };
         /**
          * BorderPeriodIn
-         * @description A claim's border from one day to another (#1638, horatio.place_history).
+         * @description A claim's border, and who claimed it (#1640), from one day to another (#1638,
+         *     horatio.place_history).
          */
         BorderPeriodIn: {
+            /** Claimant */
+            claimant?: ("sect" | "character" | "named" | "unclaimed") | null;
+            /** Claimant Id */
+            claimant_id?: string | null;
+            /**
+             * Claimant Name
+             * @default
+             */
+            claimant_name: string;
+            /**
+             * Claimant Sect
+             * @default
+             */
+            claimant_sect: string;
+            /**
+             * Claimant Title
+             * @default
+             */
+            claimant_title: string;
             /** Ends On */
             ends_on?: string | null;
             /** Points */
@@ -23959,11 +24032,14 @@ export interface components {
                 number,
                 number
             ][] | null;
+            /** Public */
+            public?: boolean | null;
             /** Starts On */
             starts_on?: string | null;
         };
         /** BorderPeriodOut */
         BorderPeriodOut: {
+            claimant: components["schemas"]["ClaimantOut"];
             /** Current */
             current: boolean;
             /** Ends On */
@@ -23978,6 +24054,8 @@ export interface components {
                 number,
                 number
             ][];
+            /** Public */
+            public: boolean;
             /** Starts On */
             starts_on: string | null;
         };
@@ -36864,6 +36942,11 @@ export interface components {
              * @enum {string}
              */
             kind: "image" | "world";
+            /**
+             * Looks Back
+             * @default false
+             */
+            looks_back: boolean;
             /** Main */
             main: boolean;
             /** Name */
@@ -36886,6 +36969,26 @@ export interface components {
              */
             troupe_id: string;
             view: components["schemas"]["WorldView"] | null;
+        };
+        /**
+         * MapPastOut
+         * @description What was on a map on every day before today, as the viewer may see it. A thing was
+         *     there on the days of its spans, and looked as each says.
+         */
+        MapPastOut: {
+            /** Areas */
+            areas: components["schemas"]["AreaSpanOut"][];
+            /** Earliest */
+            earliest: string | null;
+            /** Pins */
+            pins: components["schemas"]["PinSpanOut"][];
+            /** Stories */
+            stories: components["schemas"]["StorySpanOut"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /**
          * MapPinChange
@@ -39917,6 +40020,16 @@ export interface components {
             height: number;
             /** Width */
             width: number;
+        };
+        /** PinSpanOut */
+        PinSpanOut: {
+            /** Fades From */
+            fades_from: string | null;
+            pin: components["schemas"]["MapPinOut"];
+            /** Since */
+            since: string | null;
+            /** Until */
+            until: string | null;
         };
         /**
          * PlaceableOut
@@ -47500,6 +47613,16 @@ export interface components {
                 number
             ];
         };
+        /** StorySpanOut */
+        StorySpanOut: {
+            /** Fades From */
+            fades_from: string | null;
+            /** Since */
+            since: string | null;
+            story: components["schemas"]["MapStoryOut"];
+            /** Until */
+            until: string | null;
+        };
         /** SuggestedRequirementOut */
         SuggestedRequirementOut: {
             /** Label */
@@ -49488,6 +49611,8 @@ export interface components {
             map_news?: boolean | null;
             /** Map News Days */
             map_news_days?: number | null;
+            /** Map Past */
+            map_past?: boolean | null;
             /** Name */
             name?: string | null;
             /** New Character Incentive */
@@ -49866,6 +49991,11 @@ export interface components {
              * @default 90
              */
             map_news_days: number;
+            /**
+             * Map Past
+             * @default false
+             */
+            map_past: boolean;
             /** My Characters */
             my_characters: string[];
             /**
@@ -68898,6 +69028,38 @@ export interface operations {
             };
         };
     };
+    read_past_as_player_api_maps__map_id__as__user_id__past_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapPastOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     character_names_api_maps__map_id__characters_get: {
         parameters: {
             query?: never;
@@ -68983,6 +69145,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_past_api_maps__map_id__past_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapPastOut"];
+                };
             };
             /** @description Validation Error */
             422: {

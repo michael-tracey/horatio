@@ -622,7 +622,7 @@ One of a troupe's maps of its domain: an uploaded picture (a period map, a scree
 _Avoid_: City map (for the record), plan, layout
 
 **End Date**:
-The day something leaves today's maps: a location, a plain point, a district, a domain claim or a feeding territory's shape. With a **Begin Date** it says when the thing is there, by the troupe's own clock; both are staff's to set, and optional. What has **ended** is kept, for staff alone to see. Nothing ends for its age alone.
+The day something leaves today's maps: a location, a plain point, a district, a domain claim or a feeding territory's shape. With a **Begin Date** it says when the thing is there, by the troupe's own clock; both are staff's to set, and optional. What has **ended** is kept, for staff to see, and for players only through time. Nothing ends for its age alone.
 _Avoid_: Expiry, deleted, archived (that is a territory off its list)
 
 **Fade**:
@@ -638,7 +638,7 @@ A named part of the city drawn on a map, with no owner, for finding one's way. E
 _Avoid_: Zone, region, neighbourhood (in names)
 
 **Domain Claim**:
-A part of the city drawn on a map as claimed by someone: a sect, a character (one holding a title, such as a Baron, named with it), someone named in words, such as an NPC group, or declared unclaimed. A character's claim, or one by someone named, can have a **sect** staff say it is for, which the map colours it by; it is never taken from the character's sheet, whose sect may be a secret. It is **public**, proclaimed, or **secret**, and runs from the day it began to the day it ended, either of which may be unknown. Ending one keeps it as the domain's history; players see only public ones that are current. Its claims, endings and removals go in the troupe's log.
+A part of the city drawn on a map as claimed by someone: a sect, a character (one holding a title, such as a Baron, named with it), someone named in words, such as an NPC group, or declared unclaimed. A character's claim, or one by someone named, can have a **sect** staff say it is for, which the map colours it by; it is never taken from the character's sheet, whose sect may be a secret. It is **public**, proclaimed, or **secret**, and runs from the day it began to the day it ended, either of which may be unknown. Ending one keeps it as the domain's history; players see only public ones that are current, and older ones only through time. Its claims, endings and removals go in the troupe's log.
 _Avoid_: Domain (for the drawn shape alone), turf, territory (that is feeding's)
 
 **Map Pin**:
@@ -650,8 +650,12 @@ What kind of place a Map Pin stands for, such as a theatre, a church or the dock
 _Avoid_: Marker, category, kind (of pin)
 
 **Period** (of a place):
-Who held a location or a feeding territory, or what a domain claim's border was, from one day to another on the troupe's clock. Its start may not be known, and that of whatever was recorded first never is unless staff say it. Horatio begins and ends one whenever a controller, a holder or a border changes; what a day's changes, or an Undo, leave no day of isn't kept. Two of one place never share a day, and a day in none is one nobody is known to have held it. A holder is kept by name, though the character is later deleted. Staff alone see them, and may add older ones, correct them and take a wrong one out.
+Who held a location or a feeding territory, or what a domain claim was (its border, who claimed it, and whether it was public), from one day to another on the troupe's clock. Its start may not be known, and that of whatever was recorded first never is unless staff say it. Horatio begins and ends one whenever a controller, a holder or any of these of a claim changes; what a day's changes, or an Undo, leave no day of isn't kept. Two of one place never share a day, and a day in none is one nobody is known to have held it. A holder is kept by name, though the character is later deleted. Staff alone see the lists of them, and may add older ones, correct them and take a wrong one out. Players see a claim's or a territory's only by looking **through time**, where the troupe lets them; a location's, never.
 _Avoid_: Era, tenure, history (for one period), snapshot
+
+**Through Time**:
+A map as it was on a day gone by, from the earliest day anything on it is known of to today, chosen on a slider or played through month by month. It is made from Begin and End Dates and Periods; a thing with neither is there throughout. Staff always have it, players only where the troupe lets them, and then a player sees on a past day only what was public that day and isn't secret now. It never goes past today, and nothing is changed there.
+_Avoid_: Timeline, replay, history (of the map)
 
 ### Quests
 

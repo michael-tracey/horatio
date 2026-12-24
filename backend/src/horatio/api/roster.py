@@ -914,6 +914,7 @@ MESSAGES: dict[str, str] = {
     "troupe.court_history": "{actor} set the court over time to show to {who}.",
     "troupe.chronicle": "{actor} set the chronicle to show to {who}.",
     "troupe.map_news": "{actor} set the troupe's news stories on its maps: {setting}.",
+    "troupe.map_past": "{actor} set looking back through the troupe's maps to be for {who}.",
     "troupe.play_tabs": "{actor} set the Play View's tabs for players: {tabs}.",
     "troupe.getting_ready": "{actor} {what} Getting your troupe ready on the Overview.",
     "npc.whos_who": "{actor} {listed} {character} on the Who's Who.",

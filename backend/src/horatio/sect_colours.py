@@ -61,5 +61,8 @@ def sect_of(area: MapArea) -> str:
 def claim_colour(troupe: Troupe, area: MapArea) -> str:
     """The colour a domain claim is shown in: its sect's, or grey with none, as land
     declared unclaimed is."""
-    sect = sect_of(area)
+    return colour_of(troupe, sect_of(area))
+
+
+def colour_of(troupe: Troupe, sect: str) -> str:
     return COLOURS.of(troupe, sect) if sect else GREY

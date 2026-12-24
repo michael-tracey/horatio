@@ -2227,6 +2227,57 @@
         "title": "AreaOut",
         "type": "object"
       },
+      "AreaSpanOut": {
+        "properties": {
+          "area": {
+            "$ref": "#/components/schemas/MapAreaOut"
+          },
+          "fades_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fades From"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "fades_from",
+          "area"
+        ],
+        "title": "AreaSpanOut",
+        "type": "object"
+      },
       "AskIn": {
         "properties": {
           "kind": {
@@ -12094,8 +12145,55 @@
         "type": "object"
       },
       "BorderPeriodIn": {
-        "description": "A claim's border from one day to another (#1638, horatio.place_history).",
+        "description": "A claim's border, and who claimed it (#1640), from one day to another (#1638,\nhoratio.place_history).",
         "properties": {
+          "claimant": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sect",
+                  "character",
+                  "named",
+                  "unclaimed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimant"
+          },
+          "claimant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimant Id"
+          },
+          "claimant_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Claimant Name",
+            "type": "string"
+          },
+          "claimant_sect": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Claimant Sect",
+            "type": "string"
+          },
+          "claimant_title": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Claimant Title",
+            "type": "string"
+          },
           "ends_on": {
             "anyOf": [
               {
@@ -12133,6 +12231,17 @@
             ],
             "title": "Points"
           },
+          "public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public"
+          },
           "starts_on": {
             "anyOf": [
               {
@@ -12151,6 +12260,9 @@
       },
       "BorderPeriodOut": {
         "properties": {
+          "claimant": {
+            "$ref": "#/components/schemas/ClaimantOut"
+          },
           "current": {
             "title": "Current",
             "type": "boolean"
@@ -12189,6 +12301,10 @@
             "title": "Points",
             "type": "array"
           },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
           "starts_on": {
             "anyOf": [
               {
@@ -12207,7 +12323,9 @@
           "current",
           "starts_on",
           "ends_on",
-          "points"
+          "points",
+          "claimant",
+          "public"
         ],
         "title": "BorderPeriodOut",
         "type": "object"
@@ -45905,6 +46023,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "looks_back": {
+            "default": false,
+            "title": "Looks Back",
+            "type": "boolean"
+          },
           "main": {
             "title": "Main",
             "type": "boolean"
@@ -45983,6 +46106,58 @@
           "can_edit"
         ],
         "title": "MapOut",
+        "type": "object"
+      },
+      "MapPastOut": {
+        "description": "What was on a map on every day before today, as the viewer may see it. A thing was\nthere on the days of its spans, and looked as each says.",
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaSpanOut"
+            },
+            "title": "Areas",
+            "type": "array"
+          },
+          "earliest": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earliest"
+          },
+          "pins": {
+            "items": {
+              "$ref": "#/components/schemas/PinSpanOut"
+            },
+            "title": "Pins",
+            "type": "array"
+          },
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/StorySpanOut"
+            },
+            "title": "Stories",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "earliest",
+          "today",
+          "areas",
+          "pins",
+          "stories"
+        ],
+        "title": "MapPastOut",
         "type": "object"
       },
       "MapPinChange": {
@@ -53709,6 +53884,57 @@
           "height"
         ],
         "title": "PictureSizeOut",
+        "type": "object"
+      },
+      "PinSpanOut": {
+        "properties": {
+          "fades_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fades From"
+          },
+          "pin": {
+            "$ref": "#/components/schemas/MapPinOut"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "fades_from",
+          "pin"
+        ],
+        "title": "PinSpanOut",
         "type": "object"
       },
       "PlaceableOut": {
@@ -73294,6 +73520,57 @@
         "title": "StoryPlaceOut",
         "type": "object"
       },
+      "StorySpanOut": {
+        "properties": {
+          "fades_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fades From"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "story": {
+            "$ref": "#/components/schemas/MapStoryOut"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "fades_from",
+          "story"
+        ],
+        "title": "StorySpanOut",
+        "type": "object"
+      },
       "SuggestedRequirementOut": {
         "properties": {
           "label": {
@@ -78239,6 +78516,17 @@
             ],
             "title": "Map News Days"
           },
+          "map_past": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Past"
+          },
           "name": {
             "anyOf": [
               {
@@ -79192,6 +79480,11 @@
             "default": 90,
             "title": "Map News Days",
             "type": "integer"
+          },
+          "map_past": {
+            "default": false,
+            "title": "Map Past",
+            "type": "boolean"
           },
           "my_characters": {
             "items": {
@@ -110709,6 +111002,60 @@
         ]
       }
     },
+    "/api/maps/{map_id}/as/{user_id}/past": {
+      "get": {
+        "description": "The answer one of the troupe's members gets to that as a player (#1625), for its\nrunning staff: refused where theirs is.",
+        "operationId": "read_past_as_player_api_maps__map_id__as__user_id__past_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapPastOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Past As Player",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
     "/api/maps/{map_id}/characters": {
       "get": {
         "description": "The troupe's characters a domain's editor may give a personal domain to (#1542):\nthose at home on its Who's Who, its PCs and the NPCs players know of, by name and\nnothing else. For staff, and for those who edit a domain on the map.",
@@ -110862,6 +111209,50 @@
           }
         },
         "summary": "Image File",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
+    "/api/maps/{map_id}/past": {
+      "get": {
+        "description": "What was on the map on every day before today: all of it for running staff, who\nalone have it until the troupe lets its players look back; and for them, what the\ntroupe could see that day.",
+        "operationId": "read_past_api_maps__map_id__past_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapPastOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Past",
         "tags": [
           "maps"
         ]

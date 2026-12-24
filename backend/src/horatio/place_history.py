@@ -1,6 +1,6 @@
 """Who held each place through time (#1638; CONTEXT.md: Period): who controlled each
-location, who held each feeding territory, and each domain claim's border, each from one
-day to another (PlacePeriod).
+location, who held each feeding territory, and each domain claim's border with who
+claimed it and whether it was public (#1640), each from one day to another (PlacePeriod).
 
 The location, the territory and the claim say how things are now; `record` keeps what
 they were. Everything that changes one calls it once the change is made: saving or
@@ -29,15 +29,15 @@ and saving a claim (horatio.maps). Deleting a character keeps its name (`keep_na
 Staff add older periods, correct them and take them out (`add`, `change`, `remove`); of
 the one now, only when it began, for the rest is the thing's own.
 
-**Who sees it**: running staff alone (horatio.api.place_history). #1640 is to show
-players some of it, for which: who controlled a location is never theirs; a claim's past
-border is only for who sees the claim; a territory's past holders only where the troupe
-says so. `of_map` leaves that to its caller.
+**Who sees it**: running staff alone (horatio.api.place_history); and what of it the maps
+show of a past day, by horatio.map_past, which says who may see that. `of_map` leaves it
+to its caller: who controlled a location is never a player's, and a claim's past is only
+for who may see the claim, then and now.
 """
 
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from itertools import pairwise
 
@@ -76,13 +76,26 @@ class Person:
 
 
 @dataclass(frozen=True)
+class Claim:
+    """What a domain claim says of itself with its border, as MapArea has it (#1640). Who
+    claims it is its state's one person, a sect by its name; no one for unclaimed land."""
+
+    claimant: str
+    title: str = ""
+    sect: str = ""
+    public: bool = True
+
+
+@dataclass(frozen=True)
 class State:
-    """Who holds a thing, or a claim's border."""
+    """Who holds a thing, or a claim's border and who claims it."""
 
     kind: str
     people: tuple[Person, ...] = ()
     clan: str = ""
     points: list[list[float]] | None = None
+    # A border's, always.
+    claim: Claim | None = None
 
 
 @dataclass(frozen=True)
@@ -117,7 +130,16 @@ def _named(db: Session, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
 def now_held(db: Session, thing: Thing) -> State | None:
     """Who holds the thing now, or a claim's border; None for nobody."""
     if isinstance(thing, MapArea):
-        return State("border", points=thing.points)
+        claimant: tuple[Person, ...] = ()
+        if thing.claimant_id is not None:
+            name = _named(db, [thing.claimant_id]).get(thing.claimant_id, "")
+            claimant = (Person(thing.claimant_id, name),)
+        elif thing.claimant != "unclaimed":
+            claimant = (Person(None, thing.claimant_name),)
+        said = Claim(
+            thing.claimant or "unclaimed", thing.claimant_title, thing.claimant_sect, thing.public
+        )
+        return State("border", claimant, points=thing.points, claim=said)
     if isinstance(thing, Location):
         if thing.control not in ("character", "named"):
             return None
@@ -145,12 +167,22 @@ def _state(period: PlacePeriod) -> State:
     people = tuple(
         Person(uuid.UUID(p["id"]) if p["id"] else None, p["name"]) for p in period.people
     )
-    return State(period.kind, people, period.clan, period.points)
+    claim = None
+    if period.claimant is not None:
+        claim = Claim(
+            period.claimant, period.claimant_title, period.claimant_sect, bool(period.public)
+        )
+    return State(period.kind, people, period.clan, period.points, claim)
 
 
 def _set(period: PlacePeriod, state: State) -> None:
     period.kind, period.clan, period.points = state.kind, state.clan, state.points
     period.people = [{"id": str(p.id) if p.id else None, "name": p.name} for p in state.people]
+    claim = state.claim
+    period.claimant = claim.claimant if claim else None
+    period.claimant_title = claim.title if claim else ""
+    period.claimant_sect = claim.sect if claim else ""
+    period.public = claim.public if claim else None
 
 
 def same_person(a: Person, b: Person) -> bool:
@@ -160,7 +192,7 @@ def same_person(a: Person, b: Person) -> bool:
 
 def same(a: State, b: State) -> bool:
     return (
-        (a.kind, a.clan, a.points) == (b.kind, b.clan, b.points)
+        (a.kind, a.clan, a.points, a.claim) == (b.kind, b.clan, b.points, b.claim)
         and len(a.people) == len(b.people)
         and all(map(same_person, a.people, b.people))
     )
@@ -260,13 +292,16 @@ def _in_force(thing: Thing, today: date) -> bool:
 
 
 def keep_name(db: Session, character: Character) -> None:
-    """The character is about to be deleted: the periods it held keep the name it has."""
+    """The character is about to be deleted: the periods it held keep the name it has, and
+    a claim's is by someone named, as the claim itself becomes (horatio.deletion)."""
     mine = PlacePeriod.people.contains([{"id": str(character.id)}])
     for period in db.scalars(select(PlacePeriod).where(mine)):
         period.people = [
             {**p, "name": character.name} if p["id"] == str(character.id) else p
             for p in period.people
         ]
+        if period.claimant == "character":
+            period.claimant = "named"
     db.flush()
 
 
@@ -282,7 +317,7 @@ class History:
     )
 
     def at(self, thing_id: uuid.UUID, day: date) -> Period | None:
-        """Who held the location or the territory on the day, or the claim's border then;
+        """Who held the location or the territory on the day, or the claim as it was then;
         None for nobody, or nothing known. Whether the location, the claim or the
         territory's shape was there that day is for its own dates to say
         (horatio.map_dates.there): ask that first."""
@@ -335,7 +370,7 @@ def _history(db: Session, where: ColumnElement[bool]) -> History:
                 row.id,
                 row.starts_on,
                 row.ends_on,
-                State(state.kind, people, state.clan, state.points),
+                replace(state, people=people),
                 row.starts_on or (mine[-1].ends_on if mine else None),
             )
         )
@@ -343,11 +378,15 @@ def _history(db: Session, where: ColumnElement[bool]) -> History:
 
 
 def words(troupe: Troupe, state: State) -> str:
-    """Who holds it, in words: "the Toreador", "the Rack", "Kit and Ann"; "" for a border."""
+    """Who holds it, in words: "the Toreador", "the Rack", "Kit and Ann"; and who claims a
+    claim, "Baron Jacques", "no one"."""
     if state.kind == "clan":
         return clan_names.shown(f"the {state.clan}", clan_names.troupe_name(troupe))
     if state.kind == "rack":
         return "the Rack"
+    if state.claim is not None:
+        who = state.people[0].name if state.people else "no one"
+        return f"{state.claim.title} {who}" if state.claim.title and state.people else who
     *most, final = [p.name for p in state.people] or [""]
     return f"{', '.join(most)} and {final}" if most else final
 

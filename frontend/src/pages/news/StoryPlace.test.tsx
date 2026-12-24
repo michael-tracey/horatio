@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const HERALD: AgencyOut = { id: "herald", name: "The Boston Herald", description: "", colour: "#8b1e1e", picture: null, discord_channel: null, retired: false };
-const base = { troupe_id: "t1", claims_shown: true, can_edit: true, editing: [], placeable: [], areas: [], pins: [], stories: [], view: null, bounds: null, tile_area: null, image: null };
+const base = { troupe_id: "t1", claims_shown: true, looks_back: true, can_edit: true, editing: [], placeable: [], areas: [], pins: [], stories: [], view: null, bounds: null, tile_area: null, image: null };
 const city = { ...base, id: "m1", name: "The city", kind: "image", main: true, position: 0, image: { url: "/i", width: 2000, height: 1000 } };
 const toronto = { ...base, id: "m2", name: "Toronto", kind: "world", main: false, position: 1, tile_area: { id: "a1", state: "ready", style: "/style.json", west: -79.6, south: 43.5, east: -79.1, north: 43.9 } };
 

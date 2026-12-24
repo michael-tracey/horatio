@@ -1224,9 +1224,14 @@ test("maps: staff keep who held a location and a territory before, and draw a cl
   await at(0.3, 0.3);
   const older = l.getByRole("form", { name: "The older border" });
   await older.getByLabel("Until").fill("2004-06-01");
+  // Who claimed it then, offered as the claim is now (#1640).
+  await expect(older.getByLabel("Claimed by")).toHaveValue("sect");
+  await older.getByLabel("Claimed by").selectOption("named");
+  await older.getByLabel("Who", { exact: true }).fill("Prince Alder");
   await tap(older.getByRole("button", { name: "Save the older border" }));
   const borders = l.getByRole("region", { name: "The Walls" }).getByRole("list", { name: "Borders" });
   await expect(borders.getByRole("listitem")).toHaveCount(2);
+  await expect(borders.getByRole("listitem").nth(1)).toContainText("Prince Alder");
   await borders.scrollIntoViewIfNeeded();
   await l.screenshot(shots("claim-past-borders"));
 
@@ -1400,6 +1405,98 @@ test("maps: a storyteller says where a news story happened, and a player finds i
   await p.goto(`/troupes/${troupe.id}/map`);
   await expect(drawn.getByRole("button", { name: "Smoke seen, News story, The Tide Table" })).toBeVisible();
   await expect(drawn.getByRole("button", { name: /Fire at the ropewalk/ })).toHaveCount(0);
+});
+
+test("maps: staff look back through a picture map by keyboard and Play, all from one request, and a player only once the troupe lets them, never at a secret (#1640)", async ({ browser }) => {
+  const custodian = await person(browser, "backwards-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "backwards-lead");
+  const player = await person(browser, "backwards-play");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Bygone Wards ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  const npc = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Linnet Farrow", wizard: false });
+  const given = await l.request.post(`/api/characters/${npc.id}/give-to-player`, { headers: HEADERS, data: { handle: player.handle, carried_xp: 0, carried_reason: "" } });
+  expect(given.status(), await given.text()).toBe(204);
+  const { id } = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "The bygone city", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  // A claim that was a regent's, smaller; a secret one; and a kiln since gone.
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const drawnOn = async (area: object, older: object) => {
+    const { areas } = await send(l, "POST", `/api/maps/${id}/areas`, { kind: "claim", claimant: "sect", ...area });
+    const made = areas.find((a: { name: string }) => a.name === (area as { name: string }).name);
+    await send(l, "POST", `/api/maps/${id}/areas/${made.id}/borders`, { claimant: "named", public: true, ...older });
+  };
+  await drawnOn(
+    { name: "The Ward", claimant_name: "Camarilla", points: [[0.1, 0.2], [0.9, 0.2], [0.9, 0.8], [0.1, 0.8]] },
+    { claimant_name: "Regent Ashby", claimant_sect: "Anarch", starts_on: daysAgo(200), ends_on: daysAgo(100), points: [[0.1, 0.2], [0.5, 0.2], [0.5, 0.8], [0.1, 0.8]] },
+  );
+  await drawnOn(
+    { name: "Hushed Yard", claimant_name: "Sabbat", public: false, points: [[0.6, 0.85], [0.9, 0.85], [0.9, 0.95]] },
+    { claimant_name: "Nobody's Friend", starts_on: daysAgo(260), ends_on: daysAgo(50), points: [[0.6, 0.85], [0.9, 0.85], [0.9, 0.95]] },
+  );
+  await send(l, "POST", `/api/maps/${id}/pins`, { x: 0.7, y: 0.5, label: "The Kiln", public: true, starts_on: daysAgo(200), ends_on: daysAgo(100) });
+  for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(target.page()) ? target.tap() : target.click());
+
+  // A player isn't offered it, and asking for it anyway is refused.
+  const drawn = (page: Page) => page.getByRole("group", { name: "Map: The bygone city" });
+  await p.goto(`/troupes/${troupe.id}/map`);
+  await expect(drawn(p).getByRole("button", { name: "The Ward, Domain claimed by Camarilla" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Through time" })).toHaveCount(0);
+  expect((await p.request.get(`/api/maps/${id}/past`)).status()).toBe(403);
+
+  // Staff go back to the first day with the keyboard, and Play runs on from there.
+  let asked = 0;
+  l.on("request", (r) => {
+    if (new URL(r.url()).pathname.startsWith(`/api/maps/${id}`) && !r.url().includes("/image")) asked += 1;
+  });
+  await l.goto(`/troupes/${troupe.id}/map`);
+  await tap(l.getByRole("button", { name: "Through time" }));
+  const slider = l.getByRole("slider", { name: "Date" });
+  await expect(slider).toHaveAttribute("aria-valuetext", "Today");
+  await expect(l.getByRole("button", { name: "Edit the map" })).toBeVisible();
+  const before = asked;
+  await slider.press("Home");
+  await expect(drawn(l).getByRole("button", { name: "Hushed Yard, Domain claimed by Nobody's Friend" })).toBeVisible();
+  await expect(drawn(l).getByRole("button", { name: /^The Ward, / })).toHaveCount(0);
+  await expect(l.getByRole("button", { name: "Edit the map" })).toHaveCount(0);
+  await tap(l.getByRole("button", { name: "Play", exact: true }));
+  await expect(drawn(l).getByRole("button", { name: "The Ward, Domain claimed by Regent Ashby" })).toBeVisible();
+  await tap(l.getByRole("button", { name: "Pause" }));
+  const paused = await slider.getAttribute("aria-valuetext");
+  await l.screenshot(shots("map-past-staff"));
+  await l.waitForTimeout(1000);
+  await expect(slider).toHaveAttribute("aria-valuetext", paused!);
+  await tap(l.getByRole("button", { name: "Play", exact: true }));
+  await expect(slider).toHaveAttribute("aria-valuetext", "Today", { timeout: 20_000 });
+  await expect(drawn(l).getByRole("button", { name: "The Ward, Domain claimed by Camarilla" })).toBeVisible();
+  await expect(drawn(l).getByRole("button", { name: /^The Kiln/ })).toHaveCount(0);
+  expect(asked).toBe(before);
+
+  // Staff let players look back.
+  await send(l, "PATCH", `/api/troupes/${troupe.id}`, { map_past: true });
+
+  // The player's slider begins with what they may know of, and nothing sent speaks of the rest.
+  const answer = p.waitForResponse((r) => r.url().endsWith(`/api/maps/${id}/past`));
+  await p.reload();
+  await tap(p.getByRole("button", { name: "Through time" }));
+  const sent = await (await answer).text();
+  for (const hidden of ["Hushed", "Nobody", daysAgo(260)]) expect(sent).not.toContain(hidden);
+  expect(JSON.parse(sent).earliest).toBe(daysAgo(200));
+  await p.getByRole("slider", { name: "Date" }).press("Home");
+  const then = drawn(p).getByRole("button", { name: "The Ward, Domain claimed by Regent Ashby" });
+  await expect(then).toBeVisible();
+  await expect(drawn(p).getByRole("button", { name: /^The Kiln/ })).toBeVisible();
+  await p.screenshot(shots("map-past-player"));
+  await tap(p.getByRole("button", { name: "Back to today" }));
+  await expect(drawn(p).getByRole("button", { name: "The Ward, Domain claimed by Camarilla" })).toBeVisible();
+  await expect(then).toHaveCount(0);
 });
 
 /**
@@ -2628,6 +2725,35 @@ test("maps: a news story's address is looked up on a real-world map, said plainl
   expect((await send(p, "GET", `/api/maps/${map.id}`)).stories).toEqual([]);
   await p.reload();
   await expect(p.getByRole("heading", { name: "Theft on Front Street" })).toBeVisible();
+});
+
+test("maps: a real-world map goes back to a day typed in, shows who claimed the domain then, and comes back to today (#1640)", async ({ browser }) => {
+  const custodian = await person(browser, "olderstreet-cus");
+  const lead = await person(browser, "olderstreet-lea");
+  const block = [[-79.4, 43.645], [-79.36, 43.645], [-79.36, 43.665], [-79.4, 43.665]];
+  const { l, drawn, tap, tapAt, saved } = await atWorldMap(custodian, lead, `Older Streets ${run}`, { areas: [{ kind: "claim", name: "The Core", claimant: "sect", claimant_name: "Camarilla", points: block }] });
+  const map = await saved();
+  const [core] = map.areas as unknown as { id: string }[];
+  await send(l, "POST", `/api/maps/${map.id}/areas/${core!.id}/borders`, { starts_on: "1987-01-01", ends_on: "2004-06-01", points: block, claimant: "named", claimant_name: "Baron Teague", claimant_sect: "Anarch", public: true });
+
+  await tap(l.getByRole("button", { name: "Through time" }));
+  await expect(l.getByRole("slider", { name: "Date" })).toHaveAttribute("aria-valuetext", "Today");
+  await l.getByLabel("Or go to a day").fill("1994-03-05");
+  await expect(l.getByRole("region", { name: "Through time" })).toContainText("1994");
+  await tapAt(0, 0);
+  const card = l.getByRole("region", { name: "The Core" });
+  await expect(card.getByText(/Baron Teague/)).toBeVisible();
+  await l.screenshot(shots("map-past-world"));
+
+  // Played on, the streets stay drawn under it.
+  await tap(l.getByRole("button", { name: "Play", exact: true }));
+  await expect(l.getByRole("region", { name: "Through time" })).toContainText("1995");
+  await tap(l.getByRole("button", { name: "Pause" }));
+  expect((await drawn.locator("canvas").screenshot()).length).toBeGreaterThan(STREETS_PNG);
+  await tap(l.getByRole("button", { name: "Back to today" }));
+  await tapAt(0, 0);
+  await expect(card.getByText(/Camarilla/)).toBeVisible();
+  await expect(card.getByText(/Baron Teague/)).toHaveCount(0);
 });
 
 /** A story as its form would send it back. */

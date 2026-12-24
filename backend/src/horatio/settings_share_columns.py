@@ -585,6 +585,7 @@ SETTINGS: dict[str, Setting] = {
             "Days a news story takes to fade from the maps",
             Annotated[int, Field(ge=1, le=3650)],
         ),
+        Setting("map_past", "locations", "Players look back through the maps", bool, on_off),
         Setting("quests_enabled", "quests", "Quests", bool, on_off),
         Setting(
             "npcs_choose_from_lists",
