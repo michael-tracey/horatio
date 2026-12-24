@@ -594,8 +594,13 @@ def night_out(db: Session, user: User, troupe: Troupe, game: ScheduledGame) -> G
         venue_location_id=game.location_id,
         venue_name=game.venue_name,
         venue_choices=[
-            VenueChoiceOut(id=loc.id, name=loc.name, elysium=loc.elysium_since is not None)
-            for loc in venues.choices(db, troupe)
+            VenueChoiceOut(
+                id=c.location.id,
+                name=c.location.name,
+                elysium=c.location.elysium_since is not None,
+                there=c.there,
+            )
+            for c in venues.choices(db, troupe, game)
         ],
         venue_offers=[offer_out(o) for o in venues.offers(db, game)],
         content_warnings=game.content_warnings,

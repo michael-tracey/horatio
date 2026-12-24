@@ -22,7 +22,9 @@ import { Breaches } from "./Breaches";
 import { RemoveNegative } from "./RemoveNegative";
 import { controlText, controllerKey, countText, distinct, filtered, influenceText, NO_FILTERS, qualitiesText, qualityText, typeText, type Filters } from "./locations";
 import { AddressPlacement } from "../maps/AddressPlacement";
-import { LocationPinDetails } from "../maps/PinDetails";
+import { useDates } from "../../dates";
+import { datesText } from "../maps/mapLayers";
+import { LocationDates, LocationPinDetails } from "../maps/PinDetails";
 import { useSaving } from "../maps/PlacePicture";
 
 /**
@@ -143,6 +145,13 @@ function List({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: 
                 <option value="secret">With secret negatives</option>
                 <option value="none">Without negatives</option>
               </Select>
+              {locations.some((l) => l.when === "ended") && (
+                <Select aria-label="Ended" value={f.ended} onChange={(e) => set({ ended: e.target.value as Filters["ended"] })}>
+                  <option value="">Ended or not</option>
+                  <option value="no">Not ended</option>
+                  <option value="yes">Ended</option>
+                </Select>
+              )}
               {filtering && (
                 <Button variant="ghost" onClick={() => setF(NO_FILTERS)}>
                   Clear filters
@@ -195,7 +204,7 @@ const locationColumns = (troupeId: string, locations: LocationOut[], catalogue: 
   },
 ];
 
-/** A location's name, a link to its record, with its Haven and Elysium badges, and where it is. */
+/** A location's name, a link to its record, with its Haven and Elysium badges, whether it has ended (#1637), and where it is. */
 function LocationName({ location: l }: { location: LocationOut }) {
   const where = [l.parent && `Part of ${l.parent.name}`, l.feeding_block && `Feeding block: ${l.feeding_block}`, l.address].filter(Boolean).join(" · ");
   return (
@@ -206,10 +215,17 @@ function LocationName({ location: l }: { location: LocationOut }) {
         </Link>
         {l.haven_of && <Badge tone="gold">Haven</Badge>}
         {l.elysium_since != null && <Badge tone="gold">Elysium</Badge>}
+        <WhenBadge location={l} />
       </span>
       {where && <span className="mt-0.5 block text-xs text-mist">{where}</span>}
     </>
   );
+}
+
+/** Whether a location has ended (#1637), or is still to come. */
+function WhenBadge({ location: l }: { location: Pick<LocationOut, "when"> }) {
+  if (l.when === "now") return null;
+  return <Badge tone="mist">{l.when === "ended" ? "Ended" : "Not yet begun"}</Badge>;
 }
 
 /** A location's qualities, then its negatives in red: on lines of their own, or `inline` on one. */
@@ -248,7 +264,7 @@ function LocationActions({ location: l, troupeId, locations, catalogue, questsOn
         <MenuGroup label="The record">
           <MenuLink to={l.id}>Open</MenuLink>
           <MenuItem onSelect={() => setOpen("edit")}>Edit…</MenuItem>
-          {questsOn && <MenuLink to={`/troupes/${troupeId}/quests/new?location=${l.id}`}>Build a quest for it</MenuLink>}
+          {questsOn && l.when !== "ended" && <MenuLink to={`/troupes/${troupeId}/quests/new?location=${l.id}`}>Build a quest for it</MenuLink>}
         </MenuGroup>
         <MenuGroup label="Remove">
           <MenuItem onSelect={() => setOpen("remove")}>Remove…</MenuItem>
@@ -351,10 +367,11 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
               location={location.data}
               catalogue={catalogue}
               onEdit={() => setEditing(true)}
-              onQuest={questsOn ? () => navigate(`/troupes/${troupeId}/quests/new?location=${locationId}`) : undefined}
+              onQuest={questsOn && location.data.when !== "ended" ? () => navigate(`/troupes/${troupeId}/quests/new?location=${locationId}`) : undefined}
             />
           )}
           {!editing && <OnTheMap location={location.data} />}
+          {!editing && <Dated location={location.data} />}
           {location.data.haven_over && (
             <Card title="Too many advantages">
               <p className="text-sm text-blood-bright">{location.data.haven_over}</p>
@@ -390,7 +407,7 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
                   </li>
                 ))}
               </ul>
-              {location.data.not_counted && <p className="mt-2 text-xs text-mist">Its controller has it free: {location.data.not_counted}, outside the control limit.</p>}
+              {location.data.not_counted && location.data.when !== "ended" && <p className="mt-2 text-xs text-mist">Its controller has it free: {location.data.not_counted}, outside the control limit.</p>}
             </Card>
           )}
           <Card title="Log">
@@ -427,13 +444,27 @@ function OnTheMap({ location }: { location: LocationDetailOut }) {
   );
 }
 
+/** When it is there (#1637), on every map and in play. */
+function Dated({ location }: { location: LocationDetailOut }) {
+  const changes = useSaving();
+  return (
+    <Card title="Dates">
+      <LocationDates location={location} changes={changes} />
+      <ErrorText error={changes.error} />
+    </Card>
+  );
+}
+
 /** The location as staff keep it. */
 function Record({ location: l, catalogue, onEdit, onQuest }: { location: LocationDetailOut; catalogue: LocationCatalogueOut; onEdit: () => void; onQuest?: () => void }) {
   const quality = (name: string) => catalogue.qualities.find((q) => q.name === name);
   const advantage = (name: string) => catalogue.haven_advantages.find((a) => a.name === name);
+  const { day } = useDates();
+  const dates = datesText(l, day);
   const rows: [string, ReactNode][] = [
     ["Type", `${typeText(l)}${countText(l) ? ` · ${countText(l)}` : ""}`],
     ["Control", controlText(l) + (l.not_counted ? ` (not counted toward the control limit: ${l.not_counted})` : "")],
+    ...(dates ? [["Dates", dates + (l.fade_days && l.when !== "ended" ? `, fading over its last ${l.fade_days} ${l.fade_days === 1 ? "day" : "days"}` : "")] as [string, string]] : []),
     ...(l.heir ? [["Heir", l.heir.name] as [string, string]] : []),
     ...(l.parent ? [["Conglomerate", <Link key="p" to={`/troupes/${l.troupe_id}/locations/${l.parent.id}`} className="text-gold hover:text-parchment">{l.parent.name}</Link>] as [string, ReactNode]] : []),
     ...(influenceText(l) ? [["Influence", influenceText(l)] as [string, string]] : []),
@@ -463,6 +494,7 @@ function Record({ location: l, catalogue, onEdit, onQuest }: { location: Locatio
       title={l.name}
       actions={
         <span className="flex items-center gap-2">
+          <WhenBadge location={l} />
           {l.locked && <Badge tone="blood">Locked</Badge>}
           {onQuest && (
             <Button variant="ghost" onClick={onQuest}>

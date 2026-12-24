@@ -578,7 +578,7 @@ _Avoid_: Long-term action, extended action, goal
 ### Locations
 
 **Location**:
-A Stock Location: a place that matters in a troupe's chronicle, standard, prestige or iconic, rated 1 to 5, with its qualities, who controls it, its influence area, address and feeding block. Its troupe's storytellers and assistant storytellers keep the record; narrators and players never see it, though a controller's player learns the names of their character's locations, and a troupe's members read the name, Elysium qualities and prohibitions of the Game Venue a game is held at. Staff can lock one, so no quest may target it. It may have a picture, and a Pin Type for its pins. Its description and picture are staff's alone, and a Haven's own player's, unless staff switch on that players who see it on a map see them there; that is off for every location to begin with.
+A Stock Location: a place that matters in a troupe's chronicle, standard, prestige or iconic, rated 1 to 5, with its qualities, who controls it, its influence area, address and feeding block. Its troupe's storytellers and assistant storytellers keep the record; narrators and players never see it, though a controller's player learns the names of their character's locations, and a troupe's members read the name, Elysium qualities and prohibitions of the Game Venue a game is held at. Staff can lock one, so no quest may target it. It may have a picture, and a Pin Type for its pins. Its description and picture are staff's alone, and a Haven's own player's, unless staff switch on that players who see it on a map see them there; that is off for every location to begin with. It may have a Begin Date, an End Date and a Fade: one that has ended stays on the list, marked so, but no new quest or game uses it, and it gives its controller nothing.
 _Avoid_: Property, building, venue
 
 **Location Quality**:
@@ -620,6 +620,14 @@ _Avoid_: Elysium violation (in names), incident
 **Map**:
 One of a troupe's maps of its domain: an uploaded picture (a period map, a screenshot, one drawn by hand) or a real-world map, with districts, domain claims, feeding territories' shapes and pins drawn on it. A troupe has any number, in its own order, and one is its **main map**, which its pages open on. Its storytellers and assistant storytellers keep them and draw on them, and see all of each. Every other member of the troupe sees only what the records already let them: the districts, the public domain claims that are current (unless staff hide claims on that map), the feeding territories as their list is read, the Elysiums, the venue of a game not yet over, plain pins staff make public, their own characters' Havens and the locations their characters control. A controller's player sees where their locations are as well as their names. The troupe's storytellers and assistant storytellers can **see it as a player**: the map one member is shown, with all that member's characters, only to look at.
 _Avoid_: City map (for the record), plan, layout
+
+**End Date**:
+The day something leaves today's maps: a location, a plain point, a district, a domain claim or a feeding territory's shape. With a **Begin Date** it says when the thing is there, by the troupe's own clock; both are staff's to set, and optional. What has **ended** is kept, for staff alone to see. Nothing ends for its age alone.
+_Avoid_: Expiry, deleted, archived (that is a territory off its list)
+
+**Fade**:
+The days before its End Date over which something grows fainter on the map, if staff set one. A thing that is **fading** is still readable and can be tapped, and says in words that it is fading and when it ends.
+_Avoid_: Decay, ageing, transparency
 
 **District**:
 A named part of the city drawn on a map, with no owner, for finding one's way. Everyone in the troupe sees it.

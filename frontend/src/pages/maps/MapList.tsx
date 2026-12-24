@@ -5,7 +5,7 @@ import { Toggle } from "../../components/Toggle";
 import { Chevron } from "../../components/TraitInfo";
 import { Button, Empty } from "../../components/ui";
 import { useDates } from "../../dates";
-import { areaStyle, claimDates, counted, grouped, layerOf, offered, placeId, placeName, placeWhat, recordLink, type LayerKey, type Place } from "./mapLayers";
+import { areaStyle, counted, dateWord, grouped, layerOf, offered, placeDates, placeId, placeName, placeWhat, recordLink, type LayerKey, type Place } from "./mapLayers";
 import { Swatch, TerritoryAbout, TypeIcon } from "./mapParts";
 
 // A button as a line of a list, its focus ring inside it, clear of the row that sticks above.
@@ -74,14 +74,16 @@ export function LayerSwitches({
   );
 }
 
-/** A place in its layer: its mark, a clan's territory in its clan's colour and a claim in its sect's, its name, and a pin's type's icon. */
+/** A place in its layer: its mark, a clan's territory in its clan's colour and a claim in its sect's, its name, a pin's type's icon, and whether it has ended or is fading (#1637). */
 function LayerItem({ place, onGo }: { place: Place; onGo?: (place: Place) => void }) {
   const type = place.what === "pin" ? place.pin.pin_type : null;
+  const state = dateWord(place.what === "pin" ? place.pin : place.area);
   const words = (
     <>
       <Swatch layer={layerOf(place)} colour={place.what === "area" ? areaStyle(place.area).colour : null} />
       <span className="min-w-0 wrap-anywhere">{placeName(place) || "Unnamed"}</span>
       {type && <TypeIcon type={type} named />}
+      {state && <span className="text-xs text-mist">{state}</span>}
     </>
   );
   if (!onGo) return <span className="flex min-h-11 items-center gap-2 px-1">{words}</span>;
@@ -125,7 +127,7 @@ export function MapList({
             {places.map((place) => {
               const name = placeName(place) || "Unnamed";
               const link = recordLink(place, troupeId, map.can_edit);
-              const dates = place.what === "area" ? claimDates(place.area, day) : "";
+              const dates = placeDates(place, day);
               // A clan's colour, or a sect's (#1628), as on the map; the words beside it say whose.
               const colour = place.what === "area" ? areaStyle(place.area).colour : null;
               return (

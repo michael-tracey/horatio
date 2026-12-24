@@ -41,6 +41,12 @@ players see them (`sees_details`; `Location.details_shown`, off to begin with). 
 else is told there are any. The picture's address asks the same (`sees_picture`). A pin's
 type (horatio.pin_types) is seen with the pin.
 
+Anything on a map can have a day it begins and a day it ends (#1637; horatio.map_dates):
+a claim, a district, a feeding territory's shape, a labelled point, and a location, whose
+pins go with it. Players are sent nothing that has ended or not yet begun, a location's
+description and picture and their own Haven's pin among it; staff see it all still. One
+can also fade as its end comes near (`map_dates.fade`).
+
 Players' own pins (#1523; horatio.map_placement places them from addresses): a player
 moves the pins of their own characters' Havens, and on a real-world map those of the
 locations their characters control, unless staff lock one (`may_move`). With none yet,
@@ -66,7 +72,7 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, domain_editors, map_tiles, shapes, territories, troupe_zones
+from horatio import audit, domain_editors, map_dates, map_tiles, shapes, territories, troupe_zones
 from horatio.models import (
     Character,
     FeedingTerritory,
@@ -118,7 +124,7 @@ class Viewer:
     territories: bool = False
     # The troupe's locations where a game not yet over is held.
     venues: frozenset[uuid.UUID] = field(default_factory=frozenset[uuid.UUID])
-    # Today, on the troupe's clock: which claims are current.
+    # Today, on the troupe's clock: what has begun and not ended.
     today: date = date.min
     # The domains they edit (#1542; horatio.domain_editors), each at its highest level:
     # "feeding" or "borders". Never staff's, who edit every domain.
@@ -232,22 +238,22 @@ def members(db: Session, troupe: Troupe) -> list[Member]:
 
 
 def current(area: MapArea, today: date) -> bool:
-    """A claim begun and not ended: it ends on its end date."""
-    return (area.starts_on is None or area.starts_on <= today) and (
-        area.ends_on is None or area.ends_on > today
-    )
+    """An area begun and not ended: it ends on its end date."""
+    return map_dates.there(area, today)
 
 
 def sees_area(who: Viewer, the_map: Map, area: MapArea, territory: FeedingTerritory | None) -> bool:
     if who.staff:
         return True
+    if not current(area, who.today):
+        return False
     if area.kind == "district":
         return True
     if area.kind == "claim":
         # A domain they edit, while it holds, though it is secret (#1542).
-        if who.level(area.id) is not None and current(area, who.today):
+        if who.level(area.id) is not None:
             return True
-        return the_map.claims_shown and area.public and current(area, who.today)
+        return the_map.claims_shown and area.public
     return who.territories and territory is not None and territory.archived_at is None
 
 
@@ -255,7 +261,7 @@ def sees_pin(who: Viewer, pin: MapPin, location: Location | None) -> bool:
     if who.staff:
         return True
     if location is None:
-        return pin.public
+        return pin.public and map_dates.there(pin, who.today)
     return sees_location(who, location)
 
 
@@ -263,26 +269,30 @@ def sees_location(who: Viewer, location: Location) -> bool:
     """Whether they see the location where it is on a map."""
     if who.staff:
         return True
+    if not map_dates.there(location, who.today):
+        return False
     return location.elysium_since is not None or location.id in who.venues or who.owns(location)
 
 
 def sees_details(who: Viewer, location: Location) -> bool:
     """Whether they see the location's description and picture on a map (#1608): staff,
-    and its own player for a Haven, always; anyone else who sees its pin, where staff
-    let players."""
-    if who.staff or who.haven(location):
+    always; its own player for a Haven, and anyone else where staff let players, while they
+    see its pin."""
+    if who.staff:
         return True
-    return location.details_shown and sees_location(who, location)
+    return sees_location(who, location) and (who.haven(location) or location.details_shown)
 
 
 def sees_picture(db: Session, user: User, location: Location) -> bool:
     """Whether they may have the location's picture, by its address: whoever keeps the
     troupe's locations; the player of the character whose Haven it is, who sees it on
     the character's sheet, retired or not; and whoever sees it on one of the troupe's
-    maps, with its details."""
+    maps, with its details. None of them but its keepers once it has ended (#1637)."""
     troupe = db.get_one(Troupe, location.troupe_id)
     if may(user, troupe_role(db, user, troupe), TroupeAction.MANAGE_LOCATIONS, troupe):
         return True
+    if not map_dates.there(location, troupe_zones.rule_day(troupe)):
+        return False
     owner = db.get(Character, location.haven_of_id) if location.haven_of_id else None
     if owner is not None and owner.kind == "pc" and owner.player_id == user.id:
         return True
@@ -300,9 +310,11 @@ def may_place(who: Viewer, the_map: Map, location: Location) -> bool:
     """Whether they may put the location's pin on the map by hand (#1523): staff, any;
     a player, their own Haven's, and on a real-world map the locations their characters
     control too. On a picture there are no streets to find an address on, and staff
-    place the locations there."""
+    place the locations there, and any that has ended."""
     if who.staff:
         return True
+    if not map_dates.there(location, who.today):
+        return False
     return who.haven(location) or (the_map.kind == "world" and who.owns(location))
 
 
@@ -379,6 +391,7 @@ def may_change_area(
     if area.kind == "territory":
         return (
             given <= TERRITORY_CHANGES
+            and current(area, who.today)
             and may_edit_domain(who, area.domain_id)
             and ("domain_id" not in given or may_edit_domain(who, domain_to))
             and (holder_kind is None or holder_kind in EDITOR_HOLDERS)
@@ -707,6 +720,7 @@ class AreaSpec:
     public: bool = True
     starts_on: date | None = None
     ends_on: date | None = None
+    fade_days: int | None = None
     territory_id: uuid.UUID | None = None
     # A territory's shape: the domain claim, on the same map, whose border holds it.
     domain_id: uuid.UUID | None = None
@@ -726,6 +740,7 @@ def spec_of(area: MapArea) -> AreaSpec:
         public=area.public,
         starts_on=area.starts_on,
         ends_on=area.ends_on,
+        fade_days=area.fade_days,
         territory_id=area.territory_id,
         domain_id=area.domain_id,
         notes=area.notes,
@@ -765,8 +780,14 @@ def check_area(
         kind=spec.kind,
         points=checked_points(the_map, spec.points),
         name=" ".join(spec.name.split()),
+        starts_on=spec.starts_on,
+        ends_on=spec.ends_on,
+        fade_days=spec.fade_days,
         notes=spec.notes.strip(),
     )
+    what = "A claim" if spec.kind == "claim" else "It"
+    if reason := map_dates.problem(spec.starts_on, spec.ends_on, spec.fade_days, what):
+        raise unprocessable(reason)
     if spec.kind == "district" and not clean.name:
         raise unprocessable("Give the district a name.")
     if spec.kind == "claim":
@@ -775,9 +796,6 @@ def check_area(
         clean.claimant = spec.claimant
         clean.claimant_title = " ".join(spec.claimant_title.split())
         clean.public = spec.public
-        clean.starts_on, clean.ends_on = spec.starts_on, spec.ends_on
-        if spec.starts_on and spec.ends_on and spec.ends_on < spec.starts_on:
-            raise unprocessable("A claim ends after it begins.")
         if spec.claimant == "character":
             if spec.claimant_id is None or not in_troupe(db, troupe, spec.claimant_id):
                 raise unprocessable("The claimant is one of the troupe's characters.")
@@ -949,6 +967,10 @@ class PinSpec:
     notes: str = ""
     description: str = ""
     pin_type: str | None = None
+    # A labelled pin's; a location's are its location's.
+    starts_on: date | None = None
+    ends_on: date | None = None
+    fade_days: int | None = None
 
 
 def spec_of_pin(pin: MapPin) -> PinSpec:
@@ -962,6 +984,9 @@ def spec_of_pin(pin: MapPin) -> PinSpec:
         notes=pin.notes,
         description=pin.description,
         pin_type=pin.pin_type,
+        starts_on=pin.starts_on,
+        ends_on=pin.ends_on,
+        fade_days=pin.fade_days,
     )
 
 
@@ -971,8 +996,8 @@ def save_pin(
     """Place a pin, or change one. One placed or moved by hand no longer follows its
     location's address (#1523), but remembers the address it had then, so a new one
     can be offered (horatio.map_placement). A labelled pin has a description, a picture
-    (#1549) and a type (#1608); a location's pin shows its location's, and made one loses
-    its own: its picture's files can go once this is saved."""
+    (#1549), a type (#1608) and dates (#1637); a location's pin has its location's, and made
+    one loses its own: its picture's files can go once this is saved."""
     x, y = checked_point(the_map, spec.x, spec.y)
     label = " ".join(spec.label.split())
     location = None
@@ -990,12 +1015,16 @@ def save_pin(
         # A location's pin is called by its name, and seen as it is.
         label, public = "", False
         description, picture_id, pin_type = "", None, None
+        starts_on, ends_on, fade_days = None, None, None
     else:
         if not label:
             raise unprocessable("Give the pin a label.")
         public = spec.public
         description, picture_id = spec.description.strip(), pin.picture_id if pin else None
         pin_type = spec.pin_type
+        starts_on, ends_on, fade_days = spec.starts_on, spec.ends_on, spec.fade_days
+        if reason := map_dates.problem(starts_on, ends_on, fade_days):
+            raise unprocessable(reason)
     found = pin or MapPin(map_id=the_map.id)
     if pin is None or (x, y) != (pin.x, pin.y) or spec.location_id != pin.location_id:
         found.placed_by, found.auto = user.id, False
@@ -1005,6 +1034,7 @@ def save_pin(
     found.label, found.public = label, public
     found.locked, found.notes = spec.locked, spec.notes.strip()
     found.description, found.picture_id, found.pin_type = description, picture_id, pin_type
+    found.starts_on, found.ends_on, found.fade_days = starts_on, ends_on, fade_days
     if pin is None:
         db.add(found)
     db.flush()

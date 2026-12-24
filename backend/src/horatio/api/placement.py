@@ -11,7 +11,7 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from horatio import address_lookups, map_placement, maps
+from horatio import address_lookups, map_dates, map_placement, maps
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Location, Map, Troupe, User
@@ -60,7 +60,12 @@ def seen_location(
     location = db.get(Location, location_id)
     troupe = db.get(Troupe, location.troupe_id) if location else None
     who = maps.viewer(db, user, troupe) if troupe else None
-    if location is None or troupe is None or who is None or not (who.staff or who.owns(location)):
+    if (
+        location is None
+        or troupe is None
+        or who is None
+        or not (who.staff or (who.owns(location) and map_dates.there(location, who.today)))
+    ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such location.")
     return location, troupe, who
 

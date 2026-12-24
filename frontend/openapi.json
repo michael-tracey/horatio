@@ -35303,6 +35303,31 @@
             ],
             "title": "Elysium Since"
           },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
           "feeding_block": {
             "default": "",
             "maxLength": 120,
@@ -35531,6 +35556,18 @@
             "minimum": 1.0,
             "title": "Rating",
             "type": "integer"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
           },
           "web_address": {
             "default": "",
@@ -41526,6 +41563,31 @@
             ],
             "title": "Elysium Since"
           },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
           "feeding_block": {
             "default": "",
             "maxLength": 120,
@@ -41721,6 +41783,18 @@
             "title": "Rating",
             "type": "integer"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "web_address": {
             "default": "",
             "maxLength": 500,
@@ -41880,6 +41954,29 @@
               }
             ],
             "title": "Elysium Since"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
           },
           "feeding_block": {
             "title": "Feeding Block",
@@ -42107,6 +42204,18 @@
             "title": "Rating",
             "type": "integer"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "subsidiaries": {
             "items": {
               "$ref": "#/components/schemas/LocationSubsidiaryOut"
@@ -42126,6 +42235,16 @@
           },
           "web_address": {
             "title": "Web Address",
+            "type": "string"
+          },
+          "when": {
+            "default": "now",
+            "enum": [
+              "now",
+              "ended",
+              "to_come"
+            ],
+            "title": "When",
             "type": "string"
           }
         },
@@ -42335,6 +42454,31 @@
             ],
             "title": "Elysium Since"
           },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
           "feeding_block": {
             "default": "",
             "maxLength": 120,
@@ -42530,6 +42674,18 @@
             "title": "Rating",
             "type": "integer"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "web_address": {
             "default": "",
             "maxLength": 500,
@@ -42695,6 +42851,29 @@
               }
             ],
             "title": "Elysium Since"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
           },
           "feeding_block": {
             "title": "Feeding Block",
@@ -42915,6 +43094,18 @@
             "title": "Rating",
             "type": "integer"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "subsidiaries": {
             "items": {
               "$ref": "#/components/schemas/LocationSubsidiaryOut"
@@ -42934,6 +43125,16 @@
           },
           "web_address": {
             "title": "Web Address",
+            "type": "string"
+          },
+          "when": {
+            "default": "now",
+            "enum": [
+              "now",
+              "ended",
+              "to_come"
+            ],
+            "title": "When",
             "type": "string"
           }
         },
@@ -44599,6 +44800,19 @@
             ],
             "title": "Ends On"
           },
+          "fade_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
           "holder": {
             "anyOf": [
               {
@@ -44791,6 +45005,19 @@
             ],
             "title": "Ends On"
           },
+          "fade_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
           "holder": {
             "anyOf": [
               {
@@ -44935,6 +45162,22 @@
             ],
             "title": "Ends On"
           },
+          "fade_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
+          "faded": {
+            "default": 0,
+            "title": "Faded",
+            "type": "number"
+          },
           "holder": {
             "anyOf": [
               {
@@ -45025,6 +45268,16 @@
               }
             ],
             "title": "Territory Id"
+          },
+          "when": {
+            "default": "now",
+            "enum": [
+              "now",
+              "ended",
+              "to_come"
+            ],
+            "title": "When",
+            "type": "string"
           }
         },
         "required": [
@@ -45484,6 +45737,31 @@
             ],
             "title": "Description"
           },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
           "label": {
             "anyOf": [
               {
@@ -45573,6 +45851,18 @@
             ],
             "title": "Public"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "x": {
             "anyOf": [
               {
@@ -45606,6 +45896,31 @@
             "maxLength": 5000,
             "title": "Description",
             "type": "string"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
           },
           "label": {
             "default": "",
@@ -45672,6 +45987,18 @@
             "title": "Public",
             "type": "boolean"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "x": {
             "title": "X",
             "type": "number"
@@ -45701,6 +46028,34 @@
           "details_shown": {
             "title": "Details Shown",
             "type": "boolean"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
+          "faded": {
+            "default": 0,
+            "title": "Faded",
+            "type": "number"
           },
           "id": {
             "format": "uuid",
@@ -45799,9 +46154,31 @@
             "title": "Public",
             "type": "boolean"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "venue": {
             "title": "Venue",
             "type": "boolean"
+          },
+          "when": {
+            "default": "now",
+            "enum": [
+              "now",
+              "ended",
+              "to_come"
+            ],
+            "title": "When",
+            "type": "string"
           },
           "x": {
             "title": "X",
@@ -52947,6 +53324,11 @@
       "PlaceableOut": {
         "description": "A location the viewer may put on the map by hand, not on it yet (#1523).",
         "properties": {
+          "ended": {
+            "default": false,
+            "title": "Ended",
+            "type": "boolean"
+          },
           "layer": {
             "enum": [
               "elysiums",
@@ -64913,6 +65295,29 @@
             ],
             "title": "Elysium Since"
           },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "fade_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fade Days"
+          },
           "feeding_block": {
             "title": "Feeding Block",
             "type": "string"
@@ -65132,6 +65537,18 @@
             "title": "Rating",
             "type": "integer"
           },
+          "starts_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
           "subsidiaries": {
             "items": {
               "$ref": "#/components/schemas/LocationSubsidiaryOut"
@@ -65158,6 +65575,16 @@
           },
           "web_address": {
             "title": "Web Address",
+            "type": "string"
+          },
+          "when": {
+            "default": "now",
+            "enum": [
+              "now",
+              "ended",
+              "to_come"
+            ],
+            "title": "When",
             "type": "string"
           }
         },
@@ -72074,6 +72501,18 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "ended_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended On"
           },
           "id": {
             "format": "uuid",
@@ -79820,6 +80259,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "there": {
+            "default": true,
+            "title": "There",
+            "type": "boolean"
           }
         },
         "required": [

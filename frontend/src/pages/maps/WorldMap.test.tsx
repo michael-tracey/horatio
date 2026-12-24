@@ -171,6 +171,8 @@ const district: MapAreaOut = {
   territory_archived: false,
   editors: [],
   notes: "",
+  when: "now",
+  faded: 0,
 };
 const haven: MapPinOut = {
   id: "h1",
@@ -191,6 +193,8 @@ const haven: MapPinOut = {
   pin_type: null,
   details_shown: false,
   notes: "",
+  when: "now",
+  faded: 0,
 };
 
 const where = { view: { lat: 43.65, lon: -79.38, zoom: 13 }, bounds: null, box: [-79.6, 43.5, -79.1, 43.9] as [number, number, number, number] };
@@ -224,7 +228,14 @@ describe("a real-world map (#1521)", () => {
     expect(layer("areas-line").paint["line-width"]).toEqual(["case", ["any", rack, claim], 4, 2]);
     expect(layer("areas-dashed").paint["line-width"]).toEqual(["case", claim, 4, 2]);
     expect(JSON.stringify(layer("areas-dashed").filter)).toContain("secret");
-    const opacity = layer("areas-fill").paint["fill-opacity"] as unknown[];
+    // By its layer, and fainter as it fades (#1637), as its border and a pin's mark are: never its name.
+    const strength = ["coalesce", ["get", "strength"], 1];
+    const [times, opacity, faint] = layer("areas-fill").paint["fill-opacity"] as [string, unknown[], unknown];
+    expect([times, faint]).toEqual(["*", strength]);
+    for (const id of ["areas-line", "areas-dashed", "areas-dotted"]) expect(layer(id).paint["line-opacity"]).toEqual(strength);
+    expect(layer("pins").paint["circle-opacity"]).toEqual(strength);
+    expect(layer("pins-types").paint["icon-opacity"]).toEqual(strength);
+    expect(JSON.stringify([layer("areas-names").paint, layer("pins-names").paint])).not.toContain("strength");
     expect(opacity[opacity.indexOf("claims") + 1]).toBeLessThan(opacity[opacity.indexOf("territories") + 1] as number);
     expect(JSON.stringify(layer("areas-fill").paint["fill-color"])).toContain('["get","colour"]');
   });
