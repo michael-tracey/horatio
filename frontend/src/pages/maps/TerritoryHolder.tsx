@@ -65,7 +65,7 @@ export function useSectColours(troupeId: string) {
 }
 
 /** The troupe's characters at home there, PCs and NPCs: who may hold a personal domain. */
-function useHome(troupeId: string) {
+export function useHome(troupeId: string) {
   return useQuery({
     queryKey: ["roster", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/characters", { params: { path: { troupe_id: troupeId } } })),
@@ -121,7 +121,7 @@ export function HolderFields({
   );
 }
 
-function ClanChoice({ troupeId, value, onChange }: { troupeId: string; value: string; onChange: (clan: string) => void }) {
+export function ClanChoice({ troupeId, value, onChange }: { troupeId: string; value: string; onChange: (clan: string) => void }) {
   const colours = useClanColours(troupeId);
   const named = useClanName();
   const colour = colours.data?.clans.find((c) => c.clan === value)?.colour;

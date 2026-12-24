@@ -15,6 +15,7 @@ import { SIZES, TerritoryFields, territoryReady } from "../troupe/FeedingTerrito
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
 import { ToolIcon } from "./mapParts";
 import { PinDetailsForm, placeAgain } from "./PinDetails";
+import { borderIn, bordersApi, NewOldBorder, PastBorders, type BorderPeriodOut } from "./PastBorders";
 import { DateFields } from "./PlaceDates";
 import { keptPicture } from "./PlacePicture";
 import {
@@ -90,6 +91,8 @@ export function useMapTools({
   const [tool, setTool] = useState<Tool>({ kind: "look" });
   // The territory on the list being drawn, chosen before its shape is (#1623).
   const [territory, setTerritory] = useState<TerritoryOut | null>(null);
+  // The claim an older border is being drawn for (#1638).
+  const [older, setOlder] = useState<MapAreaOut | null>(null);
   const [vertex, setVertex] = useState<number | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const changes = useMapChanges(map.id);
@@ -115,6 +118,7 @@ export function useMapTools({
   const look = () => {
     setTool({ kind: "look" });
     setTerritory(null);
+    setOlder(null);
   };
 
   const editing: Editing = {
@@ -171,7 +175,8 @@ export function useMapTools({
   const toolbar = on ? (
     <Toolbar
       tool={tool}
-      territory={territory?.name}
+      territory={older ? `an older border of ${areaName(older)}` : territory?.name}
+      older={!!older}
       editor={editor}
       error={changes.error}
       onDraw={() => begin({ kind: "draw", points: [] })}
@@ -201,7 +206,13 @@ export function useMapTools({
           }}
         />
       );
-    else if (tool.kind === "drawn")
+    else if (tool.kind === "drawn" && older) {
+      const drawnFor = () => {
+        look();
+        choose({ what: "area", id: older.id });
+      };
+      panel = <NewOldBorder mapId={map.id} area={older} points={tool.points} onCancel={drawnFor} onDone={drawnFor} />;
+    } else if (tool.kind === "drawn")
       panel = (
         <NewArea
           map={map}
@@ -245,7 +256,7 @@ export function useMapTools({
       );
     else if (editor && tool.kind === "look") panel = <p className="text-sm text-mist">Tap your domain on the map to change it. Only staff change the rest.</p>;
     else if (tool.kind === "look" && area)
-      panel = <AreaPanel key={area.id} map={map} area={area} troupeId={troupeId} vertex={vertex} changes={changes} onVertex={setVertex} onClose={() => choose(null)} />;
+      panel = <AreaPanel key={area.id} map={map} area={area} troupeId={troupeId} vertex={vertex} changes={changes} onVertex={setVertex} onClose={() => choose(null)} onOlder={() => (begin({ kind: "draw", points: [] }), setOlder(area))} />;
     else if (tool.kind === "look" && pin) panel = <PinPanel key={pin.id} map={map} pin={pin} troupeId={troupeId} changes={changes} actions={pinActions?.(pin)} onClose={() => choose(null)} />;
     else if (tool.kind === "look")
       panel = (
@@ -339,6 +350,7 @@ export function PastSwitch({ map, on, onChange }: { map: MapOut; on: boolean; on
 function Toolbar({
   tool,
   territory,
+  older,
   editor,
   error,
   onDraw,
@@ -350,6 +362,8 @@ function Toolbar({
   tool: Tool;
   /** The territory being drawn, by name, when it was chosen beforehand. */
   territory?: string;
+  /** What is drawn is a claim's older border (#1638). */
+  older: boolean;
   /** A domain's editor (#1542), who neither draws districts or claims nor places pins. */
   editor: boolean;
   error: unknown;
@@ -381,7 +395,7 @@ function Toolbar({
       </>
     );
   } else if (tool.kind === "drawn") {
-    say = "Say what the area is, below.";
+    say = older ? "Say when it was the border, below." : "Say what the area is, below.";
     buttons = (
       <Button variant="ghost" className={toolButton} onClick={onCancel}>
         <ToolIcon name="close" />
@@ -643,6 +657,7 @@ function AreaPanel({
   changes,
   onVertex,
   onClose,
+  onOlder,
 }: {
   map: MapOut;
   area: MapAreaOut;
@@ -651,6 +666,8 @@ function AreaPanel({
   changes: MapChanges;
   onVertex: (v: number | null) => void;
   onClose: () => void;
+  /** Draw an older border of the claim (#1638). */
+  onOlder: () => void;
 }) {
   // What has been typed over the area as it is saved; an Undo or another change shows through the rest.
   const saved = draftOf(area);
@@ -695,11 +712,16 @@ function AreaPanel({
     });
   const rubOut = () => {
     const again = areaIn(area);
+    // A claim's borders go with it: kept here, so Undo can give them back (#1638).
+    let borders: BorderPeriodOut[] = [];
     onClose();
     void changes.run({
-      save: () => drawing.removeArea(map.id, area.id),
+      save: async () => {
+        if (area.kind === "claim") borders = await bordersApi.list(map.id, area.id);
+        return drawing.removeArea(map.id, area.id);
+      },
       message: `Rubbed out ${areaName(area)}.`,
-      undo: () => drawing.addArea(map.id, again),
+      undo: () => drawing.addArea(map.id, { ...again, borders: borders.map(borderIn) }),
     });
   };
 
@@ -749,6 +771,7 @@ function AreaPanel({
         </div>
       </form>
 
+      {area.kind === "claim" && <PastBorders mapId={map.id} area={area} onDraw={onOlder} />}
       {isDomain(area) && <DomainEditorsSection map={map} area={area} troupeId={troupeId} changes={changes} />}
       {area.kind === "territory" && area.territory_id && (
         <div className="border-t border-ash pt-3">

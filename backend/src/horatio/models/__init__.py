@@ -115,6 +115,7 @@ from horatio.models.people import (
     Suspension,
     User,
 )
+from horatio.models.place_history import PlacePeriod
 from horatio.models.play import (
     PlayCounter,
     PlayDerangement,
@@ -285,6 +286,7 @@ __all__ = [
     "Project",
     "ProjectCycle",
     "PasswordReset",
+    "PlacePeriod",
     "PlayCounter",
     "PoolModifier",
     "PlayNotepad",

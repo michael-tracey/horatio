@@ -46,7 +46,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, links, locations, quest_requirements, quests
+from horatio import audit, links, locations, place_history, quest_requirements, quests
 from horatio.models import Character, Location, Quest, QuestRequest, QuestScenario, Troupe, User
 from horatio.notifications import notify, staff_for
 from horatio.permissions import TroupeAction
@@ -635,6 +635,7 @@ def forfeit(db: Session, staff: User, location: Location) -> None:
     location.joint_id = None
     location.joint_name = ""
     db.flush()
+    place_history.record(db, db.get_one(Troupe, location.troupe_id), location)
     audit.record(
         db, staff, "location.forfeit", troupe_id=location.troupe_id, **locations.describe(location)
     )

@@ -8594,6 +8594,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/locations/{location_id}/holders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Location Holders */
+        get: operations["location_holders_api_locations__location_id__holders_get"];
+        put?: never;
+        /** Add Location Holder */
+        post: operations["add_location_holder_api_locations__location_id__holders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{location_id}/holders/{period_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Location Holder */
+        put: operations["change_location_holder_api_locations__location_id__holders__period_id__put"];
+        post?: never;
+        /** Remove Location Holder */
+        delete: operations["remove_location_holder_api_locations__location_id__holders__period_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/locations/{location_id}/negatives/remove": {
         parameters: {
             query?: never;
@@ -8860,6 +8896,42 @@ export interface paths {
          *     their domain's border.
          */
         patch: operations["change_area_api_maps__map_id__areas__area_id__patch"];
+        trace?: never;
+    };
+    "/api/maps/{map_id}/areas/{area_id}/borders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Claim Borders */
+        get: operations["claim_borders_api_maps__map_id__areas__area_id__borders_get"];
+        put?: never;
+        /** Add Claim Border */
+        post: operations["add_claim_border_api_maps__map_id__areas__area_id__borders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maps/{map_id}/areas/{area_id}/borders/{period_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Claim Border */
+        put: operations["change_claim_border_api_maps__map_id__areas__area_id__borders__period_id__put"];
+        post?: never;
+        /** Remove Claim Border */
+        delete: operations["remove_claim_border_api_maps__map_id__areas__area_id__borders__period_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/maps/{map_id}/areas/{area_id}/editors/{character_id}": {
@@ -14747,6 +14819,42 @@ export interface paths {
          * @description Revoke a territory, or record it lost: it leaves the list, and is kept.
          */
         delete: operations["archive_territory_api_troupes__troupe_id__feeding_territories__territory_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/feeding-territories/{territory_id}/holders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Territory Holders */
+        get: operations["territory_holders_api_troupes__troupe_id__feeding_territories__territory_id__holders_get"];
+        put?: never;
+        /** Add Territory Holder */
+        post: operations["add_territory_holder_api_troupes__troupe_id__feeding_territories__territory_id__holders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/feeding-territories/{territory_id}/holders/{period_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Territory Holder */
+        put: operations["change_territory_holder_api_troupes__troupe_id__feeding_territories__territory_id__holders__period_id__put"];
+        post?: never;
+        /** Remove Territory Holder */
+        delete: operations["remove_territory_holder_api_troupes__troupe_id__feeding_territories__territory_id__holders__period_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -23839,6 +23947,40 @@ export interface components {
             /** Marks */
             marks: components["schemas"]["BoonbreakerOut"][];
         };
+        /**
+         * BorderPeriodIn
+         * @description A claim's border from one day to another (#1638, horatio.place_history).
+         */
+        BorderPeriodIn: {
+            /** Ends On */
+            ends_on?: string | null;
+            /** Points */
+            points?: [
+                number,
+                number
+            ][] | null;
+            /** Starts On */
+            starts_on?: string | null;
+        };
+        /** BorderPeriodOut */
+        BorderPeriodOut: {
+            /** Current */
+            current: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Starts On */
+            starts_on: string | null;
+        };
         /** BotOut */
         BotOut: {
             /** Detail */
@@ -32140,6 +32282,54 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** HolderPeriodIn */
+        HolderPeriodIn: {
+            /**
+             * Clan
+             * @default
+             */
+            clan: string;
+            /** Ends On */
+            ends_on?: string | null;
+            /**
+             * Kind
+             * @default people
+             * @enum {string}
+             */
+            kind: "people" | "clan" | "rack";
+            /**
+             * People
+             * @default []
+             */
+            people: components["schemas"]["PeriodPerson"][];
+            /** Starts On */
+            starts_on?: string | null;
+        };
+        /** HolderPeriodOut */
+        HolderPeriodOut: {
+            /** Clan */
+            clan: string;
+            /** Current */
+            current: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "people" | "clan" | "rack";
+            /** People */
+            people: components["schemas"]["PeriodPerson"][];
+            /** Starts On */
+            starts_on: string | null;
+            /** Words */
+            words: string;
+        };
         /** HoldingDatesIn */
         HoldingDatesIn: {
             /** Began In Game */
@@ -36436,6 +36626,11 @@ export interface components {
         };
         /** MapAreaIn */
         MapAreaIn: {
+            /**
+             * Borders
+             * @default []
+             */
+            borders: components["schemas"]["BorderPeriodIn"][];
             /** Claimant */
             claimant?: ("sect" | "character" | "named" | "unclaimed") | null;
             /** Claimant Id */
@@ -39567,6 +39762,16 @@ export interface components {
             next_offset: number | null;
             /** People */
             people: components["schemas"]["Someone"][];
+        };
+        /** PeriodPerson */
+        PeriodPerson: {
+            /** Id */
+            id?: string | null;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
         };
         /** Pick */
         Pick: {
@@ -67804,6 +68009,140 @@ export interface operations {
             };
         };
     };
+    location_holders_api_locations__location_id__holders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_location_holder_api_locations__location_id__holders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolderPeriodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_location_holder_api_locations__location_id__holders__period_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolderPeriodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_location_holder_api_locations__location_id__holders__period_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_negative_api_locations__location_id__negatives_remove_post: {
         parameters: {
             query?: never;
@@ -68306,6 +68645,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_borders_api_maps__map_id__areas__area_id__borders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                area_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BorderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_claim_border_api_maps__map_id__areas__area_id__borders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                area_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BorderPeriodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BorderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_claim_border_api_maps__map_id__areas__area_id__borders__period_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                area_id: string;
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BorderPeriodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BorderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_claim_border_api_maps__map_id__areas__area_id__borders__period_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                area_id: string;
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BorderPeriodOut"][];
                 };
             };
             /** @description Validation Error */
@@ -79386,6 +79863,144 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    territory_holders_api_troupes__troupe_id__feeding_territories__territory_id__holders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                territory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_territory_holder_api_troupes__troupe_id__feeding_territories__territory_id__holders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                territory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolderPeriodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_territory_holder_api_troupes__troupe_id__feeding_territories__territory_id__holders__period_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                territory_id: string;
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolderPeriodIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolderPeriodOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_territory_holder_api_troupes__troupe_id__feeding_territories__territory_id__holders__period_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                territory_id: string;
+                period_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HolderPeriodOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

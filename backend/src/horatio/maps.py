@@ -82,6 +82,7 @@ from horatio import (
     map_dates,
     map_news,
     map_tiles,
+    place_history,
     shapes,
     territories,
     troupe_zones,
@@ -955,6 +956,7 @@ def save_area(
     if found.territory_id is not None:
         territories.check_rack(db, db.get_one(FeedingTerritory, found.territory_id))
     if found.kind == "claim":
+        place_history.record(db, troupe, found)
         action = "map.claim_added" if area is None else "map.claim_changed"
         if ended:
             action = "map.claim_ended"

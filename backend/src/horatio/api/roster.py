@@ -990,6 +990,8 @@ MESSAGES: dict[str, str] = {
     "house.territory_changed": "{actor} changed the feeding territory {name} ({size}): {holders}.",
     "house.territory_archived": "{actor} took the feeding territory {name} off the list.",
     "house.territory_restored": "{actor} put the feeding territory {name} back on the list.",
+    "house.territory_past_changed": "{actor} changed who has held the feeding territory {name}:"
+    " {change}.",
     "downtime.rack_dealt": "{actor} laid out {count} cards on the Rack ({all} in all).",
     "downtime.feeding_numbers": "{actor} set {character}'s feeding restriction: {rule}.",
     "house.diablerie_flaws": "{actor} set what diablerie does to Lesser Generation and Thin"
@@ -1369,6 +1371,8 @@ MESSAGES: dict[str, str] = {
     "map.claim_changed": "{actor} changed a domain claim on {map}: {claim}.",
     "map.claim_ended": "{actor} ended a domain claim on {map} on {ends_on}: {claim}.",
     "map.claim_removed": "{actor} rubbed out a domain claim on {map}: {claim}.",
+    "map.claim_past_changed": "{actor} changed the past borders of a domain claim on {map},"
+    " {claim}: {change}.",
     "map.editor_granted": "{actor} let {character} edit {domain} on {map}: {level}.",
     "map.editor_changed": "{actor} changed what {character} edits of {domain} on {map}: {level}.",
     "map.editor_removed": "{actor} took {character}'s tools for {domain} on {map} away.",
@@ -1381,6 +1385,7 @@ MESSAGES: dict[str, str] = {
     "location.added": "{actor} added the location {location}.",
     "location.changed": "{actor} changed {location}: {fields}.",
     "location.removed": "{actor} removed the location {location}.",
+    "location.past_changed": "{actor} changed who has held {location}: {change}.",
     "location.imported": "{actor}, the custodian, imported the troupe's locations from its"
     " spreadsheet: {added} added, {changed} changed, {failed} refused.",
     "location.over_limit": "{actor} went over a control limit with {location}: {why}",

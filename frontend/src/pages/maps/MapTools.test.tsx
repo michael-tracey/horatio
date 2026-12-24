@@ -352,6 +352,50 @@ describe("the staff's map tools (#1522)", () => {
     expect(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs, not current" })).toBeTruthy();
   });
 
+  it("draw an older border of a claim, and say when it was one (#1638)", async () => {
+    const claim = area({ id: "c1", kind: "claim", name: "The Docks", claimant: { kind: "named", character_id: null, name: "The Anarchs", title: "" }, current: true });
+    const now = { id: "b1", current: true, starts_on: null, ends_on: null, points: claim.points };
+    const calls = answering(map({ areas: [claim] }), { "/api/maps/{map_id}/areas/{area_id}/borders": [now] });
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs" }));
+    expect(await screen.findByRole("listitem", { name: "Now, start not known" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Draw an older border" }));
+    expect(screen.getByText("Drawing an older border of The Docks. Tap the map at each corner of the area: 0 of at least 3.")).toBeTruthy();
+    const taps = screen.getByTestId("map-taps");
+    for (const [clientX, clientY] of [[200, 100], [1000, 100], [1000, 500]]) fireEvent.click(taps, { clientX, clientY });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Finish the shape at its first point" }), { key: "Enter" });
+    const form = screen.getByRole("form", { name: "The older border" });
+    const save = within(form).getByRole("button", { name: "Save the older border" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(within(form).getByLabelText(/^Until/), { target: { value: "2004-06-01" } });
+    const points = [[0.1, 0.1], [0.5, 0.1], [0.5, 0.5]];
+    vi.spyOn(api, "POST").mockImplementation((async (path: string, init: { params: { path: Record<string, string> }; body?: unknown }) => {
+      calls.push({ method: "POST", path, ids: init.params.path, body: init.body });
+      return { data: [now, { ...now, id: "b0", current: false, ends_on: "2004-06-01", points }], response: new Response(null, { status: 201 }) };
+    }) as never);
+    fireEvent.click(save);
+    await screen.findByText("Added an older border of The Docks.");
+    expect(calls[0]).toMatchObject({ ids: { map_id: "m1", area_id: "c1" }, body: { starts_on: null, ends_on: "2004-06-01", points } });
+    // Back on the claim; and Undo takes that border out.
+    expect(screen.getByRole("region", { name: "The Docks" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls[1]).toMatchObject({ method: "DELETE", ids: { area_id: "c1", period_id: "b0" } }));
+  });
+
+  it("rub out a claim, and give it back its older borders on Undo (#1638)", async () => {
+    const claim = area({ id: "c1", kind: "claim", name: "The Docks", claimant: { kind: "named", character_id: null, name: "The Anarchs", title: "" }, current: true });
+    const old = { id: "b0", current: false, starts_on: null, ends_on: "2004-06-01", points: [[0, 0], [1, 0], [1, 1]] };
+    const now = { id: "b1", current: true, starts_on: "2004-06-01", ends_on: null, points: claim.points };
+    const calls = answering(map({ areas: [claim] }), { "/api/maps/{map_id}/areas/{area_id}/borders": [now, old] });
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rub out the claim" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    const kept = ({ starts_on, ends_on, points }: { starts_on: string | null; ends_on: string | null; points: number[][] }) => ({ starts_on, ends_on, points });
+    expect(calls[1]).toMatchObject({ method: "POST", body: { kind: "claim", name: "The Docks", borders: [kept(now), kept(old)] } });
+  });
+
   it("give a pin and a district dates and a fade, each with Undo (#1637)", async () => {
     const old = area({ ends_on: "2027-02-01", fade_days: 20, faded: 0.4 });
     const label = pin({ id: "p2", layer: "labels", location_id: null, name: "The pier", public: true, x: 0.2, y: 0.2 });

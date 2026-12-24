@@ -649,6 +649,10 @@ _Avoid_: Marker, place (for the pin)
 What kind of place a Map Pin stands for, such as a theatre, a church or the docks, from Horatio's fixed list, shown as an icon in the pin and in words on its card. A location's is the location's, the same on every map; a plain point has its own. It may have none. Whoever sees the pin sees its type. It is not the location's own type (standard, prestige or iconic), nor the pin's layer, which its colour and outline show.
 _Avoid_: Marker, category, kind (of pin)
 
+**Period** (of a place):
+Who held a location or a feeding territory, or what a domain claim's border was, from one day to another on the troupe's clock. Its start may not be known, and that of whatever was recorded first never is unless staff say it. Horatio begins and ends one whenever a controller, a holder or a border changes; what a day's changes, or an Undo, leave no day of isn't kept. Two of one place never share a day, and a day in none is one nobody is known to have held it. A holder is kept by name, though the character is later deleted. Staff alone see them, and may add older ones, correct them and take a wrong one out.
+_Avoid_: Era, tenure, history (for one period), snapshot
+
 ### Quests
 
 **Quest**:

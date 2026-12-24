@@ -3,7 +3,7 @@ maps, with the day it counts from and whether it fades there; and the troupe's o
 for them, off, and how long they take to fade, three months.
 
 Revision ID: 0361
-Revises: 0359
+Revises: 0360
 Create Date: 2026-12-24 18:00:00.000000
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0361"
-down_revision: str | None = "0359"
+down_revision: str | None = "0360"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
