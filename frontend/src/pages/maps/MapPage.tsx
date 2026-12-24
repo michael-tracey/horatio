@@ -12,6 +12,8 @@ import { useWidePage } from "../../components/widePage";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { setupLink } from "../troupe/setupRegistry";
 import { asPlayer, AsPlayerBar, SeeAsPlayer, useMapAsPlayer } from "./AsPlayer";
+import { AreaFeeding, ChooseCycle, FeedingBar, NotOnTheMap, useCycleFeeding } from "./CycleFeeding";
+import { feedingMarks } from "./feedingMarks";
 import { editsDomain } from "./domainEdit";
 import { ImageMap } from "./ImageMap";
 import { ImageMapTools } from "./ImageMapTools";
@@ -42,9 +44,10 @@ const NO_NEWS: MapStoryOut[] = [];
  * beside it on a wide screen and a sheet from below on a phone. Each member sees
  * what the API gives them (horatio.maps.seen); `running` staff are pointed to
  * Setup › The world when there is no map yet, and edit a map here (MapTools, #1522).
- * They can see it as one of the players does, too (AsPlayer, #1625).
+ * They can see it as one of the players does, too (AsPlayer, #1625), and a downtime
+ * cycle's feeding on it (CycleFeeding, #1626), while the troupe plays `territories`.
  */
-export function MapPage({ troupeId, running }: { troupeId: string; running: boolean }) {
+export function MapPage({ troupeId, running, territories = false }: { troupeId: string; running: boolean; territories?: boolean }) {
   useWidePage();
   const [params, update] = useSearchParamsUpdate();
   const list = useQuery({
@@ -89,7 +92,7 @@ export function MapPage({ troupeId, running }: { troupeId: string; running: bool
     <div className="flex flex-col gap-3">
       <MapHeader maps={list.data} current={summary} onChoose={choose} />
       {as && <AsPlayerBar troupeId={troupeId} userId={as} onBack={() => update(asPlayer(null))} />}
-      {one.isPending ? <Loading /> : one.error ? <ErrorText error={one.error} /> : <OneMap key={`${one.data.id} ${as}`} map={one.data} troupeId={troupeId} as={as} />}
+      {one.isPending ? <Loading /> : one.error ? <ErrorText error={one.error} /> : <OneMap key={`${one.data.id} ${as}`} map={one.data} troupeId={troupeId} as={as} feeds={running && territories && !as} />}
     </div>
   );
 }
@@ -128,7 +131,7 @@ function useCardBox() {
   return { card, box };
 }
 
-function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: string | null }) {
+function OneMap({ map, troupeId, as, feeds }: { map: MapOut; troupeId: string; as: string | null; feeds: boolean }) {
   const [params, update] = useSearchParamsUpdate();
   const view: View = params.get("view") === "list" ? "list" : "map";
   const setView = (to: View) => {
@@ -172,6 +175,10 @@ function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: stri
     pins.cancel();
     if (tools.on) tools.stop();
   }, [!then]);
+  // A cycle's feeding (#1626), for staff at their own map. It is of today's map, whose holders
+  // say who poached, so a day gone by has none; and it is off the map while that is edited.
+  const feeding = useCycleFeeding(troupeId, feeds && map.can_edit, params, update);
+  const fed = then || tools.on ? undefined : feeding.data;
   // The pin locks again when something else is chosen, or the tools are opened or done with;
   // a new pin's placing ends as the tools open, too.
   const lapsed = moving ? tools.on !== !!moving.editing || (chosen ? chosen.id !== moving.pinId : tools.on) : !!pins.placing && tools.on;
@@ -195,6 +202,7 @@ function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: stri
   const seen = then ?? tools.preview(withPast(tools.on ? { ...map, stories: NO_NEWS } : map, past));
   const drawn = shown(seen, hidden);
   const place = find(seen, hidden, chosen);
+  const plates = useMemo(() => (fed ? feedingMarks(drawn.areas, fed.territories) : undefined), [fed, map, hidden, past]);
   const canvas = drawable(map, worldMaps.data);
   const { card, box } = useCardBox();
   // A story's mark stands above its point, and is kept clear of the card with it.
@@ -265,6 +273,7 @@ function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: stri
         then={!!then}
       />
       {map.can_edit && !then && <PastSwitch map={map} on={past} onChange={setPast} />}
+      {feeding.offered && !then && !tools.on && <ChooseCycle feeding={feeding} />}
     </>
   );
   let body: ReactNode;
@@ -275,6 +284,7 @@ function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: stri
         hidden={hidden}
         troupeId={troupeId}
         onShow={onGo}
+        about={fed && ((area) => <AreaFeeding area={area} data={fed} />)}
         then={!!then}
       />
     );
@@ -301,6 +311,7 @@ function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: stri
             areas={drawn.areas}
             pins={drawn.pins}
             stories={drawn.stories}
+            feeding={plates}
             chosen={chosen}
             going={going}
             card={cardBox}
@@ -321,6 +332,7 @@ function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: stri
                 areas={drawn.areas}
                 pins={drawn.pins}
                 stories={drawn.stories}
+                feeding={plates}
                 chosen={chosen}
                 going={going}
                 card={cardBox}
@@ -341,6 +353,7 @@ function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: stri
               <StoriesCard stories={spot?.stories ?? [place.story]} chosen={place.story.id} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)} />
             ) : (
               <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)}>
+                {place.what === "area" && fed && <AreaFeeding area={place.area} data={fed} troupeId={troupeId} />}
                 {place.what === "pin" && !then && (
                   <PinActions
                     map={map}
@@ -398,6 +411,7 @@ function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: stri
         )}
       </div>
       {time.open && !tools.on && <TimeBar time={time} staff={map.can_edit} />}
+      {!tools.on && <FeedingBar feeding={feeding} troupeId={troupeId} then={!!then} />}
       {view === "map" && tools.toolbar}
       {view === "map" && canvas === "ready" && !then && (pins.placing ? <PlacingBar placing={pins.placing} onCancel={pins.cancel} /> : <OwnPlaces map={map} onPlace={pins.start} />)}
       <ErrorText error={pins.error} />
@@ -406,6 +420,7 @@ function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: stri
         <div className="flex min-w-0 flex-col gap-3">
           {body}
           {view === "map" && tools.panel}
+          {fed && <NotOnTheMap data={fed} areas={seen.areas} />}
         </div>
         {side && (
           <Card dense title="Layers">

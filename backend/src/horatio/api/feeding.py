@@ -37,6 +37,7 @@ from horatio.permissions import TroupeAction, can_see_whos_who
 router = APIRouter(tags=["feeding"])
 
 Result = Literal["full", "half", "other"]
+NO_TERRITORIES = "This troupe doesn't play feeding territories."
 
 
 class PatrolByOut(BaseModel):
@@ -126,11 +127,37 @@ class CharacterFeedingOut(BaseModel):
     quick_hands: bool = False
 
 
+class FedOut(BaseModel):
+    """A character that fed in a territory this cycle."""
+
+    character_id: uuid.UUID
+    character_name: str
+    # It doesn't hold the territory; who caught it there, once staff have answered.
+    poaching: bool
+    caught_by: list[str]
+    answered: bool
+
+
 class TerritoryUseOut(TerritoryOut):
-    # With book feeding: who feeds there this cycle, which may be more than it holds.
-    feeding: list[str] = []
-    # Who patrols it this cycle, from submitted downtimes.
+    """A territory in a cycle (horatio.feeding.territory_use), from submitted downtimes."""
+
+    # Who fed there, how many can (its vessels; on the Rack's own ground, with the Rack,
+    # the cards laid out), and whether more did.
+    fed: list[FedOut] = []
+    room: int
+    crowded: bool = False
+    # Who patrolled it.
     patrols: list[PatrolByOut] = []
+
+
+class CycleTerritoriesOut(BaseModel):
+    """A cycle's feeding by territory, for the troupe's map (#1626)."""
+
+    cycle_id: uuid.UUID
+    cycle_name: str
+    # With the Rack: a vessel is a Feeding Card, taken once.
+    rack: bool
+    territories: list[TerritoryUseOut]
 
 
 class RackOut(BaseModel):
@@ -250,37 +277,26 @@ def character_out(
     )
 
 
-def territories_out(
-    db: DbSession, cycle: DowntimeCycle, troupe: Troupe, show: feeding.Shown
-) -> list[TerritoryUseOut]:
-    """The troupe's territories, with who feeds in each this cycle (book feeding) and
-    who patrols it."""
-    rows = list(
-        db.execute(
-            select(downtimes.Submission, Character)
-            .join(CycleParticipant, downtimes.Submission.participant_id == CycleParticipant.id)
-            .join(Character, CycleParticipant.character_id == Character.id)
-            .where(CycleParticipant.cycle_id == cycle.id, CycleParticipant.removed_at.is_(None))
-            .order_by(Character.name)
+def territories_out(db: DbSession, cycle: DowntimeCycle, troupe: Troupe) -> list[TerritoryUseOut]:
+    return [
+        TerritoryUseOut(
+            **territory_out(db, use.territory).model_dump(),
+            fed=[
+                FedOut(
+                    character_id=f.character_id,
+                    character_name=f.character_name,
+                    poaching=f.poaching,
+                    caught_by=f.caught_by,
+                    answered=f.answered,
+                )
+                for f in use.fed
+            ],
+            room=use.room,
+            crowded=use.crowded,
+            patrols=patrols_out(use.patrols),
         )
-    )
-    found: list[TerritoryUseOut] = []
-    for territory in territories.listed(db, troupe):
-        feeding_here = (
-            []
-            if show.rack
-            else [
-                c.name for sub, c in rows if feeding.answer_of(sub).territory == str(territory.id)
-            ]
-        )
-        found.append(
-            TerritoryUseOut(
-                **territory_out(db, territory).model_dump(),
-                feeding=feeding_here,
-                patrols=patrols_out(feeding.patrols_of(db, cycle, territory.id, uuid.UUID(int=0))),
-            )
-        )
-    return found
+        for use in feeding.territory_use(db, cycle, troupe)
+    ]
 
 
 def cycle_feeding(db: DbSession, cycle: DowntimeCycle, troupe: Troupe) -> CycleFeedingOut:
@@ -312,7 +328,7 @@ def cycle_feeding(db: DbSession, cycle: DowntimeCycle, troupe: Troupe) -> CycleF
         clans=clans,
         characters=characters,
         humors=humors_out() if show.resonance else [],
-        territories=territories_out(db, cycle, troupe, show) if show.territories else [],
+        territories=territories_out(db, cycle, troupe),
         rack=RackOut(
             cards=[card_out(db, c, staff=True) for c in rack.cards(db, cycle)],
             players=len(characters),
@@ -340,6 +356,24 @@ def feeding_cycle(
 def read_feeding(cycle_id: uuid.UUID, db: DbSession, user: CurrentUser) -> CycleFeedingOut:
     cycle, troupe = feeding_cycle(db, user, cycle_id)
     return cycle_feeding(db, cycle, troupe)
+
+
+@router.get("/cycles/{cycle_id}/feeding/territories")
+def read_feeding_by_territory(
+    cycle_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> CycleTerritoriesOut:
+    """Who fed in each feeding territory this cycle, who patrolled and who poached, for the
+    map (#1626). It is asked for apart from the map, by the Feeding tab's own rule, so no
+    map's answer ever holds it: a player's, a domain's editor's or a view as a player."""
+    cycle, troupe = feeding_cycle(db, user, cycle_id)
+    if not territories.on(troupe):
+        raise HTTPException(status.HTTP_409_CONFLICT, NO_TERRITORIES)
+    return CycleTerritoriesOut(
+        cycle_id=cycle.id,
+        cycle_name=cycle.name,
+        rack=rack.on(troupe),
+        territories=territories_out(db, cycle, troupe),
+    )
 
 
 @router.put("/cycles/{cycle_id}/feeding/clans/{clan}")
@@ -518,9 +552,7 @@ def territory_troupe(
     else:
         troupe = staff_troupe(db, user, troupe_id, action)
     if not territories.on(troupe):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "This troupe doesn't play feeding territories."
-        )
+        raise HTTPException(status.HTTP_409_CONFLICT, NO_TERRITORIES)
     return troupe
 
 

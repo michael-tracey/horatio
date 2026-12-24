@@ -4,6 +4,8 @@ import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { MapAreaOut, MapImageOut, MapPinOut, MapStoryOut } from "../../api/types";
 import { useReducedMotion } from "../../charts/hooks";
+import { FeedingPlates } from "./CycleFeeding";
+import type { FeedingMark } from "./feedingMarks";
 import { toSight, type CardBox } from "./inSight";
 import { areaLabel, areaLayer, areaStyle, around, centre, placeWhat, strength, type Chosen, type Target } from "./mapLayers";
 import { colourVar, markSize, PinMark, UNLOCKED_ROOM, ZoomButtons } from "./mapParts";
@@ -79,6 +81,7 @@ export function ImageMap({
   areas,
   pins,
   stories = [],
+  feeding = [],
   chosen,
   going = null,
   card = null,
@@ -95,6 +98,8 @@ export function ImageMap({
   pins: MapPinOut[];
   /** The news, where it happened (#1639). */
   stories?: MapStoryOut[];
+  /** A cycle's feeding on its territories (#1626), staff's alone. */
+  feeding?: FeedingMark[];
   chosen: Chosen | null;
   /** A place to bring the map to, once each. */
   going?: Target | null;
@@ -281,7 +286,7 @@ export function ImageMap({
                 key={a.id}
                 role="button"
                 tabIndex={0}
-                aria-label={`${a.name || "Unnamed"}, ${placeWhat({ what: "area", area: a })}`}
+                aria-label={[a.name || "Unnamed", placeWhat({ what: "area", area: a }), feeding.find((m) => m.id === a.id)?.words].filter(Boolean).join(", ")}
                 aria-pressed={on}
                 points={a.points.map(([x, y]) => `${x * w},${y * h}`).join(" ")}
                 fill={tint}
@@ -331,6 +336,7 @@ export function ImageMap({
               </text>
             );
           })}
+          <FeedingPlates marks={feeding} image={image} px={px} onChoose={onChoose} puts={puts} />
           {pins.map((p) => {
             const on = isChosen("pin", p.id);
             const choose = () => onChoose({ what: "pin", id: p.id });

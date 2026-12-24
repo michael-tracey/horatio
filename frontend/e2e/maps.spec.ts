@@ -1043,6 +1043,139 @@ test("maps: a territory's card says its size, vessels and area, and whether the 
   await p.screenshot(shots("territory-list"));
 });
 
+test("maps: staff see a downtime cycle's feeding on a picture and a real-world map, from its Feeding tab or the layers, and no player does (#1626)", async ({ browser }) => {
+  const custodian = await person(browser, "mapfeed-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mapfeed-lead");
+  const player = await person(browser, "mapfeed-play");
+  const poacher = await person(browser, "mapfeed-poac");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Hungry Quarter ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
+  const thessaly = await havenVampire(p, l, troupe.id, "Thessaly Crowe");
+  const barnaby = await havenVampire(poacher.page, l, troupe.id, "Barnaby Quince");
+  const linnet = await havenVampire(poacher.page, l, troupe.id, "Linnet Harrow");
+  const quay = await send(l, "POST", `/api/troupes/${troupe.id}/feeding-territories`, { name: "Quayside", size: "small", holder_kind: "character", holder_ids: [thessaly] });
+  const mill = await send(l, "POST", `/api/troupes/${troupe.id}/feeding-territories`, { name: "Old Mill", size: "notable", held_by: "the Prince" });
+
+  // The Quayside on a picture map and a real-world one; the Old Mill on neither.
+  const pictured = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Painted Quarter", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${pictured.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, { west: -79.5, south: 43.6, east: -79.25, north: 43.72 });
+  await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
+  const view = { lat: 43.655, lon: -79.38, zoom: 13 };
+  const streets = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Street Quarter", kind: "world", view, tile_area_id: area.id });
+  const drawn = { kind: "territory", territory_id: quay.id };
+  await send(l, "POST", `/api/maps/${pictured.id}/areas`, { ...drawn, points: [[0.2, 0.3], [0.8, 0.3], [0.8, 0.6], [0.2, 0.6]] });
+  await send(l, "POST", `/api/maps/${pictured.id}/areas`, { kind: "district", name: "Lower Town", starts_on: "2019-03-01", points: [[0.1, 0.8], [0.4, 0.8], [0.4, 0.95]] });
+  await send(l, "POST", `/api/maps/${streets.id}/areas`, { ...drawn, points: [[-79.384, 43.654], [-79.376, 43.654], [-79.376, 43.656], [-79.384, 43.656]] });
+
+  // Thessaly feeds at home and patrols it; Barnaby and Linnet poach there, and Barnaby is caught.
+  const cycle = await send(l, "POST", `/api/troupes/${troupe.id}/cycles`, {
+    name: "Lean Winter",
+    closes_at: new Date(Date.now() + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(Date.now() + 9 * 86400e3).toISOString(),
+  });
+  await send(l, "POST", `/api/cycles/${cycle.id}/open`);
+  for (const [page, id, patrols] of [[p, thessaly, [{ territory_id: quay.id, actions: 2 }]], [poacher.page, barnaby, []], [poacher.page, linnet, []]] as const) {
+    await send(page, "PUT", `/api/characters/${id}/downtime/answers`, { answers: [], feeding: { territory: quay.id, patrols } });
+    await send(page, "POST", `/api/characters/${id}/downtime/submit`);
+  }
+  const { characters } = await send(l, "GET", `/api/cycles/${cycle.id}/feeding`);
+  const caught = characters.find((c: { character_name: string }) => c.character_name === "Barnaby Quince");
+  await send(l, "PUT", `/api/cycles/${cycle.id}/participants/${caught.participant_id}/feeding-answer`, { result: "half", caught_by: [thessaly] });
+
+  for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  // From the cycle's Feeding tab to the troupe's main map.
+  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}/feeding`);
+  await expect(l.getByText("Feeding here: Barnaby Quince, Linnet Harrow, Thessaly Crowe, more than its 2 vessels")).toBeVisible();
+  await tap(l.getByRole("link", { name: "Show on the map" }));
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/map\\?feeding=${cycle.id}$`));
+  const map = l.getByRole("group", { name: "Map: Painted Quarter" });
+  const plain = "Quayside, Personal domain of Thessaly Crowe";
+  const quayOn = map.getByRole("button", { name: `${plain}, 3 fed here, against 2 vessels, overcrowded, poached, patrolled`, exact: true });
+  await expect(quayOn).toBeVisible();
+  const bar = l.getByRole("region", { name: "Feeding in a cycle" });
+  await expect(bar).toContainText("Lean Winter");
+  const plate = map.locator("[data-feeding]");
+  await expect(plate).toHaveText("3/2");
+  await expect(plate.locator("[data-sign]")).toHaveCount(3);
+  // The territory with no shape is beside the map.
+  const beside = l.getByRole("region", { name: "Feeding territories not on this map" }).getByRole("listitem", { name: mill.name });
+  await expect(beside.getByText("No one fed here, against 6 vessels")).toBeVisible();
+  await l.screenshot(shots("map-feeding-picture"));
+
+  // A tap on the count opens the territory's card, which names everyone.
+  const card = l.getByRole("region", { name: "Quayside", exact: true });
+  const says = async () => {
+    await expect(card.getByRole("list", { name: "Who fed here" }).getByRole("listitem")).toHaveText([
+      "Barnaby Quince, poaching, caught by Thessaly Crowe",
+      "Linnet Harrow, poaching, not answered yet",
+      "Thessaly Crowe",
+    ]);
+    await expect(card.getByText("Patrolled by Thessaly Crowe (2 actions)")).toBeVisible();
+    await expect(card.getByRole("link", { name: "Open the Feeding tab" })).toHaveAttribute("href", `/troupes/${troupe.id}/downtimes/${cycle.id}/feeding`);
+  };
+  await tap(plate);
+  await says();
+  await l.screenshot(shots("map-feeding-card"));
+  await tap(card.getByRole("button", { name: "Close" }));
+
+  // A day gone by has none of it, and today has it again.
+  await tap(l.getByRole("button", { name: "Through time" }));
+  await tap(l.getByRole("button", { name: "A month earlier" }));
+  await expect(bar).toContainText("A cycle's feeding is shown on today's map only");
+  await expect(map.getByRole("button", { name: plain, exact: true })).toBeVisible();
+  await expect(plate).toHaveCount(0);
+  await tap(l.getByRole("button", { name: "Back to today" }));
+  await expect(quayOn).toBeVisible();
+
+  // The real-world map keeps the cycle, and a tap on the count there, below the shape, opens the card.
+  const tiles = tilesFrom(l);
+  await l.getByRole("combobox", { name: "Map", exact: true }).selectOption({ label: "Street Quarter" });
+  const world = l.getByRole("region", { name: "Map: Street Quarter" });
+  await expectStreets(world, tiles);
+  await expect(bar).toContainText("Lean Winter");
+  await atRest(world);
+  await l.screenshot(shots("map-feeding-world"));
+  const middle = await onScreen(world, view, -79.38, 43.655);
+  if (isPhone(l)) await l.touchscreen.tap(middle.x, middle.y + 34);
+  else await l.mouse.click(middle.x, middle.y + 34);
+  await says();
+
+  // Off, and on again, among the layers.
+  await tap(bar.getByRole("button", { name: "Hide feeding" }));
+  await expect(bar).toHaveCount(0);
+  await expect(card.getByText(/fed here/)).toHaveCount(0);
+  await tap(card.getByRole("button", { name: "Close" }));
+  await openLayers(l);
+  await l.getByRole("combobox", { name: "Feeding in a cycle" }).selectOption({ label: "Lean Winter" });
+  if (isNarrow(l)) await tap(l.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: "Close" }));
+  await expect(bar).toContainText("Lean Winter");
+
+  // The view as a player hasn't it; nor has a player, whatever address they open, and the server refuses them.
+  await l.goto(`/troupes/${troupe.id}/map?feeding=${cycle.id}&as=${(await send(p, "GET", "/api/auth/me")).id}`);
+  await expect(l.getByRole("status", { name: "Whose map this is" })).toBeVisible();
+  await p.goto(`/troupes/${troupe.id}/map?feeding=${cycle.id}`);
+  for (const page of [l, p]) {
+    const shape = page.getByRole("group", { name: "Map: Painted Quarter" }).getByRole("button", { name: /^Quayside, / });
+    await expect(shape).toBeVisible();
+    await expect(shape).not.toHaveAttribute("aria-label", /fed here/);
+    await expect(page.locator("[data-feeding]")).toHaveCount(0);
+    await expect(page.getByText(/fed here|patrolled|Lean Winter/i)).toHaveCount(0);
+    await expect((await openLayers(page)).getByRole("switch", { name: "Feeding territories" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Feeding in a cycle" })).toHaveCount(0);
+  }
+  expect((await p.request.get(`/api/cycles/${cycle.id}/feeding/territories`)).status()).toBe(403);
+});
+
 test("maps: a location fades up to its end date, then leaves the players' maps, and is kept on the list as ended, on a picture and a real-world map (#1637)", async ({ browser }) => {
   const custodian = await person(browser, "mapdates-cust");
   makeCustodian(custodian.email);

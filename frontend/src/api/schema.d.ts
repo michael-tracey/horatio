@@ -7403,6 +7403,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cycles/{cycle_id}/feeding/territories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Feeding By Territory
+         * @description Who fed in each feeding territory this cycle, who patrolled and who poached, for the
+         *     map (#1626). It is asked for apart from the map, by the Feeding tab's own rule, so no
+         *     map's answer ever holds it: a player's, a domain's editor's or a view as a player.
+         */
+        get: operations["read_feeding_by_territory_api_cycles__cycle_id__feeding_territories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cycles/{cycle_id}/google-doc": {
         parameters: {
             query?: never;
@@ -27653,6 +27675,23 @@ export interface components {
             /** Written */
             written: number;
         };
+        /**
+         * CycleTerritoriesOut
+         * @description A cycle's feeding by territory, for the troupe's map (#1626).
+         */
+        CycleTerritoriesOut: {
+            /**
+             * Cycle Id
+             * Format: uuid
+             */
+            cycle_id: string;
+            /** Cycle Name */
+            cycle_name: string;
+            /** Rack */
+            rack: boolean;
+            /** Territories */
+            territories: components["schemas"]["TerritoryUseOut"][];
+        };
         /** CycleUseOut */
         CycleUseOut: {
             /** Allowance */
@@ -30223,6 +30262,25 @@ export interface components {
             fades_on: string;
             /** Reason */
             reason: string;
+        };
+        /**
+         * FedOut
+         * @description A character that fed in a territory this cycle.
+         */
+        FedOut: {
+            /** Answered */
+            answered: boolean;
+            /** Caught By */
+            caught_by: string[];
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Poaching */
+            poaching: boolean;
         };
         /** FeedingAdjustmentIn */
         FeedingAdjustmentIn: {
@@ -48696,15 +48754,23 @@ export interface components {
             /** Vessels */
             vessels: number;
         };
-        /** TerritoryUseOut */
+        /**
+         * TerritoryUseOut
+         * @description A territory in a cycle (horatio.feeding.territory_use), from submitted downtimes.
+         */
         TerritoryUseOut: {
             /** Area */
             area: string;
             /**
-             * Feeding
+             * Crowded
+             * @default false
+             */
+            crowded: boolean;
+            /**
+             * Fed
              * @default []
              */
-            feeding: string[];
+            fed: components["schemas"]["FedOut"][];
             /** Held By */
             held_by: string;
             /**
@@ -48744,6 +48810,8 @@ export interface components {
              * @default []
              */
             patrols: components["schemas"]["PatrolByOut"][];
+            /** Room */
+            room: number;
             /**
              * Size
              * @enum {string}
@@ -65793,6 +65861,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CycleFeedingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_feeding_by_territory_api_cycles__cycle_id__feeding_territories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CycleTerritoriesOut"];
                 };
             };
             /** @description Validation Error */

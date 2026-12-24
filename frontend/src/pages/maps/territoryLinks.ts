@@ -11,3 +11,5 @@ export const territoryRowLink = (troupeId: string, territoryId: string) => `/tro
 export const showTerritoryLink = (troupeId: string, mapId: string, territoryId: string) => `/troupes/${troupeId}/map?map=${mapId}&territory=${territoryId}`;
 /** The map with staff drawing the territory's shape. */
 export const drawTerritoryLink = (troupeId: string, mapId: string, territoryId: string) => `/troupes/${troupeId}/map?map=${mapId}&draw=${territoryId}`;
+/** The map with a downtime cycle's feeding on it (#1626), for staff. */
+export const cycleFeedingOnMap = (troupeId: string, cycleId: string) => `/troupes/${troupeId}/map?feeding=${cycleId}`;

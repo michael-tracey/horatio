@@ -657,21 +657,27 @@ class PatrolBy:
     actions: int
 
 
-def poached(
+def fed_at(
     db: Session, participant: CycleParticipant, answer: FeedingAnswer, show: Shown
 ) -> FeedingTerritory | None:
-    """The territory the character poached in, if it did: one it fed in, or took a
-    card from, that it does not hold."""
+    """The territory the character fed in, or with the Rack, took a card from."""
     if not show.territories:
         return None
     if show.rack:
         from horatio import rack
 
         took = rack.taken_with_territory(db, participant)
-        territory = took.territory if took else None
-    else:
-        fed = territory_fed(db, answer, participant.character_id)
-        territory = fed[0] if fed else None
+        return took.territory if took else None
+    fed = territory_fed(db, answer, participant.character_id)
+    return fed[0] if fed else None
+
+
+def poached(
+    db: Session, participant: CycleParticipant, answer: FeedingAnswer, show: Shown
+) -> FeedingTerritory | None:
+    """The territory the character poached in, if it did: one it fed in, or took a
+    card from, that it does not hold."""
+    territory = fed_at(db, participant, answer, show)
     if territory is None:
         return None
     anywhere = rules.feeds_anywhere(participant.feeding)
@@ -724,6 +730,101 @@ def catches_by(
             continue
         territory = poached(db, participant, answer_of(submission), show)
         found.append((character.name, territory.name if territory else "a territory"))
+    return found
+
+
+@dataclass(frozen=True)
+class Fed:
+    """A character that fed in a territory this cycle."""
+
+    character_id: uuid.UUID
+    character_name: str
+    poaching: bool
+    # A poacher's: the patrollers staff say caught it, by name; and whether staff have
+    # answered its feeding, before which no one is said to have.
+    caught_by: list[str]
+    answered: bool
+
+
+@dataclass(frozen=True)
+class TerritoryUse:
+    """What came of a feeding territory in a cycle."""
+
+    territory: FeedingTerritory
+    # How many can feed there this cycle: its vessels, or for the Rack's own ground, with
+    # the Rack, the cards laid out on it.
+    room: int
+    fed: list[Fed]
+    patrols: list[PatrolBy]
+    # More fed there than it has vessels. With the Rack a vessel is taken once.
+    crowded: bool
+
+
+def territory_use(db: Session, cycle: DowntimeCycle, troupe: Troupe) -> list[TerritoryUse]:
+    """The troupe's territories, with who fed in each this cycle and who patrolled it, from
+    submitted downtimes alone: what the cycle's Feeding tab and the map (#1626) both say.
+    Only for staff who read downtimes; empty while the troupe plays no territories."""
+    from horatio import rack, territories
+
+    show = shown(troupe)
+    if not show.territories:
+        return []
+    listed = territories.listed(db, troupe)
+    patrols = {t.id: patrols_of(db, cycle, t.id, uuid.UUID(int=0)) for t in listed}
+    # The Rack's own ground is where its cards are; a cycle has one Rack, whichever ground
+    # it is on.
+    grounds = [t.id for t in listed if t.holder_kind == "rack"]
+    on_rack = sum(c.source == "rack" for c in rack.cards(db, cycle)) if show.rack else 0
+    fed: dict[uuid.UUID, list[Fed]] = {t.id: [] for t in listed}
+    rows = db.execute(
+        select(Submission, CycleParticipant, Character)
+        .join(CycleParticipant, Submission.participant_id == CycleParticipant.id)
+        .join(Character, CycleParticipant.character_id == Character.id)
+        .where(
+            CycleParticipant.cycle_id == cycle.id,
+            CycleParticipant.removed_at.is_(None),
+            Submission.status == "submitted",
+        )
+        .order_by(Character.name)
+    )
+    for submission, participant, character in rows:
+        answer = answer_of(submission)
+        territory = fed_at(db, participant, answer, show)
+        where = [territory.id] if territory is not None else []
+        if show.rack and territory is None:
+            card = rack.taken(db, participant)
+            where = grounds if card is not None and card.source == "rack" else []
+        poaching = poached(db, participant, answer, show) is not None
+        for ground in where:
+            if ground not in fed:
+                continue
+            fed[ground].append(
+                Fed(
+                    character.id,
+                    character.name,
+                    poaching,
+                    [
+                        p.character_name
+                        for p in patrols.get(ground, [])
+                        if str(p.character_id) in submission.feeding_caught_by
+                    ]
+                    if poaching
+                    else [],
+                    submission.feeding_result is not None,
+                )
+            )
+    found: list[TerritoryUse] = []
+    for t in listed:
+        vessels = territories.SIZES[t.size].vessels
+        found.append(
+            TerritoryUse(
+                territory=t,
+                room=on_rack if show.rack and t.holder_kind == "rack" else vessels,
+                fed=fed[t.id],
+                patrols=patrols[t.id],
+                crowded=not show.rack and len(fed[t.id]) > vessels,
+            )
+        )
     return found
 
 
