@@ -34,6 +34,15 @@ def test_a_shape_reaching_out_is_not() -> None:
     assert inside([(0.0, 1.0), (1.0, 0.0), (0.0, 0.0)], ELL)
 
 
+def test_a_shape_snapped_along_a_sloping_border_is_inside() -> None:
+    # The map screen puts a point on an edge as a + t * (b - a) (borders.ts, #1624).
+    a, b = (-79.39, 43.662), (-79.372, 43.658)
+    domain = [a, b, (-79.3727, 43.646), (-79.39, 43.6461)]
+    along = [(a[0] + n / 97 * (b[0] - a[0]), a[1] + n / 97 * (b[1] - a[1])) for n in range(98)]
+    for one, other in zip(along, along[1:], strict=False):
+        assert inside([one, other, (-79.38, 43.65)], domain)
+
+
 def test_longitude_and_latitude_work_as_a_plane() -> None:
     toronto = [(-79.40, 43.64), (-79.36, 43.64), (-79.36, 43.67), (-79.40, 43.67)]
     assert inside([(-79.39, 43.65), (-79.37, 43.65), (-79.38, 43.66)], toronto)

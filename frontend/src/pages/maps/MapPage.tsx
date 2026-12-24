@@ -165,7 +165,7 @@ function OneMap({ map, troupeId, as, feeds }: { map: MapOut; troupeId: string; a
   const moving = pins.placing?.what === "move" ? pins.placing : null;
   const unlocked = moving?.pinId ?? null;
   const unlockPin = (pin: MapPinOut) => <UnlockPin pin={pin} unlocked={pin.id === unlocked} onUnlock={pins.start} onLock={pins.cancel} />;
-  const tools = useMapTools({ map, troupeId, chosen, choose: setChosen, past, pinActions: unlockPin });
+  const tools = useMapTools({ map, troupeId, chosen, choose: setChosen, past, hidden, pinActions: unlockPin });
   // Looking back (#1640): `then` is the map on a day gone by, which only looks. The tools and
   // whatever moves a pin are for today's map alone.
   const time = useThroughTime(map, as);

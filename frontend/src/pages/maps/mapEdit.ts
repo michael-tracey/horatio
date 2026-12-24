@@ -1,5 +1,6 @@
 import type { components } from "../../api/schema";
 import type { MapAreaOut, MapOut, MapPinOut, MapStoryOut } from "../../api/types";
+import type { Reach } from "./borders";
 
 /*
  * The staff's map tools (#1522), the parts with no screen: what has ended, a shape's points,
@@ -239,12 +240,15 @@ export type Editing = {
   tool: Tool;
   /** The chosen area's points, to drag, or to tap one to choose it (`vertex`). */
   area: { id: string; name: string; points: Point[]; vertex: number | null } | null;
-  /** A tap on the map itself, while drawing or placing a pin. */
-  tap: (p: Point) => void;
+  /** Where a point has snapped to another area's border (#1624), to ring it. */
+  snapped: Point | null;
+  /** A tap on the map itself, while drawing or placing a pin. `by`, here and below, is how near it snaps to a border. */
+  tap: (p: Point, by: Reach) => void;
   /** A tap on one of the shape's points as it is drawn: the first finishes it. */
   tapDraft: (at: number) => void;
-  dragDraft: (at: number, p: Point) => void;
+  /** A drag answers with where the point is now: where it was put, or what it snapped to. */
+  dragDraft: (at: number, p: Point, by: Reach) => Point;
   tapPoint: (at: number) => void;
   /** A point dragged, and let go of once `done`. */
-  dragPoint: (at: number, p: Point, done: boolean) => void;
+  dragPoint: (at: number, p: Point, done: boolean, by: Reach) => Point;
 };

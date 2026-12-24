@@ -6,11 +6,13 @@ import type { MapAreaOut, MapOut } from "../../api/types";
 import { CharacterPicker, type CharacterChoice } from "../../components/CharacterPicker";
 import { Button, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
+import { overlapNote } from "./borders";
 import { addPoint, LEVEL_WORDS, levelOf, mayEditArea, type EditorLevel } from "./domainEdit";
 import { drawing, type MapChanges } from "./mapChanges";
 import { added, areaName, domainHolding, dropPoint, FEWEST_POINTS, type Point } from "./mapEdit";
 import { domainName, placeWhat } from "./mapLayers";
 import { ToolIcon } from "./mapParts";
+import { OverlapWarning } from "./OverlapWarning";
 import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type HolderDraft } from "./TerritoryHolder";
 
 /*
@@ -163,7 +165,7 @@ export function PointActions({
     onVertex(null);
     void changes.run({
       save: () => save(points),
-      message: `Took a point out of ${areaName(area)}.`,
+      message: (m) => `Took a point out of ${areaName(area)}.${overlapNote(m, area.id)}`,
       undo: () => save(before),
     });
   };
@@ -294,7 +296,7 @@ export function NewDomainTerritory({
     const called = name.trim();
     const after = await changes.run({
       save: () => drawing.addArea(map.id, { kind: "territory", points, domain_id: domainId, new_territory: { name: called, size: "small" }, holder: holderBody(holder) }),
-      message: `Drew ${called}.`,
+      message: (m) => `Drew ${called}.${overlapNote(m, added(before, m.areas)?.id)}`,
       // Revoked: off the list of feeding territories, its shape left for staff.
       undo: (m) => drawing.changeArea(map.id, added(before, m.areas)!.id, { revoked: true }),
     });
@@ -304,6 +306,7 @@ export function NewDomainTerritory({
   return (
     <form aria-label="The new territory" className="flex flex-col gap-3" onSubmit={submit}>
       <h3 className="font-display text-base text-gold">The new feeding territory</h3>
+      <OverlapWarning map={map} points={points} />
       <Field label="Territory name">
         <Input required maxLength={120} placeholder="The Rose Quarter" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
@@ -388,6 +391,7 @@ function DomainTerritoryPanel({
           ×
         </Button>
       </header>
+      <OverlapWarning map={map} points={area.points} id={area.id} />
       <div className="flex flex-col gap-2">
         <p className="text-mist">
           Drag a point on the map to move it, inside your domain&apos;s border. {vertex === null ? "Tap one to choose it." : `Point ${vertex + 1} of ${area.points.length} is chosen.`}

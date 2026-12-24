@@ -795,6 +795,124 @@ describe("the sect of a character's claim (#1628)", () => {
   });
 });
 
+describe("points snap to borders, and overlapping territories are warned of (#1624)", () => {
+  // The picture is 2000 by 1000, a pixel of it one of the screen's.
+  const square = (x: number, y: number, side = 0.2): [number, number][] => [[x, y], [x + side, y], [x + side, y + side], [x, y + side]];
+  const ground = (id: string, name: string, points: [number, number][], over: Partial<MapAreaOut> = {}) => area({ id, kind: "territory", name, territory_id: `t-${id}`, points, ...over });
+  const tap = (clientX: number, clientY: number, pointerType = "mouse") => {
+    const taps = screen.getByTestId("map-taps");
+    fireEvent.pointerDown(taps, { pointerType });
+    fireEvent.click(taps, { clientX, clientY });
+  };
+  // The shape so far, to the pixel.
+  const lineOf = () => document.querySelector("polyline")!.getAttribute("points")!.replace(/[\d.]+/g, (n) => String(Math.round(Number(n))));
+
+  it("a tap near a corner or an edge lands on it, ringed and said, further off for a finger, and where it is put with snapping off", async () => {
+    answering(map());
+    const tools = await editing();
+    fireEvent.click(within(tools).getByRole("button", { name: "Draw an area" }));
+    tap(806, 104);
+    expect(lineOf()).toBe("800,100");
+    expect(within(tools).getByText("Snapped to a corner of Old Town")).toBeTruthy();
+    expect(document.querySelectorAll("[data-snapped]")).toHaveLength(1);
+    tap(808, 250);
+    expect(lineOf()).toBe("800,100 800,250");
+    expect(within(tools).getByText("Snapped to the border of Old Town")).toBeTruthy();
+    // Fifteen pixels off: a mouse means it, and a finger may not.
+    tap(815, 300);
+    expect(lineOf()).toBe("800,100 800,250 815,300");
+    expect(document.querySelectorAll("[data-snapped]")).toHaveLength(0);
+    expect(within(tools).queryByText(/^Snapped/)).toBeNull();
+    tap(815, 350, "touch");
+    expect(lineOf()).toBe("800,100 800,250 815,300 800,350");
+    // Taken back, it isn't said any more.
+    fireEvent.click(screen.getByRole("button", { name: "Take back a point" }));
+    expect(within(tools).queryByText(/^Snapped/)).toBeNull();
+
+    fireEvent.click(within(tools).getByRole("switch", { name: "Snap to borders" }));
+    tap(803, 380, "touch");
+    expect(lineOf()).toBe("800,100 800,250 815,300 803,380");
+  });
+
+  it("a dragged point snaps to another area, never its own, and is saved there; the arrow keys take it off again", async () => {
+    const calls = answering(map({ areas: [area({}), area({ id: "d2", name: "Harbour", points: square(0.6, 0.1) })] }));
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "Old Town, District" }));
+    const point = screen.getByRole("button", { name: "Point 2 of Old Town" });
+    fireEvent.pointerDown(point, { pointerId: 1, clientX: 800, clientY: 100 });
+    // Within reach of where its own corner still is.
+    fireEvent.pointerMove(point, { pointerId: 1, clientX: 807, clientY: 100 });
+    expect(document.querySelectorAll("[data-snapped]")).toHaveLength(0);
+    fireEvent.pointerMove(point, { pointerId: 1, clientX: 1195, clientY: 200 });
+    expect(screen.getByText("Snapped to the border of Harbour")).toBeTruthy();
+    expect(point.hasAttribute("data-snapped")).toBe(true);
+    fireEvent.pointerUp(point, { pointerId: 1, clientX: 1195, clientY: 200 });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect((calls[0]!.body as { points: number[][] }).points[1]).toEqual([0.6, expect.closeTo(0.2)]);
+
+    // The API's stand-in gave every area the points: off the border, by a key.
+    fireEvent.keyDown(screen.getByRole("button", { name: "Point 3 of Old Town" }), { key: "ArrowDown" });
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect((calls[1]!.body as { points: number[][] }).points[2]).toEqual([0.4, expect.closeTo(0.41)]);
+  });
+
+  it("nothing snaps to what has ended, is to come, is off the list or is on a layer switched off", async () => {
+    answering(
+      map({
+        areas: [
+          area({}),
+          area({ id: "c9", kind: "claim", name: "Old Barony", points: square(0.5, 0.1), when: "ended" }),
+          area({ id: "c8", kind: "claim", name: "New Barony", points: square(0.5, 0.4), when: "to_come" }),
+          ground("g1", "Revoked Row", square(0.75, 0.1), { territory_archived: true }),
+        ],
+      }),
+    );
+    const tools = await editing();
+    // The layers are in a sheet, which stays open here.
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show past claims" }));
+    expect(screen.getByRole("button", { name: /^Old Barony,/ })).toBeTruthy();
+    fireEvent.click(within(tools).getByRole("button", { name: "Draw an area" }));
+    tap(1003, 103);
+    tap(1003, 403);
+    tap(1503, 103);
+    expect(lineOf()).toBe("1003,103 1003,403 1503,103");
+    fireEvent.click(screen.getByRole("switch", { name: "Districts" }));
+    tap(803, 103);
+    expect(lineOf()).toBe("1003,103 1003,403 1503,103 803,103");
+  });
+
+  it("a territory drawn over another says so before it is saved and after, and is saved all the same", async () => {
+    const calls = answering(map({ areas: [ground("g1", "Rose Quarter", square(0.1, 0.1))] }), { "/api/troupes/{troupe_id}/feeding-territories": [], "/api/troupes/{troupe_id}/characters": [] });
+    const tools = await editing();
+    fireEvent.click(within(tools).getByRole("button", { name: "Draw an area" }));
+    for (const [x, y] of [[500, 200], [1000, 200], [1000, 600]] as const) tap(x, y);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Finish the shape at its first point" }), { key: "Enter" });
+    const form = screen.getByRole("form", { name: "The new area" });
+    // A district may lie over anything.
+    expect(within(form).queryByRole("note")).toBeNull();
+    fireEvent.click(within(form).getByRole("radio", { name: "Territory" }));
+    expect(within(form).getByRole("note").textContent).toContain("It overlaps Rose Quarter.");
+    // One that has ended by its dates is on no map to overlap.
+    fireEvent.change(within(form).getByLabelText("Ends on"), { target: { value: "2020-01-01" } });
+    expect(within(form).queryByRole("note")).toBeNull();
+    fireEvent.change(within(form).getByLabelText("Ends on"), { target: { value: "" } });
+    fireEvent.change(within(form).getByLabelText("Territory name"), { target: { value: "Docks" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save the feeding territory" }));
+    expect(await screen.findByText(/^Drew .*\. It overlaps Rose Quarter\.$/)).toBeTruthy();
+    expect(calls).toHaveLength(1);
+  });
+
+  it("a chosen territory says what it overlaps, and not what it only touches", async () => {
+    answering(map({ areas: [ground("g1", "Rose Quarter", square(0.1, 0.1)), ground("g2", "Docks", square(0.2, 0.2)), ground("g3", "Wharf", square(0.4, 0.2))] }), { "/api/troupes/{troupe_id}/characters": [] });
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: /^Docks, / }));
+    expect(screen.getByRole("note").textContent).toContain("It overlaps Rose Quarter.");
+    fireEvent.click(screen.getByRole("button", { name: /^Wharf, / }));
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+});
+
 describe("domain editors (#1542)", () => {
   const domain = area({
     id: "c1",

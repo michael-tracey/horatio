@@ -26,6 +26,10 @@ class FakeMap {
   }
   // 100 px down and right of the page's corner; a thousandth of a degree a pixel, from 80 west, 44 north.
   canvas = { style: { cursor: "" }, getBoundingClientRect: () => ({ left: 100, top: 100 }) };
+  container = document.createElement("div");
+  getContainer() {
+    return this.container;
+  }
   getCanvas() {
     return this.canvas;
   }
@@ -783,7 +787,7 @@ describe("players' pins on a real-world map (#1523)", () => {
 describe("staff's tools on a real-world map (#1522)", () => {
   it("are on the map from the moment it has loaded, so the first tap while drawing counts (#1541)", () => {
     const tap = vi.fn();
-    const editing: Editing = { tool: { kind: "draw", points: [] }, area: null, tap, tapDraft: vi.fn(), dragDraft: vi.fn(), tapPoint: vi.fn(), dragPoint: vi.fn() };
+    const editing: Editing = { tool: { kind: "draw", points: [] }, area: null, snapped: null, tap, tapDraft: vi.fn(), dragDraft: vi.fn(), tapPoint: vi.fn(), dragPoint: vi.fn() };
     const { rerender } = render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[]} chosen={null} onChoose={vi.fn()} editing={editing} />);
     const map = made[made.length - 1]!;
     // Nothing of theirs on a map still loading; then on it, with no part of the app still to fetch.
@@ -791,7 +795,7 @@ describe("staff's tools on a real-world map (#1522)", () => {
     act(() => map.fire("load"));
     expect(map.layers.map((l) => l.id)).toContain("edit-draft");
     map.fire("click", { point: { x: 1, y: 1 }, lngLat: { lng: -79.39, lat: 43.64 } });
-    expect(tap).toHaveBeenCalledWith([-79.39, 43.64]);
+    expect(tap).toHaveBeenCalledWith([-79.39, 43.64], expect.anything());
     // Done: they go, and the map stays.
     rerender(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[]} chosen={null} onChoose={vi.fn()} />);
     expect(map.layers.map((l) => l.id)).not.toContain("edit-draft");
