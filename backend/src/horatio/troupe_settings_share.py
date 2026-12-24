@@ -443,6 +443,7 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
             "location_limit",
             "map_news",
             "map_news_days",
+            "map_past",
         ):
             # Set as their editors set them: the value alone, checked by its type.
             if key in values:

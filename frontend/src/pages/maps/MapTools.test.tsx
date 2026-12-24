@@ -83,6 +83,7 @@ const map = (over: Partial<MapOut> = {}): MapOut => ({
   bounds: null,
   tile_area: null,
   claims_shown: true,
+  looks_back: true,
   can_edit: true,
   editing: [],
   areas: [area({})],
@@ -354,7 +355,7 @@ describe("the staff's map tools (#1522)", () => {
 
   it("draw an older border of a claim, and say when it was one (#1638)", async () => {
     const claim = area({ id: "c1", kind: "claim", name: "The Docks", claimant: { kind: "named", character_id: null, name: "The Anarchs", title: "" }, current: true });
-    const now = { id: "b1", current: true, starts_on: null, ends_on: null, points: claim.points };
+    const now = { id: "b1", current: true, starts_on: null, ends_on: null, points: claim.points, claimant: claim.claimant, public: true };
     const calls = answering(map({ areas: [claim] }), { "/api/maps/{map_id}/areas/{area_id}/borders": [now] });
     await editing();
     fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs" }));
@@ -375,7 +376,7 @@ describe("the staff's map tools (#1522)", () => {
     }) as never);
     fireEvent.click(save);
     await screen.findByText("Added an older border of The Docks.");
-    expect(calls[0]).toMatchObject({ ids: { map_id: "m1", area_id: "c1" }, body: { starts_on: null, ends_on: "2004-06-01", points } });
+    expect(calls[0]).toMatchObject({ ids: { map_id: "m1", area_id: "c1" }, body: { starts_on: null, ends_on: "2004-06-01", points, claimant: "named", claimant_name: "The Anarchs", public: true } });
     // Back on the claim; and Undo takes that border out.
     expect(screen.getByRole("region", { name: "The Docks" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -384,8 +385,8 @@ describe("the staff's map tools (#1522)", () => {
 
   it("rub out a claim, and give it back its older borders on Undo (#1638)", async () => {
     const claim = area({ id: "c1", kind: "claim", name: "The Docks", claimant: { kind: "named", character_id: null, name: "The Anarchs", title: "" }, current: true });
-    const old = { id: "b0", current: false, starts_on: null, ends_on: "2004-06-01", points: [[0, 0], [1, 0], [1, 1]] };
-    const now = { id: "b1", current: true, starts_on: "2004-06-01", ends_on: null, points: claim.points };
+    const old = { id: "b0", current: false, starts_on: null, ends_on: "2004-06-01", points: [[0, 0], [1, 0], [1, 1]], claimant: { kind: "sect", character_id: null, name: "Sabbat", title: "", sect: "Sabbat" }, public: false };
+    const now = { id: "b1", current: true, starts_on: "2004-06-01", ends_on: null, points: claim.points, claimant: claim.claimant, public: true };
     const calls = answering(map({ areas: [claim] }), { "/api/maps/{map_id}/areas/{area_id}/borders": [now, old] });
     await editing();
     fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs" }));

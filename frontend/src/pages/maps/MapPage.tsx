@@ -25,6 +25,7 @@ import { ROOM_ABOVE, storySpots } from "./storySpots";
 import { PastSwitch, useMapTools } from "./MapTools";
 import { OwnPlaces, PinActions, PlacingBar, UnlockPin, usePinPlacing } from "./pinPlacing";
 import { useTerritoryAddress } from "./territoryAddress";
+import { TimeBar, useThroughTime } from "./ThroughTime";
 
 // MapLibre GL and pmtiles, about a megabyte, load only with a real-world map; the tools come with them.
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -88,7 +89,7 @@ export function MapPage({ troupeId, running }: { troupeId: string; running: bool
     <div className="flex flex-col gap-3">
       <MapHeader maps={list.data} current={summary} onChoose={choose} />
       {as && <AsPlayerBar troupeId={troupeId} userId={as} onBack={() => update(asPlayer(null))} />}
-      {one.isPending ? <Loading /> : one.error ? <ErrorText error={one.error} /> : <OneMap key={`${one.data.id} ${as}`} map={one.data} troupeId={troupeId} />}
+      {one.isPending ? <Loading /> : one.error ? <ErrorText error={one.error} /> : <OneMap key={`${one.data.id} ${as}`} map={one.data} troupeId={troupeId} as={as} />}
     </div>
   );
 }
@@ -127,7 +128,7 @@ function useCardBox() {
   return { card, box };
 }
 
-function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
+function OneMap({ map, troupeId, as }: { map: MapOut; troupeId: string; as: string | null }) {
   const [params, update] = useSearchParamsUpdate();
   const view: View = params.get("view") === "list" ? "list" : "map";
   const setView = (to: View) => {
@@ -162,6 +163,15 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const unlocked = moving?.pinId ?? null;
   const unlockPin = (pin: MapPinOut) => <UnlockPin pin={pin} unlocked={pin.id === unlocked} onUnlock={pins.start} onLock={pins.cancel} />;
   const tools = useMapTools({ map, troupeId, chosen, choose: setChosen, past, pinActions: unlockPin });
+  // Looking back (#1640): `then` is the map on a day gone by, which only looks. The tools and
+  // whatever moves a pin are for today's map alone.
+  const time = useThroughTime(map, as);
+  const { then } = time;
+  useEffect(() => {
+    if (!then) return;
+    pins.cancel();
+    if (tools.on) tools.stop();
+  }, [!then]);
   // The pin locks again when something else is chosen, or the tools are opened or done with;
   // a new pin's placing ends as the tools open, too.
   const lapsed = moving ? tools.on !== !!moving.editing || (chosen ? chosen.id !== moving.pinId : tools.on) : !!pins.placing && tools.on;
@@ -182,7 +192,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
 
   // The map as it is shown: what has ended as switched, and a point being dragged where it is.
   // The news is off it while it is edited (#1639): the desk changes that, and it would be in the way.
-  const seen = tools.preview(withPast(tools.on ? { ...map, stories: NO_NEWS } : map, past));
+  const seen = then ?? tools.preview(withPast(tools.on ? { ...map, stories: NO_NEWS } : map, past));
   const drawn = shown(seen, hidden);
   const place = find(seen, hidden, chosen);
   const canvas = drawable(map, worldMaps.data);
@@ -217,12 +227,16 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     drawing: tools.drawingTerritory,
     onShow: (territory) => {
       pins.cancel();
+      time.today();
       if (!tools.choosing) tools.stop();
       if (territory.what === "area" && isPast(territory.area)) setPast(true);
       go(territory);
       setChosen(placeId(territory));
     },
-    onDraw: tools.drawTerritory,
+    onDraw: (territory) => {
+      time.close();
+      tools.drawTerritory(territory);
+    },
   });
   // A pin moved while editing saves with Undo, as the tools' other changes do; either way it locks again.
   const onDrag = (pin: MapPinOut, x: number, y: number) => {
@@ -231,7 +245,13 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     pins.cancel();
   };
   const freed = map.pins.find((p) => p.id === unlocked);
-  const onPoint = freed ? (x: number, y: number) => onDrag(freed, x, y) : pins.onPoint;
+  const onPoint = then ? undefined : freed ? (x: number, y: number) => onDrag(freed, x, y) : pins.onPoint;
+
+  // Editing changes what the past is, so it is put away, and asked for again after.
+  const edit = () => {
+    time.close();
+    tools.start();
+  };
 
   const layers = (
     <>
@@ -242,8 +262,9 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         open={open}
         onOpen={(key, on) => setOpen((o) => switched(o, key, !on))}
         onGo={onGo}
+        then={!!then}
       />
-      {map.can_edit && <PastSwitch map={map} on={past} onChange={setPast} />}
+      {map.can_edit && !then && <PastSwitch map={map} on={past} onChange={setPast} />}
     </>
   );
   let body: ReactNode;
@@ -254,6 +275,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         hidden={hidden}
         troupeId={troupeId}
         onShow={onGo}
+        then={!!then}
       />
     );
   } else if (map.kind === "world" && worldMaps.isPending) {
@@ -314,12 +336,12 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         )}
         {place && !tools.on && (
           // On a phone no taller than leaves its pin room below it (#1608); it scrolls.
-          <div ref={card} aria-live="polite" className="absolute top-2 right-16 left-2 max-h-[55%] overflow-y-auto rounded-lg sm:right-auto sm:max-h-[calc(100%-1rem)] sm:w-80">
+          <div ref={card} aria-live={time.playing ? "off" : "polite"} className="absolute top-2 right-16 left-2 max-h-[55%] overflow-y-auto rounded-lg sm:right-auto sm:max-h-[calc(100%-1rem)] sm:w-80">
             {place.what === "story" ? (
               <StoriesCard stories={spot?.stories ?? [place.story]} chosen={place.story.id} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)} />
             ) : (
               <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)}>
-                {place.what === "pin" && (
+                {place.what === "pin" && !then && (
                   <PinActions
                     map={map}
                     pin={place.pin}
@@ -350,15 +372,21 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           onChange={setView}
           className="[&>button]:min-h-11 [&>button]:px-4"
         />
-        {map.can_edit && view === "map" && canvas === "ready" && !tools.on && (
-          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} title={map.kind === "world" && !worldReady ? "The map is still loading." : undefined} onClick={tools.start}>
+        {map.can_edit && view === "map" && canvas === "ready" && !tools.on && !then && (
+          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} title={map.kind === "world" && !worldReady ? "The map is still loading." : undefined} onClick={edit}>
             <ToolIcon name="pencil" />
             Edit the map
           </Button>
         )}
         {map.can_edit && !tools.on && <SeeAsPlayer troupeId={troupeId} onSee={(userId) => update(asPlayer(userId))} />}
-        {editsDomain(map) && view === "map" && canvas === "ready" && !tools.on && (
-          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} title={map.kind === "world" && !worldReady ? "The map is still loading." : undefined} onClick={tools.start}>
+        {map.looks_back && !tools.on && (
+          <Button variant="secondary" className="min-h-11 max-sm:px-3 max-sm:[&_svg]:hidden" aria-expanded={time.open} onClick={time.open ? time.close : time.start}>
+            <ToolIcon name="clock" />
+            Through time
+          </Button>
+        )}
+        {editsDomain(map) && view === "map" && canvas === "ready" && !tools.on && !then && (
+          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} title={map.kind === "world" && !worldReady ? "The map is still loading." : undefined} onClick={edit}>
             <ToolIcon name="pencil" />
             Edit my domain
           </Button>
@@ -369,8 +397,9 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           </Button>
         )}
       </div>
+      {time.open && !tools.on && <TimeBar time={time} staff={map.can_edit} />}
       {view === "map" && tools.toolbar}
-      {view === "map" && canvas === "ready" && (pins.placing ? <PlacingBar placing={pins.placing} onCancel={pins.cancel} /> : <OwnPlaces map={map} onPlace={pins.start} />)}
+      {view === "map" && canvas === "ready" && !then && (pins.placing ? <PlacingBar placing={pins.placing} onCancel={pins.cancel} /> : <OwnPlaces map={map} onPlace={pins.start} />)}
       <ErrorText error={pins.error} />
       {missing && <Notice>{missing}</Notice>}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">

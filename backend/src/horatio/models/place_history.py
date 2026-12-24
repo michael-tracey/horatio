@@ -23,6 +23,12 @@ class PlacePeriod(Record):
         CheckConstraint("(kind = 'border') = (points is not null)", name="border_points"),
         CheckConstraint("(kind = 'clan') = (clan <> '')", name="clan"),
         CheckConstraint(
+            "claimant is null or claimant in ('sect', 'character', 'named', 'unclaimed')",
+            name="claimant",
+        ),
+        CheckConstraint("(kind = 'border') = (claimant is not null)", name="border_claimant"),
+        CheckConstraint("(kind = 'border') = (public is not null)", name="border_public"),
+        CheckConstraint(
             "starts_on is null or ends_on is null or ends_on > starts_on", name="ends_after_start"
         ),
         *(
@@ -60,6 +66,14 @@ class PlacePeriod(Record):
     clan: Mapped[str] = mapped_column(default="", server_default="")
     # A border's points, in its map's coordinates (MapArea.points).
     points: Mapped[list[list[float]] | None] = mapped_column(JSONB(none_as_null=True))
+    # A claim's as it was then (#1640), as MapArea has it now: what kind of claimant, who
+    # is in `people` (a character, or a sect or someone by name; empty for land declared
+    # unclaimed), the title, the sect it was for, and whether it was public. None and empty
+    # for a location or a territory.
+    claimant: Mapped[str | None]
+    claimant_title: Mapped[str] = mapped_column(default="", server_default="")
+    claimant_sect: Mapped[str] = mapped_column(default="", server_default="")
+    public: Mapped[bool | None]
     # When Horatio began or ended it on a change, to know an Undo by; None for one
     # staff added, or kept from before there were any.
     recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

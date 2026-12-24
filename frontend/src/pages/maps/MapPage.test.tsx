@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
@@ -51,6 +51,7 @@ const picture: MapOut = {
   bounds: null,
   tile_area: null,
   claims_shown: true,
+  looks_back: false,
   can_edit: false,
   editing: [],
   placeable: [],
@@ -493,5 +494,125 @@ describe("the map as a player sees it (#1625)", () => {
     expect(screen.queryByRole("button", { name: "See it as a player" })).toBeNull();
     expect(screen.queryByRole("status", { name: "Whose map this is" })).toBeNull();
     expect(vi.mocked(api.GET).mock.calls.some(([path]) => (path as string).includes("/as/"))).toBe(false);
+  });
+});
+
+describe("looking back through the map (#1640)", () => {
+  const district = picture.areas[0]!;
+  const museum = picture.pins[0]!;
+  const was = (since: string | null, until: string | null) => ({ since, until, fades_from: null });
+  const past = {
+    earliest: "2025-11-14",
+    today: "2026-02-10",
+    areas: [
+      { ...was(null, null), area: district },
+      { ...was("2025-11-14", "2026-01-01"), area: { ...district, id: "c1", kind: "claim", name: "The Docks", current: true, claimant: { kind: "named", character_id: null, name: "The Anarchs", title: "" } } },
+    ],
+    pins: [{ ...was("2026-01-01", null), pin: museum }],
+    stories: [],
+  };
+  const PAST = "/api/maps/{map_id}/past";
+  const answers = (over: Partial<MapOut> = {}, found: object = past) => ({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, looks_back: true, ...over }, [PAST]: found });
+  const asked = () => vi.mocked(api.GET).mock.calls.filter(([path]) => String(path).endsWith("/past")).length;
+  const drawn = () => within(screen.getByRole("group", { name: "Map: The city" })).queryAllByRole("button").map((b) => b.getAttribute("aria-label"));
+  const TODAY = ["Old Town, District", "Opera House, Elysium"];
+  const FIRST = ["Old Town, District", "The Docks, Domain claimed by The Anarchs"];
+
+  const open = async (over: Partial<MapOut> = {}, found?: object) => {
+    answering(answers(over, found));
+    show(!!over.can_edit);
+    fireEvent.click(await screen.findByRole("button", { name: "Through time" }));
+  };
+
+  it("isn't offered to a player whose troupe keeps it to staff, nor asked for", async () => {
+    answering(answers({ looks_back: false }));
+    show(false);
+    await screen.findByRole("group", { name: "Map: The city" });
+    expect(screen.queryByRole("button", { name: "Through time" })).toBeNull();
+    expect(asked()).toBe(0);
+  });
+
+  it("goes to a month with the slider, says the day in words, and comes back to today, all in one request", async () => {
+    await open({ can_edit: true });
+    const slider = await screen.findByRole("slider", { name: "Date" });
+    expect(slider.getAttribute("aria-valuetext")).toBe("Today");
+    expect(drawn()).toEqual(TODAY);
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(slider.getAttribute("aria-valuetext")).toBe("1 December 2025");
+    expect(screen.getByRole("region", { name: "Through time" }).textContent).toContain("The map on 1 December 2025");
+    expect(drawn()).toEqual(FIRST);
+    // Looking at the past changes nothing: no tools.
+    expect(screen.queryByRole("button", { name: "Edit the map" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "A month later" }));
+    expect(drawn()).toEqual(TODAY);
+    expect(slider.getAttribute("aria-valuetext")).toBe("1 January 2026");
+    // A year back is further than there is.
+    fireEvent.keyDown(slider, { key: "PageDown" });
+    expect(slider.getAttribute("aria-valuetext")).toBe("14 November 2025");
+    fireEvent.click(screen.getByRole("button", { name: "Back to today" }));
+    expect(slider.getAttribute("aria-valuetext")).toBe("Today");
+    expect(screen.queryByRole("button", { name: "Back to today" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit the map" })).toBeTruthy();
+    expect(asked()).toBe(1);
+  });
+
+  it("goes to a day typed, once it is one the map has", async () => {
+    await open();
+    const day = await screen.findByLabelText("Or go to a day");
+    fireEvent.change(day, { target: { value: "0002-12-31" } });
+    expect(drawn()).toEqual(TODAY);
+    fireEvent.change(day, { target: { value: "2025-12-31" } });
+    expect(drawn()).toEqual(FIRST);
+    expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe("31 December 2025");
+    // Back from a day between two months is to the month it is in.
+    fireEvent.click(screen.getByRole("button", { name: "A month earlier" }));
+    expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe("1 December 2025");
+  });
+
+  it("plays through the months to today, pausing when asked, with no more requests", async () => {
+    await open();
+    const slider = await screen.findByRole("slider");
+    vi.useFakeTimers();
+    try {
+      const tick = () => act(() => void vi.advanceTimersByTime(700));
+      fireEvent.click(screen.getByRole("button", { name: "Play" }));
+      const seen = [slider.getAttribute("aria-valuetext")];
+      tick();
+      seen.push(slider.getAttribute("aria-valuetext"));
+      expect(drawn()).toEqual(FIRST);
+      fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+      expect(screen.getByText("Paused on 1 December 2025")).toBeTruthy();
+      tick();
+      expect(slider.getAttribute("aria-valuetext")).toBe("1 December 2025");
+      fireEvent.click(screen.getByRole("button", { name: "Play" }));
+      for (let i = 0; i < 3; i++) {
+        tick();
+        seen.push(slider.getAttribute("aria-valuetext"));
+      }
+      expect(seen).toEqual(["14 November 2025", "1 December 2025", "1 January 2026", "1 February 2026", "Today"]);
+      expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
+      expect(screen.getByText("Played through to today")).toBeTruthy();
+      expect(asked()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the layers' switches, and says the day in the List", async () => {
+    await open();
+    fireEvent.change(await screen.findByRole("slider"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Domain claims" }));
+    expect(drawn()).toEqual(["Old Town, District"]);
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    expect(screen.getByRole("listitem", { name: "Old Town" })).toBeTruthy();
+    expect(screen.queryByRole("listitem", { name: "Opera House" })).toBeNull();
+    expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe("14 November 2025");
+  });
+
+  it("says so where nothing on the map has a past", async () => {
+    await open({}, { ...past, earliest: null });
+    expect(await screen.findByText(/there is no past to look back through yet/)).toBeTruthy();
+    expect(screen.queryByRole("slider")).toBeNull();
   });
 });

@@ -212,6 +212,8 @@ class TroupeOut(BaseModel):
     # each fading over so many days.
     map_news: bool = False
     map_news_days: int = 90
+    # Its players may look back through its maps (#1640; horatio.map_past).
+    map_past: bool = False
     # The caller may see its Who's Who: its staff, and the players of its characters.
     whos_who: bool
     # Its portrait (add "/48.webp", "/128.webp" or "/512.webp"), or None.
@@ -271,6 +273,7 @@ class TroupeChanges(BaseModel):
     chronicle_players: bool | None = None
     map_news: bool | None = None
     map_news_days: int | None = Field(default=None, ge=1, le=MOST_FADE)
+    map_past: bool | None = None
     play_tabs_off: list[play_tabs.PlayTab] | None = None
     at_game_requests: bool | None = None
 
@@ -530,6 +533,7 @@ def one_out(
         chronicle_players=troupe.chronicle_players,
         map_news=troupe.map_news,
         map_news_days=troupe.map_news_days,
+        map_past=troupe.map_past,
         whos_who=whos_who,
         portrait=pictures.troupe_portrait_url(troupe.id, troupe.portrait_id),
         banner=pictures.banner_url(troupe.id, troupe.banner_id),
@@ -806,6 +810,17 @@ def change_troupe(
                 "troupe.map_news",
                 troupe_id=troupe.id,
                 setting=f"{'on' if troupe.map_news else 'off'}, fading over {days}",
+            )
+    if body.map_past is not None:
+        require_troupe_action(db, user, troupe, TroupeAction.MANAGE_HOUSE_RULES)
+        if body.map_past != troupe.map_past:
+            troupe.map_past = body.map_past
+            audit.record(
+                db,
+                user,
+                "troupe.map_past",
+                troupe_id=troupe.id,
+                who="players and staff" if body.map_past else "staff only",
             )
     if body.at_game_requests is not None:
         require_troupe_action(db, user, troupe, TroupeAction.MANAGE_HOUSE_RULES)

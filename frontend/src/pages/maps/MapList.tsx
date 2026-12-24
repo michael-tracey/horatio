@@ -10,6 +10,8 @@ import { Swatch, TerritoryAbout, TypeIcon } from "./mapParts";
 
 // A button as a line of a list, its focus ring inside it, clear of the row that sticks above.
 const ROW = "min-h-11 justify-start! text-left font-normal! text-parchment! hover:text-gold! focus-visible:-outline-offset-2!";
+const NOTHING = "Nothing is marked on this map yet.";
+const NOTHING_THEN = "Nothing is known to have been on this map then.";
 const EVERY: ReadonlySet<LayerKey> = new Set();
 /** A clan's colour, a sect's (#1628) or a news agency's (#1639), as on the map; the words beside it say whose. */
 const ownColour = (place: Place) => (place.what === "area" ? areaStyle(place.area).colour : place.what === "story" ? place.story.colour : null);
@@ -26,8 +28,11 @@ export function LayerSwitches({
   open,
   onOpen,
   onGo,
+  then = false,
 }: {
   map: MapOut;
+  /** It is the map on a day gone by (#1640). */
+  then?: boolean;
   hidden: ReadonlySet<LayerKey>;
   onSwitch: (key: LayerKey, on: boolean) => void;
   /** The layers whose places are listed. */
@@ -37,7 +42,7 @@ export function LayerSwitches({
 }) {
   const id = useId();
   const layers = grouped(map, EVERY);
-  if (layers.length === 0) return <Empty>Nothing is marked on this map yet.</Empty>;
+  if (layers.length === 0) return <Empty>{then ? NOTHING_THEN : NOTHING}</Empty>;
   return (
     <div role="group" aria-label="Layers" className="flex flex-col">
       {layers.map(({ layer: l, places }) => {
@@ -106,8 +111,11 @@ export function MapList({
   hidden,
   troupeId,
   onShow,
+  then = false,
 }: {
   map: MapOut;
+  /** It is the map on a day gone by (#1640). */
+  then?: boolean;
   hidden: ReadonlySet<LayerKey>;
   troupeId: string;
   onShow?: (place: Place) => void;
@@ -116,7 +124,7 @@ export function MapList({
   const { day } = useDates();
   const groups = grouped(map, hidden);
   if (groups.length === 0)
-    return <Empty>{offered(map).length === 0 ? "Nothing is marked on this map yet." : "Every layer is switched off. Switch one on under Layers."}</Empty>;
+    return <Empty>{offered(map).length === 0 ? (then ? NOTHING_THEN : NOTHING) : "Every layer is switched off. Switch one on under Layers."}</Empty>;
   return (
     <div className="flex flex-col gap-5">
       {groups.map(({ layer, places }) => (

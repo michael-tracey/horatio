@@ -35,10 +35,11 @@ const raw: { what: string; pattern: RegExp; max: number; use: string }[] = [
   // 131: the file chooser for a picture in a message in a conversation held in Horatio (#1510), which `Input` doesn't take.
   // 133: a map's picture in Setup's Maps card (#1522): the chooser in Add a map, and the hidden one Replace the picture opens.
   // 134: the hidden file chooser for a labelled map pin's picture (#1549), opened by a Button, as a post's is.
+  // 135: the slider that goes back through a map (#1640), a range, which the kit has none of.
   {
     what: "<input",
     pattern: /<input\b/g,
-    max: 134,
+    max: 135,
     use: "`Input` (components/ui.tsx), or `Checkbox`, `Toggle`, `RadioList` or `Segmented` for a checkbox or radio",
   },
   // 8: the size on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.

@@ -291,6 +291,9 @@ class Troupe(Imported, Record):
     # has its own.
     map_news: Mapped[bool] = mapped_column(default=False, server_default="false")
     map_news_days: Mapped[int] = mapped_column(default=90, server_default="90")
+    # Whether its players may look back through its maps, as its staff always may (#1640;
+    # horatio.map_past).
+    map_past: Mapped[bool] = mapped_column(default=False, server_default="false")
     # House rule: how rare each clan is in its setting, by clan without the bloodline
     # ("Lasombra": "rare"), over the book's rarity for the setting's sect. A character
     # built here takes the rarity merit it names (horatio.clan_merits).

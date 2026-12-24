@@ -3,6 +3,7 @@ their districts, domain claims, territories' shapes and pins; every member reads
 seeing only what horatio.maps.seen lets them. Nobody else learns a troupe has one."""
 
 import uuid
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Annotated, Any, Literal, TypedDict
 
@@ -46,6 +47,7 @@ from horatio.models import (
 )
 from horatio.permissions import Role, TroupeAction, allows, require_troupe_action
 from horatio.pin_types import PinType
+from horatio.sheets import unprocessable
 
 router = APIRouter(tags=["maps"])
 
@@ -293,6 +295,9 @@ class MapOut(MapSummaryOut):
     placeable: list[PlaceableOut]
     # The viewer keeps the troupe's maps: draws on this one, and sees all of it.
     can_edit: bool
+    # The viewer may look back through it (#1640; horatio.api.map_past): staff, and players
+    # where the troupe lets them.
+    looks_back: bool = False
     # The domains on this map the viewer edits as a domain editor (#1542); none for
     # staff, who edit every one.
     editing: list[DomainEditingOut] = []
@@ -376,13 +381,22 @@ class TerritoryHolderIn(BaseModel):
 
 
 class BorderPeriodIn(BaseModel):
-    """A claim's border from one day to another (#1638, horatio.place_history)."""
+    """A claim's border, and who claimed it (#1640), from one day to another (#1638,
+    horatio.place_history)."""
 
     # None for not known; and None for the end only of the border it has now.
     starts_on: date | None = None
     ends_on: date | None = None
     # Left out of a change, it stays as it is.
     points: list[Coordinates] | None = Field(default=None, max_length=maps.MOST_POINTS)
+    # Who claimed it then, as a claim's own (MapAreaIn), and whether it was public. Left
+    # out of a change, each stays as it is; of a new one, it is as the claim has it now.
+    claimant: Claimant | None = None
+    claimant_id: uuid.UUID | None = None
+    claimant_name: str = Field(default="", max_length=120)
+    claimant_title: str = Field(default="", max_length=80)
+    claimant_sect: str = Field(default="", max_length=120)
+    public: bool | None = None
 
 
 class MapAreaIn(BaseModel):
@@ -561,6 +575,21 @@ def claimant_out(db: Session, troupe: Troupe, area: MapArea) -> ClaimantOut | No
         title=area.claimant_title,
         sect=sect_colours.sect_of(area) or None,
         colour=sect_colours.claim_colour(troupe, area),
+    )
+
+
+def claimed_out(troupe: Troupe, state: place_history.State) -> ClaimantOut:
+    """Who claimed a domain on a day gone by, from its history."""
+    claim = state.claim or place_history.Claim("unclaimed")
+    who = state.people[0] if state.people else place_history.Person(None, "")
+    sect = who.name if claim.claimant == "sect" else claim.sect
+    return ClaimantOut(
+        kind=claim.claimant,  # type: ignore[arg-type]  # checked by the database
+        character_id=who.id,
+        name=who.name,
+        title=claim.title,
+        sect=sect or None,
+        colour=sect_colours.colour_of(troupe, sect),
     )
 
 
@@ -753,6 +782,7 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
             for loc in maps.placeable(db, who, the_map)
         ],
         can_edit=who.staff,
+        looks_back=maps.may_look_back(who),
         editing=[
             DomainEditingOut(domain_id=d, level=level)  # type: ignore[arg-type]
             for d, level in sorted(who.domains)
@@ -1007,11 +1037,52 @@ def pin_of(db: Session, the_map: Map, pin_id: uuid.UUID) -> MapPin:
     return pin
 
 
-def border_given(the_map: Map, body: BorderPeriodIn) -> place_history.Given:
-    state = None
-    if body.points is not None:
-        state = place_history.State("border", points=maps.checked_points(the_map, body.points))
-    return place_history.Given(body.starts_on, body.ends_on, state)
+def claimant_given(
+    db: Session, troupe: Troupe, area: MapArea, body: BorderPeriodIn, public: bool
+) -> tuple[tuple[place_history.Person, ...], place_history.Claim]:
+    """Who claimed a domain in an older period, as staff say it, ready to keep."""
+    title = " ".join(body.claimant_title.split())
+    sect = " ".join(body.claimant_sect.split())
+    if body.claimant == "character":
+        if body.claimant_id is None:
+            raise unprocessable("Choose the character who claimed it.")
+        asked = [place_history.Person(body.claimant_id, body.claimant_name)]
+        people = place_history.checked_people(db, troupe, area, asked)
+        # A character deleted since is a name.
+        kind = "named" if any(p.id is None for p in people) else "character"
+        return people, place_history.Claim(kind, title, sect, public)
+    if body.claimant == "unclaimed" or body.claimant is None:
+        return (), place_history.Claim("unclaimed", public=public)
+    name = " ".join(body.claimant_name.split())
+    if not name:
+        raise unprocessable("Name the claimant.")
+    if body.claimant == "sect":
+        sect = ""
+    return (place_history.Person(None, name),), place_history.Claim(
+        body.claimant, title, sect, public
+    )
+
+
+def border_given(
+    db: Session,
+    troupe: Troupe,
+    the_map: Map,
+    area: MapArea,
+    body: BorderPeriodIn,
+    was: place_history.State | None = None,
+) -> place_history.Given:
+    """The border staff give, with what they leave out as it `was`, or for a new one, as the
+    claim is now."""
+    state = was or place_history.now_held(db, area)
+    if state is None or state.claim is None:
+        raise unprocessable("Only a domain claim has a border through time.")
+    points = maps.checked_points(the_map, body.points) if body.points is not None else state.points
+    public = state.claim.public if body.public is None else body.public
+    people, claim = state.people, replace(state.claim, public=public)
+    if body.claimant is not None:
+        people, claim = claimant_given(db, troupe, area, body, public)
+    given = place_history.State("border", people, points=points, claim=claim)
+    return place_history.Given(body.starts_on, body.ends_on, given)
 
 
 def told(db: Session, user: User, troupe: Troupe, the_map: Map, area: MapArea, change: str) -> None:
@@ -1110,7 +1181,7 @@ def add_area(map_id: uuid.UUID, body: MapAreaIn, db: DbSession, user: CurrentUse
             spec.territory_id = made.id
         area = maps.save_area(db, user, troupe, the_map, spec, None)
         if body.kind == "claim" and body.borders:
-            borders = [border_given(the_map, b) for b in body.borders]
+            borders = [border_given(db, troupe, the_map, area, b) for b in body.borders]
             place_history.put_back(db, user, troupe, area, borders)
         if body.kind == "territory" and body.holder is not None and spec.territory_id:
             change_territory(db, user, troupe, spec.territory_id, body.holder)

@@ -14,7 +14,15 @@ from pydantic import BaseModel, Field
 from horatio import place_history, territories
 from horatio.api.feeding import territory_troupe
 from horatio.api.locations import managed_location
-from horatio.api.maps import BorderPeriodIn, Coordinates, area_of, border_given, kept_map
+from horatio.api.maps import (
+    BorderPeriodIn,
+    ClaimantOut,
+    Coordinates,
+    area_of,
+    border_given,
+    claimed_out,
+    kept_map,
+)
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.clan_colours import clans
@@ -63,6 +71,9 @@ class BorderPeriodOut(BaseModel):
     starts_on: date | None
     ends_on: date | None
     points: list[Coordinates]
+    # Who claimed it then, and whether it was public (#1640).
+    claimant: ClaimantOut
+    public: bool
 
 
 def holders_out(
@@ -84,7 +95,7 @@ def holders_out(
     ]
 
 
-def borders_out(db: DbSession, area: MapArea) -> list[BorderPeriodOut]:
+def borders_out(db: DbSession, troupe: Troupe, area: MapArea) -> list[BorderPeriodOut]:
     return [
         BorderPeriodOut(
             id=p.id,
@@ -92,6 +103,8 @@ def borders_out(db: DbSession, area: MapArea) -> list[BorderPeriodOut]:
             starts_on=p.starts_on,
             ends_on=p.ends_on,
             points=[(x, y) for x, y in p.state.points or []],
+            claimant=claimed_out(troupe, p.state),
+            public=p.state.claim is not None and p.state.claim.public,
         )
         for p in reversed(place_history.of(db, area))
     ]
@@ -253,7 +266,8 @@ def kept_claim(
 def claim_borders(
     map_id: uuid.UUID, area_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> list[BorderPeriodOut]:
-    return borders_out(db, kept_claim(map_id, area_id, db, user)[2])
+    _, troupe, area = kept_claim(map_id, area_id, db, user)
+    return borders_out(db, troupe, area)
 
 
 @router.post("/maps/{map_id}/areas/{area_id}/borders", status_code=status.HTTP_201_CREATED)
@@ -261,9 +275,12 @@ def add_claim_border(
     map_id: uuid.UUID, area_id: uuid.UUID, body: BorderPeriodIn, db: DbSession, user: CurrentUser
 ) -> list[BorderPeriodOut]:
     the_map, troupe, area = kept_claim(map_id, area_id, db, user)
-    place_history.add(db, user, troupe, area, border_given(the_map, body))
+    if body.points is None:
+        raise unprocessable("Draw it.")
+    given = border_given(db, troupe, the_map, area, body)
+    place_history.add(db, user, troupe, area, given)
     db.commit()
-    return borders_out(db, area)
+    return borders_out(db, troupe, area)
 
 
 @router.put("/maps/{map_id}/areas/{area_id}/borders/{period_id}")
@@ -276,10 +293,12 @@ def change_claim_border(
     user: CurrentUser,
 ) -> list[BorderPeriodOut]:
     the_map, troupe, area = kept_claim(map_id, area_id, db, user)
-    given = border_given(the_map, body)
+    was = next((p for p in place_history.of(db, area) if p.id == period_id), None)
+    there(was is not None)
+    given = border_given(db, troupe, the_map, area, body, was.state if was else None)
     there(place_history.change(db, user, troupe, area, period_id, given))
     db.commit()
-    return borders_out(db, area)
+    return borders_out(db, troupe, area)
 
 
 @router.delete("/maps/{map_id}/areas/{area_id}/borders/{period_id}")
@@ -289,4 +308,4 @@ def remove_claim_border(
     _, troupe, area = kept_claim(map_id, area_id, db, user)
     there(place_history.remove(db, user, troupe, area, period_id))
     db.commit()
-    return borders_out(db, area)
+    return borders_out(db, troupe, area)

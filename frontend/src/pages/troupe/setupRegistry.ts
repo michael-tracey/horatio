@@ -310,6 +310,15 @@ const SETTING_DEFS = {
     value: ({ troupe }) => (troupe.map_news ? `On, fading over ${plural(troupe.map_news_days, "day")}` : "Off"),
     shown: running,
   },
+  mapPast: {
+    title: "The map through time",
+    about: "A slider on the troupe's maps goes back through the chronicle, and Play runs through its months. Staff always have it.",
+    section: "world",
+    columns: ["map_past"],
+    was: "Staff only",
+    value: ({ troupe }) => (troupe.map_past ? "Players too" : "Staff only"),
+    shown: running,
+  },
 
   // --- Joining & creation -----------------------------------------------------------------
   splats: {
