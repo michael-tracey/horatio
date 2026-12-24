@@ -77,6 +77,10 @@ export function emptyDraft(kind: OptionKind = "trait"): OptionDraft {
   };
 }
 
+/** The most the server takes (horatio.quest_requirements; RequirementIn in api/quests.py):
+ * refused as it is added, not when the quest it waits for is built. */
+export const MOST = { rating: 10, pool: 20, alternatives: 6, name: 200, action: 100, words: 500 };
+
 const whole = (value: string, least: number): number | null => {
   const n = Number(value);
   return Number.isInteger(n) && n >= least ? n : null;
@@ -90,6 +94,7 @@ export function optionFrom(d: OptionDraft): Option | string {
       const rating = whole(d.rating, 0);
       if (!name) return "Name the trait.";
       if (rating === null) return "Give the rating as a number.";
+      if (rating > MOST.rating) return `The rating is ${MOST.rating} at most.`;
       return { kind: "trait", category: d.category as "skills", name, rating, specialization: d.specialization.trim() };
     }
     case "aspect":
@@ -98,12 +103,14 @@ export function optionFrom(d: OptionDraft): Option | string {
     case "influence": {
       const level = whole(d.level, 1);
       if (level === null) return "Give the level as a number.";
+      if (level > MOST.rating) return `The level is ${MOST.rating} at most.`;
       return { kind: "influence", type: d.type as "elite", level, area: d.area.trim() };
     }
     case "background": {
       const dots = whole(d.dots, 1);
       if (!name) return "Name the background.";
       if (dots === null) return "Give the dots as a number.";
+      if (dots > MOST.rating) return `The dots are ${MOST.rating} at most.`;
       return { kind: "background", name, dots };
     }
     case "status":
@@ -111,6 +118,7 @@ export function optionFrom(d: OptionDraft): Option | string {
     case "pool": {
       const amount = whole(d.amount, 1);
       if (amount === null) return "Give the amount as a number.";
+      if (amount > MOST.pool) return `The amount is ${MOST.pool} at most.`;
       return { kind: "pool", pool: d.pool as "willpower", amount };
     }
     case "action":
@@ -126,6 +134,7 @@ export function optionFrom(d: OptionDraft): Option | string {
 
 /** All the alternatives, or the first thing missing ("Alternative 2: Name the trait."). */
 export function optionsFrom(drafts: OptionDraft[]): Option[] | string {
+  if (drafts.length > MOST.alternatives) return `A requirement has ${MOST.alternatives} alternatives at most.`;
   const found: Option[] = [];
   for (const [i, d] of drafts.entries()) {
     const option = optionFrom(d);
@@ -133,6 +142,51 @@ export function optionsFrom(drafts: OptionDraft[]): Option[] | string {
     found.push(option);
   }
   return found;
+}
+
+/** Whether anything in the form would be lost: a field filled in, or a kind chosen that needs nothing more. */
+export function requirementStarted(drafts: OptionDraft[]): boolean {
+  return drafts.some((d) => {
+    const empty = emptyDraft(d.kind);
+    return (Object.keys(empty) as (keyof OptionDraft)[]).some((key) => d[key].trim() !== empty[key]) || typeof optionFrom(d) !== "string";
+  });
+}
+
+const INFLUENCE: Record<string, string> = { elite: "Elite", underworld: "Underworld" };
+const POOLS: Record<string, string> = { willpower: "Willpower", blood: "Blood" };
+
+/** An alternative as the quest will show it, before the server has it (the words of `label` in horatio.quest_requirements). */
+export function optionLabel(o: Option): string {
+  switch (o.kind) {
+    case "trait": {
+      const special = o.specialization ? ` (${o.specialization})` : "";
+      const rating = o.rating > 1 || !special ? ` ${o.rating}` : "";
+      return `${o.name}${special}${rating}`;
+    }
+    case "aspect":
+      return `${o.name} (${o.aspect})`;
+    case "influence":
+      return `Expend ${INFLUENCE[o.type] ?? o.type} ${o.level}${o.area ? ` (${o.area})` : ""}`;
+    case "background":
+      return `Expend ${o.name} ${o.dots}`;
+    case "status":
+      return o.name ? `Expend ${o.name} status` : "Expend a status trait";
+    case "pool":
+      return `Expend ${o.amount} ${POOLS[o.pool] ?? o.pool}`;
+    case "action": {
+      const kind = o.action_kind.replaceAll("_", " ");
+      return kind === "general" ? "Expend a downtime action" : `Expend a ${kind} action`;
+    }
+    case "item":
+      return `Lend ${o.item}`;
+    case "text":
+      return o.text;
+  }
+}
+
+/** "Medicine 3 or Science (Biology)". */
+export function requirementLabel(options: Option[]): string {
+  return options.map(optionLabel).join(" or ");
 }
 
 const REQUEST_STATUS: Record<string, string> = {
@@ -197,6 +251,12 @@ export function questChoiceText(q: {
 export function guidanceText(g: { requirements: number; scenarios: number }): string {
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   return `The book gives this ${plural(g.requirements, "requirement")} and ${plural(g.scenarios, "scenario")}.`;
+}
+
+/** How many requirements a quest being built has, said after the book's guide. */
+export function soFarText(requirements: number): string {
+  if (requirements === 0) return "It has no requirements yet.";
+  return `It has ${requirements} ${requirements === 1 ? "requirement" : "requirements"} so far.`;
 }
 
 const ROLES: Record<string, string> = {

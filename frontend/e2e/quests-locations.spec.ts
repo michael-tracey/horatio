@@ -1014,6 +1014,73 @@ test("a Haven named in creation: Wynne names it on the Backgrounds step, and the
   await expect(l.getByText("Wynne Ashgrove", { exact: true })).toBeVisible();
 });
 
+test("location quests: staff add their own requirements beside the suggested ones, by keyboard, and one filled in isn't lost (#1654)", async ({ browser }) => {
+  const custodian = await person(browser, "lqr-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "lqr-lead");
+  const l = lead.page;
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object) => {
+    const response = await page.request.fetch(url, { method, headers: { "X-Horatio": "1" }, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Requirement Court ${run}`, lead_handle: lead.handle });
+  await send(l, "PUT", `/api/troupes/${troupe.id}/quest-settings`, { enabled: true, requests_per_cycle: 5 });
+  const bar = await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name: "The Tallow Rooms", rating: 2, qualities: [{ name: "Hangout" }] });
+
+  await l.goto(`/troupes/${troupe.id}/quests/new?location=${bar.id}`);
+  const builder = l.getByRole("form", { name: "Build a location quest" });
+  await expect(builder.getByLabel(/Empathy 2 \(Hangout\)/)).toBeChecked();
+  await expect(builder.getByText("It has 2 requirements so far.", { exact: false })).toBeVisible();
+  const adding = builder.getByRole("group", { name: "New requirement" });
+  const alternative = (n: number) => adding.getByRole("group", { name: `Alternative ${n}` });
+
+  // Enter adds it, and doesn't build the quest; the next starts from Kind.
+  await alternative(1).getByLabel("Kind").selectOption({ label: "Something else, in words" });
+  await alternative(1).getByLabel("Text").fill("A key to the cellar");
+  await alternative(1).getByLabel("Text").press("Enter");
+  const added = builder.getByRole("list", { name: "Requirements you added" });
+  await expect(added.getByText("A key to the cellar")).toBeVisible();
+  await expect(alternative(1).getByLabel("Kind")).toBeFocused();
+  await alternative(1).getByLabel("Name").fill("Subterfuge");
+  await alternative(1).getByLabel("Name").press("Enter");
+  await expect(added.getByRole("listitem")).toHaveCount(2);
+
+  // The suggestions are worked out again for another change; what was added stays.
+  await builder.getByLabel("What the quest does").selectOption({ label: "Infiltrate it" });
+  await expect(builder.getByLabel("Quest name")).toHaveValue("Infiltrate The Tallow Rooms");
+  await expect(added.getByRole("listitem")).toHaveCount(2);
+  await builder.getByLabel("What the quest does").selectOption({ label: "Take control of it" });
+  await expect(builder.getByLabel(/Empathy 2 \(Hangout\)/)).toBeChecked();
+  await added.getByRole("button", { name: "Remove Subterfuge 1" }).press("Enter");
+  await expect(builder.getByText("It has 3 requirements so far.", { exact: false })).toBeVisible();
+
+  // One with an alternative, filled in and not added: the quest isn't built without it.
+  await alternative(1).getByLabel("Name").fill("Medicine");
+  await alternative(1).getByLabel("Rating").fill("3");
+  await adding.getByRole("button", { name: "Add an alternative" }).click();
+  await alternative(2).getByLabel("Name").fill("Science");
+  await alternative(2).getByLabel("Specialisation").fill("Biology");
+  await builder.getByRole("button", { name: "Build the quest" }).click();
+  await expect(adding.getByRole("alert")).toHaveText("This requirement isn't on the quest yet. Add it, or clear it, then build the quest.");
+  await expect(adding.getByRole("button", { name: "Add requirement" })).toBeFocused();
+  await adding.getByRole("button", { name: "Add requirement" }).press("Enter");
+  await expect(added.getByText("Medicine 3 or Science (Biology)")).toBeVisible();
+  await expect(builder.getByText("It has 4 requirements so far.", { exact: false })).toBeVisible();
+  const wide = (await l.evaluate(() => document.documentElement.scrollWidth)) - l.viewportSize()!.width;
+  expect(wide).toBeLessThanOrEqual(0);
+  await l.screenshot(shots("location-quest-requirements"));
+
+  await builder.getByRole("button", { name: "Build the quest" }).click();
+  await expect(l.getByRole("heading", { name: "Acquire The Tallow Rooms" })).toBeVisible();
+  const requirement = (n: number) => l.getByRole("listitem", { name: `Requirement ${n}` });
+  await expect(requirement(1).getByText("Empathy 2", { exact: true })).toBeVisible();
+  await expect(requirement(3).getByText("A key to the cellar", { exact: true })).toBeVisible();
+  await expect(requirement(4).getByText("Medicine 3 or Science (Biology)", { exact: true })).toBeVisible();
+  await expect(l.getByText("Subterfuge", { exact: false })).toHaveCount(0);
+});
+
 test("location quests: a player acquires Ruby's Bar, adds Profitable, a rival makes it Insolvent, and a repair brings the Resources back", async ({ browser }) => {
   // Three requests and their quests, from the Quests tab to the sheet.
   test.slow();
