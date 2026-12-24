@@ -45222,6 +45222,79 @@
         "title": "MapIn",
         "type": "object"
       },
+      "MapMemberCharacterOut": {
+        "properties": {
+          "home": {
+            "title": "Home",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "home"
+        ],
+        "title": "MapMemberCharacterOut",
+        "type": "object"
+      },
+      "MapMemberOut": {
+        "description": "A member of the troupe whose view of its maps staff can take (#1625).",
+        "properties": {
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/MapMemberCharacterOut"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "keeps_maps": {
+            "title": "Keeps Maps",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "handle",
+          "role",
+          "keeps_maps",
+          "characters"
+        ],
+        "title": "MapMemberOut",
+        "type": "object"
+      },
       "MapOrderIn": {
         "properties": {
           "ids": {
@@ -108954,6 +109027,60 @@
         ]
       }
     },
+    "/api/maps/{map_id}/as/{user_id}": {
+      "get": {
+        "description": "The map as one of the troupe's members sees it as a player (#1625), for its\nrunning staff: the answer that member's own request gets, flags and all. Only to\nlook at: every change is asked of staff as themselves.",
+        "operationId": "read_as_player_api_maps__map_id__as__user_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read As Player",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
     "/api/maps/{map_id}/characters": {
       "get": {
         "description": "The troupe's characters a domain's editor may give a personal domain to (#1542):\nthose at home on its Who's Who, its PCs and the NPCs players know of, by name and\nnothing else. For staff, and for those who edit a domain on the map.",
@@ -130966,6 +131093,54 @@
           }
         },
         "summary": "Add Map",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/maps/members": {
+      "get": {
+        "description": "Whose view of the troupe's maps its running staff can take (#1625).",
+        "operationId": "list_members_api_troupes__troupe_id__maps_members_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MapMemberOut"
+                  },
+                  "title": "Response List Members Api Troupes  Troupe Id  Maps Members Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Members",
         "tags": [
           "maps"
         ]

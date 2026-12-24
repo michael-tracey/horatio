@@ -583,6 +583,7 @@ export type HistoryHitOut = Schemas["HistoryHitOut"];
 export type TroupeHistoriesOut = Schemas["TroupeHistoriesOut"];
 export type MapSummaryOut = Schemas["MapSummaryOut"];
 export type MapOut = Schemas["MapOut"];
+export type MapMemberOut = Schemas["MapMemberOut"];
 export type MapAreaOut = Schemas["MapAreaOut"];
 export type MapPinOut = Schemas["MapPinOut"];
 export type ClaimantOut = Schemas["ClaimantOut"];

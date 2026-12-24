@@ -212,7 +212,7 @@ export function territoryFacts(area: Pick<MapAreaOut, "territory">): string {
   return [`${t.size_name}, ${t.vessels} vessels`, t.area].filter(Boolean).join(" · ");
 }
 
-const andList = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
+export const andList = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
 
 /** Whether the viewer's own characters may feed in a territory (#1621), a line each way, naming them where there are several; nothing for a viewer with none. */
 export function feedingLines(area: Pick<MapAreaOut, "territory" | "holder">): string[] {

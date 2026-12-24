@@ -11,6 +11,7 @@ import { Button, Card, ErrorText, Loading, Notice, Select } from "../../componen
 import { useWidePage } from "../../components/widePage";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { setupLink } from "../troupe/setupRegistry";
+import { asPlayer, AsPlayerBar, SeeAsPlayer, useMapAsPlayer } from "./AsPlayer";
 import { editsDomain } from "./domainEdit";
 import { ImageMap } from "./ImageMap";
 import { ImageMapTools } from "./ImageMapTools";
@@ -37,6 +38,7 @@ type View = "map" | "list";
  * beside it on a wide screen and a sheet from below on a phone. Each member sees
  * what the API gives them (horatio.maps.seen); `running` staff are pointed to
  * Setup › The world when there is no map yet, and edit a map here (MapTools, #1522).
+ * They can see it as one of the players does, too (AsPlayer, #1625).
  */
 export function MapPage({ troupeId, running }: { troupeId: string; running: boolean }) {
   useWidePage();
@@ -46,11 +48,15 @@ export function MapPage({ troupeId, running }: { troupeId: string; running: bool
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/maps", { params: { path: { troupe_id: troupeId } } })),
   });
   const summary = opening(list.data ?? [], params.get("map"));
-  const one = useQuery({
+  // Whose map staff are looking at, when not their own (#1625).
+  const as = running ? params.get("as") : null;
+  const own = useQuery({
     queryKey: ["map", summary?.id],
     queryFn: () => unwrap(api.GET("/api/maps/{map_id}", { params: { path: { map_id: summary!.id } } })),
-    enabled: !!summary,
+    enabled: !!summary && !as,
   });
+  const theirs = useMapAsPlayer(summary?.id, as);
+  const one = as ? theirs : own;
 
   if (list.isPending) return <Loading />;
   if (list.error) return <ErrorText error={list.error} />;
@@ -78,7 +84,8 @@ export function MapPage({ troupeId, running }: { troupeId: string; running: bool
   return (
     <div className="flex flex-col gap-3">
       <MapHeader maps={list.data} current={summary} onChoose={choose} />
-      {one.isPending ? <Loading /> : one.error ? <ErrorText error={one.error} /> : <OneMap key={one.data.id} map={one.data} troupeId={troupeId} />}
+      {as && <AsPlayerBar troupeId={troupeId} userId={as} onBack={() => update(asPlayer(null))} />}
+      {one.isPending ? <Loading /> : one.error ? <ErrorText error={one.error} /> : <OneMap key={`${one.data.id} ${as}`} map={one.data} troupeId={troupeId} />}
     </div>
   );
 }
@@ -334,6 +341,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
             Edit the map
           </Button>
         )}
+        {map.can_edit && !tools.on && <SeeAsPlayer troupeId={troupeId} onSee={(userId) => update(asPlayer(userId))} />}
         {editsDomain(map) && view === "map" && canvas === "ready" && !tools.on && (
           <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} title={map.kind === "world" && !worldReady ? "The map is still loading." : undefined} onClick={tools.start}>
             <ToolIcon name="pencil" />

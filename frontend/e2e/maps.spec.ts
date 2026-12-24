@@ -1593,6 +1593,98 @@ test("maps: a player's Map tab comes once the troupe has a map, beside The setti
   for (const shown of ["Sabbat Ground", "Rook's Cellar", "The Warehouse", "Stash"]) await expect(all.getByRole("button", { name: new RegExp(`^${shown},`) })).toBeVisible();
 });
 
+test("maps: a storyteller sees the map as a player sees it, with nothing of theirs to change, and goes back to the whole of it (#1625)", async ({ browser }) => {
+  const custodian = await person(browser, "mapasplay-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mapasplay-lead");
+  const player = await person(browser, "mapasplay-play");
+  const rival = await person(browser, "mapasplay-riva");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Seen by Others ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const oriel = await havenVampire(player.page, l, troupe.id, "Oriel Marsh");
+  const tobias = await havenVampire(rival.page, l, troupe.id, "Tobias Slate");
+
+  // A public claim and a secret one, both players' Havens, and a pin for staff alone.
+  const { id } = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "The watched city", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const claim = { kind: "claim", claimant: "sect" };
+  await send(l, "POST", `/api/maps/${id}/areas`, { ...claim, name: "Court Domain", claimant_name: "Camarilla", points: [[0.1, 0.5], [0.9, 0.5], [0.9, 0.9], [0.1, 0.9]] });
+  await send(l, "POST", `/api/maps/${id}/areas`, { ...claim, name: "Hidden Ground", claimant_name: "Sabbat", public: false, points: [[0.1, 0.05], [0.4, 0.05], [0.4, 0.3], [0.1, 0.3]] });
+  for (const [name, owner, x] of [["Oriel's Attic", oriel, 0.3], ["Tobias's Vault", tobias, 0.7]] as const) {
+    const haven = await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name, kind: "haven", rating: 2, haven_of_id: owner });
+    await send(l, "POST", `/api/maps/${id}/pins`, { x, y: 0.7, location_id: haven.id });
+  }
+  await send(l, "POST", `/api/maps/${id}/pins`, { x: 0.7, y: 0.2, label: "Ambush Point" });
+  // And a feeding territory of Oriel's.
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
+  const alley = await send(l, "POST", `/api/troupes/${troupe.id}/feeding-territories`, { name: "Attic Alley", size: "small", holder_kind: "character", holder_ids: [oriel] });
+  await send(l, "POST", `/api/maps/${id}/areas`, { kind: "territory", territory_id: alley.id, points: [[0.45, 0.32], [0.6, 0.32], [0.6, 0.44]] });
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("group", { name: "Map: The watched city" });
+  const secret = drawn.getByRole("button", { name: "Hidden Ground, Domain claimed by Sabbat, secret" });
+  await expect(secret).toBeVisible();
+
+  await tap(l.getByRole("button", { name: "See it as a player" }));
+  const dialog = l.getByRole("dialog", { name: "See the map as a player" });
+  const choice = dialog.getByRole("combobox", { name: "Character, or a member with none" });
+  const option = dialog.getByRole("option", { name: /^Oriel Marsh/ });
+  await expect(option).toHaveCount(1);
+  await choice.selectOption({ label: (await option.textContent())! });
+  await l.screenshot(shots("map-as-player-choose"));
+  await tap(dialog.getByRole("button", { name: "See their map" }));
+
+  // The player's map: their own Haven, and none of what staff keep to themselves.
+  const bar = l.getByRole("status", { name: "Whose map this is" });
+  await expect(bar).toContainText("with all their characters here: Oriel Marsh.");
+  const own = drawn.getByRole("button", { name: "Oriel's Attic, Your character's Haven" });
+  await expect(own).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "Court Domain, Domain claimed by Camarilla" })).toBeVisible();
+  await expect(secret).toHaveCount(0);
+  await expect(drawn.getByRole("button", { name: /Tobias's Vault|Ambush Point/ })).toHaveCount(0);
+  const userId = new URL(l.url()).searchParams.get("as");
+  expect(await send(l, "GET", `/api/maps/${id}/as/${userId}`)).toEqual(await send(player.page, "GET", `/api/maps/${id}`));
+
+  // The player could move it; from here nobody can.
+  await tap(own);
+  const card = l.getByRole("region", { name: "Oriel's Attic" });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole("button", { name: "Move" })).toHaveCount(0);
+  await expect(l.getByRole("button", { name: "Edit the map" })).toHaveCount(0);
+  await l.screenshot(shots("map-as-player"));
+
+  // The List and a reload keep to the player's view; where they may feed is about their character.
+  await tap(l.getByRole("radio", { name: "List" }));
+  const fed = l.getByRole("listitem", { name: "Attic Alley" });
+  await expect(fed.getByText("You may feed here", { exact: true })).toBeVisible();
+  await expect(l.getByRole("listitem", { name: "Oriel's Attic" })).toBeVisible();
+  await expect(l.getByRole("listitem", { name: /Hidden Ground|Tobias's Vault|Ambush Point/ })).toHaveCount(0);
+  await l.reload();
+  await expect(l.getByRole("listitem", { name: "Oriel's Attic" })).toBeVisible();
+  await expect(l.getByRole("listitem", { name: /Hidden Ground|Tobias's Vault|Ambush Point/ })).toHaveCount(0);
+
+  await tap(bar.getByRole("button", { name: "Back to yours" }));
+  await expect(bar).toHaveCount(0);
+  await expect(l.getByRole("listitem", { name: "Hidden Ground" })).toBeVisible();
+  await expect(l.getByRole("listitem", { name: "Tobias's Vault" })).toBeVisible();
+  await expect(fed).toBeVisible();
+  await expect(fed.getByText(/feed here|poaching/i)).toHaveCount(0);
+
+  // A player has no such button, and the server refuses them.
+  const p = player.page;
+  await p.goto(`/troupes/${troupe.id}/map`);
+  await expect(p.getByRole("group", { name: "Map: The watched city" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "See it as a player" })).toHaveCount(0);
+  expect((await p.request.get(`/api/maps/${id}/as/${userId}`)).status()).toBe(403);
+});
+
 test("maps: staff let a Prince's player and a Baron's each edit their own domain, never another's, and take the tools away again (#1542)", async ({ browser }) => {
   const custodian = await person(browser, "domedit-cust");
   makeCustodian(custodian.email);

@@ -606,6 +606,13 @@ Each change saves as you make it, with **Undo** in the message that says so. **D
 
 **Setup › The world › Sect colours** holds the colour each sect's domains are shown in, beside **Clan colours** for the clans' feeding territories. Horatio's are blue for the Camarilla, red for the Sabbat, green for the Anarchs and purple for the Independent Alliance, picked to stand out on a dark map and a light picture. Change any for the troupe, or **Reset** it to Horatio's. A sect of your own that isn't on the list is shown in pink.
 
+To check what players can see before a game, press **See it as a player** on the map and choose a character, or a member of the troupe with none:
+
+- The map, its layers, the List and the cards then show exactly what that character's player is shown: no secret or ended claims, no one else's Haven, none of your private pins or notes, and no description or picture you haven't let players see.
+- A player sees the map with all their characters at once, so choosing one shows what all of that player's characters let them see. The bar over the map says whose view it is and names them, and a feeding territory's card says whether they may feed there, not your own. If you've let the player edit a domain, it's there too, even if it's secret.
+- A storyteller or assistant storyteller really sees everything, so for one of them you get what a player with their characters would see.
+- You can only look: the editing tools are away, and you can't move the player's pins for them. **Back to yours** returns to your own map.
+
 ### Feeding territories
 
 **City › Feeding territories** is the troupe's list of [feeding territories](#feeding), while the troupe plays feeding with territories switched on. Storytellers and assistant storytellers keep it as the Authority proclaims it: **Add a territory**, with its name, size, area and who holds it. Every member of the troupe can read it. Its **Settings ›** link opens the Feeding card in Setup.
