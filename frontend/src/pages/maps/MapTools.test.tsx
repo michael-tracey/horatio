@@ -212,6 +212,61 @@ describe("the staff's map tools (#1522)", () => {
     expect(screen.getByText(/^Tap the map at each corner/)).toBeTruthy();
   });
 
+  it("change a territory's name, size, area and holder together, each with Undo only if it changed, and say why an Undo is refused (#1622)", async () => {
+    const holder = { kind: "named" as const, clan: "", character_id: null, words: "The Dockers", colour: null, held_by: "The Dockers", holder_ids: ["k1"] };
+    const docks = area({ id: "a9", kind: "territory", name: "Docks", territory_id: "ft1", territory: { size: "small", size_name: "Small", vessels: 2, area: "By the river", feeders: [] }, holder });
+    const calls = answering(map({ areas: [docks] }), { "/api/troupes/{troupe_id}/characters": [] });
+    const tools = await editing();
+    fireEvent.click(screen.getByRole("button", { name: /^Docks, / }));
+    const form = screen.getByRole("form", { name: "About Docks" });
+    const field = (label: string) => within(form).getByLabelText(label) as HTMLInputElement;
+    const save = within(form).getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect([field("Name").value, field("Size").value, field("Where it is").value, field("Proclaimed for").value]).toEqual(["Docks", "small", "By the river", "The Dockers"]);
+    expect(save.disabled).toBe(true);
+
+    // The size alone: who holds it stays out of the change, and of its Undo.
+    fireEvent.change(field("Size"), { target: { value: "notable" } });
+    fireEvent.click(save);
+    expect(await screen.findByText("Saved Docks.")).toBeTruthy();
+    expect(calls[0]!.body).toEqual({ territory_id: "ft1", domain_id: null, notes: "", territory: { name: "Docks", size: "notable", area: "By the river" } });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText("Undone.");
+    expect(calls[1]!.body).toEqual({ territory_id: "ft1", domain_id: null, notes: "", territory: { name: "Docks", size: "small", area: "By the river" } });
+
+    // All of it; a name is needed.
+    fireEvent.change(field("Name"), { target: { value: " " } });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(field("Name"), { target: { value: "Old Docks" } });
+    fireEvent.change(field("Size"), { target: { value: "large" } });
+    fireEvent.change(field("Where it is"), { target: { value: "" } });
+    fireEvent.change(field("Assigned to"), { target: { value: "rack" } });
+    fireEvent.click(save);
+    expect(await screen.findByText("Saved Old Docks.")).toBeTruthy();
+    expect(calls[2]!.body).toMatchObject({ territory: { name: "Old Docks", size: "large", area: "" }, holder: { kind: "rack" } });
+
+    // Done, then Undo, which the server refuses: the reason is still said.
+    fireEvent.click(within(tools).getByRole("button", { name: "Done" }));
+    const refused = vi.spyOn(api, "PATCH").mockResolvedValue({ error: { detail: "There is already a territory called 'Docks'." }, response: new Response(null, { status: 409 }) } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("There is already a territory called 'Docks'.");
+    expect(refused.mock.lastCall![1]).toMatchObject({
+      body: { territory: { name: "Docks", size: "small", area: "By the river" }, holder: { kind: "named", held_by: "The Dockers", holder_ids: ["k1"] } },
+    });
+  });
+
+  it("revoke a territory on the map, saying it leaves the list and every map, with Undo (#1622)", async () => {
+    const docks = area({ id: "a9", kind: "territory", name: "Docks", territory_id: "ft1" });
+    const calls = answering(map({ areas: [docks] }));
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: /^Docks, / }));
+    expect(screen.getByText(/it leaves the list of feeding territories and every map\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Revoke it" }));
+    expect(await screen.findByText("Revoked Docks: it's off the list of feeding territories and every map.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await screen.findByText("Undone.");
+    expect(calls.map((c) => c.body)).toEqual([{ revoked: true }, { revoked: false }]);
+  });
+
   it("don't draw a territory that is off the list (#1623)", async () => {
     answering(map(), { "/api/troupes/{troupe_id}/feeding-territories": [] });
     show("/troupes/t1/map?map=m1&draw=ft1");

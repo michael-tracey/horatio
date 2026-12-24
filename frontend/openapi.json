@@ -44692,6 +44692,16 @@
             ],
             "title": "Starts On"
           },
+          "territory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerritoryDetailsIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "territory_id": {
             "anyOf": [
               {
@@ -74246,6 +74256,40 @@
           "name"
         ],
         "title": "TemporaryDerangementIn",
+        "type": "object"
+      },
+      "TerritoryDetailsIn": {
+        "description": "A feeding territory's own details, as its list has them (#1622): only staff's.",
+        "properties": {
+          "area": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Area",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "enum": [
+              "small",
+              "moderate",
+              "notable",
+              "significant",
+              "large"
+            ],
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "size"
+        ],
+        "title": "TerritoryDetailsIn",
         "type": "object"
       },
       "TerritoryFactsOut": {
@@ -108829,7 +108873,7 @@
         ]
       },
       "patch": {
-        "description": "Change an area: its shape, or what it is. Ending a claim keeps it, as history. A\nterritory's shape is assigned, moved to another domain, or revoked here too (#1543);\nwho holds a territory, and whether it is on the list, is the same on every map. A\ndomain's editor (#1542) changes a territory in their domain, and at the borders\nlevel, their domain's border.",
+        "description": "Change an area: its shape, or what it is. Ending a claim keeps it, as history. A\nterritory's shape is assigned, moved to another domain, or revoked here too (#1543),\nand its name, size and area changed (#1622); these, who holds a territory, and whether\nit is on the list, are the same on every map. A domain's editor (#1542) changes a\nterritory in their domain, but not its name, size or area, and at the borders level,\ntheir domain's border.",
         "operationId": "change_area_api_maps__map_id__areas__area_id__patch",
         "parameters": [
           {

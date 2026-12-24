@@ -8853,10 +8853,11 @@ export interface paths {
         /**
          * Change Area
          * @description Change an area: its shape, or what it is. Ending a claim keeps it, as history. A
-         *     territory's shape is assigned, moved to another domain, or revoked here too (#1543);
-         *     who holds a territory, and whether it is on the list, is the same on every map. A
-         *     domain's editor (#1542) changes a territory in their domain, and at the borders
-         *     level, their domain's border.
+         *     territory's shape is assigned, moved to another domain, or revoked here too (#1543),
+         *     and its name, size and area changed (#1622); these, who holds a territory, and whether
+         *     it is on the list, are the same on every map. A domain's editor (#1542) changes a
+         *     territory in their domain, but not its name, size or area, and at the borders level,
+         *     their domain's border.
          */
         patch: operations["change_area_api_maps__map_id__areas__area_id__patch"];
         trace?: never;
@@ -36362,6 +36363,7 @@ export interface components {
             revoked?: boolean | null;
             /** Starts On */
             starts_on?: string | null;
+            territory?: components["schemas"]["TerritoryDetailsIn"] | null;
             /** Territory Id */
             territory_id?: string | null;
         };
@@ -47905,6 +47907,24 @@ export interface components {
              * @default
              */
             source: string;
+        };
+        /**
+         * TerritoryDetailsIn
+         * @description A feeding territory's own details, as its list has them (#1622): only staff's.
+         */
+        TerritoryDetailsIn: {
+            /**
+             * Area
+             * @default
+             */
+            area: string;
+            /** Name */
+            name: string;
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "small" | "moderate" | "notable" | "significant" | "large";
         };
         /**
          * TerritoryFactsOut

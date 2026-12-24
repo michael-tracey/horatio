@@ -12,7 +12,7 @@ import { Button, ErrorText, Field, Input, Select, Textarea } from "../../compone
 import { useDates } from "../../dates";
 import { DomainAreaPanel, DomainEditorsSection, NewDomainTerritory, PointActions } from "./DomainEditors";
 import { editsDomain, mayEditArea } from "./domainEdit";
-import { SIZES } from "../troupe/FeedingTerritories";
+import { SIZES, TerritoryFields, territoryReady } from "../troupe/FeedingTerritories";
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
 import { ToolIcon } from "./mapParts";
 import { PinDetailsForm, placeAgain } from "./PinDetails";
@@ -174,6 +174,9 @@ export function useMapTools({
       onCancel={look}
       onDone={stop}
     />
+  ) : changes.error ? (
+    // An Undo refused once they are done: why.
+    <ErrorText error={changes.error} />
   ) : null;
 
   let panel: ReactNode = null;
@@ -250,6 +253,7 @@ export function useMapTools({
   return {
     on,
     start: () => {
+      changes.clearError();
       setOn(true);
       look();
     },
@@ -446,6 +450,9 @@ type AreaDraft = {
   starts_on: string;
   ends_on: string;
   territory_id: string;
+  /** A chosen territory's size and where it is (#1622); its name is `name`. */
+  size: TerritorySize;
+  area: string;
   /** A territory's (#1543): a new one or one on the list, the new one's name and size, the domain it is in, and who holds it. */
   territory_new: boolean;
   new_name: string;
@@ -468,6 +475,8 @@ const BLANK: AreaDraft = {
   starts_on: "",
   ends_on: "",
   territory_id: "",
+  size: "small",
+  area: "",
   territory_new: true,
   new_name: "",
   new_size: "small",
@@ -479,7 +488,7 @@ const BLANK: AreaDraft = {
 function draftOf(area: MapAreaOut): AreaDraft {
   const c = area.claimant;
   return {
-    name: area.kind === "territory" ? "" : area.name,
+    name: area.name,
     claimant: c?.kind ?? "sect",
     claimant_id: c?.character_id ?? null,
     claimant_name: c && c.kind !== "character" && c.kind !== "unclaimed" ? c.name : "",
@@ -489,6 +498,8 @@ function draftOf(area: MapAreaOut): AreaDraft {
     starts_on: area.starts_on ?? "",
     ends_on: area.ends_on ?? "",
     territory_id: area.territory_id ?? "",
+    size: area.territory?.size ?? "small",
+    area: area.territory?.area ?? "",
     territory_new: false,
     new_name: "",
     new_size: "small",
@@ -648,14 +659,19 @@ function AreaPanel({
   const link = recordLink({ what: "area", area }, troupeId, true);
   const dates = claimDates(area, day);
 
-  const holderChanged = area.kind === "territory" && !sameHolder(saved.holder, draft.holder);
+  // A territory's are its territory's on every map, so each goes, and is put back, only if it changed.
+  const territory = area.kind === "territory";
+  const holderChanged = territory && !sameHolder(saved.holder, draft.holder);
+  const territoryChanged = territory && (["name", "size", "area"] as const).some((k) => draft[k] !== saved[k]);
+  const ofTerritory = (d: AreaDraft) => (territoryChanged ? { territory: { name: d.name.trim(), size: d.size, area: d.area.trim() } } : {});
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const before = areaDetails(area);
+    const { holder, ...details } = areaDetails(area);
+    const before = { ...details, ...(holderChanged ? { holder } : {}), ...ofTerritory(saved) };
     void changes
       .run({
-        save: () => drawing.changeArea(map.id, area.id, detailsOf(area.kind, draft, holderChanged)),
-        message: `Saved ${areaName({ kind: area.kind, name: draft.name || area.name })}.`,
+        save: () => drawing.changeArea(map.id, area.id, { ...detailsOf(area.kind, draft, holderChanged), ...ofTerritory(draft) }),
+        message: `Saved ${areaName({ kind: area.kind, name: draft.name.trim() || area.name })}.`,
         undo: () => drawing.changeArea(map.id, area.id, before),
       })
       .then((after) => after && setEdits({}));
@@ -671,7 +687,7 @@ function AreaPanel({
   const revoke = (off: boolean) =>
     void changes.run({
       save: () => drawing.changeArea(map.id, area.id, { revoked: off }),
-      message: off ? `Revoked ${areaName(area)}: it's off the list of feeding territories.` : `Put ${areaName(area)} back on the list of feeding territories.`,
+      message: off ? `Revoked ${areaName(area)}: it's off the list of feeding territories and every map.` : `Put ${areaName(area)} back on the list of feeding territories.`,
       undo: () => drawing.changeArea(map.id, area.id, { revoked: !off }),
     });
   const rubOut = () => {
@@ -722,7 +738,7 @@ function AreaPanel({
       <form aria-label={`About ${name}`} className="flex flex-col gap-3 border-t border-ash pt-3" onSubmit={save}>
         <AreaFields kind={area.kind} draft={draft} set={(c) => setEdits((e) => ({ ...e, ...c }))} map={map} troupeId={troupeId} areaId={area.id} />
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="secondary" className={small} disabled={!unsaved || changes.saving}>
+          <Button type="submit" variant="secondary" className={small} disabled={!unsaved || changes.saving || (territory && !territoryReady(draft))}>
             <ToolIcon name="save" />
             Save
           </Button>
@@ -735,10 +751,10 @@ function AreaPanel({
         <div className="border-t border-ash pt-3">
           <Button variant="secondary" className={small} disabled={changes.saving} onClick={() => revoke(!area.territory_archived)}>
             <ToolIcon name={area.territory_archived ? "undo" : "ban"} />
-            {area.territory_archived ? "Put it back on the list" : "Revoke the territory"}
+            {area.territory_archived ? "Put it back on the list" : "Revoke it"}
           </Button>
           <p className="mt-1 text-xs text-mist">
-            {area.territory_archived ? "It's off the list of feeding territories: no one feeds there as its holder." : "The Authority takes it back, or it's lost: it leaves the list of feeding territories, and staff still see its shape."}
+            {area.territory_archived ? "It's off the list of feeding territories: no one feeds there as its holder." : "The Authority takes it back, or it's lost: it leaves the list of feeding territories and every map. Only staff still see its shape, to put it back."}
           </p>
         </div>
       )}
@@ -808,7 +824,7 @@ function AreaFields({
             <Field label="Territory name">
               <Input required maxLength={120} placeholder="The Rose Quarter" value={draft.new_name} onChange={(e) => set({ new_name: e.target.value })} />
             </Field>
-            <Field label="Size" hint="Changed later on the list of feeding territories.">
+            <Field label="Size" hint="Staff can change it later, here or on the list of feeding territories.">
               <Select className={small} value={draft.new_size} onChange={(e) => set({ new_size: e.target.value as TerritorySize })}>
                 {SIZES.map((z) => (
                   <option key={z.value} value={z.value}>
@@ -821,8 +837,9 @@ function AreaFields({
         ) : (
           !areaId && <TerritoryChoice map={map} troupeId={troupeId} value={draft.territory_id} onChange={(territory_id, holder) => (set({ territory_id }), onListed?.(holder))} />
         )}
+        {areaId && <TerritoryFields troupeId={troupeId} value={draft} onChange={set} />}
         <DomainChoice map={map} value={draft.domain_id} onChange={(domain_id) => set({ domain_id })} />
-        <HolderFields troupeId={troupeId} value={draft.holder} onChange={(holder) => set({ holder })} named={false} />
+        {!areaId && <HolderFields troupeId={troupeId} value={draft.holder} onChange={(holder) => set({ holder })} named={false} />}
         {notes}
       </>
     );
