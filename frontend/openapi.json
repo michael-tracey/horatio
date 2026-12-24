@@ -29281,6 +29281,11 @@
             "title": "Number",
             "type": "integer"
           },
+          "poaching": {
+            "default": false,
+            "title": "Poaching",
+            "type": "boolean"
+          },
           "resonance": {
             "enum": [
               "choleric",
@@ -41709,6 +41714,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "poaching": {
+            "default": false,
+            "title": "Poaching",
+            "type": "boolean"
           },
           "shown_on": {
             "items": {
@@ -76043,6 +76053,11 @@
             "title": "Name",
             "type": "string"
           },
+          "poaching": {
+            "default": false,
+            "title": "Poaching",
+            "type": "boolean"
+          },
           "size": {
             "enum": [
               "small",
@@ -76159,6 +76174,11 @@
             },
             "title": "Patrols",
             "type": "array"
+          },
+          "poaching": {
+            "default": false,
+            "title": "Poaching",
+            "type": "boolean"
           },
           "room": {
             "title": "Room",

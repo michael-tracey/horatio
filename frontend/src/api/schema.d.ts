@@ -30344,6 +30344,11 @@ export interface components {
             /** Number */
             number: number;
             /**
+             * Poaching
+             * @default false
+             */
+            poaching: boolean;
+            /**
              * Resonance
              * @enum {string}
              */
@@ -35404,6 +35409,11 @@ export interface components {
             mine: boolean;
             /** Name */
             name: string;
+            /**
+             * Poaching
+             * @default false
+             */
+            poaching: boolean;
             /** Shown On */
             shown_on: components["schemas"]["TerritoryMapOut"][];
             /**
@@ -48745,6 +48755,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Poaching
+             * @default false
+             */
+            poaching: boolean;
+            /**
              * Size
              * @enum {string}
              */
@@ -48810,6 +48825,11 @@ export interface components {
              * @default []
              */
             patrols: components["schemas"]["PatrolByOut"][];
+            /**
+             * Poaching
+             * @default false
+             */
+            poaching: boolean;
             /** Room */
             room: number;
             /**

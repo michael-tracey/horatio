@@ -864,6 +864,10 @@ def test_a_triumphant_character_poaches_nowhere_on_the_map(troupe: Troupe) -> No
     hold(agnes)
     seen = feeds(read(troupe.player, city))
     assert seen["Gold Coast"] == {"Agnes": False, "Bram": True}
+    # The downtime form says the same of every territory (#1635).
+    for name, character in (("Agnes", agnes), ("Bram", bram)):
+        form = feeding_form(troupe.player, character)["territories"]
+        assert {t["name"]: not t["poaching"] for t in form} == {t: f[name] for t, f in seen.items()}
     coast = next(
         t["id"]
         for t in feeding_form(troupe.player, agnes)["territories"]

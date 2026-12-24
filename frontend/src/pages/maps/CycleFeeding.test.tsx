@@ -64,6 +64,7 @@ const use = (over: Partial<TerritoryUseOut>): TerritoryUseOut => ({
   holder_clan: "",
   holder_words: "",
   mine: false,
+  poaching: false,
   fed: [],
   room: 2,
   crowded: false,

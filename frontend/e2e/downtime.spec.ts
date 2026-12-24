@@ -2913,7 +2913,7 @@ type Person = Awaited<ReturnType<typeof person>>;
  * A troupe with a lead and one player whose vampire (Brujah, no Herd) is at home
  * there, and an open cycle: for the feeding setting's tests.
  */
-async function feedingTroupe(custodian: Person, lead: Person, player: Person, troupeName: string, other?: Person) {
+async function feedingTroupe(custodian: Person, lead: Person, player: Person, troupeName: string, other?: Person, sect?: string) {
   makeCustodian(custodian.email);
   const headers = { "X-Horatio": "1" };
   const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data?: object) => {
@@ -2927,6 +2927,7 @@ async function feedingTroupe(custodian: Person, lead: Person, player: Person, tr
   const home = async (p: Page, name: string, clan: string) => {
     const { id } = await send(p, "POST", "/api/characters", { splat: "vampire", name });
     await send(p, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, rating: null });
+    if (sect) await send(p, "PUT", `/api/characters/${id}/traits`, { category: "sect", name: sect, rating: null });
     const picks: Record<string, [string, number][]> = {
       attributes: [["Physical", 7], ["Social", 5], ["Mental", 3]],
       focus_physicals: [["Strength", 1]],
@@ -3225,6 +3226,29 @@ test("feeding territories: a holder patrols hers, a poacher is caught there, and
   await expect(b.getByText("You were caught poaching in Docks by Agnes.")).toBeVisible();
   await a.goto(`/characters/${agnes}/results`);
   await expect(a.getByText("Patrolling Docks, you caught Bram poaching.")).toBeVisible();
+});
+
+test("feeding territories: a Triumphant character is told she may feed in another's without poaching, but can't patrol it (#1635)", async ({ browser }) => {
+  const people = [await person(browser, "dttrium-custodian"), await person(browser, "dttrium-lead"), await person(browser, "dttrium-player")] as const;
+  const guest = await person(browser, "dttrium-guest");
+  const { lead: l, troupe, bram, agnes, send, open } = await feedingTroupe(...people, `Laurel Court ${run}`, guest, "Camarilla");
+  await send(l, "PUT", `/api/troupes/${troupe}/feeding`, { feeding: "book", territories: true });
+  await send(l, "POST", `/api/troupes/${troupe}/feeding-territories`, { name: "Docks", size: "small", holder_ids: [bram] });
+  await send(l, "POST", `/api/characters/${agnes}/status`, { name: "Triumphant", patron_text: "Prince Aurelian", reason: "Brought down a Forsaken" });
+  await open();
+
+  const a = guest.page;
+  await a.goto(`/characters/${agnes}/downtime`);
+  const actions = a.locator("section").filter({ has: a.getByRole("heading", { name: "Downtime action" }) });
+  await actions.getByRole("button", { name: /^Add an action/ }).click();
+  await actions.getByRole("radio", { name: /^Feed/ }).click();
+  await actions.getByLabel("Feed in a territory").selectOption({ label: "Docks (held by Bram)" });
+  await expect(actions.getByText(/^Your character may feed here without poaching\./)).toBeVisible();
+  await expect(actions.getByText(/That is poaching/)).toHaveCount(0);
+  await a.screenshot(shots("downtime-feeding-triumphant"));
+  await actions.getByRole("button", { name: /^Add an action/ }).click();
+  await actions.getByRole("radio", { name: /^Patrol/ }).click();
+  await expect(actions.getByLabel("Territory to patrol").getByRole("option")).toHaveText(["Choose…"]);
 });
 
 test("with the Rack, staff lay out the cycle's vessels and a player takes one in place of feeding actions", async ({ browser }) => {
