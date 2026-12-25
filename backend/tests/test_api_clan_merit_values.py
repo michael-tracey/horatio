@@ -89,6 +89,23 @@ def test_the_wizard_sees_its_ticks_before_they_are_saved(troupe: Troupe) -> None
     assert "Spellslinger" not in unavailable(troupe, tremere, as_if="picks", picks=[])
 
 
+def test_the_wizard_step_is_not_saved_with_two_of_one_value(troupe: Troupe) -> None:
+    """Ticked before the greying came (#1648): the step is refused, saying why, and
+    what was saved stays."""
+    brujah = new_character(troupe, troupe.player, clan="Brujah", finished=False)
+    url = f"/characters/{brujah}/creation/categories/merits"
+
+    def save(*names: str) -> Any:
+        return troupe.player.client.put(url, json={"picks": [{"name": n} for n in names]})
+
+    assert save("Burning Wrath").status_code == 200
+    refused = save("Burning Wrath", "Iron Heart")
+    assert refused.status_code == 409, refused.text
+    assert "already a clan merit of this value" in refused.json()["detail"]
+    traits = troupe.player.client.get(f"/characters/{brujah}/sheet").json()["traits"]
+    assert [t["name"] for t in traits if t["category"] == "merits"] == ["Burning Wrath"]
+
+
 def test_what_no_choice_could_allow(troupe: Troupe) -> None:
     tremere = new_character(troupe, troupe.player, clan="Tremere")
     take(troupe, tremere, "Talisman", 3)
