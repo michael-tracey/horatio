@@ -221,6 +221,62 @@ def test_a_player_acquires_a_new_location(troupe: Troupe, agnes: str) -> None:
     assert effects(troupe.player, agnes) == [("Hangout", "Contacts 1 (Regulars)", True, "")]
 
 
+def test_staffs_own_requirements_are_kept_beside_the_suggested_ones(
+    troupe: Troupe, agnes: str
+) -> None:
+    bar = location(troupe, name="Ruby's Bar", rating=2, qualities=[{"name": "Hangout"}])
+    change = {"kind": "acquire"}
+    suggested = plan(troupe, bar["id"], change, leader_id=agnes)["suggestions"][0]
+    medicine = {"kind": "trait", "category": "skills", "name": "Medicine", "rating": 3}
+    biology = {
+        "kind": "trait",
+        "category": "skills",
+        "name": "Science",
+        "specialization": "Biology",
+    }
+    requirements = [
+        {"options": suggested["options"]},
+        {"options": [{"kind": "pool", "pool": "blood", "amount": 2}]},
+        {"options": [medicine, biology]},
+    ]
+    quest = ok(
+        build(troupe, bar["id"], change, name="Hers", leader_id=agnes, requirements=requirements),
+        201,
+    )
+    assert [r["label"] for r in quest["requirements"]] == [
+        suggested["label"],
+        "Expend 2 Blood",
+        "Medicine 3 or Science (Biology)",
+    ]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        [],
+        [{"kind": "text", "text": "A key"}] * 7,
+        [{"kind": "text", "text": ""}],
+        [{"kind": "trait", "category": "skills", "name": "Medicine", "rating": 11}],
+        [{"kind": "trait", "category": "spells", "name": "Medicine"}],
+        [{"kind": "wish"}],
+    ],
+)
+def test_an_added_requirement_is_checked_as_on_the_quests_page(
+    troupe: Troupe, agnes: str, options: list[dict[str, Any]]
+) -> None:
+    bar = location(troupe, name="Ruby's Bar", rating=2)
+    change = {"kind": "acquire"}
+    refused = build(troupe, bar["id"], change, name="Hers", requirements=[{"options": options}])
+    assert refused.status_code == 422
+    assert ok(troupe.storyteller.client.get(f"/troupes/{troupe.id}/quests")) == []
+    quest = ok(build(troupe, bar["id"], change, name="Hers", leader_id=agnes), 201)
+    on_its_page = troupe.storyteller.client.post(
+        f"/quests/{quest['id']}/requirements", json={"options": options}
+    )
+    assert on_its_page.status_code == 422
+    assert on_its_page.json()["detail"][0]["msg"] == refused.json()["detail"][0]["msg"]
+
+
 def test_a_request_is_matched_only_by_those_who_keep_locations(troupe: Troupe, agnes: str) -> None:
     ok(ask(troupe.player, agnes, kind="acquire", name="Ruby's Bar"), 201)
     request = queue(troupe)[0]

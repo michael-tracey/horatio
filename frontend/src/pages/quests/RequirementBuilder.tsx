@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState, type ReactNode, type Ref } from "react";
 import { Button, ErrorText, Field, Input, Select } from "../../components/ui";
-import { emptyDraft, OPTION_KINDS, optionsFrom, TRAIT_KINDS, type Option, type OptionDraft, type OptionKind } from "./quests";
+import { emptyDraft, MOST, OPTION_KINDS, optionsFrom, requirementStarted, TRAIT_KINDS, type Option, type OptionDraft, type OptionKind } from "./quests";
 
 /**
  * A requirement's alternatives, any one of which meets it ("Medicine 3 or Science
@@ -20,7 +20,6 @@ export function RequirementBuilder({
 }) {
   const [drafts, setDrafts] = useState<OptionDraft[]>([emptyDraft()]);
   const [problem, setProblem] = useState<string | null>(null);
-  const set = (i: number, change: Partial<OptionDraft>) => setDrafts(drafts.map((d, j) => (j === i ? { ...d, ...change } : d)));
 
   return (
     <form
@@ -38,6 +37,89 @@ export function RequirementBuilder({
         setDrafts([emptyDraft()]);
       }}
     >
+      <Alternatives drafts={drafts} onChange={setDrafts}>
+        <Button type="submit" disabled={pending}>
+          {submitLabel}
+        </Button>
+      </Alternatives>
+      {problem && <ErrorText error={problem} />}
+      <ErrorText error={error} />
+    </form>
+  );
+}
+
+/**
+ * The same fields inside another form, for a requirement kept there until that form is
+ * sent: no form of its own, and Enter in a field adds the requirement rather than sending
+ * the form around it. That form holds the drafts, so it can tell one begun and not added
+ * (`unadded`, said here), and focus its button (`addRef`).
+ */
+export function RequirementFields({
+  drafts,
+  onChange,
+  onAdd,
+  unadded,
+  addRef,
+}: {
+  drafts: OptionDraft[];
+  onChange: (drafts: OptionDraft[]) => void;
+  onAdd: (options: Option[]) => void;
+  unadded: string | null;
+  addRef: Ref<HTMLButtonElement>;
+}) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const group = useRef<HTMLDivElement>(null);
+  const change = (next: OptionDraft[]) => {
+    setProblem(null);
+    onChange(next);
+  };
+  // Back to the first field, which stays: the one typed in, or Clear, may be gone.
+  const restart = () => {
+    change([emptyDraft()]);
+    group.current?.querySelector("select")?.focus();
+  };
+  const add = () => {
+    const options = optionsFrom(drafts);
+    if (typeof options === "string") {
+      setProblem(options);
+      return;
+    }
+    onAdd(options);
+    restart();
+  };
+  const wrong = problem ?? unadded;
+  return (
+    <div
+      ref={group}
+      role="group"
+      aria-label="New requirement"
+      className="flex flex-col gap-3"
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return;
+        e.preventDefault();
+        add();
+      }}
+    >
+      <Alternatives drafts={drafts} onChange={change}>
+        <Button type="button" variant="secondary" ref={addRef} onClick={add}>
+          Add requirement
+        </Button>
+        {requirementStarted(drafts) && (
+          <Button type="button" variant="ghost" onClick={restart}>
+            Clear
+          </Button>
+        )}
+      </Alternatives>
+      {wrong && <ErrorText error={wrong} />}
+    </div>
+  );
+}
+
+/** Each alternative's fields, and the buttons under them: `children` after "Add an alternative". */
+function Alternatives({ drafts, onChange, children }: { drafts: OptionDraft[]; onChange: (drafts: OptionDraft[]) => void; children: ReactNode }) {
+  const set = (i: number, change: Partial<OptionDraft>) => onChange(drafts.map((d, j) => (j === i ? { ...d, ...change } : d)));
+  return (
+    <>
       {drafts.map((d, i) => (
         <fieldset key={i} aria-label={`Alternative ${i + 1}`} className="flex flex-col gap-2 rounded-md border border-ash p-3">
           <legend className="px-1 text-xs text-mist">{i === 0 ? "Requirement" : "Or"}</legend>
@@ -54,35 +136,31 @@ export function RequirementBuilder({
             <OptionFields draft={d} onChange={(change) => set(i, change)} />
           </div>
           {drafts.length > 1 && (
-            <Button type="button" variant="ghost" className="self-start" onClick={() => setDrafts(drafts.filter((_, j) => j !== i))}>
+            <Button type="button" variant="ghost" className="self-start" onClick={() => onChange(drafts.filter((_, j) => j !== i))}>
               Remove this alternative
             </Button>
           )}
         </fieldset>
       ))}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" onClick={() => setDrafts([...drafts, emptyDraft()])}>
+        <Button type="button" variant="secondary" onClick={() => onChange([...drafts, emptyDraft()])}>
           Add an alternative
         </Button>
-        <Button type="submit" disabled={pending}>
-          {submitLabel}
-        </Button>
+        {children}
       </div>
-      {problem && <ErrorText error={problem} />}
-      <ErrorText error={error} />
-    </form>
+    </>
   );
 }
 
 function OptionFields({ draft: d, onChange }: { draft: OptionDraft; onChange: (change: Partial<OptionDraft>) => void }) {
   const text = (label: string, key: keyof OptionDraft, hint?: string) => (
     <Field label={label} hint={hint}>
-      <Input value={d[key]} onChange={(e) => onChange({ [key]: e.target.value })} />
+      <Input maxLength={key === "text" ? MOST.words : key === "action_kind" ? MOST.action : MOST.name} value={d[key]} onChange={(e) => onChange({ [key]: e.target.value })} />
     </Field>
   );
   const number = (label: string, key: keyof OptionDraft, min: number) => (
     <Field label={label}>
-      <Input type="number" min={min} max={20} value={d[key]} onChange={(e) => onChange({ [key]: e.target.value })} />
+      <Input type="number" min={min} max={key === "amount" ? MOST.pool : MOST.rating} value={d[key]} onChange={(e) => onChange({ [key]: e.target.value })} />
     </Field>
   );
   switch (d.kind) {
