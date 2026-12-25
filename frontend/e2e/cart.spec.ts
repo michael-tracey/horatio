@@ -126,7 +126,7 @@ test("a Ventrue takes Royalty from the sheet, places 4, 3 and 2 free dots, chang
   });
   await makeChanges(p);
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Ventrue Royalty");
+  await addList(p, "Merits", "Ventrue Royalty");
   await p.getByRole("option", { name: /^Ventrue Royalty/ }).click();
   await expect(p.getByRole("status", { name: "Loading its choices…" })).toBeVisible();
   await expect(p.getByRole("button", { name: "Add to cart" })).toBeDisabled();
@@ -308,7 +308,7 @@ test("once accepted, a merit or flaw is asked of the home troupe: one declined, 
   const trait = (name: string) => p.locator(`li[data-trait="${name}"]`);
   await makeChanges(p);
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Rugged");
+  await addList(p, "Merits", "Rugged");
   await p.getByRole("option", { name: /^Rugged/ }).click();
   await p.getByRole("button", { name: "Add to cart" }).click();
   await trait("Low Pain Threshold").getByRole("button", { name: "Remove Low Pain Threshold" }).click();
@@ -400,7 +400,7 @@ test("a finished Nosferatu asks staff for Bloodline: Creeps by exception, spends
   const cart = p.getByRole("list", { name: "Changes in the cart" });
   await makeChanges(p);
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Bloodline: Creeps");
+  await addList(p, "Merits", "Bloodline: Creeps");
   await p.getByRole("option", { name: /^Bloodline: Creeps/ }).click();
   await p.getByRole("button", { name: "Add to cart" }).click();
   const line = cart.getByRole("listitem").filter({ hasText: "Bloodline: Creeps" });
@@ -584,7 +584,7 @@ test("changes on the sheet wait in a cart, and only Spend XP makes them, all or 
   // Archaic, then Computer, which an Archaic character cannot have: Archaic's line is refused, and nothing can be spent.
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
   await p.getByRole("navigation", { name: "Categories" }).getByRole("button", { name: /^Flaws/ }).click();
-  await p.getByRole("combobox", { name: "Search Flaws", exact: true }).fill("Archaic");
+  await addList(p, "Flaws", "Archaic");
   await p.getByRole("option", { name: /^Archaic/ }).click();
   await p.getByRole("button", { name: "Add to cart" }).click();
   // With Archaic in the cart, the Skills panel lists nothing to take until its answer of
@@ -601,6 +601,7 @@ test("changes on the sheet wait in a cart, and only Spend XP makes them, all or 
   await expect(p.getByRole("option", { name: /^Computer/ })).toHaveCount(0);
   release();
   await p.unrouteAll({ behavior: "wait" });
+  await addList(p, "Skills", "Computer");
   await expect(p.getByText("None you can take. 1 you can't:")).toBeVisible();
   await expect(p.getByRole("option", { name: /^Computer/ })).toHaveCount(0);
   await part("Skills").getByRole("button", { name: "Close", exact: true }).click();
@@ -681,7 +682,7 @@ test("a plan on the Experience tab lines up two traits, priced as the cart price
   // A dot of Stealth goes in the cart on the sheet: the plan's line now raises it from 1, for 2 XP rather than 3.
   const part = (title: string) => p.locator("section").filter({ has: p.getByRole("heading", { name: title, exact: true }) });
   await part("Skills").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Skills", exact: true }).fill("Stealth");
+  await addList(p, "Skills", "Stealth");
   await p.getByRole("option", { name: /^Stealth/ }).click();
   await p.getByRole("button", { name: "Add to cart" }).click();
   await expect(cart.getByText("Add Stealth 1 · 1 XP")).toBeVisible();
@@ -799,7 +800,7 @@ test("a Neonate Crusader with Hard as Steel buys one Fortitude elder power throu
   await disciplines.getByRole("button", { name: "Add" }).click();
   await chips.getByRole("button", { name: /^Elder Disciplines/ }).click();
   await p.getByLabel("Show").selectOption({ label: "Everything" });
-  await p.getByRole("combobox", { name: "Search Elder Disciplines", exact: true }).fill("Resilient Mind");
+  await addList(p, "Elder Disciplines", "Resilient Mind");
   await expect(p.getByRole("option", { name: /^Fortitude: Resilient Mind/ })).toBeDisabled();
   await expect(p.getByText("A Neonate's or Ancilla's blood is too thin for elder powers.", { exact: false })).toBeVisible();
   await p.screenshot(shots("opened-power"));
@@ -830,7 +831,7 @@ test("in the picker, a technique, an elder power and a discipline open to say wh
   await disciplines.getByRole("button", { name: "Add" }).click();
   await chips.getByRole("button", { name: /^Techniques/ }).click();
   await p.getByLabel("Show").selectOption({ label: "Everything" });
-  await p.getByRole("combobox", { name: "Search Techniques", exact: true }).fill("Re");
+  await addList(p, "Techniques", "Re");
   await p.getByRole("button", { name: "About Relentless Pursuit" }).click();
   await expect(about).toContainText("when someone you're in melee with moves away, move up to 12 steps after them");
   await expect(about.getByText("MET: VTM p. 231")).toBeVisible();
@@ -910,9 +911,7 @@ test("in the cart, a second Retainer and a second Alternate Identity are each bo
   await expect(cart.getByText("Add Retainers: Rook 2 · 3 XP")).toBeVisible();
   // And a second identity, by its own name.
   await part("Backgrounds").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Backgrounds", exact: true }).fill("Alternate");
-  // The panel lists it once checked.
-  await expect(p.getByRole("combobox", { name: "Search Backgrounds", exact: true })).toHaveAttribute("placeholder", /you can take/);
+  await addList(p, "Backgrounds", "Alternate");
   await p.getByRole("option", { name: /^Alternate Identity/ }).click();
   await p.getByPlaceholder("Such as Dr. Ellen Marsh, coroner").fill("Father Kell");
   await p.getByRole("button", { name: "Add to cart" }).click();

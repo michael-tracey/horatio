@@ -94,9 +94,8 @@ test("an Assamite Sorcerer with Thaumaturgically Gifted buys two more paths, and
   // Gifted itself is taken: shown, greyed, with why and its page.
   await makeChanges(p);
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Thaumaturgically Gifted");
-  // Judging what Tariq can take is slow work for a busy server.
-  await expect(p.getByText("None you can take. 1 you can't:")).toBeVisible({ timeout: 15_000 });
+  await addList(p, "Merits", "Thaumaturgically Gifted");
+  await expect(p.getByText("None you can take. 1 you can't:")).toBeVisible();
   await p.getByRole("button", { name: "show", exact: true }).click();
   const row = p.locator('[data-choice="Thaumaturgically Gifted"]');
   await expect(row.getByRole("option", { name: /^Thaumaturgically Gifted/ })).toBeDisabled();

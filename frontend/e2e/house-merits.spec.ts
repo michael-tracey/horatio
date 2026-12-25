@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { closeContextsAfterEach, run, shots, person, makeCustodian, undoInHeader, characterTab, makeChanges } from "./support";
+import { addList, closeContextsAfterEach, run, shots, person, makeCustodian, undoInHeader, characterTab, makeChanges } from "./support";
 
 /** A troupe's own merits, what they do on the sheet, and using them at a game. */
 
@@ -69,7 +69,7 @@ test("a troupe's own merits: staff only, or taken when building for it, and mark
   const part = (title: string) => p.locator("section").filter({ has: p.getByRole("heading", { name: title, exact: true }) });
   await makeChanges(p);
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Favour of the");
+  await addList(p, "Merits", "Favour of the");
   await expect(p.getByRole("option", { name: /^Favour of the Crossroads/ })).toHaveCount(0);
   await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Child of the");
   await expect(p.getByRole("option", { name: /^Child of the Stars/ })).toContainText(mark);
@@ -99,7 +99,7 @@ test("a troupe's own merits: staff only, or taken when building for it, and mark
   await p.goto(`/characters/${visitor}`);
   await makeChanges(p);
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Child of the");
+  await addList(p, "Merits", "Child of the");
   await expect(p.getByRole("option", { name: /^Child of the Stars/ })).toHaveCount(0);
   await l.goto(`/characters/${visitor}`);
   await expect(l.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
@@ -206,15 +206,8 @@ test("a house merit's effects: the ST builds Old Money from blocks, previews it,
   await p.goto(`/characters/${id}`);
   const part = (title: string) => p.locator("section").filter({ has: p.getByRole("heading", { name: title, exact: true }) });
   await makeChanges(p);
-  // The panel lists nothing until it has both answers of what she can take: with the cart, and at
-  // all (#1032). A busy server can take longer over them than an expect waits (#1649).
-  const checked = Promise.all([
-    p.waitForResponse((r) => r.url().endsWith(`/api/characters/${id}/unavailable`) && r.request().postDataJSON()?.categories?.includes("merits")),
-    p.waitForResponse((r) => r.url().endsWith(`/api/characters/${id}/unavailable?category=merits&as_if=empty`)),
-  ]);
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
-  await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Old Money");
-  await checked;
+  await addList(p, "Merits", "Old Money");
   // Listed once checked, as one she can take: its free dots meet its own "needs Resources 1".
   // Its line in the list is the troupe's summary of what it does.
   await expect(p.getByRole("option", { name: /^Old Money/ })).toContainText(summary);

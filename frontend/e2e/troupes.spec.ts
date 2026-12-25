@@ -1682,7 +1682,7 @@ test("a lead bans a merit on the Book traits page: it is greyed out with the rea
   await makeChanges(p);
   await part.getByRole("button", { name: "Add" }).click();
   await p.getByLabel("Show").selectOption("all");
-  await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Lucky");
+  await addList(p, "Merits", "Lucky");
   const lucky = p.getByRole("option", { name: /^Lucky/ });
   await expect(lucky).toBeDisabled();
   await expect(lucky).toHaveAccessibleDescription("Lucky is banned in this troupe. Too swingy at our table.");
@@ -1835,7 +1835,7 @@ test("a lead makes Soul Shard a general flaw on the Book traits page, and a play
   await part.getByRole("button", { name: "Add" }).click();
   await p.getByRole("navigation", { name: "Categories" }).getByRole("button", { name: /^Flaws/ }).click();
   await p.getByLabel("Show").selectOption("kind:General");
-  await p.getByRole("combobox", { name: "Search Flaws", exact: true }).fill("Soul Shard");
+  await addList(p, "Flaws", "Soul Shard");
   await expect(p.getByRole("option", { name: /^Soul Shard/ })).toBeVisible();
   await p.getByLabel("Show").selectOption("kind:Sabbat");
   await expect((await addList(p, "Flaws")).getByRole("option", { name: /^Soul Shard/ })).toHaveCount(0);
