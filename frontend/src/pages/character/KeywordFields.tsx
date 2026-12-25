@@ -5,7 +5,7 @@ import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Field, Input, Select } from "../../components/ui";
 import { manualLink } from "../../manualLink";
 import { dropped, keywordOf, textOf, withKeyword, withText } from "./keywords";
-import { patrollable, territoryChoice } from "../../feedingTerritories";
+import { feedingHint, patrollable, territoryChoice } from "../../feedingTerritories";
 
 type Fields = Record<string, unknown> | undefined;
 
@@ -137,7 +137,6 @@ export function KeywordFields({
   const offered = patrol ? territories.filter((t) => patrollable(t) || t.id === textOf(fields, "territory")) : territories;
   const asks = (field: string) => keyword.fields.includes(field);
   const chosen = territories.find((t) => t.id === textOf(fields, "territory"));
-  const poaching = !!chosen && !chosen.mine;
   if (!keyword.fields.some((f) => f !== "character")) return null;
   return (
     <div className="grid gap-2 sm:grid-cols-2">
@@ -147,9 +146,7 @@ export function KeywordFields({
           hint={
             patrol
               ? "One your character holds. Each Patrol action tests anyone poaching there (Vol. 2, p. 305)."
-              : poaching
-                ? `That is poaching: ${chosen.holders.length ? `${chosen.holders.join(", ")} may be patrolling it` : "if anyone holds it, they may be patrolling it"}.`
-                : "Once a cycle, feeding in a territory stands in for a feeding action without spending one (Vol. 2, pp. 304-305)."
+              : feedingHint(chosen, "Once a cycle, feeding in a territory stands in for a feeding action without spending one (Vol. 2, pp. 304-305).")
           }
         >
           <Select value={textOf(fields, "territory")} onChange={(e) => set("territory", e.target.value)}>

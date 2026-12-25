@@ -333,8 +333,11 @@ class TerritoryOut(BaseModel):
     holder_clan: str = ""
     # Who holds it, in a few words: "the Toreador", "Kit", "the Rack"; "" for no one.
     holder_words: str = ""
-    # The character asking holds it (on the downtime form).
+    # The character asking holds it (on the downtime form), so it can patrol it.
     mine: bool = False
+    # The character asking would poach feeding there (horatio.feeding.poaches): on the
+    # downtime form, as the cycle has the character.
+    poaching: bool = False
 
 
 class FeedingCardOut(BaseModel):
@@ -352,9 +355,10 @@ class FeedingCardOut(BaseModel):
     territory_id: uuid.UUID | None
     territory_name: str | None
     # The character asking took it (on the downtime form); its feeding restriction
-    # lets it feed there.
+    # lets it feed there; and taking it would be poaching (horatio.feeding.poaches).
     mine: bool = False
     suits: bool = True
+    poaching: bool = False
     # For staff: who took it, and who it was dealt to.
     taken_by: str | None = None
     dealt_to: str | None = None
@@ -874,6 +878,14 @@ def my_feeding_out(
     if need is None:
         return None
     answer = feeding.answer_of(submission)
+    listed = (
+        [
+            territory_out(db, t, character.id, anywhere=need.anywhere)
+            for t in territories.listed(db, troupe)
+        ]
+        if show.territories
+        else []
+    )
     return MyFeedingOut(
         need=need_out(need),
         herd=int(basis.get("herd", 0)),
@@ -885,12 +897,10 @@ def my_feeding_out(
         ],
         locked=submission is not None and submission.feeding_result is not None,
         humors=humors_out() if show.resonance else [],
-        territories=[territory_out(db, t, character.id) for t in territories.listed(db, troupe)]
-        if show.territories
-        else [],
+        territories=listed,
         rack=show.rack,
         cards=[
-            card_out(db, c, participant, character)
+            card_out(db, c, participant, character, anywhere=need.anywhere)
             for c in rack.visible(db, cycle, participant)
             if show.territories or c.source != "territory"
         ]
@@ -902,8 +912,14 @@ def my_feeding_out(
 
 
 def territory_out(
-    db: DbSession, territory: FeedingTerritory, asking: uuid.UUID | None = None
+    db: DbSession,
+    territory: FeedingTerritory,
+    asking: uuid.UUID | None = None,
+    *,
+    anywhere: bool = False,
 ) -> TerritoryOut:
+    """The territory; for the character `asking`, whether it holds it, and whether it
+    would poach there, which one that may feed `anywhere` (Triumphant) never does."""
     size = territories.SIZES[territory.size]
     return TerritoryOut(
         id=territory.id,
@@ -919,6 +935,7 @@ def territory_out(
         holder_clan=territory.holder_clan,
         holder_words=territories.holder_words(db, territory),
         mine=asking is not None and territories.holds(db, territory, asking),
+        poaching=asking is not None and feeding.poaches(db, territory, asking, anywhere=anywhere),
     )
 
 
@@ -929,6 +946,7 @@ def card_out(
     character: Character | None = None,
     *,
     staff: bool = False,
+    anywhere: bool = False,
 ) -> FeedingCardOut:
     carried = resonance.dyscrasia(card.resonance, card.dyscrasia)
     territory = db.get(FeedingTerritory, card.territory_id) if card.territory_id else None
@@ -951,6 +969,10 @@ def card_out(
         territory_name=territory.name if territory else None,
         mine=participant is not None and card.taken_by == participant.id,
         suits=character is None or rack.suits(character, card),
+        poaching=not staff
+        and territory is not None
+        and character is not None
+        and feeding.poaches(db, territory, character.id, anywhere=anywhere),
         taken_by=name_of(card.taken_by) if staff else None,
         dealt_to=name_of(card.dealt_to) if staff else None,
     )

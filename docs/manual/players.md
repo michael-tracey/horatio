@@ -395,7 +395,7 @@ The **Feeding** section says how much feeding the character needs this cycle, an
 
 The troupe's optional rules add more: **Resonance you hunt for** (Blood Resonance), feeding territories, or the Rack, where you take a vessel instead of spending actions and Herd. With feeding territories, a Feed action's **Feed in a territory** names one: once a cycle, feeding there stands in for a feeding action without spending one. A **Patrol** action patrols a territory the character holds; the section lists the patrols. Once a storyteller has answered your feeding, it can't change.
 
-A character holding the status Triumphant needs one feeding action fewer, and may feed in any territory without poaching. The Feeding section shows it as "Triumphant −1".
+A character holding the status Triumphant needs one feeding action fewer, and may feed in any territory without poaching: the form says so when you choose one, or with the Rack, over the other territories' vessels. It still patrols only the territories it holds. The Feeding section shows it as "Triumphant −1". Triumphant gained once the character is in an open cycle counts from the next one.
 
 ### Quick Hands, Quick Work
 

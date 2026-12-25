@@ -208,6 +208,84 @@ def test_triumphant_feeds_with_one_action_fewer_and_never_poaches(troupe: Troupe
     assert character_view(troupe, cycle["id"], "Agnes")["poaching"] is None
 
 
+def poaching(form: dict[str, Any]) -> dict[str, tuple[bool, bool]]:
+    """For each territory on the form, whether the character holds it, and would poach."""
+    return {t["name"]: (t["mine"], t["poaching"]) for t in form["territories"]}
+
+
+def test_the_form_says_where_a_triumphant_character_poaches_as_the_tally_does(
+    troupe: Troupe,
+) -> None:
+    """With book feeding (#1635): nowhere, though it holds, and so patrols, no more than
+    before. One given it once the cycle is open still poaches in that cycle."""
+    set_feeding(troupe, feeding="book", territories=True)
+    agnes = vampire(troupe, troupe.player, "Agnes", "Toreador")
+    bram = vampire(troupe, troupe.player, "Bram", "Brujah")
+    cara = vampire(troupe, troupe.player, "Cara", "Gangrel")
+    docks = territory(troupe, "Docks", "small", bram)
+    territory(troupe, "Old Mill", "small")
+    territory(troupe, "Union Square", "large", holder_kind="rack")
+    hold(troupe.session, agnes, "Triumphant")
+    cycle = open_cycle(troupe, new_cycle(troupe))
+    hold(troupe.session, cara, "Triumphant")
+
+    on_the_rack = {"Union Square": (True, False)}
+    forms = {c: poaching(feeding_form(troupe.player, c)) for c in (agnes, bram, cara)}
+    assert forms == {
+        agnes: {"Docks": (False, False), "Old Mill": (False, False)} | on_the_rack,
+        bram: {"Docks": (True, False), "Old Mill": (False, True)} | on_the_rack,
+        cara: {"Docks": (False, True), "Old Mill": (False, True)} | on_the_rack,
+    }
+    patrol = [{"territory_id": docks, "actions": 1}]
+    assert save_feeding(troupe.player, agnes, patrols=patrol).status_code == 422
+    for name, character, poached in (
+        ("Agnes", agnes, None),
+        ("Bram", bram, None),
+        ("Cara", cara, "Docks"),
+    ):
+        assert save_feeding(troupe.player, character, territory=docks).status_code == 200
+        submit(troupe.player, character)
+        assert character_view(troupe, cycle["id"], name)["poaching"] == poached
+
+
+def test_the_racks_territory_cards_say_whether_taking_one_is_poaching(troupe: Troupe) -> None:
+    """With the Rack (#1635), a territory taken off the list since its cards were laid out
+    included."""
+    set_feeding(troupe, feeding="book", resonance=True, territories=True, rack=True)
+    agnes = vampire(troupe, troupe.player, "Agnes", "Toreador")
+    bram = vampire(troupe, troupe.player, "Bram", "Brujah")
+    cara = vampire(troupe, troupe.player, "Cara", "Gangrel")
+    territory(troupe, "Docks", "small", bram)
+    mill = territory(troupe, "Old Mill", "small")
+    hold(troupe.session, agnes, "Triumphant")
+    cycle = open_cycle(troupe, new_cycle(troupe))
+    hold(troupe.session, cara, "Triumphant")
+    laid = troupe.storyteller.client.post(f"/cycles/{cycle['id']}/rack", json={"count": 1})
+    assert laid.status_code == 200, laid.text
+    url = f"/troupes/{troupe.id}/feeding-territories/{mill}"
+    assert troupe.storyteller.client.delete(url).status_code < 300
+
+    def cards(character: str) -> dict[str | None, bool]:
+        form = feeding_form(troupe.player, character)
+        return {c["territory_name"]: c["poaching"] for c in form["cards"]}
+
+    assert cards(agnes) == {None: False, "Docks": False, "Old Mill": False}
+    assert cards(bram) == {None: False, "Docks": False, "Old Mill": True}
+    assert cards(cara) == {None: False, "Docks": True, "Old Mill": True}
+    for name, character, poached in (("Agnes", agnes, None), ("Cara", cara, "Docks")):
+        card = next(
+            c
+            for c in feeding_form(troupe.player, character)["cards"]
+            if c["territory_name"] == "Docks"
+        )
+        took = troupe.player.client.post(
+            f"/characters/{character}/downtime/vessel", json={"card_id": card["id"]}
+        )
+        assert took.status_code == 200, took.text
+        submit(troupe.player, character)
+        assert character_view(troupe, cycle["id"], name)["poaching"] == poached
+
+
 # --- Quick Hands, Quick Work ------------------------------------------------------------------
 
 

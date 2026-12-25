@@ -36,6 +36,7 @@ const territory = (over: Partial<ListedTerritoryOut>): ListedTerritoryOut => ({
   holder_clan: "",
   holder_words: "",
   mine: false,
+  poaching: false,
   shown_on: [],
   undrawn: false,
   draw_on: [],

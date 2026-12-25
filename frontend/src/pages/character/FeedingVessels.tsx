@@ -3,14 +3,15 @@ import { api, unwrap } from "../../api/client";
 import { SectionLabel } from "../../components/Headings";
 import { Button, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
-import { territoryChoice } from "../../feedingTerritories";
+import { feedingHint, territoryChoice } from "../../feedingTerritories";
 
 const HUNT_WORDS: Record<string, string> = { win: "a win: 3 cards", tie: "a tie: 2 cards", lose: "a loss: 1 card" };
 
-/** The groups of cards a character sees, in the order it would look: its own first, then the Rack, then poaching. */
+/** The groups of cards a character sees, in the order it would look: its own first, then the Rack, then others' territories, where it poaches unless the server says not (#1635). */
 export function cardGroups(feeding: MyFeedingOut): { title: string; note?: string; cards: FeedingCardOut[] }[] {
   const mine = new Set(feeding.territories.filter((t) => t.mine).map((t) => t.id));
   const open = feeding.cards.filter((c) => !c.mine);
+  const others = open.filter((c) => c.source === "territory" && !mine.has(c.territory_id ?? ""));
   const groups = [
     { title: "Your Herd", note: "Dealt to you, one for each dot of Herd.", cards: open.filter((c) => c.source === "herd") },
     { title: "Hunting outside the Rack", cards: open.filter((c) => c.source === "hunt") },
@@ -18,8 +19,8 @@ export function cardGroups(feeding: MyFeedingOut): { title: string; note?: strin
     { title: "On the Rack", cards: open.filter((c) => c.source === "rack") },
     {
       title: "Other territories",
-      note: "Feeding here is poaching: their holders may be patrolling.",
-      cards: open.filter((c) => c.source === "territory" && !mine.has(c.territory_id ?? "")),
+      note: others.some((c) => c.poaching) ? "Feeding here is poaching: their holders may be patrolling." : "Your character may feed here without poaching.",
+      cards: others,
     },
   ];
   return groups.filter((g) => g.cards.length);
@@ -115,16 +116,11 @@ export function RackFeeding({ feeding, characterId, onDowntime }: { feeding: MyF
 export function TerritoryChoice({ feeding, value, onChange }: { feeding: MyFeedingOut; value: FeedingIn; onChange: (value: FeedingIn) => void }) {
   if (!feeding.territories.length) return null;
   const chosen = feeding.territories.find((t) => t.id === value.territory);
-  const poaching = chosen && !chosen.mine;
   return (
     <div className="mt-3 sm:max-w-sm">
       <Field
         label="Feed in a territory"
-        hint={
-          poaching
-            ? `That is poaching: ${chosen.holders.length ? `${chosen.holders.join(", ")} may be patrolling it` : "if anyone holds it, they may be patrolling it"}.`
-            : "Once a cycle, it stands in for a feeding action (Vol. 2, pp. 304-305)."
-        }
+        hint={feedingHint(chosen, "Once a cycle, it stands in for a feeding action (Vol. 2, pp. 304-305).")}
       >
         <Select disabled={feeding.locked} value={value.territory ?? ""} onChange={(e) => onChange({ ...value, territory: e.target.value })}>
           <option value="">No territory</option>
