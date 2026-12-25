@@ -413,6 +413,8 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
             "status_at_checkin",
             "whos_who_negative",
             "sire_lines_players",
+            "court_history_players",
+            "chronicle_players",
             "badge_titles",
             "badge_status",
             "badge_pronouns",

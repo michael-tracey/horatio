@@ -9,9 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio.game_xp import GameXpSettings
 from horatio.models import Base
 from horatio.models import Troupe as TroupeRecord
-from horatio.settings_share_columns import SETTINGS
+from horatio.settings_share_columns import SETTINGS, setting_value_of_default
 from horatio.settings_share_document import SECTIONS
 from horatio.settings_share_scope import EXPORTED_TABLES, NOT_EXPORTED_COLUMNS, NOT_EXPORTED_TABLES
 from tests.api_helpers import Person, Troupe
@@ -99,6 +100,59 @@ def picks(document: dict[str, Any], section: str) -> list[dict[str, Any]]:
 
 
 PILLARS = ["Assamite", "Gangrel", "Malkavian", "Nosferatu", "Toreador", "Tremere", "Ventrue"]
+
+
+# A value other than Horatio's default for each setting that isn't just on or off.
+OTHER_VALUES: dict[str, Any] = {
+    "allowed_splats": ["ghoul"],
+    "allowed_sects": ["Camarilla"],
+    "session_xp": 9,
+    "downtime_xp": 9,
+    "starting_xp": 45,
+    "catch_up_gap": 77,
+    "catch_up_extra": "double",
+    "catch_up_plus": 7,
+    # As a troupe keeps it, whole.
+    "game_xp": GameXpSettings(absentee=True).model_dump(mode="json"),
+    "status_by": "staff",
+    "titles_by": "staff",
+    "one_holder_titles": ["Baron"],
+    "status_ban_clans": {"pillar_clans": PILLARS},
+    "badge_status": "negative",
+    "starting_blood": 5,
+    "core_weaknesses": ["Tremere"],
+    "vol2_weaknesses": ["Brujah"],
+    "vol2_npc_kinds": ["hunter_inquisition"],
+    "diablerie_flaws": "remove",
+    "blood_bonds": "staff",
+    "boon_players_see": "owed",
+    "boon_auto_accept": ["trivial"],
+    "boon_harpy": "full",
+    "boon_talon_word": "Talons",
+    "boon_weights": {"major": 9},
+    "play_tabs_off": ["pools"],
+    "feeding": "off",
+    "abbreviation": "ASH",
+    "assamite_name": "Assamite",
+    "clan_rarity": {"Lasombra": "rare"},
+    "default_bloodlines": {"Brujah": "Brujah: True Brujah"},
+    "influence_lookback_days": 77,
+    "languages": "accelerated",
+    "languages_table": [1, 2, 3, 4, 5],
+    "location_options_off": ["two_libraries"],
+    "location_limit": "note",
+    "sect_colours": {"Sabbat": "#aa2200"},
+    "map_news_days": 77,
+    "quest_requests_per_cycle": 7,
+    "retainer_rules": {"growth": 2},
+    "backstory_mode": "either",
+    "free_changes": "date",
+    "free_changes_days": 77,
+    "free_changes_games": 7,
+    "free_changes_excluded": [{"category": "merits", "name": "Iron Will"}],
+    "conversation_rules": {"most_open": 7},
+    "letters": {"mode": "open"},
+}
 
 
 def customise(troupe: Troupe) -> None:
@@ -334,6 +388,35 @@ def test_a_round_trip_gives_the_new_troupe_the_same_rules(troupe: Troupe) -> Non
     titles = ok(troupe.storyteller.client.get(f"/troupes/{fresh}/titles"))["titles"]
     assert {t["name"] for t in titles if t["unique"]} >= {"Baron", "Advocate"}
     assert not next(t for t in titles if t["name"] == "Prince")["unique"]
+
+
+@pytest.mark.usefixtures("ghoul_rules")
+def test_importing_each_setting_changes_it(troupe: Troupe) -> None:
+    """Every setting that is offered, imported one at a time: one apply_settings leaves
+    out is reported as applied and never set (#1647)."""
+    # Its lead imports: only they set its abbreviation.
+    lead, fresh = troupe.stranger, second(troupe)
+    empty = exported(lead, fresh)
+    not_set: list[str] = []
+    for setting in SETTINGS.values():
+        default = setting_value_of_default(setting.key)
+        if setting.key not in OTHER_VALUES:
+            assert isinstance(default, bool), f"Give {setting.key} a value in OTHER_VALUES."
+        value = OTHER_VALUES.get(setting.key, not default)
+        document = copy.deepcopy(empty)
+        document["sections"][setting.section] = [
+            {"type": "setting", "key": setting.key, "value": value}
+        ]
+        place = (setting.section, setting.label)
+        before = reviewed(lead, fresh, document)[place]
+        assert before["status"] == "changes", (setting.key, before)
+
+        applied = ok(apply(lead, fresh, document))
+
+        assert applied["changed"] == 1, setting.key
+        if reviewed(lead, fresh, document)[place]["status"] != "same":
+            not_set.append(setting.key)
+    assert not_set == []
 
 
 def test_the_review_marks_new_changed_same_and_cant_import(troupe: Troupe) -> None:
