@@ -8,27 +8,30 @@ labelled point while they were there, a news story from its day until it had fad
 screen asks once for a map, and moves through the days by itself.
 
 **Who sees what** is horatio.maps' to say, asked of each span as of a day in it
-(`maps.looking_back`, `maps.saw_claim`). It asks nothing of whether they may look back at
-all: `maps.may_look_back` comes first. A span ends only where something its viewer is sent
-changes, so a day on which something changed that they may not know of isn't told by it.
-Today isn't here, nor any day to come, for staff either: today's map is horatio.maps', and
-what is planned is on it for staff alone.
+(`maps.looking_back`, `maps.saw_claim`, `maps.sees_control`). It asks nothing of whether they
+may look back at all: `maps.may_look_back` comes first. A span ends only where something its
+viewer is sent changes, so a day on which something changed that they may not know of isn't
+told by it. Who controlled a location is staff's alone (#1655): theirs has a new span where
+it changed hands, and nobody else's does. Today isn't here, nor any day to come, for staff
+either: today's map is horatio.maps', and what is planned is on it for staff alone.
 
 **What isn't known isn't said.** A thing with no dates was always there. Only what Horatio
 keeps through time is as it was that day; a name, a territory's shape and a pin's spot are
 today's. What is only true today is left out (horatio.api.map_past): a territory's size and
-who may feed there, a game to come, whose a location is, and a place's description and
-picture. A claim on a day its border isn't known isn't drawn, and a territory on a day no one
-is known to have held it says nothing of its holder.
+who may feed there, a game to come, that a location is the viewer's own, the quests under
+way there, and a place's description and picture. A controller's clan is said only from the
+day it is known (horatio.map_control). A claim on a day its border isn't known isn't drawn,
+and a territory on a day no one is known to have held it says nothing of its holder.
 """
 
-from collections.abc import Callable, Iterable
+import uuid
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
-from horatio import map_dates, map_news, maps, place_history, troupe_zones
+from horatio import map_control, map_dates, map_news, maps, place_history, troupe_zones
 from horatio.models import FeedingTerritory, Location, Map, MapArea, MapPin, Troupe
 
 
@@ -47,6 +50,9 @@ class PinThen:
     pin: MapPin
     location: Location | None
     layer: maps.Layer
+    # Who controlled the location (`maps.sees_control`); None for nobody known to have, or
+    # for a viewer who isn't told.
+    control: map_control.Control | None
 
 
 @dataclass(frozen=True)
@@ -103,6 +109,13 @@ def of(db: Session, who: maps.Viewer, the_map: Map) -> Past:
     every = maps.everything(db, who, the_map)
     history = place_history.of_map(db, the_map)
     claims = {a.id: a for a, _ in every.areas if a.kind == "claim"}
+    # Who controlled each location, for who may be told: empty for everyone else, so that
+    # nothing below, a span's days among it, can tell them.
+    controlled: dict[uuid.UUID, Sequence[place_history.Period]] = {}
+    if maps.sees_control(who):
+        controlled = {loc.id: history.periods.get(loc.id, ()) for _, loc in every.pins if loc}
+    held_by = {p.id for ps in controlled.values() for t in ps for p in t.state.people if p.id}
+    known = map_control.clans(db, troupe, held_by)
 
     def changes(area: MapArea) -> list[date | None]:
         periods = history.periods.get(area.territory_id or area.id, ())
@@ -138,16 +151,24 @@ def of(db: Session, who: maps.Viewer, the_map: Map) -> Past:
 
     def pin_spans(pin: MapPin, location: Location | None) -> list[Span[PinThen]]:
         dated = location or pin
+        periods = controlled.get(location.id, ()) if location else ()
+
+        def control(day: date) -> map_control.Control | None:
+            held = next((p for p in periods if p.at(day)), None)
+            return map_control.control(held.state, held.starts_on, known, day) if held else None
 
         def on(day: date) -> PinThen | None:
             then = maps.looking_back(who, day)
             if not map_dates.there(dated, day) or not maps.sees_pin(then, pin, location):
                 return None
-            return PinThen(pin, location, maps.layer(then, location))
+            return PinThen(pin, location, maps.layer(then, location), control(day))
 
         year = location.elysium_since if location else None
         elysium = date(year, 1, 1) if year else None
-        return _spans([dated.starts_on, dated.ends_on, elysium], who.today, on)
+        hands = [d for p in periods for d in (p.reaches, p.ends_on)]
+        people = {p.id for t in periods for p in t.state.people if p.id}
+        clans = [clan.since for i, clan in known.items() if i in people]
+        return _spans([dated.starts_on, dated.ends_on, elysium, *hands, *clans], who.today, on)
 
     def story_spans(story: map_news.Story) -> list[Span[map_news.Story]]:
         def on(day: date) -> map_news.Story | None:

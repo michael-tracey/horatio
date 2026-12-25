@@ -5,6 +5,7 @@ import { Toggle } from "../../components/Toggle";
 import { Chevron } from "../../components/TraitInfo";
 import { Button, Empty } from "../../components/ui";
 import { useDates } from "../../dates";
+import { ControlAbout, FlagSwatch } from "./LocationControl";
 import { areaStyle, counted, dateWord, grouped, layerOf, offered, placeDates, placeId, placeName, placeWhat, recordLink, thingOf, type LayerKey, type Place } from "./mapLayers";
 import { Swatch, TerritoryAbout, TypeIcon } from "./mapParts";
 
@@ -81,7 +82,7 @@ export function LayerSwitches({
   );
 }
 
-/** A place in its layer: its mark, a clan's territory in its clan's colour and a claim in its sect's, its name, a pin's type's icon, and whether it has ended or is fading (#1637). */
+/** A place in its layer: its mark, a clan's territory in its clan's colour and a claim in its sect's, its name, a pin's type's icon and a controlled location's flag (#1655), and whether it has ended or is fading (#1637). */
 function LayerItem({ place, onGo }: { place: Place; onGo?: (place: Place) => void }) {
   const type = place.what === "pin" ? place.pin.pin_type : null;
   const state = dateWord(thingOf(place));
@@ -90,6 +91,7 @@ function LayerItem({ place, onGo }: { place: Place; onGo?: (place: Place) => voi
       <Swatch layer={layerOf(place)} colour={ownColour(place)} />
       <span className="min-w-0 wrap-anywhere">{placeName(place) || "Unnamed"}</span>
       {type && <TypeIcon type={type} named />}
+      {place.what === "pin" && <FlagSwatch pin={place.pin} named />}
       {state && <span className="text-xs text-mist">{state}</span>}
     </>
   );
@@ -154,6 +156,7 @@ export function MapList({
                     {dates && <span className="text-mist">{dates}</span>}
                     {place.what === "area" && <TerritoryAbout area={place.area} />}
                     {place.what === "area" && about?.(place.area)}
+                    {place.what === "pin" && <ControlAbout pin={place.pin} troupeId={troupeId} />}
                   </div>
                   {link && (
                     <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">

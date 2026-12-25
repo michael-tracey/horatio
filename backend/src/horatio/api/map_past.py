@@ -2,7 +2,8 @@
 answer for a map, holding what was on it on each day before today, so moving through the
 days asks for nothing more. For staff, and for players where the troupe lets them
 (horatio.maps.may_look_back); refused to them otherwise. What each may see of a day is
-horatio.maps' to say, and nothing else is sent."""
+horatio.maps' to say, and nothing else is sent. Who controlled a location is sent to the
+staff who keep the troupe's locations alone (#1655)."""
 
 import uuid
 from datetime import date
@@ -18,6 +19,7 @@ from horatio.api.maps import (
     MapStoryOut,
     TerritoryHolderOut,
     claimed_out,
+    control_out,
     kept_map,
     read_map,
 )
@@ -141,9 +143,10 @@ def area_then(who: maps.Viewer, troupe: Troupe, then: map_past.AreaThen) -> MapA
     )
 
 
-def pin_then(who: maps.Viewer, then: map_past.PinThen) -> MapPinOut:
+def pin_then(who: maps.Viewer, troupe: Troupe, then: map_past.PinThen) -> MapPinOut:
     """The pin as it was. That it is the viewer's own, or where a game is held, is of today,
-    and so are its description and picture: a player isn't sent those of what has ended."""
+    and so are its description and picture: a player isn't sent those of what has ended. The
+    quests under way there are of today too, so staff aren't sent them here."""
     pin, location = then.pin, then.location
     return MapPinOut(
         id=pin.id,
@@ -164,6 +167,7 @@ def pin_then(who: maps.Viewer, then: map_past.PinThen) -> MapPinOut:
         description="",
         picture=None,
         details_shown=False,
+        control=control_out(who, troupe, then.control),
         **dates_then(who, location or pin),
     )
 
@@ -202,7 +206,7 @@ def past_out(db: DbSession, who: maps.Viewer, troupe: Troupe, the_map: Map) -> M
                 since=s.since,
                 until=s.until,
                 fades_from=fading_since(who, s.what.location or s.what.pin),
-                pin=pin_then(who, s.what),
+                pin=pin_then(who, troupe, s.what),
             )
             for s in past.pins
         ],

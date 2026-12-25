@@ -98,6 +98,7 @@ const picture: MapOut = {
       picture: null,
       pin_type: null,
       details_shown: false,
+      quests: [],
       notes: "",
       when: "now",
       faded: 0,
@@ -494,6 +495,89 @@ describe("the map as a player sees it (#1625)", () => {
     expect(screen.queryByRole("button", { name: "See it as a player" })).toBeNull();
     expect(screen.queryByRole("status", { name: "Whose map this is" })).toBeNull();
     expect(vi.mocked(api.GET).mock.calls.some(([path]) => (path as string).includes("/as/"))).toBe(false);
+  });
+});
+
+describe("who controls each location, for the staff who keep them (#1655)", () => {
+  const museum = picture.pins[0]!;
+  const kit = { character_id: "c1", name: "Kit", clan: "Toreador", colour: "#e72b99" };
+  const voss = { character_id: null, name: "Voss", clan: null, colour: null };
+  const club = { ...museum, id: "p2", location_id: "l2", layer: "locations" as const, name: "The Club", control: { by: [kit, voss], since: "2026-01-05" }, quests: [{ id: "q1", name: "Burn it down" }] };
+  const bank = { ...museum, id: "p3", location_id: "l3", layer: "locations" as const, name: "The Bank", control: { by: [voss], since: null } };
+  const was = (since: string | null, until: string | null) => ({ since, until, fades_from: null });
+  const past = {
+    earliest: "2025-11-14",
+    today: "2026-02-10",
+    areas: [],
+    stories: [],
+    pins: [
+      { ...was(null, null), pin: museum },
+      { ...was(null, "2026-01-05"), pin: { ...club, control: { by: [{ character_id: "c9", name: "Zed", clan: null, colour: null }], since: null }, quests: [] } },
+      { ...was("2026-01-05", null), pin: { ...club, quests: [] } },
+      { ...was("2025-11-14", null), pin: bank },
+    ],
+  };
+  const PAST = "/api/maps/{map_id}/past";
+  const open = async (pins: MapOut["pins"], running = true) => {
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, can_edit: running, looks_back: true, pins }, [PAST]: past });
+    show(running);
+    return screen.findByRole("group", { name: "Map: The city" });
+  };
+  const pins = () => within(screen.getByRole("group", { name: "Map: The city" })).queryAllByRole("button").map((b) => b.getAttribute("aria-label")).filter((n) => !n!.includes("District"));
+
+  it("flies flags from the pin in the controllers' clans' colours, and says who on it, its card, the layers and the List", async () => {
+    const map = await open([museum, club]);
+    const pin = within(map).getByRole("button", { name: "The Club, Location, controlled by Kit (Toreador), jointly with Voss" });
+    expect([...pin.querySelectorAll("[data-flag]")].map((f) => f.getAttribute("data-flag"))).toEqual(["#e72b99", "empty"]);
+    // The focus ring's circle stays first.
+    expect(pin.firstElementChild!.tagName).toBe("circle");
+    expect(within(map).getByRole("button", { name: "Opera House, Elysium" }).querySelector("[data-flag]")).toBeNull();
+    fireEvent.click(pin);
+    const card = screen.getByRole("region", { name: "The Club" });
+    expect(card.textContent).toMatch(/Controlled by Kit \(Toreador\), jointly with Voss, since 5 Jan 2026/);
+    expect(within(card).getByRole("link", { name: "Quest under way: Burn it down" }).getAttribute("href")).toBe("/troupes/t1/quests/q1");
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Locations/ }));
+    expect(within(screen.getByRole("list", { name: "Locations" })).getByRole("img", { name: "Controlled by Kit (Toreador), jointly with Voss" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    expect(screen.getByRole("listitem", { name: "The Club" }).textContent).toContain("Controlled by Kit (Toreador), jointly with Voss");
+    expect(screen.getByRole("listitem", { name: "Opera House" }).textContent).not.toMatch(/controlled/i);
+  });
+
+  it("shows only what one controller holds, on the map and in the List, now and back through time, with no more requests", async () => {
+    await open([museum, club, bank]);
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    const whose = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Controlled by" });
+    expect([...whose().options].map((o) => o.text)).toEqual(["Anyone or no one", "Kit", "Voss"]);
+    fireEvent.change(whose(), { target: { value: "c1" } });
+    const bar = screen.getByRole("region", { name: "Controlled by" });
+    expect(bar.textContent).toContain("Only what Kit controls: 1 location");
+    expect(pins()).toEqual(["The Club, Location, controlled by Kit (Toreador), jointly with Voss"]);
+    fireEvent.click(screen.getByRole("button", { name: "Through time" }));
+    fireEvent.change(await screen.findByRole("slider", { name: "Date" }), { target: { value: "0" } });
+    expect(bar.textContent).toContain("Only what Kit controls: nothing on this map");
+    expect(pins()).toEqual([]);
+    // Whoever only held one then can be chosen now.
+    expect([...whose().options].map((o) => o.text)).toEqual(["Anyone or no one", "Kit", "Voss", "Zed"]);
+    fireEvent.change(whose(), { target: { value: "c9" } });
+    expect(pins()).toEqual(["The Club, Location, controlled by Zed"]);
+    fireEvent.click(screen.getByRole("button", { name: "Show every location" }));
+    expect(pins()).toHaveLength(3);
+    expect(vi.mocked(api.GET).mock.calls.filter(([path]) => String(path).startsWith("/api/maps/"))).toHaveLength(2);
+    // Every location is there to edit.
+    fireEvent.change(whose(), { target: { value: "c1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Back to today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit the map" }));
+    expect(pins()).toHaveLength(3);
+    expect(screen.queryByRole("combobox", { name: "Controlled by" })).toBeNull();
+  });
+
+  it("has nothing of it where the server sends none, as to a player", async () => {
+    await open([museum, { ...club, mine: true, control: null, quests: [] }], false);
+    expect(pins()).toEqual(["The Club, A location your character controls", "Opera House, Elysium"]);
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    expect(screen.queryByRole("combobox", { name: "Controlled by" })).toBeNull();
+    expect(document.querySelector("[data-flag]")).toBeNull();
   });
 });
 

@@ -387,12 +387,15 @@ export function drawable(map: Pick<MapOut, "kind" | "image" | "tile_area">, worl
 export type PlaceFeature = {
   type: "Feature";
   id?: number;
-  properties: { id: string; what: "area" | "pin"; layer: BaseLayer; name: string; secret: boolean; mark?: string; label?: string; style?: AreaStyle; colour?: string; strength?: number };
+  properties: { id: string; what: "area" | "pin"; layer: BaseLayer; name: string; secret: boolean; mark?: string; flag?: string; label?: string; style?: AreaStyle; colour?: string; strength?: number };
   geometry: { type: "Polygon"; coordinates: [number, number][][] } | { type: "Point"; coordinates: [number, number] };
 };
 
 /** How strongly a fading place's feature is drawn (#1637); one that isn't fading says nothing. */
 const faint = (faded: number | undefined) => (faded ? { strength: strength(faded) } : {});
+
+/** A controlled location's flags (#1655); no other pin says anything of it. */
+const flagged = (pin: MapPinOut) => (pin.control?.by.length ? { flag: flagName(pin.control.by.map((c) => c.colour)) } : {});
 
 export function areaFeatures(areas: readonly MapAreaOut[]): { type: "FeatureCollection"; features: PlaceFeature[] } {
   return {
@@ -424,13 +427,18 @@ export function markName(layer: PinLayer, type: string): string {
   return `${layer}-${type}`;
 }
 
+/** What a real-world map calls the image of a pin's flags (#1655), by their colours; "" for none. */
+export function flagName(colours: readonly (string | null)[]): string {
+  return colours.length ? `flag-${colours.map((c) => c ?? "empty").join("-")}` : "";
+}
+
 export function pinFeatures(pins: readonly MapPinOut[]): { type: "FeatureCollection"; features: PlaceFeature[] } {
   return {
     type: "FeatureCollection",
     features: pins.map((p) => ({
       type: "Feature",
       // Its mark with its type's icon in it (worldMarks.ts), or "" for a plain one.
-      properties: { id: p.id, what: "pin", layer: p.layer, name: p.name, secret: false, mark: p.pin_type ? markName(p.layer, p.pin_type) : "", ...faint(p.faded) },
+      properties: { id: p.id, what: "pin", layer: p.layer, name: p.name, secret: false, mark: p.pin_type ? markName(p.layer, p.pin_type) : "", ...flagged(p), ...faint(p.faded) },
       geometry: { type: "Point", coordinates: [p.x, p.y] },
     })),
   };

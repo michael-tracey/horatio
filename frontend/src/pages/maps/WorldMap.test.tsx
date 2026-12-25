@@ -197,6 +197,7 @@ const haven: MapPinOut = {
   picture: null,
   pin_type: null,
   details_shown: false,
+  quests: [],
   notes: "",
   when: "now",
   faded: 0,
@@ -344,6 +345,36 @@ describe("a real-world map (#1521)", () => {
     vi.unstubAllGlobals();
   });
 
+  it("flies a controlled location's flags from its pin, an image for each clan's colours, and a tap on one is on its pin (#1655)", () => {
+    const fills: unknown[] = [];
+    const pen = new Proxy({} as Record<string, unknown>, {
+      get: (_, key) => (key === "getImageData" ? () => "flags" : () => undefined),
+      set: (_, key, value) => (key === "fillStyle" && fills.push(value), true),
+    });
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(pen as never);
+    vi.stubGlobal("Path2D", class { constructor(public d: string) {} });
+    const by = (...colours: (string | null)[]) => ({ since: null, by: colours.map((colour, i) => ({ character_id: `c${i}`, name: `C${i}`, clan: colour && "Toreador", colour })) });
+    const held = (id: string, ...colours: (string | null)[]): MapPinOut => ({ ...haven, id, control: by(...colours) });
+    const at = (pins: MapPinOut[]) => <WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={pins} chosen={null} onChoose={vi.fn()} />;
+    const { rerender } = render(at([haven, held("h2", "#e72b99")]));
+    const map = made[made.length - 1]!;
+    act(() => map.fire("load"));
+    const flags = () => (map.sources.pins!.data as { features: { properties: { flag?: string } }[] }).features.map((f) => f.properties.flag);
+    expect(flags()).toEqual([undefined, "flag-#e72b99"]);
+    expect(Object.keys(map.images)).toEqual(["flag-#e72b99"]);
+    expect(map.getLayer("pins-flags")!.filter).toEqual(["has", "flag"]);
+    // As it plays through time: changing hands, and shared with someone of no clan.
+    rerender(at([held("h1", "#e72b99"), held("h2", "#1f77b4", null)]));
+    expect(flags()).toEqual(["flag-#e72b99", "flag-#1f77b4-empty"]);
+    expect(Object.keys(map.images)).toEqual(["flag-#e72b99", "flag-#1f77b4-empty"]);
+    expect(fills.slice(0, 2)).toEqual(["#e72b99", "#1f77b4"]);
+    const asked = vi.spyOn(map, "queryRenderedFeatures" as never);
+    act(() => map.fire("click", { point: { x: 1, y: 1 } }));
+    expect(asked).toHaveBeenCalledWith({ x: 1, y: 1 }, { layers: expect.arrayContaining(["pins-flags"]) });
+    canvas.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it("always shows its credits in full", () => {
     const { map } = draw();
     expect(map.options.attributionControl).toBe(false);
@@ -354,7 +385,7 @@ describe("a real-world map (#1521)", () => {
   it("draws the areas and pins it is given once loaded, and again when the layers change", () => {
     const { map, rerender } = draw();
     act(() => map.fire("load"));
-    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-dotted", "areas-chosen", "areas-names", "feeding", "pins-hit", "pins", "pins-types", "pins-chosen", "pins-unlocked", "pins-names", "news-hit", "news"]);
+    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-dotted", "areas-chosen", "areas-names", "feeding", "pins-hit", "pins-flags", "pins", "pins-types", "pins-chosen", "pins-unlocked", "pins-names", "news-hit", "news"]);
     expect((map.sources.areas!.data as { features: unknown[] }).features).toHaveLength(1);
     expect((map.sources.pins!.data as { features: { properties: { id: string } }[] }).features[0]!.properties.id).toBe("h1");
     rerender(<WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={[haven]} chosen={null} onChoose={vi.fn()} />);

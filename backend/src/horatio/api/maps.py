@@ -3,6 +3,7 @@ their districts, domain claims, territories' shapes and pins; every member reads
 seeing only what horatio.maps.seen lets them. Nobody else learns a troupe has one."""
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, datetime
 from typing import Annotated, Any, Literal, TypedDict
@@ -15,9 +16,11 @@ from sqlalchemy.orm import Session
 
 from horatio import (
     clan_colours,
+    clan_names,
     domain_editors,
     feeding,
     location_pictures,
+    map_control,
     map_dates,
     map_news,
     map_placement,
@@ -42,6 +45,7 @@ from horatio.models import (
     MapArea,
     MapPin,
     MapTileArea,
+    Quest,
     Troupe,
     User,
 )
@@ -204,6 +208,35 @@ class DomainEditingOut(BaseModel):
     level: EditorLevel
 
 
+class PinControllerOut(BaseModel):
+    """Who controls a location, or shares it."""
+
+    # A character's; None for someone named in words, or a character deleted since.
+    character_id: uuid.UUID | None
+    name: str
+    # Their clan as the troupe calls it, without the bloodline, and the colour the map shows
+    # it in (horatio.clan_colours). None for no clan, as a ghoul's or a mortal's, and on a
+    # day gone by for one not known (horatio.map_control).
+    clan: str | None
+    colour: str | None
+
+
+class PinControlOut(BaseModel):
+    """Who controls the location a pin stands for (#1655; horatio.map_control)."""
+
+    # Its controller, then whoever shares it.
+    by: list[PinControllerOut]
+    # The day it began; None where that isn't known.
+    since: date | None
+
+
+class PinQuestOut(BaseModel):
+    """A quest under way at a location."""
+
+    id: uuid.UUID
+    name: str
+
+
 class MapPinOut(BaseModel):
     id: uuid.UUID
     layer: maps.Layer
@@ -239,6 +272,11 @@ class MapPinOut(BaseModel):
     # Players who see the location's pin see its description and picture: only for
     # staff, and false for everyone else.
     details_shown: bool
+    # Who controls the location, None for nobody, and the quests under way there: only for
+    # the staff who keep the troupe's locations (#1655). None and empty for everyone else,
+    # whoever controls it.
+    control: PinControlOut | None = None
+    quests: list[PinQuestOut] = []
     # As an area's (#1637): its location's, or a labelled pin's own.
     starts_on: date | None = None
     ends_on: date | None = None
@@ -699,9 +737,39 @@ def area_out(
     )
 
 
-def pin_out(who: maps.Viewer, the_map: Map, pin: MapPin, location: Location | None) -> MapPinOut:
+def control_out(
+    who: maps.Viewer, troupe: Troupe, control: map_control.Control | None
+) -> PinControlOut | None:
+    """Who controls a location, for who may be told (horatio.maps.sees_control)."""
+    if control is None or not maps.sees_control(who):
+        return None
+    called = clan_names.troupe_name(troupe)
+    return PinControlOut(
+        by=[
+            PinControllerOut(
+                character_id=c.person.id,
+                name=c.person.name,
+                clan=clan_names.shown(c.clan, called) if c.clan else None,
+                colour=clan_colours.COLOURS.of(troupe, c.clan) if c.clan else None,
+            )
+            for c in control.by
+        ],
+        since=control.since,
+    )
+
+
+def pin_out(
+    who: maps.Viewer,
+    troupe: Troupe,
+    the_map: Map,
+    pin: MapPin,
+    location: Location | None,
+    control: map_control.Control | None = None,
+    quests: Sequence[Quest] = (),
+) -> MapPinOut:
     """A pin `who` sees (horatio.maps.seen), so a private one's are staff's; a location's
-    description and picture only where `who` sees those too."""
+    description and picture only where `who` sees those too, and who controls it and the
+    quests under way there only where they are told those."""
     mine = location is not None and who.owns(location)
     if location is None:
         description = pin.description
@@ -730,6 +798,10 @@ def pin_out(who: maps.Viewer, the_map: Map, pin: MapPin, location: Location | No
         description=description,
         picture=picture,
         details_shown=who.staff and location is not None and location.details_shown,
+        control=control_out(who, troupe, control),
+        quests=[PinQuestOut(id=q.id, name=q.name) for q in quests]
+        if maps.sees_control(who)
+        else [],
         **dates_out(who, location or pin),
     )
 
@@ -763,6 +835,10 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
     # The viewer's own characters, while territories are played and one is on the map.
     feeds = who.territories and any(t is not None for _, t in shown.areas)
     feeders = feeding.feeders(db, troupe, who.characters) if feeds else []
+    # Not so much as looked up for anyone who isn't told (#1655).
+    held = [loc for _, loc in shown.pins if loc] if maps.sees_control(who) else []
+    controlled = map_control.now(db, troupe, held)
+    quests = map_control.under_way(db, troupe, held)
     return MapOut(
         **summary_out(the_map).model_dump(),
         view=view,
@@ -770,7 +846,18 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
         tile_area=tiles_out(tiles) if tiles else None,
         claims_shown=the_map.claims_shown,
         areas=[area_out(db, who, troupe, a, t, claims, feeders) for a, t in shown.areas],
-        pins=[pin_out(who, the_map, p, loc) for p, loc in shown.pins],
+        pins=[
+            pin_out(
+                who,
+                troupe,
+                the_map,
+                p,
+                loc,
+                controlled.get(loc.id) if loc else None,
+                quests.get(loc.id, ()) if loc else (),
+            )
+            for p, loc in shown.pins
+        ],
         stories=[story_out(who, s) for s in shown.stories],
         placeable=[
             PlaceableOut(

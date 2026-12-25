@@ -20,6 +20,7 @@ const pin = (over: Partial<MapPinOut>): MapPinOut => ({
   picture: null,
   pin_type: null,
   details_shown: false,
+  quests: [],
   notes: "",
   when: "now",
   faded: 0,

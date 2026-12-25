@@ -46540,6 +46540,16 @@
             "title": "Auto",
             "type": "boolean"
           },
+          "control": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PinControlOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -46672,6 +46682,14 @@
           "public": {
             "title": "Public",
             "type": "boolean"
+          },
+          "quests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PinQuestOut"
+            },
+            "title": "Quests",
+            "type": "array"
           },
           "starts_on": {
             "anyOf": [
@@ -53965,6 +53983,107 @@
           "height"
         ],
         "title": "PictureSizeOut",
+        "type": "object"
+      },
+      "PinControlOut": {
+        "description": "Who controls the location a pin stands for (#1655; horatio.map_control).",
+        "properties": {
+          "by": {
+            "items": {
+              "$ref": "#/components/schemas/PinControllerOut"
+            },
+            "title": "By",
+            "type": "array"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "required": [
+          "by",
+          "since"
+        ],
+        "title": "PinControlOut",
+        "type": "object"
+      },
+      "PinControllerOut": {
+        "description": "Who controls a location, or shares it.",
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "clan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clan"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "clan",
+          "colour"
+        ],
+        "title": "PinControllerOut",
+        "type": "object"
+      },
+      "PinQuestOut": {
+        "description": "A quest under way at a location.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PinQuestOut",
         "type": "object"
       },
       "PinSpanOut": {
