@@ -206,8 +206,15 @@ test("a house merit's effects: the ST builds Old Money from blocks, previews it,
   await p.goto(`/characters/${id}`);
   const part = (title: string) => p.locator("section").filter({ has: p.getByRole("heading", { name: title, exact: true }) });
   await makeChanges(p);
+  // The panel lists nothing until it has both answers of what she can take: with the cart, and at
+  // all (#1032). A busy server can take longer over them than an expect waits (#1649).
+  const checked = Promise.all([
+    p.waitForResponse((r) => r.url().endsWith(`/api/characters/${id}/unavailable`) && r.request().postDataJSON()?.categories?.includes("merits")),
+    p.waitForResponse((r) => r.url().endsWith(`/api/characters/${id}/unavailable?category=merits&as_if=empty`)),
+  ]);
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
   await p.getByRole("combobox", { name: "Search Merits", exact: true }).fill("Old Money");
+  await checked;
   // Listed once checked, as one she can take: its free dots meet its own "needs Resources 1".
   // Its line in the list is the troupe's summary of what it does.
   await expect(p.getByRole("option", { name: /^Old Money/ })).toContainText(summary);
