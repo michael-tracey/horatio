@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Link, Route, Routes, useNavigate, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { QuestIn, QuestRequestOut, QueuedApproval } from "../../api/types";
+import { Afresh } from "../../components/Afresh";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTabs, Select, Textarea } from "../../components/ui";
 import { WebLink } from "../../components/WebLink";
 import { SubPageTrail } from "../../components/Breadcrumb";
@@ -58,7 +59,7 @@ export function QuestsTab({ troupeId, troupeName, running, settings }: { troupeI
         <Route index element={<Requests troupeId={troupeId} running={running} />} />
         <Route path="all" element={<QuestList troupeId={troupeId} />} />
         <Route path="new" element={<NewQuest troupeId={troupeId} />} />
-        <Route path=":questId" element={<QuestPage troupeId={troupeId} />} />
+        <Route path=":questId" element={<Afresh by="questId"><QuestPage troupeId={troupeId} /></Afresh>} />
       </Routes>
     </>
   );

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Link, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LocationCatalogueOut, LocationDetailOut, LocationOut } from "../../api/types";
+import { Afresh } from "../../components/Afresh";
 import { ActionMenu, MenuGroup, MenuItem, MenuLink } from "../../components/ActionMenu";
 import { DataTable, type Column } from "../../components/DataTable";
 import { Dialog } from "../../components/Dialog";
@@ -49,7 +50,7 @@ export function LocationsTab({ troupeId, questsOn = false }: { troupeId: string;
     <Routes>
       <Route index element={<List troupeId={troupeId} locations={list.data} catalogue={catalogue.data} questsOn={questsOn} />} />
       <Route path="new" element={<New troupeId={troupeId} locations={list.data} catalogue={catalogue.data} />} />
-      <Route path=":locationId" element={<One troupeId={troupeId} locations={list.data} catalogue={catalogue.data} questsOn={questsOn} />} />
+      <Route path=":locationId" element={<Afresh by="locationId"><One troupeId={troupeId} locations={list.data} catalogue={catalogue.data} questsOn={questsOn} /></Afresh>} />
     </Routes>
   );
 }
