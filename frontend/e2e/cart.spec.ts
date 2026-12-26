@@ -342,9 +342,15 @@ test("once accepted, a merit or flaw is asked of the home troupe: one declined, 
   await expect(l.getByLabel("Quest name")).toHaveValue("Buy off Low Pain Threshold");
   await expect(l.getByLabel("Category")).toHaveValue("complex");
   await expect(l.getByLabel("Difficulty")).toHaveValue("3");
+  // Its requirement is added as it is built.
+  const adding = l.getByRole("group", { name: "New requirement" });
+  await adding.getByLabel("Kind").selectOption({ label: "Something else, in words" });
+  await adding.getByLabel("Text").fill("A sire's blessing");
+  await adding.getByRole("button", { name: "Add requirement" }).click();
   await l.screenshot(shots("merit-flaw-quest-builder"));
   await l.getByRole("button", { name: "Build the quest" }).click();
   await expect(l.getByText("It answers a request: Wilhelmina buys off Low Pain Threshold (6 XP held).")).toBeVisible();
+  await expect(l.getByRole("listitem", { name: "Requirement 1" }).getByText("A sire's blessing", { exact: true })).toBeVisible();
   const questId = new URL(l.url()).pathname.split("/").at(-1)!;
 
   // The queue shows it waits on the quest, with no yes or no.
@@ -357,7 +363,6 @@ test("once accepted, a merit or flaw is asked of the home troupe: one declined, 
     const response = await l.request.post(url, { headers, data });
     expect(response.status(), await response.text()).toBeLessThan(300);
   };
-  await post(`/api/quests/${questId}/requirements`, { options: [{ kind: "text", text: "A sire's blessing" }] });
   await post(`/api/quests/${questId}/send`, {});
   await p.reload();
   await expect(p.getByText("answered with the quest Buy off Low Pain Threshold")).toBeVisible();

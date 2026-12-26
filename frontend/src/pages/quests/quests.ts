@@ -247,6 +247,13 @@ export function questChoiceText(q: {
   return `${q.name}: ${parts.join(" · ")}`;
 }
 
+/** What the book gives a quest being built (pp. 99-100), before the server has it to say. */
+export function bookGuidance(category: string, difficulty: number): { requirements: number; scenarios: number } {
+  const per: Record<string, [number, number]> = { simple: [1, 0], complex: [2, 1], epic: [3, 2] };
+  const [r, s] = per[category] ?? [1, 0];
+  return { requirements: r * difficulty, scenarios: Math.max(1, s * difficulty) };
+}
+
 /** The book's guide for a quest of this type (pp. 99-100), never a limit. */
 export function guidanceText(g: { requirements: number; scenarios: number }): string {
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;

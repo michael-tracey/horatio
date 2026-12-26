@@ -9,7 +9,8 @@ import { SubPageTrail } from "../../components/Breadcrumb";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { buildsFromLocation, changeFromRequest, requestKindText } from "../quests/locationQuests";
-import { guidanceText, offerText, outcomeText, questsCrumbs, questStatus, questType, requestStatus } from "../quests/quests";
+import { NewRequirements, useNewRequirements } from "../quests/NewRequirements";
+import { offerText, outcomeText, questsCrumbs, questStatus, questType, requestStatus } from "../quests/quests";
 import { LocationQuestBuilder } from "./LocationQuestBuilder";
 import { QuestPage } from "./QuestPage";
 import { RemoveNegative } from "./RemoveNegative";
@@ -499,12 +500,6 @@ export function QuestFields({
   );
 }
 
-function bookGuidance(category: string, difficulty: number): { requirements: number; scenarios: number } {
-  const per: Record<string, [number, number]> = { simple: [1, 0], complex: [2, 1], epic: [3, 2] };
-  const [r, s] = per[category] ?? [1, 0];
-  return { requirements: r * difficulty, scenarios: Math.max(1, s * difficulty) };
-}
-
 function NewQuest({ troupeId }: { troupeId: string }) {
   const [params] = useSearchParams();
   const requestId = params.get("request");
@@ -549,11 +544,12 @@ function QuestBuilder({ troupeId, from, answering }: { troupeId: string; from?: 
     unlock_quest_id: null,
     unlock_scenario: null,
   });
+  const adding = useNewRequirements();
   const build = useAction(async () => {
     const made = await unwrap(
       api.POST("/api/troupes/{troupe_id}/quests", {
         params: { path: { troupe_id: troupeId } },
-        body: { ...draft, request_id: from?.id ?? null, approval_id: answering?.id ?? null },
+        body: { ...draft, request_id: from?.id ?? null, approval_id: answering?.id ?? null, requirements: adding.added.map((options) => ({ options })) },
       }),
     );
     navigate(`/troupes/${troupeId}/quests/${made.id}`);
@@ -578,11 +574,13 @@ function QuestBuilder({ troupeId, from, answering }: { troupeId: string; from?: 
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
+          if (adding.mustWait()) return;
           build.mutate(undefined);
         }}
       >
         <QuestFields troupeId={troupeId} draft={draft} onChange={(change) => setDraft({ ...draft, ...change })} fromRequest={!!from || !!answering} />
-        <p className="text-sm text-mist">{guidanceText(bookGuidance(draft.category, draft.difficulty))} Its scenarios start empty, to fill in on the quest.</p>
+        <NewRequirements adding={adding} type={draft} />
+        <p className="text-sm text-mist">The quest's scenarios start empty, to fill in on its page.</p>
         <div>
           <Button type="submit" disabled={build.isPending}>
             Build the quest

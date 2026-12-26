@@ -49246,6 +49246,152 @@
         "title": "NewPost",
         "type": "object"
       },
+      "NewQuestIn": {
+        "description": "A quest as it is built. Its requirements come with it only then: once it is\nbuilt they are changed one by one, so changing the quest leaves them alone.",
+        "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "category": {
+            "default": "simple",
+            "enum": [
+              "simple",
+              "complex",
+              "epic"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "difficulty": {
+            "default": 1,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Difficulty",
+            "type": "integer"
+          },
+          "downtime_only": {
+            "default": false,
+            "title": "Downtime Only",
+            "type": "boolean"
+          },
+          "leader_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader Id"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "objective": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Objective",
+            "type": "string"
+          },
+          "offer": {
+            "default": "character",
+            "enum": [
+              "character",
+              "chosen",
+              "unlocked",
+              "troupe"
+            ],
+            "title": "Offer",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "requirements": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RequirementIn"
+            },
+            "maxItems": 30,
+            "title": "Requirements",
+            "type": "array"
+          },
+          "scenarios": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScenarioIn"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenarios"
+          },
+          "staff_notes": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Staff Notes",
+            "type": "string"
+          },
+          "unlock_quest_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlock Quest Id"
+          },
+          "unlock_scenario": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlock Scenario"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NewQuestIn",
+        "type": "object"
+      },
       "NewScene": {
         "properties": {
           "characters": {
@@ -135622,7 +135768,7 @@
         ]
       },
       "post": {
-        "description": "Build a quest, in draft: from a request, or from nothing. Running staff build\nany; a narrator builds from a request assigned to them.",
+        "description": "Build a quest, in draft, with any requirements given: from a request, or from\nnothing. Running staff build any; a narrator builds from a request assigned to them.",
         "operationId": "build_quest_api_troupes__troupe_id__quests_post",
         "parameters": [
           {
@@ -135640,7 +135786,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/QuestIn"
+                "$ref": "#/components/schemas/NewQuestIn"
               }
             }
           },

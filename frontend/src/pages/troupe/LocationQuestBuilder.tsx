@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { Change, QuestRequestOut } from "../../api/types";
@@ -7,16 +7,9 @@ import { Checkbox } from "../../components/Checkbox";
 import { Button, Card, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { CHANGE_KINDS, emptyChange, modifiersText, NEGATIVES, questName, type ChangeKind } from "../quests/locationQuests";
-import { emptyDraft, guidanceText, requirementLabel, requirementStarted, soFarText, type Option, type OptionDraft } from "../quests/quests";
-import { RequirementFields } from "../quests/RequirementBuilder";
+import { NewRequirements, useNewRequirements } from "../quests/NewRequirements";
 
 type Category = "simple" | "complex" | "epic";
-
-function bookGuidance(category: string, difficulty: number): { requirements: number; scenarios: number } {
-  const per: Record<string, [number, number]> = { simple: [1, 0], complex: [2, 1], epic: [3, 2] };
-  const [r, s] = per[category] ?? [1, 0];
-  return { requirements: r * difficulty, scenarios: Math.max(1, s * difficulty) };
-}
 
 /**
  * Building a quest that changes a location when it is completed (Vol. II Issue 1,
@@ -34,12 +27,7 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
   const [category, setCategory] = useState<Category | null>(null);
   const [difficulty, setDifficulty] = useState<number | null>(null);
   const [dropped, setDropped] = useState<number[]>([]);
-  const [added, setAdded] = useState<Option[][]>([]);
-  // The requirement being filled in, and whether the quest was to be built without it.
-  const [drafts, setDrafts] = useState<OptionDraft[]>([emptyDraft()]);
-  const [unadded, setUnadded] = useState(false);
-  const addButton = useRef<HTMLButtonElement>(null);
-  const soFar = useRef<HTMLParagraphElement>(null);
+  const adding = useNewRequirements();
   const location = useQuery({
     queryKey: ["location", locationId],
     queryFn: () => unwrap(api.GET("/api/locations/{location_id}", { params: { path: { location_id: locationId } } })),
@@ -79,7 +67,7 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
           difficulty: difficulty ?? p.difficulty,
           downtime_only: false,
           staff_notes: "",
-          requirements: [...p.suggestions.filter((_, i) => !dropped.includes(i)).map((s) => s.options), ...added].map((options) => ({ options })),
+          requirements: [...p.suggestions.filter((_, i) => !dropped.includes(i)).map((s) => s.options), ...adding.added].map((options) => ({ options })),
         },
       }),
     );
@@ -108,11 +96,7 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (requirementStarted(drafts)) {
-            setUnadded(true);
-            addButton.current?.focus();
-            return;
-          }
+          if (adding.mustWait()) return;
           build.mutate(undefined);
         }}
       >
@@ -227,8 +211,7 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
             </div>
           </>
         )}
-        <fieldset aria-label="Requirements" className="flex flex-col gap-1 text-sm">
-          <legend className="mb-1 font-sans text-xs tracking-wide text-mist uppercase">Requirements</legend>
+        <NewRequirements adding={adding} type={p ? { category: shownCategory, difficulty: shownDifficulty } : null} picked={picked} notes={p?.fewer}>
           {p && (
             <>
               <p className="text-mist">
@@ -248,49 +231,7 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
               ))}
             </>
           )}
-          {added.length > 0 && (
-            <ul aria-label="Requirements you added" className="flex flex-col gap-1">
-              {added.map((options, i) => (
-                <li key={i} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 break-words">
-                    {requirementLabel(options)} <span className="text-mist">(added)</span>
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="shrink-0"
-                    aria-label={`Remove ${requirementLabel(options)}`}
-                    onClick={() => {
-                      setAdded(added.filter((_, j) => j !== i));
-                      // Its button goes with it.
-                      soFar.current?.focus();
-                    }}
-                  >
-                    Remove
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {p?.fewer.map((f) => (
-            <p key={f} className="text-gold">
-              {f}
-            </p>
-          ))}
-          <p ref={soFar} tabIndex={-1} role="status" className="text-mist">
-            {p && `${guidanceText(bookGuidance(shownCategory, shownDifficulty))} ${soFarText(picked + added.length)}`}
-          </p>
-        </fieldset>
-        <RequirementFields
-          drafts={drafts}
-          onChange={(next) => {
-            setDrafts(next);
-            setUnadded(false);
-          }}
-          onAdd={(options) => setAdded([...added, options])}
-          unadded={unadded ? "This requirement isn't on the quest yet. Add it, or clear it, then build the quest." : null}
-          addRef={addButton}
-        />
+        </NewRequirements>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Quest name">
             <Input required value={name ?? questName(change, l.name)} onChange={(e) => setName(e.target.value)} />
