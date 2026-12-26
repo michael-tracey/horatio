@@ -139,6 +139,15 @@ export const RULES_QUERY = { rules: true } as const;
  * throw that answer away. */
 const REFUSALS_QUERY = { refusals: true } as const;
 
+/** For a query of what the rules refuse, or of what a merit opens past them: the last answer,
+ * shown until the new one comes, if it was for the same list. Its key starts with what it asks,
+ * the character, and two parts that say which list; what follows (ticks, the cart, the sheet) may
+ * differ. Another category's or character's answer says nothing of this one (#1662). */
+function lastOfSameList<T>(key: QueryKey) {
+  const list = (k: QueryKey) => hashKey(k.slice(0, 4));
+  return (previous: T | undefined, query: { queryKey: QueryKey } | undefined) => (query && list(query.queryKey) === list(key) ? previous : undefined);
+}
+
 /**
  * A change that, when it succeeds, refreshes everything on screen. Horatio's
  * data is small and interlinked (a purchase changes the sheet, the XP, the
@@ -221,13 +230,14 @@ export function useNotifications(enabled: boolean) {
  */
 export function useUnavailable(characterId: string, category: string, enabled = true, as?: UnavailableAs, of?: string) {
   const query = { category, as_if: as?.asIf, picks: as?.picks };
+  const queryKey = ["unavailable", characterId, category, as?.asIf ?? "sheet", as?.picks ?? [], ...(of ? [of] : [])];
   return useQuery({
-    queryKey: ["unavailable", characterId, category, as?.asIf ?? "sheet", as?.picks ?? [], ...(of ? [of] : [])],
+    queryKey,
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/unavailable", { params: { path: { character_id: characterId }, query } })),
     enabled: enabled && !!category,
     meta: of ? { bySheet: true } : REFUSALS_QUERY,
     // Keep showing the last answer while ticks change, rather than flashing everything open.
-    placeholderData: (previous) => previous,
+    placeholderData: lastOfSameList(queryKey),
   });
 }
 
@@ -235,12 +245,13 @@ export function useUnavailable(characterId: string, category: string, enabled = 
  * is because of (Archaic: the Computer picked on Skills). */
 export function useRefusals(characterId: string, category: string, enabled = true, as?: UnavailableAs) {
   const query = { category, as_if: as?.asIf, picks: as?.picks };
+  const queryKey = ["refusals", characterId, category, as?.asIf ?? "sheet", as?.picks ?? []];
   return useQuery({
-    queryKey: ["refusals", characterId, category, as?.asIf ?? "sheet", as?.picks ?? []],
+    queryKey,
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/refusals", { params: { path: { character_id: characterId }, query } })),
     enabled: enabled && !!category,
     meta: REFUSALS_QUERY,
-    placeholderData: (previous) => previous,
+    placeholderData: lastOfSameList(queryKey),
   });
 }
 
@@ -274,8 +285,9 @@ export function useRatingRefusals(characterId: string, category: string, ratings
  * techniques that need it.
  */
 export function usePlannedUnavailable(characterId: string, categories: string[], changes: components["schemas"]["CartIn"]["changes"], enabled = true) {
+  const queryKey = ["unavailable", characterId, "planned", categories, changes];
   return useQuery({
-    queryKey: ["unavailable", characterId, "planned", categories, changes],
+    queryKey,
     queryFn: () =>
       unwrap(
         api.POST("/api/characters/{character_id}/unavailable", {
@@ -286,7 +298,7 @@ export function usePlannedUnavailable(characterId: string, categories: string[],
     enabled: enabled && categories.length > 0,
     meta: REFUSALS_QUERY,
     // While the cart changes, keep the last answer for the same categories rather than flashing everything open.
-    placeholderData: (previous, query) => (JSON.stringify(query?.queryKey[3]) === JSON.stringify(categories) ? previous : undefined),
+    placeholderData: lastOfSameList(queryKey),
   });
 }
 
@@ -296,8 +308,9 @@ export function usePlannedUnavailable(characterId: string, categories: string[],
  * as the cart's changes would leave it.
  */
 export function usePlannedOpened(characterId: string, categories: string[], changes: components["schemas"]["CartIn"]["changes"], enabled = true) {
+  const queryKey = ["opened", characterId, "planned", categories, changes];
   return useQuery({
-    queryKey: ["opened", characterId, "planned", categories, changes],
+    queryKey,
     queryFn: () =>
       unwrap(
         api.POST("/api/characters/{character_id}/opened", {
@@ -308,7 +321,7 @@ export function usePlannedOpened(characterId: string, categories: string[], chan
     enabled: enabled && categories.length > 0,
     // Kept with the answer above, or a power opened would be listed without its price.
     meta: REFUSALS_QUERY,
-    placeholderData: (previous, query) => (JSON.stringify(query?.queryKey[3]) === JSON.stringify(categories) ? previous : undefined),
+    placeholderData: lastOfSameList(queryKey),
   });
 }
 
