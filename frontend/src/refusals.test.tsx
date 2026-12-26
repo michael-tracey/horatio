@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useAction, usePlannedOpened, usePlannedUnavailable, useRatingRefusals, useRefusals, useUnavailable } from "./hooks";
+import { useBarred, type Choices } from "./pages/character/choices";
 import type { CartChange } from "./pages/character/cart";
 
 /** Each request made, in order, answered (with what is refused, and why) only when the test says. */
@@ -148,5 +149,71 @@ describe("what the sheet's Add panel is judged by, with the cart (#1656)", () =>
     await asked[0]!.answer({ "Fortitude: Personal Armor": "Hard as Steel: 20 XP" });
     await waitFor(() => expect(result.current.shown).toEqual({ elder_disciplines: { "Fortitude: Personal Armor": "Hard as Steel: 20 XP" } }));
     await waitFor(() => expect(asked).toHaveLength(2));
+  });
+});
+
+describe("an answer for another list, or another character, is never shown as this one's (#1662)", () => {
+  const ABSENT = { "Absent Sway": "Only for Toreador" };
+  const flaw = { "Clan Weakness": "Only for Ventrue" };
+  type At = { character: string; category: string };
+
+  it("leaves nothing for the Add panel to list by, on a switch from Merits to Flaws, until the answer for Flaws comes", async () => {
+    const list = (key: string) => ({ key, traits: [{ name: "Any", kind: "General" }], refused: {}, ready: true }) as unknown as Choices;
+    const { result, rerender } = page((category: string) => useBarred("agnes", list(category)), "merits" as string);
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await asked[0]!.answer(ABSENT);
+    await waitFor(() => expect(result.current.shown).toEqual(ABSENT));
+
+    rerender("flaws");
+    expect(result.current.shown).toBeUndefined();
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(result.current.shown).toBeUndefined();
+    await asked[1]!.answer(flaw);
+    await waitFor(() => expect(result.current.shown).toEqual(flaw));
+
+    // Back to one answered before: its own answer, at once.
+    rerender("merits");
+    expect(result.current.shown).toEqual(ABSENT);
+  });
+
+  const hooks: [string, (at: At) => unknown, At][] = [
+    ["useUnavailable, another category", (at) => useUnavailable(at.character, at.category).data, { character: "agnes", category: "flaws" }],
+    ["useUnavailable, another character", (at) => useUnavailable(at.character, at.category).data, { character: "wren", category: "merits" }],
+    ["useUnavailable for a sheet, another character", (at) => useUnavailable(at.character, at.category, true, undefined, at.character).data, { character: "wren", category: "merits" }],
+    ["useRefusals, another category", (at) => useRefusals(at.character, at.category).data, { character: "agnes", category: "flaws" }],
+    ["useRefusals, another character", (at) => useRefusals(at.character, at.category).data, { character: "wren", category: "merits" }],
+    ["usePlannedUnavailable, another character", (at) => usePlannedUnavailable(at.character, [at.category], []).data, { character: "wren", category: "merits" }],
+    ["usePlannedOpened, another character", (at) => usePlannedOpened(at.character, [at.category], []).data, { character: "wren", category: "merits" }],
+    ["useRatingRefusals, another category", (at) => useRatingRefusals(at.character, at.category, [3])[3]!["Absent Sway"], { character: "agnes", category: "flaws" }],
+    ["useRatingRefusals, another character", (at) => useRatingRefusals(at.character, at.category, [3])[3]!["Absent Sway"], { character: "wren", category: "merits" }],
+  ];
+  it.each(hooks)("%s", async (_, hook, next) => {
+    const { result, rerender } = page(hook, { character: "agnes", category: "merits" });
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await asked[0]!.answer(ABSENT);
+    await waitFor(() => expect(result.current.shown).toBeDefined());
+    rerender(next);
+    expect(result.current.shown).toBeUndefined();
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(result.current.shown).toBeUndefined();
+  });
+
+  it("keeps the last answer on screen while ticks, the cart or the sheet change within one list", async () => {
+    const { result, rerender } = page(
+      (n: number) => [
+        useRefusals("agnes", "merits", true, { asIf: "picks", picks: n ? ["Burning Wrath"] : [] }).data?.["Absent Sway"]?.message,
+        useUnavailable("agnes", "merits", true, { asIf: "empty" }, `sheet ${n}`).data?.["Absent Sway"],
+        usePlannedUnavailable("agnes", ["merits"], n ? [{ kind: "set", category: "merits", name: "Burning Wrath", detail: "", rating: 3, from_rating: 0, teacher: "" }] : []).data?.merits?.["Absent Sway"],
+      ],
+      0 as number,
+    );
+    await waitFor(() => expect(asked).toHaveLength(3));
+    for (const a of [...asked]) await a.answer(ABSENT);
+    const all = Array(3).fill("Only for Toreador");
+    await waitFor(() => expect(result.current.shown).toEqual(all));
+    rerender(1);
+    expect(result.current.shown).toEqual(all);
+    await waitFor(() => expect(asked).toHaveLength(6));
+    expect(result.current.shown).toEqual(all);
   });
 });
