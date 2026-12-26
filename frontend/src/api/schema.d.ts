@@ -16947,8 +16947,8 @@ export interface paths {
         put?: never;
         /**
          * Build Quest
-         * @description Build a quest, in draft: from a request, or from nothing. Running staff build
-         *     any; a narrator builds from a request assigned to them.
+         * @description Build a quest, in draft, with any requirements given: from a request, or from
+         *     nothing. Running staff build any; a narrator builds from a request assigned to them.
          */
         post: operations["build_quest_api_troupes__troupe_id__quests_post"];
         delete?: never;
@@ -38235,6 +38235,64 @@ export interface components {
             place?: components["schemas"]["StoryPlaceIn"] | null;
             /** Title */
             title: string;
+        };
+        /**
+         * NewQuestIn
+         * @description A quest as it is built. Its requirements come with it only then: once it is
+         *     built they are changed one by one, so changing the quest leaves them alone.
+         */
+        NewQuestIn: {
+            /** Approval Id */
+            approval_id?: string | null;
+            /**
+             * Category
+             * @default simple
+             * @enum {string}
+             */
+            category: "simple" | "complex" | "epic";
+            /**
+             * Difficulty
+             * @default 1
+             */
+            difficulty: number;
+            /**
+             * Downtime Only
+             * @default false
+             */
+            downtime_only: boolean;
+            /** Leader Id */
+            leader_id?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Objective
+             * @default
+             */
+            objective: string;
+            /**
+             * Offer
+             * @default character
+             * @enum {string}
+             */
+            offer: "character" | "chosen" | "unlocked" | "troupe";
+            /** Request Id */
+            request_id?: string | null;
+            /**
+             * Requirements
+             * @default []
+             */
+            requirements: components["schemas"]["RequirementIn"][];
+            /** Scenarios */
+            scenarios?: components["schemas"]["ScenarioIn"][] | null;
+            /**
+             * Staff Notes
+             * @default
+             */
+            staff_notes: string;
+            /** Unlock Quest Id */
+            unlock_quest_id?: string | null;
+            /** Unlock Scenario */
+            unlock_scenario?: number | null;
         };
         /** NewScene */
         NewScene: {
@@ -84381,7 +84439,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["QuestIn"];
+                "application/json": components["schemas"]["NewQuestIn"];
             };
         };
         responses: {

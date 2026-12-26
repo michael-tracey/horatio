@@ -461,6 +461,105 @@ def test_the_whole_quest(
     assert ok(second.client.get(f"/characters/{bram}/quests/{qid}"))["tale"].endswith("Bram paid.")
 
 
+@pytest.mark.parametrize("from_request", [False, True])
+def test_a_quest_is_built_with_its_requirements_which_wait_to_be_sent(
+    troupe: Troupe, agnes: str, from_request: bool
+) -> None:
+    quests_on(troupe)
+    request = ok(ask(troupe.player, agnes), 201) if from_request else None
+    start = {"request_id": request["id"]} if request else {"leader_id": agnes}
+
+    quest = build(
+        troupe,
+        name="The Lost Journal",
+        requirements=[{"options": [MEDICINE, SCIENCE]}, {"options": [ELITE_6]}],
+        **start,
+    )
+
+    labels = ["Medicine 3 or Science (Biology)", "Expend Elite 6 (High Society)"]
+    assert [r["label"] for r in quest["requirements"]] == labels
+    assert (quest["status"], quest["leader"]["name"]) == ("draft", "Agnes")
+    assert mine(troupe.player, agnes)["quests"] == []
+    url = f"/characters/{agnes}/quests/{quest['id']}"
+    assert troupe.player.client.get(url).status_code == 404
+
+    ok(troupe.storyteller.client.post(f"/quests/{quest['id']}/send"))
+
+    assert [r["label"] for r in ok(troupe.player.client.get(url))["requirements"]] == labels
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [{"options": []}],
+        [{"options": [{"kind": "text", "text": "A key"}] * 7}],
+        [{"options": [{"kind": "text", "text": ""}]}],
+        [{"options": [{**MEDICINE, "rating": 11}]}],
+        [{"options": [{"kind": "wish"}]}],
+        [{"options": [MEDICINE]}] * 31,
+    ],
+)
+def test_a_bad_requirement_is_refused_with_no_quest_made(
+    troupe: Troupe, agnes: str, bad: list[dict[str, Any]]
+) -> None:
+    quests_on(troupe)
+    request = ok(ask(troupe.player, agnes), 201)
+    before = queue(troupe.storyteller, troupe)
+    url = f"/troupes/{troupe.id}/quests"
+
+    for start in ({"leader_id": agnes}, {"request_id": request["id"]}):
+        body = {"name": "Errand", "requirements": [{"options": [SCIENCE]}, *bad], **start}
+        assert troupe.storyteller.client.post(url, json=body).status_code == 422
+
+    assert ok(troupe.storyteller.client.get(url, params={"show": "all"})) == []
+    # The request can still be answered.
+    assert queue(troupe.storyteller, troupe) == before
+    build(troupe, name="Errand", request_id=request["id"], requirements=[{"options": [SCIENCE]}])
+
+
+def test_a_quest_and_its_requirements_are_saved_together_or_not_at_all(
+    troupe: Troupe, agnes: str, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    quests_on(troupe)
+    request = ok(ask(troupe.player, agnes), 201)
+    before = queue(troupe.storyteller, troupe)
+    url = f"/troupes/{troupe.id}/quests"
+    add = quests.add_requirement
+
+    def refuse_the_second(*args: Any) -> Any:
+        if args[3][0].kind == "influence":
+            raise quests.conflict("Not that one.")
+        return add(*args)
+
+    monkeypatch.setattr(quests, "add_requirement", refuse_the_second)
+    refused = troupe.storyteller.client.post(
+        url,
+        json={
+            "name": "Errand",
+            "request_id": request["id"],
+            "requirements": [{"options": [MEDICINE]}, {"options": [ELITE_6]}],
+        },
+    )
+    # As closing the request's own session does.
+    session.rollback()
+
+    assert refused.status_code == 409
+    assert ok(troupe.storyteller.client.get(url, params={"show": "all"})) == []
+    assert queue(troupe.storyteller, troupe) == before
+
+
+def test_changing_a_quest_leaves_its_requirements_alone(troupe: Troupe, agnes: str) -> None:
+    quests_on(troupe)
+    quest = build(troupe, name="Errand", leader_id=agnes, requirements=[{"options": [MEDICINE]}])
+    url = f"/quests/{quest['id']}"
+
+    for extra in ({}, {"requirements": []}, {"requirements": [{"options": [SCIENCE]}]}):
+        body = {"name": "Night Errand", "leader_id": agnes, **extra}
+        changed = ok(troupe.storyteller.client.put(url, json=body))
+        assert changed["name"] == "Night Errand"
+        assert changed["requirements"] == quest["requirements"]
+
+
 def test_a_narrator_builds_what_is_theirs_but_cannot_send_or_see_sheets(
     troupe: Troupe, agnes: str
 ) -> None:

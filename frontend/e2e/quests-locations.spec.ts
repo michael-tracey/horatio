@@ -90,19 +90,22 @@ test("quests: a player asks for one, staff build it Complex 2 and send it, it is
   await l.getByLabel("Category").selectOption("complex");
   await l.getByLabel("Difficulty").selectOption("2");
   await expect(l.getByText("The book gives this 4 requirements and 2 scenarios.", { exact: false })).toBeVisible();
+  // Four requirements: "Medicine 3 or Science (Biology)" as it is built; then, on its page,
+  // "Expend Elite 6 (High Society)", an aspect with an alternative, and words.
+  const adding = l.getByRole("group", { name: "New requirement" });
+  const first = (n: number) => adding.getByRole("group", { name: `Alternative ${n}` });
+  await first(1).getByLabel("Name").fill("Medicine");
+  await first(1).getByLabel("Rating").fill("3");
+  await adding.getByRole("button", { name: "Add an alternative" }).click();
+  await first(2).getByLabel("Name").fill("Science");
+  await first(2).getByLabel("Specialisation").fill("Biology");
+  await adding.getByRole("button", { name: "Add requirement" }).click();
+  await expect(l.getByText("It has 1 requirement so far.", { exact: false })).toBeVisible();
   await l.getByRole("button", { name: "Build the quest" }).click();
   await expect(l.getByRole("heading", { name: "The Lost Journal" })).toBeVisible();
   await expect(l.getByText("Complex 2 · Leader: Agnes", { exact: false })).toBeVisible();
-
-  // Four requirements: "Medicine 3 or Science (Biology)", "Expend Elite 6 (High Society)", an aspect and words.
   const builder = l.getByRole("form", { name: "New requirement" });
   const alternative = (n: number) => builder.getByRole("group", { name: `Alternative ${n}` });
-  await alternative(1).getByLabel("Name").fill("Medicine");
-  await alternative(1).getByLabel("Rating").fill("3");
-  await builder.getByRole("button", { name: "Add an alternative" }).click();
-  await alternative(2).getByLabel("Name").fill("Science");
-  await alternative(2).getByLabel("Specialisation").fill("Biology");
-  await builder.getByRole("button", { name: "Add requirement" }).click();
   const requirement = (n: number) => l.getByRole("listitem", { name: `Requirement ${n}` });
   await expect(requirement(1).getByText("Medicine 3 or Science (Biology)", { exact: true })).toBeVisible();
   await alternative(1).getByLabel("Kind").selectOption({ label: "Expend influence" });
@@ -112,8 +115,10 @@ test("quests: a player asks for one, staff build it Complex 2 and send it, it is
   await expect(requirement(2).getByText("Expend Elite 6 (High Society)", { exact: true })).toBeVisible();
   await alternative(1).getByLabel("Kind").selectOption({ label: "A clan, bloodline or sect" });
   await alternative(1).getByLabel("Name").fill("Brujah");
+  await builder.getByRole("button", { name: "Add an alternative" }).click();
+  await alternative(2).getByLabel("Name").fill("Politics");
   await builder.getByRole("button", { name: "Add requirement" }).click();
-  await expect(requirement(3).getByText("Brujah (clan)", { exact: true })).toBeVisible();
+  await expect(requirement(3).getByText("Brujah (clan) or Politics 1", { exact: true })).toBeVisible();
   await alternative(1).getByLabel("Kind").selectOption({ label: "Something else, in words" });
   await alternative(1).getByLabel("Text").fill("Access to Miles' journal");
   await builder.getByRole("button", { name: "Add requirement" }).click();
@@ -127,6 +132,11 @@ test("quests: a player asks for one, staff build it Complex 2 and send it, it is
   await l.getByRole("group", { name: "Scenario 1" }).getByLabel("Success text").fill("You find the cellar beneath the chantry.");
   await l.getByRole("group", { name: "Scenario 2" }).getByLabel("Success text").fill("The journal is yours.");
   await l.getByRole("button", { name: "Save scenarios" }).click();
+  // Until they are, the player is shown neither the quest nor its requirements.
+  await p.reload();
+  await expect(request).toBeVisible();
+  await expect(p.getByText("The Lost Journal")).toHaveCount(0);
+  await expect(p.getByText("Medicine 3 or Science (Biology)")).toHaveCount(0);
   await l.getByRole("button", { name: "Send requirements" }).click();
   await expect(l.getByText("Under way")).toBeVisible();
   await l.screenshot(shots("quest-staff"));
@@ -1012,6 +1022,58 @@ test("a Haven named in creation: Wynne names it on the Backgrounds step, and the
   await l.getByRole("link", { name: "The Old Mill" }).first().click();
   await expect(l.getByRole("heading", { name: "The Old Mill" })).toBeVisible();
   await expect(l.getByText("Wynne Ashgrove", { exact: true })).toBeVisible();
+});
+
+test("quests: a new quest is built with its requirements, and one filled in isn't lost (#1663)", async ({ browser }) => {
+  const custodian = await person(browser, "nqr-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "nqr-lead");
+  const l = lead.page;
+  const headers = { "X-Horatio": "1" };
+  await custodian.page.reload();
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `New Quest Court ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  const on = await l.request.put(`/api/troupes/${troupeId}/quest-settings`, { headers, data: { enabled: true, requests_per_cycle: 1 } });
+  expect(on.status(), await on.text()).toBe(200);
+
+  await l.goto(`/troupes/${troupeId}/quests`);
+  await l.getByRole("button", { name: "New quest" }).click();
+  const builder = l.getByRole("form", { name: "Build a quest" });
+  await builder.getByLabel("Quest name").fill("The Bell Tower");
+  await expect(builder.getByText("It has no requirements yet.", { exact: false })).toBeVisible();
+  const adding = builder.getByRole("group", { name: "New requirement" });
+  const added = builder.getByRole("list", { name: "Requirements you added" });
+
+  // Enter adds it, and doesn't build the quest; the next starts from Kind.
+  await adding.getByLabel("Name").fill("Subterfuge");
+  await adding.getByLabel("Name").press("Enter");
+  await expect(added.getByText("Subterfuge 1")).toBeVisible();
+  await expect(adding.getByLabel("Kind")).toBeFocused();
+  await adding.getByLabel("Name").fill("Athletics");
+  await adding.getByLabel("Name").press("Enter");
+  await expect(added.getByRole("listitem")).toHaveCount(2);
+  await added.getByRole("button", { name: "Remove Subterfuge 1" }).click();
+  await expect(builder.getByText("It has 1 requirement so far.", { exact: false })).toBeVisible();
+
+  // One filled in and not added: the quest isn't built without it.
+  await adding.getByLabel("Kind").selectOption({ label: "Something else, in words" });
+  await adding.getByLabel("Text").fill("A way up the tower");
+  await builder.getByRole("button", { name: "Build the quest" }).click();
+  await expect(adding.getByRole("alert")).toHaveText("This requirement isn't on the quest yet. Add it, or clear it, then build the quest.");
+  await expect(adding.getByRole("button", { name: "Add requirement" })).toBeFocused();
+  const wide = (await l.evaluate(() => document.documentElement.scrollWidth)) - l.viewportSize()!.width;
+  expect(wide).toBeLessThanOrEqual(0);
+  await l.screenshot(shots("new-quest-requirements"));
+  await adding.getByRole("button", { name: "Add requirement" }).press("Enter");
+  await expect(added.getByRole("listitem")).toHaveCount(2);
+
+  await builder.getByRole("button", { name: "Build the quest" }).click();
+  await expect(l.getByRole("heading", { name: "The Bell Tower" })).toBeVisible();
+  const requirement = (n: number) => l.getByRole("listitem", { name: `Requirement ${n}` });
+  await expect(requirement(1).getByText("Athletics 1", { exact: true })).toBeVisible();
+  await expect(requirement(2).getByText("A way up the tower", { exact: true })).toBeVisible();
+  await expect(requirement(3)).toHaveCount(0);
 });
 
 test("location quests: staff add their own requirements beside the suggested ones, by keyboard, and one filled in isn't lost (#1654)", async ({ browser }) => {

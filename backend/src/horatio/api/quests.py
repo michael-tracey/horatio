@@ -495,6 +495,13 @@ class RequirementIn(BaseModel):
     options: list[Option] = Field(min_length=1, max_length=6)
 
 
+class NewQuestIn(QuestIn):
+    """A quest as it is built. Its requirements come with it only then: once it is
+    built they are changed one by one, so changing the quest leaves them alone."""
+
+    requirements: list[RequirementIn] = Field(default=[], max_length=30)
+
+
 class MetIn(BaseModel):
     character_id: uuid.UUID
     # Which alternative.
@@ -1410,9 +1417,11 @@ def quest_characters(
 
 
 @router.post("/troupes/{troupe_id}/quests", status_code=status.HTTP_201_CREATED)
-def build_quest(troupe_id: uuid.UUID, body: QuestIn, db: DbSession, user: CurrentUser) -> QuestOut:
-    """Build a quest, in draft: from a request, or from nothing. Running staff build
-    any; a narrator builds from a request assigned to them."""
+def build_quest(
+    troupe_id: uuid.UUID, body: NewQuestIn, db: DbSession, user: CurrentUser
+) -> QuestOut:
+    """Build a quest, in draft, with any requirements given: from a request, or from
+    nothing. Running staff build any; a narrator builds from a request assigned to them."""
     troupe = staff_troupe(db, user, troupe_id)
     request = None
     approval = None
@@ -1439,6 +1448,8 @@ def build_quest(troupe_id: uuid.UUID, body: QuestIn, db: DbSession, user: Curren
     quest = quests.create(db, user, troupe, fields, request=request, scenario_texts=texts or ())
     if approval is not None:
         merit_requests.tie(db, user, approval, quest)
+    for requirement in body.requirements:
+        quests.add_requirement(db, user, quest, requirement.options)
     db.commit()
     return quest_out(db, user, troupe, quest)
 

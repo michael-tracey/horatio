@@ -239,6 +239,32 @@ def test_a_flaw_bought_off_through_a_complex_quest(troupe: Troupe) -> None:
     assert done["answers"][0]["status"] == "approved"
 
 
+def test_a_quest_that_answers_a_request_is_built_with_its_requirements(troupe: Troupe) -> None:
+    agnes = accepted(troupe, ("flaws", "Low Pain Threshold", 3))
+    quests_on(troupe)
+    spend(troupe.player, agnes, rating("flaws", "Low Pain Threshold", 0))
+    before = queue(troupe.storyteller, troupe)
+    url = f"/troupes/{troupe.id}/quests"
+    blessing = {"options": [{"kind": "text", "text": "A sire's blessing"}]}
+    body = {"name": "Buy off Low Pain Threshold", "approval_id": before[0]["id"]}
+
+    # A bad one: no quest, and the request still waits for an answer.
+    bad = {**body, "requirements": [blessing, {"options": [{"kind": "text", "text": ""}]}]}
+    assert troupe.storyteller.client.post(url, json=bad).status_code == 422
+    assert ok(troupe.storyteller.client.get(url, params={"show": "all"})) == []
+    assert queue(troupe.storyteller, troupe) == before
+
+    quest = ok(troupe.storyteller.client.post(url, json={**body, "requirements": [blessing]}), 201)
+
+    assert [r["label"] for r in quest["requirements"]] == ["A sire's blessing"]
+    assert quest["answers"][0]["approval_id"] == before[0]["id"]
+    seen = f"/characters/{agnes}/quests/{quest['id']}"
+    assert troupe.player.client.get(seen).status_code == 404
+    ok(troupe.storyteller.client.post(f"/quests/{quest['id']}/send"))
+    sent = ok(troupe.player.client.get(seen))
+    assert [r["label"] for r in sent["requirements"]] == ["A sire's blessing"]
+
+
 def test_a_5_point_flaw_is_an_epic_quest(troupe: Troupe) -> None:
     agnes = accepted(troupe, ("flaws", "Dark Fate", 5))
     quests_on(troupe)

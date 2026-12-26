@@ -705,6 +705,16 @@ These links can be bookmarked and shared: each person sees only what they alread
 
 Narrators see the requests and quests assigned to them; storytellers and assistant storytellers see them all. Storytellers and assistant storytellers can tag a quest with the setting's themes and moods, at any point in its life (see [Theme and mood tags](#theme-and-mood-tags)). A merit or flaw request can also be answered with a quest (see [Merit and flaw requests](#merit-and-flaw-requests)).
 
+#### Building a quest
+
+Build one with **New quest**, with **Build a quest** on a player's request, or with **Answer with a quest** on a merit or flaw request. Narrators build only from a request assigned to them. Players see nothing of the quest until its requirements are sent.
+
+- To give it requirements as you build it, fill in **Requirement** and choose **Add requirement**, or press Enter in one of its fields. **Add an alternative** gives another way to meet it, such as Medicine 3 or Science (Biology). **Remove** takes one out again.
+- Under **Requirements**, Horatio says how many the book gives a quest of this category and difficulty, and how many yours has so far. The book's number is a guide, not a limit.
+- **Build the quest** won't leave behind a requirement you've filled in but not added: add it, or choose **Clear**, first.
+
+You can add and remove requirements on the quest's page once it is built, too. **Send requirements** there sends them to its players.
+
 #### Building a location quest
 
 A location quest changes a location when it is completed. Storytellers and assistant storytellers build one with **Build a location quest** on a player's request, or with **Build a quest for it** on the location. Horatio works out its category and difficulty, and suggests requirements from the location's qualities.
