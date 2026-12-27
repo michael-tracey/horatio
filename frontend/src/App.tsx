@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { createRoutesFromElements, Navigate, Outlet, Route, useParams, useRouteError } from "react-router";
+import { Afresh } from "./components/Afresh";
 import { CharacterRouteClanNames as ForCharacter, TroupeRouteClanNames as ForTroupe } from "./components/ClanNames";
 import { CurtainsHost } from "./components/Curtains";
 import { Layout } from "./components/Layout";
@@ -106,6 +107,8 @@ export const routes = createRoutesFromElements(
         Play View, which needs every bit of a phone's screen at a game. A page about
         a troupe or a character names the clan stored as Assamite as that troupe
         does (ForTroupe, ForCharacter); any other page by the default. */}
+    {/* A page where something is typed or done to the one thing its address names is in
+        Afresh, so it starts again for another (#1666). */}
     {/* The screens that work offline are in Kept (#1462): one that breaks on answers kept
         by an older version of the app says so, rather than failing. */}
     <Route element={<RequireSignIn />}>
@@ -126,11 +129,11 @@ export const routes = createRoutesFromElements(
       <Route path="/print/characters/:characterId/badge" element={<ForCharacter><CharacterBadgePage /></ForCharacter>} />
       <Route path="/print/characters/:characterId/item-cards" element={<ForCharacter><CharacterItemCardsPage /></ForCharacter>} />
       {/* Found by tapping the clan symbol seven times (#537): no link leads here for a player. */}
-      <Route path="/print/characters/:characterId/jyhad" element={<ForCharacter><JyhadCardPage /></ForCharacter>} />
-      <Route path="/play/characters/:characterId" element={<Kept><ForCharacter><PlayPage /></ForCharacter></Kept>} />
-      <Route path="/play/characters/:characterId/ledger/*" element={<ForCharacter><HarpyLedgerPage /></ForCharacter>} />
-      <Route path="/play/troupes/:troupeId/scenes" element={<ForTroupe><ScenesPage /></ForTroupe>} />
-      <Route path="/play/troupes/:troupeId/scenes/:sceneId" element={<ForTroupe><ScenePage /></ForTroupe>} />
+      <Route path="/print/characters/:characterId/jyhad" element={<ForCharacter><Afresh by="characterId"><JyhadCardPage /></Afresh></ForCharacter>} />
+      <Route path="/play/characters/:characterId" element={<Kept><ForCharacter><Afresh by="characterId"><PlayPage /></Afresh></ForCharacter></Kept>} />
+      <Route path="/play/characters/:characterId/ledger/*" element={<ForCharacter><Afresh by="characterId"><HarpyLedgerPage /></Afresh></ForCharacter>} />
+      <Route path="/play/troupes/:troupeId/scenes" element={<ForTroupe><Afresh by="troupeId"><ScenesPage /></Afresh></ForTroupe>} />
+      <Route path="/play/troupes/:troupeId/scenes/:sceneId" element={<ForTroupe><Afresh by="sceneId"><ScenePage /></Afresh></ForTroupe>} />
       {/* The one scene per troupe from before scenes were named (issue #231). */}
       <Route path="/play/troupes/:troupeId/scene" element={<ToScenes />} />
     </Route>
@@ -214,17 +217,17 @@ export const routes = createRoutesFromElements(
       <Route element={<RequireSignIn />}>
         <Route path="/characters" element={<Kept><CharactersPage /></Kept>} />
         <Route path="/characters/import" element={<ImportCharacterPage />} />
-        <Route path="/characters/:characterId/*" element={<Kept><ForCharacter><CharacterPage /></ForCharacter></Kept>} />
+        <Route path="/characters/:characterId/*" element={<Kept><ForCharacter><Afresh by="characterId"><CharacterPage /></Afresh></ForCharacter></Kept>} />
         <Route path="/check-in" element={<CheckInPage />} />
         <Route path="/check-in/:code" element={<CheckInPage />} />
         <Route path="/troupes" element={<TroupesPage />} />
-        <Route path="/troupes/:troupeId/*" element={<ForTroupe><TroupePage /></ForTroupe>} />
+        <Route path="/troupes/:troupeId/*" element={<ForTroupe><Afresh by="troupeId"><TroupePage /></Afresh></ForTroupe>} />
         <Route path="/rules" element={<RulesPage />} />
         {/* A cycle now lives under its troupe (#776): old links go on there. */}
         <Route path="/cycles/:cycleId/*" element={<OldCycleLink />} />
-        <Route path="/players/:userId" element={<PlayerPage />} />
-        <Route path="/conversations/:conversationId" element={<ConversationPage />} />
-        <Route path="/letters/:letterId" element={<LetterPage />} />
+        <Route path="/players/:userId" element={<Afresh by="userId"><PlayerPage /></Afresh>} />
+        <Route path="/conversations/:conversationId" element={<Afresh by="conversationId"><ConversationPage /></Afresh>} />
+        <Route path="/letters/:letterId" element={<Afresh by="letterId"><LetterPage /></Afresh>} />
         <Route path="/account/*" element={<AccountPage />} />
         <Route path="/two-step" element={<TwoStepSetupPage />} />
         <Route path="/custodian/*" element={<CustodianPage />} />

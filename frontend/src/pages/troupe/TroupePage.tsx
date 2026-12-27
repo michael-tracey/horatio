@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
+import { Afresh } from "../../components/Afresh";
 import { Avatar } from "../../components/Avatar";
 import { HeadingName } from "../../components/HeadingName";
 import { NotOpenHere } from "../../components/NotOpenHere";
@@ -220,7 +221,7 @@ export function TroupePage() {
         {can.staff && <Route path="lines-and-veils" element={<LinesVeilsTab troupeId={t.id} />} />}
         {can.running && <Route path="equipment" element={<EquipmentTab troupeId={t.id} troupeName={t.name} />} />}
         {can.running && <Route path="shared-backgrounds/*" element={<SharedBackgroundsTab troupeId={t.id} />} />}
-        {can.running && <Route path="npcs/:characterId" element={<StockNpcBuilder troupeId={t.id} troupeName={t.name} />} />}
+        {can.running && <Route path="npcs/:characterId" element={<Afresh by="characterId"><StockNpcBuilder troupeId={t.id} troupeName={t.name} /></Afresh>} />}
         {can.running && (
           <Route
             path="at-game"
@@ -236,7 +237,7 @@ export function TroupePage() {
         {can.staff && t.at_game_requests && <Route path="requests" element={<RequestsTab troupeId={t.id} />} />}
         {can.running && <Route path="conversations" element={<TroupeConversations troupeId={t.id} />} />}
         {can.running && <Route path="letters" element={<TroupeLetters troupeId={t.id} />} />}
-        {can.running && <Route path="games/:gameId" element={<GameNightPage troupeId={t.id} />} />}
+        {can.running && <Route path="games/:gameId" element={<Afresh by="gameId"><GameNightPage troupeId={t.id} /></Afresh>} />}
         {can.running && <Route path="titles" element={<TitlesTab troupeId={t.id} />} />}
         {(can.running || (t.whos_who && t.court_history_players)) && (
           <Route
@@ -286,7 +287,9 @@ export function TroupePage() {
             path="downtimes/:cycleId/*"
             element={
               <Suspense fallback={<Loading />}>
-                <CyclePage troupeId={t.id} troupeName={t.name} clanName={t.assamite_name} running={can.running} />
+                <Afresh by="cycleId">
+                  <CyclePage troupeId={t.id} troupeName={t.name} clanName={t.assamite_name} running={can.running} />
+                </Afresh>
               </Suspense>
             }
           />

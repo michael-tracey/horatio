@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, Route, Routes, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { CharacterQuestsOut, PlayerQuestOut } from "../../api/types";
+import { Afresh } from "../../components/Afresh";
 import { EmptyState } from "../../components/EmptyState";
 import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, ErrorText, Field, Input, Loading, Notice, RichText, Select, Textarea } from "../../components/ui";
@@ -27,7 +28,7 @@ export function QuestsTab({ characterId, staffOf }: { characterId: string; staff
   return (
     <Routes>
       <Route index element={<Overview characterId={characterId} found={quests.data} staffOf={staffOf} />} />
-      <Route path=":questId" element={<OneQuest characterId={characterId} staffOf={staffOf} />} />
+      <Route path=":questId" element={<Afresh by="questId"><OneQuest characterId={characterId} staffOf={staffOf} /></Afresh>} />
     </Routes>
   );
 }

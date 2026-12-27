@@ -237,6 +237,35 @@ test("the cursor stays where the player writes: an autosave coming back never mo
   await expect(editor.getByRole("paragraph")).toHaveText(["Born in 1890. In Dublin. Then Cork.", "She fled to Chicago. Then Paris."]);
 });
 
+test("going straight from one character's editor to another's backstory saves the writing to the character it was for (#1666)", async ({ browser }) => {
+  const player = await person(browser, "crossing-writer");
+  const p = player.page;
+  const rosa = await builtVampire(p, "Rosamund", "Brujah", BRUJAH_NEONATE);
+  const theo = await builtVampire(p, "Theobald", "Brujah", BRUJAH_NEONATE);
+  await send(p, "PUT", `/api/characters/${rosa}/backstory`, { text: "Rosamund was born in 1890.", version: 0 });
+  await send(p, "PUT", `/api/characters/${theo}/backstory`, { text: "Theobald was born in 1750.", version: 0 });
+
+  // Theobald's backstory, then Rosamund's by way of the character list, with no reload: both are loaded.
+  await p.goto(`/characters/${theo}/backstory`);
+  await expect(p.getByText("Theobald was born in 1750.")).toBeVisible();
+  await p.getByRole("link", { name: "Horatio", exact: true }).click();
+  await p.locator("main").getByRole("link", { name: /Rosamund/ }).click();
+  await characterTab(p, "Backstory");
+  await p.getByRole("button", { name: "Edit the backstory" }).click();
+  const editor = richEditor(p);
+  await editor.click();
+  await p.keyboard.press("Control+End");
+  await p.keyboard.type(" She fled to Cork.");
+
+  // Straight back to Theobald's, as holding the browser's Back button offers, before it has saved.
+  await p.evaluate(() => history.go(-3));
+  await expect(p).toHaveURL(new RegExp(`/characters/${theo}/backstory$`));
+  await expect(p.getByText("Theobald was born in 1750.")).toBeVisible();
+  await expect(editor).toHaveCount(0);
+  await expect.poll(async () => (await stored(p, rosa)).draft?.text).toBe("Rosamund was born in 1890. She fled to Cork.");
+  expect(await stored(p, theo)).toMatchObject({ text: "Theobald was born in 1750.", draft: null });
+});
+
 test("a version submitted on another device while the player writes never loses their draft: they compare the two and keep their own", async ({ browser }) => {
   const player = await person(browser, "clash-player");
   const p = player.page;

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, Route, Routes, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { SharedChoicesOut } from "../../api/types";
+import { Afresh } from "../../components/Afresh";
 import { Button, Card, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { BackLink } from "../../components/BackLink";
@@ -18,7 +19,7 @@ export function SharedBackgroundsTab({ troupeId }: { troupeId: string }) {
   return (
     <Routes>
       <Route index element={<List troupeId={troupeId} />} />
-      <Route path=":sharedId" element={<One troupeId={troupeId} />} />
+      <Route path=":sharedId" element={<Afresh by="sharedId"><One troupeId={troupeId} /></Afresh>} />
     </Routes>
   );
 }
