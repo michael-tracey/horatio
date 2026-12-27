@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useId, useReducer, useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { BackstoryOut } from "../../api/types";
+import { CouldntSave } from "../../components/CouldntSave";
 import { Markdown } from "../../components/Markdown";
 import { Segmented } from "../../components/Segmented";
 import { Badge, Button, Card, ErrorText, Field, Loading, Textarea } from "../../components/ui";
@@ -151,12 +152,7 @@ export function BackstoryEditor({ characterId, backstory, onDone }: { characterI
   const status = saving ? (
     "Saving…"
   ) : failed ? (
-    <span className="text-blood-bright">
-      Couldn't save:{" "}
-      <button type="button" className="underline hover:text-parchment" onClick={() => saveNow(true)}>
-        try again
-      </button>
-    </span>
+    <CouldntSave onRetry={() => saveNow(true)} />
   ) : dirty ? (
     "Not saved yet"
   ) : (

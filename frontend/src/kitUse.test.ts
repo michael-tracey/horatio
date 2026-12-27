@@ -25,7 +25,8 @@ const raw: { what: string; pattern: RegExp; max: number; use: string }[] = [
   // 159: the troupe's phone bars for staff (#1517): the top bar's menu and search icons, the bottom bar's Menu
   // and the menu's ×, square 44 px icon buttons on the bars' own ground, not a Button's shape.
   // 160: a labelled map pin's picture on its card (#1549), the picture itself tapped to see it whole.
-  { what: "<button", pattern: /<button\b/g, max: 160, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
+  // 159: the backstory editor's "try again" moved to `CouldntSave` (#1669).
+  { what: "<button", pattern: /<button\b/g, max: 159, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
   // 162: the blog article's hidden picture input (#1156), opened by a Button, as a post's is.
   // 163: the slider sizing a blog article's hero picture (#1157), as the crop dialog's does.
   // 164: the file chooser for a picture in a blog article's words (#1163), which `Input` doesn't take.

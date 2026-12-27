@@ -266,6 +266,89 @@ test("going straight from one character's editor to another's backstory saves th
   expect(await stored(p, theo)).toMatchObject({ text: "Theobald was born in 1750.", draft: null });
 });
 
+test("an answer to the troupe's questions typed just before leaving is saved: by Back with the cursor still in the box, by a link, by reloading, and to its own character only (#1669)", async ({ browser }) => {
+  const custodian = await person(browser, "lastword-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "lastword-lead");
+  const player = await person(browser, "lastword-player");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Court of Last Words ${run}`, lead_handle: lead.handle });
+  await send(lead.page, "PUT", `/api/troupes/${troupe.id}/backstory-settings`, { mode: "wizard", required: false });
+  const { sets } = await send(lead.page, "POST", `/api/troupes/${troupe.id}/backstory-sets`, { name: "Basics" });
+  await send(lead.page, "POST", `/api/backstory-sets/${sets[0].id}/questions`, { kind: "long", text: "What was your mortal life?" });
+  const p = player.page;
+  const vera = await builtVampire(p, "Verity", "Brujah", BRUJAH_NEONATE);
+  const anselm = await builtVampire(p, "Anselm", "Brujah", BRUJAH_NEONATE);
+  for (const id of [vera, anselm]) await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });
+  const kept = async (id: string): Promise<string> => {
+    const response = await p.request.get(`/api/characters/${id}/backstory/questions`);
+    expect(response.status()).toBe(200);
+    return (await response.json()).sets[0].questions[0].answer;
+  };
+  const box = p.getByLabel("What was your mortal life?");
+
+  // Anselm's questions, then Verity's by way of the character list, with no reload: both are loaded.
+  await p.goto(`/characters/${anselm}/backstory`);
+  await expect(box).toBeVisible();
+  await p.getByRole("link", { name: "Horatio", exact: true }).click();
+  await p.locator("main").getByRole("link", { name: /Verity/ }).click();
+  await characterTab(p, "Backstory");
+  await box.click();
+  await p.keyboard.type("A weaver");
+
+  // Back, with the cursor still in the box; and it is there on coming back.
+  await expect(box).toBeFocused();
+  await p.goBack();
+  await expect(box).toHaveCount(0);
+  await expect.poll(() => kept(vera)).toBe("A weaver");
+  await p.goForward();
+  await expect(box).toHaveValue("A weaver");
+
+  // A link in the app.
+  await box.click();
+  await p.keyboard.press("Control+End");
+  await p.keyboard.type(" in Cork");
+  await characterTab(p, "Log");
+  await expect.poll(() => kept(vera)).toBe("A weaver in Cork");
+  await characterTab(p, "Backstory");
+  await expect(box).toHaveValue("A weaver in Cork");
+
+  // Closing or reloading the tab asks first, and typing that stops is saved without leaving the box.
+  await box.click();
+  await p.keyboard.press("Control+End");
+  await p.keyboard.type(", then Dublin");
+  const asked = new Promise<string>((resolve) =>
+    p.once("dialog", (dialog) => {
+      resolve(dialog.type());
+      void dialog.dismiss();
+    }),
+  );
+  await p.close({ runBeforeUnload: true });
+  expect(await asked).toBe("beforeunload");
+  await expect.poll(() => kept(vera)).toBe("A weaver in Cork, then Dublin");
+  await expect(p.getByText("All answers saved.")).toBeVisible();
+  await p.reload();
+  await expect(box).toHaveValue("A weaver in Cork, then Dublin");
+
+  // With no signal it can't be saved, so Back asks, and Cancel keeps the words, to save once the signal is back.
+  await box.click();
+  await p.keyboard.press("Control+End");
+  await p.context().setOffline(true);
+  await p.keyboard.type(". Then Paris");
+  await p.evaluate(() => history.back());
+  const leaving = p.getByRole("dialog", { name: "Leave this page?" });
+  await expect(leaving).toBeVisible();
+  await p.screenshot(shots("backstory-answer-unsaved"));
+  await leaving.getByRole("button", { name: "Cancel" }).click();
+  await expect(box).toHaveValue("A weaver in Cork, then Dublin. Then Paris");
+  const again = p.getByRole("button", { name: "try again" });
+  await expect(again).toBeVisible();
+  await p.context().setOffline(false);
+  await again.click();
+  await expect.poll(() => kept(vera)).toBe("A weaver in Cork, then Dublin. Then Paris");
+  // Nothing of Verity's went to Anselm.
+  expect(await kept(anselm)).toBe("");
+});
+
 test("a version submitted on another device while the player writes never loses their draft: they compare the two and keep their own", async ({ browser }) => {
   const player = await person(browser, "clash-player");
   const p = player.page;
