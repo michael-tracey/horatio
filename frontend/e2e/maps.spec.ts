@@ -1008,7 +1008,10 @@ test("maps: a territory's card says its size, vessels and area, and whether the 
 
   for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
   const card = async (page: Page, map: string, ground: { id: string; name: string }) => {
+    const tiles = map === streets.id ? tilesFrom(page) : undefined;
     await page.goto(`/troupes/${troupe.id}/map?map=${map}&territory=${ground.id}`);
+    // The card opens before the real-world map is drawn, but the page answers nothing while the map's code starts (#1671).
+    if (tiles) await expectStreets(page.getByRole("region", { name: "Map: Street Grounds" }), tiles);
     return page.getByRole("region", { name: ground.name, exact: true });
   };
   for (const map of [pictured.id, streets.id]) {
@@ -1780,17 +1783,23 @@ async function overPin(map: Locator, where: () => Promise<{ x: number; y: number
   return point;
 }
 
-/** A real-world map's canvas, drawn: the tiles from Horatio's own server, and enough of the city on it to be more than a blank. */
+/**
+ * A real-world map's canvas, drawn: the tiles from Horatio's own server, and enough of the city on it to be more than a blank.
+ * Wait for it each time such a map is opened or loaded again, before looking for anything on the page or for its absence: the
+ * map's code is about a megabyte, and on a busy runner it has taken longer than an expect's own 5 s to load and start (#1671).
+ */
 async function expectStreets(region: Locator, tiles: Promise<unknown>) {
   await tiles;
   const canvas = region.locator("canvas");
-  await expect(canvas).toBeVisible();
+  await expect(canvas).toBeVisible({ timeout: MAP_WAIT });
   // A blank canvas is a few KB as a PNG; streets, water and their names are many times that.
-  await expect.poll(async () => (await canvas.screenshot()).length, { timeout: 15_000 }).toBeGreaterThan(STREETS_PNG);
+  await expect.poll(async () => (await canvas.screenshot()).length, { timeout: MAP_WAIT }).toBeGreaterThan(STREETS_PNG);
   // The credits OpenStreetMap's licence asks for, in full.
-  await expect(region.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
+  await expect(region.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible({ timeout: MAP_WAIT });
   await expect(region.getByRole("link", { name: "Protomaps" })).toBeVisible();
 }
+/** The longest a real-world map may take over each part of that. */
+const MAP_WAIT = 30_000;
 const STREETS_PNG = 30_000;
 /** The answer that brings a world map's tiles, from Horatio's own server (#1520): a part of the file, by range; its address carries when they were taken (#1536). Not `besides` that address. */
 const tilesFrom = (page: Page, besides?: string) =>
@@ -2104,8 +2113,9 @@ test.describe("maps: real-world maps in Setup", () => {
     const { id, tile_area } = await saved();
     const edge = 0.0006;
     await send(l, "POST", `/api/maps/${id}/pins`, { x: tile_area.east - edge, y: 43.66, label: "Last Light", public: true });
+    const tiles = tilesFrom(l);
     await l.reload();
-    await expect(drawn.locator("canvas")).toBeVisible();
+    await expectStreets(drawn, tiles);
     const goTo = async (layer: RegExp, name: string) => {
       const layers = await openLayers(l);
       await layers.getByRole("button", { name: layer }).click();
@@ -2146,8 +2156,9 @@ test.describe("maps: real-world maps in Setup", () => {
     });
     expect(picture.status(), await picture.text()).toBe(200);
     await send(l, "POST", `/api/maps/${id}/pins`, { x: -79.38, y: 43.655, location_id: made.id });
+    const tiles = tilesFrom(l);
     await l.reload();
-    await expect(drawn.locator("canvas")).toBeVisible();
+    await expectStreets(drawn, tiles);
 
     const layers = await openLayers(l);
     await layers.getByRole("button", { name: /^Locations/ }).click();
