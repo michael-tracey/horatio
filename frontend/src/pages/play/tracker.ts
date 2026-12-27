@@ -43,8 +43,8 @@ export function tapId(): string {
 }
 
 // A random id's version, the 15th character: 4 on a tap made here, 8 on the damage a
-// flaw does with it (#1617). So the two find each other on any device, with nothing
-// more kept for either.
+// flaw does with it (#1617), 9 on the Beast trait a flaw gives with it (#1620). So they
+// find each other on any device, with nothing more kept for any.
 const VERSION = 14;
 const versioned = (id: string, from: string, to: string) => (id[VERSION] === from ? id.slice(0, VERSION) + to + id.slice(VERSION + 1) : null);
 
@@ -53,9 +53,14 @@ export function resultOf(id: string): string | null {
   return versioned(id, "4", "8");
 }
 
-/** The tap a flaw's damage came with, or null for any other tap. */
+/** The id of the Beast trait a flaw gives with a tap that feeds. */
+export function beastOf(id: string): string | null {
+  return versioned(id, "4", "9");
+}
+
+/** The tap a flaw's damage or Beast trait came with, or null for any other tap. */
 export function causeOf(id: string): string | null {
-  return versioned(id, "8", "4");
+  return versioned(id, "8", "4") ?? versioned(id, "9", "4");
 }
 
 /** A new tap, stamped with when it happened here and the game it was made in. */
@@ -78,6 +83,8 @@ export function makeTap(
     on_other?: OnOtherIn | null;
     /** Blood that wasn't spent, or went on healing, or a Beast trait that was no new gain: a flaw does no damage for it (#1617). Not sent. */
     unhurt?: boolean;
+    /** The Blood of a feeding: a flaw can give a Beast trait with it (#1620). Not sent. */
+    fed?: boolean;
   },
   gameId: string | null | undefined,
   now: Date = new Date(),
@@ -543,7 +550,7 @@ export function withPending(view: PlayView, pending: Tap[]): Shown {
 export function latestUndoable(log: ShownEntry[]): ShownEntry | undefined {
   // Retainer upkeep is the troupe's rule, taken as the night began: a correction is a tap like any other.
   const last = log.find((e) => e.kind !== "undo" && !e.undone && !e.upkeep);
-  // A flaw's damage is named by the tap it came with, and goes with it (#1617).
+  // A flaw's damage or Beast trait is named by the tap it came with, and goes with it (#1617).
   const cause = last && causeOf(last.id);
   return (cause && log.find((e) => e.id === cause && !e.undone)) || last;
 }
@@ -598,7 +605,8 @@ export function tapToast(view: Shown, tap: Tap): string {
   if (tracker === "blood" || tracker === "willpower") return `${amount < 0 ? "Spent" : "Restored"} ${n} ${name}${amount < 0 && tap.note ? ` on ${tap.note}` : ""}${tail}`;
   if (view.expendables.some((e) => e.key === tracker)) return `${amount < 0 ? "Used" : "Restored"} ${n} ${name}${tail}`;
   if (tracker.startsWith(ALLY) && !tracker.includes("/")) return `${name} ${amount > 0 ? "called up" : "dismissed"}`;
-  if (isFixed(tracker) || tracker.startsWith(RETAINER) || tracker.startsWith(ALLY)) return `${name} ${amount < 0 ? "−" : "+"}${n}${tail}`;
+  // So does a Beast trait (#1620): "Beast traits +1 from Conspicuous Consumption · 2/5".
+  if (isFixed(tracker) || tracker.startsWith(RETAINER) || tracker.startsWith(ALLY)) return `${name} ${amount < 0 ? "−" : "+"}${n}${tracker === "beast" && causeOf(tap.id) && tap.note ? ` from ${tap.note}` : ""}${tail}`;
   if (isStatus(tracker)) return amount < 0 ? `${name} spent${tracker.startsWith(HELD) ? " for good" : ""}` : `${name} restored`;
   if (tracker.startsWith(TEMPORARY)) return amount > 0 ? "Derangement added" : "Derangement removed";
   if (tracker.startsWith(ITEM)) {

@@ -282,7 +282,8 @@ describe("from one of anything else to another", () => {
     expect(screen.queryByLabelText("Reset link")).toBeNull();
   });
 
-  it("empties a form half filled in for another troupe", async () => {
+  // Building a quest is the slowest page here: 4.3 of the usual 5 seconds on CI's runner.
+  it("empties a form half filled in for another troupe", { timeout: 15_000 }, async () => {
     const app = await open("/troupes/york/quests/new");
     await screen.findByRole("form", { name: "Build a quest" }, { timeout: 5000 });
     await app.go("/troupes/leeds/quests/new");

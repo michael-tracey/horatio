@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { FlawHurt, FlawRetest, PlayView, PowerUse } from "../../api/types";
+import type { FlawBeast, FlawHurt, FlawRetest, PlayView, PowerUse } from "../../api/types";
 import { load } from "./challenge";
-import { damageFrom, limitsNow, remindersAt, RETEST, retesting, tapsFor } from "./flaws";
-import { causeOf, latestUndoable, makeTap, resultOf, tapsToast, withPending, type Tap } from "./tracker";
+import { beastFrom, beastNotes, damageFrom, limitsNow, remindersAt, RETEST, retesting, tapsFor } from "./flaws";
+import { beastOf, causeOf, latestUndoable, makeTap, resultOf, tapsToast, withPending, type Tap } from "./tracker";
 import { onOtherTaps, usingTaps } from "./UsePower";
 import { canPay, costText, effectTaps } from "./uses";
 
@@ -36,7 +36,7 @@ function view(flaws: Partial<PlayView["flaws"]> = {}, overrides: Partial<PlayVie
     influence: [],
     powers: [],
     log: [],
-    flaws: { hurts: [], healing: [], retests: [], reminders: [], ...flaws },
+    flaws: { hurts: [], healing: [], retests: [], reminders: [], beast: [], ...flaws },
     ...overrides,
   } as unknown as PlayView;
 }
@@ -106,6 +106,55 @@ describe("damage a flaw does the character (#1617)", () => {
 function use(overrides: Partial<PowerUse>): PowerUse {
   return { label: "Use", cost: null, half: false, heal: null, convert: 0, convert_all: false, mend: 0, gains: [], over: false, beast: 0, retainer: 0, animal: false, when: null, once: null, note: null, page: null, target: "self", summon: null, summon_all: false, spends: false, ...overrides };
 }
+
+describe("Beast traits a flaw gives (#1620: Conspicuous Consumption)", () => {
+  const EATER: FlawBeast = { name: "Conspicuous Consumption", page: "261", start: 1, feeding: 1, note: "Eats." };
+  const began = [{ name: EATER.name, page: "261", traits: 1 }];
+  const fed = { kind: "change" as const, tracker: "blood", amount: 2, note: "Fed (hunted)", fed: true };
+  const at = (value: number, hurts: FlawHurt[] = []) => view({ beast: [EATER], hurts }, { beast: { value, most: 5, start: 1 }, beast_from: began });
+
+  it("come with feeding's Blood, said in the same toast, and go with its Undo", () => {
+    const { made, shown, pending } = tapped(at(1), fed);
+    expect(made.map((t) => [t.tracker, t.amount])).toEqual([["blood", 2], ["beast", 1]]);
+    expect([causeOf(made[1]!.id), beastOf(made[0]!.id)]).toEqual([made[0]!.id, made[1]!.id]);
+    expect([shown.blood.value, shown.beast.value]).toEqual([8, 2]);
+    expect(tapsToast(withPending(at(1), []), made)).toBe("Restored 2 Blood · 8/10 · Beast traits +1 from Conspicuous Consumption · 2/5");
+    expect(latestUndoable(shown.log)?.id).toBe(made[0]!.id);
+    for (const id of made.map((t) => t.id)) {
+      const back = tapped(at(1), { kind: "undo", undoes: id }, pending);
+      expect(back.made).toHaveLength(2);
+      expect([back.shown.blood.value, back.shown.beast.value]).toEqual([6, 1]);
+    }
+  });
+
+  it("bring Bestial Instinct's damage, and one Undo takes back all three", () => {
+    const { made, shown, pending } = tapped(at(1, [BESTIAL, ROT]), fed);
+    expect(made.map((t) => [t.tracker, t.amount])).toEqual([["blood", 2], ["beast", 1], ["health", 1]]);
+    expect(new Set(made.map((t) => t.id)).size).toBe(3);
+    expect(shown.health.marks).toEqual(["aggravated"]);
+    for (const id of made.map((t) => t.id)) {
+      const back = tapped(at(1, [BESTIAL, ROT]), { kind: "undo", undoes: id }, pending);
+      expect([back.shown.blood.value, back.shown.beast.value, back.shown.health.marks]).toEqual([6, 1, []]);
+    }
+  });
+
+  it("don't come at five, with Blood restored by hand, with no Beast, or without the flaw", () => {
+    expect(tapped(at(5, [BESTIAL]), fed).made).toHaveLength(1);
+    expect(beastFrom(at(1), { ...fed, fed: false })).toBeNull();
+    expect(beastFrom({ ...at(1), panels: { ...at(1).panels, beast: false } }, fed)).toBeNull();
+    expect(beastFrom(view(), fed)).toBeNull();
+    expect(beastFrom({ ...view(), flaws: undefined }, fed)).toBeNull();
+    // Fed when full, the character still ate.
+    expect(tapped({ ...at(1), blood: { value: 10, most: 10, start: 10 } }, fed).made).toHaveLength(2);
+  });
+
+  it("are explained: this evening's counted, still to come, or from a flaw since gone", () => {
+    expect(beastNotes(at(1)).map((n) => n.note)).toEqual(["Eats. This evening's first is counted."]);
+    expect(beastNotes(view({ beast: [EATER] }, { beast_from: [] }))[0]!.note).toContain("comes with the next game");
+    expect(beastNotes(view({ beast: [] }, { beast_from: began }))[0]!.note).toMatch(/^1 Beast trait as this evening began\. The flaw has gone/);
+    expect(beastNotes({ flaws: undefined })).toEqual([]);
+  });
+});
 
 describe("dearer healing (#1617: Slow Healing)", () => {
   const hurt = (marks: string[], blood = 6) => view({ healing: [SLOW] }, { health: { ...view().health, marks }, blood: { value: blood, most: 10, start: 10 } } as Partial<PlayView>);

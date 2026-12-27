@@ -460,6 +460,7 @@ def load_rule_set(path: Path) -> RuleSetData:
     sects = list(raw.get("sects", []))
     social_ages = list(raw.get("social_ages", []))
     cap_changes = list(raw.get("cap_changes", []))
+    passives_lost = list(raw.get("passives_lost", []))
     outsiders = list(raw.get("outsiders", []))
     path_stances = list(raw.get("path_stances", []))
     status_caps = raw.get("status_caps")
@@ -473,6 +474,7 @@ def load_rule_set(path: Path) -> RuleSetData:
         sects += included.get("sects", [])
         social_ages += included.get("social_ages", [])
         cap_changes += included.get("cap_changes", [])
+        passives_lost += included.get("passives_lost", [])
         outsiders += included.get("outsiders", [])
         path_stances += included.get("path_stances", [])
         status_caps = included.get("status_caps", status_caps)
@@ -560,7 +562,13 @@ def load_rule_set(path: Path) -> RuleSetData:
     try:
         title_data = titles_from(titles)
         status_rules = status_rules_from(
-            status_caps, sects, social_ages, cap_changes, outsiders, path_stances
+            status_caps,
+            sects,
+            social_ages,
+            cap_changes,
+            outsiders,
+            path_stances,
+            passives_lost,
         )
         check_status_rules(traits, status_rules, title_data)
     except ValueError as error:

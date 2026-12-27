@@ -54,7 +54,9 @@
 #     when `defending`; what the first Willpower retest of a game costs; and the
 #     Vinculum rating, with at least three others, that frees it (Tenuous Loyalty);
 #   `reminders = [{ at, when?, note }]` are said beside a tracker ("blood",
-#     "willpower", "health"), always or only when "incapacitated".
+#     "willpower", "health"), always or only when "incapacitated";
+#   `beast = { start, feeding, note }` is the Beast traits it starts each evening with,
+#     and gains each time it feeds (Conspicuous Consumption).
 #
 # `lifts_weakness` on the Atra Sacramentum is the Play View switch that leaves out
 # every clan weakness while it is on (core pp. 438-439), shaped as the powers file's
@@ -1770,7 +1772,7 @@ category = "flaws"
 name = "Conspicuous Consumption"
 description = "Start the evening with a Beast trait and gain an additional Beast trait each time the character feeds. Can eat flesh as if had Personal Masquerade."
 page_reference = "261"
-properties = { rating = 3, type = "General" }
+properties = { rating = 3, type = "General", in_play = { beast = { start = 1, feeding = 1, note = "1 Beast trait as each evening begins, and 1 more each time you feed, which Feed adds. No degeneration challenge takes these away." } } }
 tags = ["vampire_only"]
 
 [[traits]]

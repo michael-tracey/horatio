@@ -124,6 +124,8 @@ describe("paying for a maneuver", () => {
     expect(ways(maneuver("grapple"), [], uses, brave, "g1", false)).toEqual(["courageous-held", "courageous-spent", "willpower"]);
     uses = spend(uses, "courageous-held", "g1");
     expect(ways(maneuver("grapple"), [], uses, brave, "g1", false)).toEqual(["courageous-spent", "willpower"]);
+    // With Notoriety it does nothing while held, so only spending it is offered (#1620).
+    expect(ways(maneuver("grapple"), [], fresh(), { ...brave, heldLost: "Notoriety (MET: VTM p. 264)" }, "g1", false)).toEqual(["courageous-spent", "willpower"]);
     // The next game, it's back.
     expect(ways(maneuver("grapple"), [], current(uses, { fight: null, game: "g2" }), brave, "g2", false)).toContain("courageous-held");
   });

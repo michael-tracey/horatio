@@ -12,7 +12,7 @@ import { Button, Empty, ErrorText, Input, Loading } from "../../components/ui";
 import { usePreferences } from "../../hooks";
 import { NotUsed } from "./NotUsed";
 import { FlawNotes } from "./FlawNotes";
-import { hurtsOn, remindersAt } from "./flaws";
+import { beastNotes, hurtsOn, remindersAt } from "./flaws";
 import { LogEntries, ResetGame, SyncStatus, UNHURT } from "./PlayPage";
 import { CarriedItems } from "./Equipment";
 import { itemPools, stockPools } from "./carried";
@@ -969,6 +969,7 @@ function SceneCard({
       )}
       {shown.panels.beast && <Counter title="Beast traits" value={shown.beast.value} most={shown.beast.most} fill="border-gold/70 bg-gold/70" spendIsUp onChange={(n) => change("beast", n)} />}
       <Unhurt view={shown} on="beast" tap={tap} />
+      {shown.panels.beast && <FlawNotes className="-mt-2" flaws={beastNotes(shown)} />}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-ash pt-2">
         <Button
           variant="secondary"

@@ -46,6 +46,13 @@ name = "Dubious Loyalties"
 fleeting = -1
 page = "487"
 
+# Flaws whose holder gets no passive bonus from fleeting status: it holds and spends
+# the status as anyone does. Abiding and innate status keep theirs.
+[[passives_lost]]
+category = "flaws"
+name = "Notoriety"
+page = "264"
+
 # A character no sect has Accepted holds no status, but for this: an Emissary to the
 # Camarilla can hold one fleeting Camarilla status while it is Accepted by no sect
 # (p. 404). A sect with no status rules here (the Independent Alliance) counts as none.

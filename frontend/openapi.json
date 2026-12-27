@@ -6405,6 +6405,37 @@
         "title": "BannedHolderOut",
         "type": "object"
       },
+      "BeastFromOut": {
+        "description": "Beast traits a flaw gave as the night began (Conspicuous Consumption).",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "traits": {
+            "title": "Traits",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "page",
+          "traits"
+        ],
+        "title": "BeastFromOut",
+        "type": "object"
+      },
       "BetweenCharactersOut": {
         "properties": {
           "can_decide": {
@@ -30220,6 +30251,47 @@
         "title": "FlagIn",
         "type": "object"
       },
+      "FlawBeast": {
+        "description": "Beast traits a flaw gives: as each evening starts, and each time it feeds.",
+        "properties": {
+          "feeding": {
+            "default": 0,
+            "title": "Feeding",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "start": {
+            "default": 0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "page",
+          "note"
+        ],
+        "title": "FlawBeast",
+        "type": "object"
+      },
       "FlawHealing": {
         "description": "More Blood for each point the character heals of its own damage with Blood.",
         "properties": {
@@ -30456,6 +30528,14 @@
       },
       "FlawsInPlay": {
         "properties": {
+          "beast": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FlawBeast"
+            },
+            "title": "Beast",
+            "type": "array"
+          },
           "healing": {
             "default": [],
             "items": {
@@ -53323,6 +53403,32 @@
         "title": "PartyOut",
         "type": "object"
       },
+      "PassivesLostOut": {
+        "description": "The flaw that takes the passive bonuses of the character's fleeting status.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "required": [
+          "name",
+          "page"
+        ],
+        "title": "PassivesLostOut",
+        "type": "object"
+      },
       "PasskeyOut": {
         "properties": {
           "created_at": {
@@ -55423,6 +55529,16 @@
             ],
             "title": "Outsider Through"
           },
+          "passives_lost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassivesLostOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sect": {
             "anyOf": [
               {
@@ -55748,6 +55864,14 @@
           "beast": {
             "$ref": "#/components/schemas/Tracker"
           },
+          "beast_from": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BeastFromOut"
+            },
+            "title": "Beast From",
+            "type": "array"
+          },
           "blood": {
             "$ref": "#/components/schemas/Tracker"
           },
@@ -55857,6 +55981,7 @@
           "flaws": {
             "$ref": "#/components/schemas/FlawsInPlay",
             "default": {
+              "beast": [],
               "healing": [],
               "hurts": [],
               "reminders": [],
@@ -72687,6 +72812,16 @@
               }
             ],
             "title": "Outsider Through"
+          },
+          "passives_lost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassivesLostOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sect": {
             "anyOf": [

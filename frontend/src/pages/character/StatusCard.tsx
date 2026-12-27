@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
-import type { CharacterOut, HeldOut, StatusAbout, StatusIn, StatusOut, SuppressionOut } from "../../api/types";
+import type { CharacterOut, HeldOut, PassivesLostOut, StatusAbout, StatusIn, StatusOut, SuppressionOut } from "../../api/types";
 import { partyIn } from "../../bonds";
 import { apologyFor, STATUS_BOON_PAGE } from "../../boonStatus";
 import { DateInput } from "../../components/DateInput";
@@ -14,7 +14,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea }
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { WhoPicker } from "../troupe/WhoPicker";
-import { capText, derivedLines, endingText, jurisdictionText, NO_RULES_YET, outsiderText, suppressedText, takenText, typeOrder } from "./status";
+import { capText, derivedLines, endingText, heldText, jurisdictionText, NO_RULES_YET, outsiderText, suppressedText, takenText, typeOrder } from "./status";
 
 /** What the status card needs of its character: the character page's, or a roster entry's. */
 export type StatusCharacter = Pick<CharacterOut, "id" | "name" | "kind" | "creation_complete">;
@@ -26,14 +26,15 @@ export function useStatus(characterId: string) {
   });
 }
 
-/** What a status does, as a line under its name. */
-export function About({ about }: { about: StatusAbout | undefined }) {
+/** What a status does, as a line under its name. `type` is this one's, which can be innate though its name is a fleeting status's. */
+export function About({ about, type, lost }: { about: StatusAbout | undefined; type: string; lost: PassivesLostOut | null | undefined }) {
   if (!about) return null;
   const page = pageLabel(about.page);
+  const held = heldText(about.passive, type, lost);
   return (
     <span className="block text-xs text-mist">
       {about.no_rules_yet && <span className="block">{NO_RULES_YET}</span>}
-      {about.passive && <span className="block">Held: {about.passive}</span>}
+      {held && <span className="block">{held}</span>}
       {about.spent && <span className="block">Spent: {about.spent}</span>}
       {about.censure && <span className="block">Censure: {about.censure}</span>}
       {page && <span className="block">{page}</span>}
@@ -106,6 +107,7 @@ function Line({
   type,
   source,
   about,
+  lost,
   actions,
   children,
 }: {
@@ -113,6 +115,8 @@ function Line({
   type: string;
   source: ReactNode;
   about: StatusAbout | undefined;
+  /** The flaw that takes what fleeting status does while held (Notoriety). */
+  lost?: PassivesLostOut | null;
   actions?: ReactNode;
   children?: ReactNode;
 }) {
@@ -134,7 +138,7 @@ function Line({
         {actions && <span className="flex flex-wrap gap-1">{actions}</span>}
       </div>
       {children}
-      {open && <About about={about} />}
+      {open && <About about={about} type={type} lost={lost} />}
     </li>
   );
 }
@@ -156,6 +160,7 @@ function HeldRow({ character, status, held }: { character: StatusCharacter; stat
       type={held.type}
       source={`from ${held.patron.words}`}
       about={status.about[held.name]}
+      lost={status.passives_lost}
       actions={
         held.can_remove && (
           <WithReason
@@ -378,7 +383,7 @@ export function AddStatus({
           {outside}
         </p>
       )}
-      {chosen && <About about={chosen} />}
+      {chosen && <About about={chosen} type={chosen.type} lost={status.passives_lost} />}
       {chosen?.duration && <p className="text-xs text-gold">Lasts: {chosen.duration}</p>}
       {fleeting && (status.disgraced || suppressed) && (
         <p className="text-sm text-blood-bright">

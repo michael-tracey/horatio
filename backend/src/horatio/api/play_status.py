@@ -12,10 +12,12 @@ from sqlalchemy.orm import Session
 from horatio import play_status, sect_status
 from horatio.api.sect_status import (
     EndingOut,
+    PassivesLostOut,
     StatusAbout,
     SuppressionOut,
     about,
     ending_out,
+    passives_lost_out,
     suppression_out,
 )
 from horatio.models import Character, PlayEvent, PlayGame
@@ -108,6 +110,8 @@ class PlayStatusOut(BaseModel):
     fleeting_cap: int
     # Why the cap is not the usual: "Tainted Embrace: 1 less".
     cap_why: list[str] = []
+    # Its fleeting status does nothing while held, only when spent (Notoriety).
+    passives_lost: PassivesLostOut | None = None
     # Accepted by no sect, it holds this sect's fleeting status through a merit.
     outsider_sect: str | None = None
     outsider_through: str | None = None
@@ -195,6 +199,7 @@ def play_status_out(
         ],
         fleeting_cap=found.fleeting_cap,
         cap_why=found.cap_why,
+        passives_lost=passives_lost_out(found),
         outsider_sect=found.outsider.sect if found.outsider else None,
         outsider_through=found.outsider.name if found.outsider else None,
         suppressed=[suppression_out(s) for s in found.suppressing],

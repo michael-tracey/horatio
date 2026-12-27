@@ -91,7 +91,15 @@ from typing import Literal, get_args
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, aliased
 
-from horatio import audit, quick_npcs, request_cache, social_age, titles, troupe_zones
+from horatio import (
+    audit,
+    lasting_conditions,
+    quick_npcs,
+    request_cache,
+    social_age,
+    titles,
+    troupe_zones,
+)
 from horatio.models import (
     Boon,
     Boonbreaker,
@@ -116,6 +124,7 @@ from horatio.rules.status import (
     STATUS_CATEGORY,
     DurationData,
     OutsiderData,
+    PassivesLostData,
     SectData,
     StatusBanData,
     StatusCapsData,
@@ -291,6 +300,8 @@ class Standing:
     fleeting_cap: int = 0
     # Why the cap is not the usual 5: "a lesser ban: 3", "Tainted Embrace: 1 less".
     cap_why: list[str] = field(default_factory=list[str])
+    # The flaw that takes the passive bonuses of its fleeting status (Notoriety).
+    passives_lost: PassivesLostData | None = None
     # Holding a sect's fleeting status though no sect has Accepted it: sect_data is
     # that sect's (Emissary to the Camarilla).
     outsider: OutsiderData | None = None
@@ -828,6 +839,18 @@ def fleeting_cap(
     return max(0, cap), why
 
 
+def passives_lost(
+    db: Session, character: Character, rules: RuleSetData, sheet: Sequence[SheetTrait]
+) -> PassivesLostData | None:
+    """The flaw that takes the passive bonuses of the character's fleeting status, on its
+    sheet or given for a while by a lasting condition; None for one that gets them."""
+    if not rules.status_rules.passives_lost:
+        return None
+    held = {(t.category, t.name) for t in sheet if t.rating is None or t.rating > 0}
+    held |= {("flaws", name) for name in lasting_conditions.flaws_on(db, character)}
+    return next((p for p in rules.status_rules.passives_lost if (p.category, p.name) in held), None)
+
+
 def outsider_of(
     rules: RuleSetData, sect: str | None, sheet: Sequence[SheetTrait]
 ) -> OutsiderData | None:
@@ -897,6 +920,7 @@ def standing(db: Session, character: Character) -> Standing:
     found.suppressed = suppressions(db, character, found.held)
     found.bans = bans_of(db, character, sect_data, sheet)
     found.fleeting_cap, found.cap_why = fleeting_cap(rules, found.bans, sheet, outsider)
+    found.passives_lost = passives_lost(db, character, rules, sheet)
     taking = next((h for h in found.held if taking_away(found, h)), None)
     if taking is not None and taking.status is not None:
         taken = taking.status.takes_away

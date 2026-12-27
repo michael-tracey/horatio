@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DerivedOut, EndingOut, PatronChoiceOut } from "../../api/types";
-import { capText, datedBanText, derivedLines, endingText, findPatrons, jurisdictionText, outsiderText, patronLabel, sectDatesText, sourceText, suppressedText, takenText } from "./status";
+import { capText, datedBanText, derivedLines, endingText, findPatrons, heldText, jurisdictionText, outsiderText, patronLabel, sectDatesText, sourceText, suppressedText, takenText } from "./status";
 
 const day = (d: string) => `day ${d}`;
 const ending = (over: Partial<EndingOut>): EndingOut => ({
@@ -11,6 +11,23 @@ const ending = (over: Partial<EndingOut>): EndingOut => ({
   this_game: false,
   boonbreaker: false,
   ...over,
+});
+
+describe("what a status does while held (#1620)", () => {
+  const lost = { name: "Notoriety", page: "264" };
+
+  it("is nothing for fleeting status with Notoriety, and says why", () => {
+    expect(heldText("Go armed to any gathering.", "Fleeting", lost)).toBe("Held: no bonus, with Notoriety (MET: VTM p. 264). Spending it still works.");
+    expect(heldText("Go armed to any gathering.", "Fleeting", null)).toBe("Held: Go armed to any gathering.");
+    // A view kept on the phone from before says nothing of it.
+    expect(heldText("Go armed to any gathering.", "Fleeting", undefined)).toBe("Held: Go armed to any gathering.");
+  });
+
+  it("stands for abiding, innate and negative status, and where there was none to lose", () => {
+    for (const type of ["Abiding", "Innate", "Negative"]) expect(heldText("A bonus.", type, lost)).toBe("Held: A bonus.");
+    expect(heldText("None.", "Fleeting", lost)).toBe("Held: None.");
+    expect(heldText("", "Fleeting", lost)).toBeNull();
+  });
 });
 
 describe("a Boonbreaker's Disgraced (#717)", () => {

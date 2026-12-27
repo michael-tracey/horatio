@@ -21835,6 +21835,18 @@ export interface components {
             /** Splat */
             splat: string;
         };
+        /**
+         * BeastFromOut
+         * @description Beast traits a flaw gave as the night began (Conspicuous Consumption).
+         */
+        BeastFromOut: {
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+            /** Traits */
+            traits: number;
+        };
         /** BetweenCharactersOut */
         BetweenCharactersOut: {
             /** Can Decide */
@@ -30767,6 +30779,28 @@ export interface components {
             note: string;
         };
         /**
+         * FlawBeast
+         * @description Beast traits a flaw gives: as each evening starts, and each time it feeds.
+         */
+        FlawBeast: {
+            /**
+             * Feeding
+             * @default 0
+             */
+            feeding: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Page */
+            page: string | null;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+        };
+        /**
          * FlawHealing
          * @description More Blood for each point the character heals of its own damage with Blood.
          */
@@ -30871,6 +30905,11 @@ export interface components {
         };
         /** FlawsInPlay */
         FlawsInPlay: {
+            /**
+             * Beast
+             * @default []
+             */
+            beast: components["schemas"]["FlawBeast"][];
             /**
              * Healing
              * @default []
@@ -39780,6 +39819,16 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * PassivesLostOut
+         * @description The flaw that takes the passive bonuses of the character's fleeting status.
+         */
+        PassivesLostOut: {
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+        };
         /** PasskeyOut */
         PasskeyOut: {
             /**
@@ -40712,6 +40761,7 @@ export interface components {
             outsider_sect?: string | null;
             /** Outsider Through */
             outsider_through?: string | null;
+            passives_lost?: components["schemas"]["PassivesLostOut"] | null;
             /** Sect */
             sect: string | null;
             /** Source */
@@ -40815,6 +40865,11 @@ export interface components {
              */
             assigned_to_you: boolean;
             beast: components["schemas"]["Tracker"];
+            /**
+             * Beast From
+             * @default []
+             */
+            beast_from: components["schemas"]["BeastFromOut"][];
             blood: components["schemas"]["Tracker"];
             /**
              * Blood Name
@@ -40873,6 +40928,7 @@ export interface components {
             fight?: components["schemas"]["FightLine"] | null;
             /**
              * @default {
+             *       "beast": [],
              *       "healing": [],
              *       "hurts": [],
              *       "reminders": [],
@@ -47318,6 +47374,7 @@ export interface components {
             outsider_sect?: string | null;
             /** Outsider Through */
             outsider_through?: string | null;
+            passives_lost?: components["schemas"]["PassivesLostOut"] | null;
             /** Sect */
             sect: string | null;
             sect_dates?: components["schemas"]["SectDatesOut"] | null;

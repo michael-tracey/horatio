@@ -1,6 +1,6 @@
 import type { FlawHurt, FlawReminder, FlawRetest, PlayView } from "../../api/types";
 import type { Challenge } from "./challenge";
-import { causeOf, incapacitated, makeTap, resultOf, type Shown, type ShownEntry, type Tap } from "./tracker";
+import { beastOf, causeOf, incapacitated, makeTap, resultOf, type Shown, type ShownEntry, type Tap } from "./tracker";
 
 /**
  * What the character's flaws do at a game beyond a pool (#1617), from the rules data
@@ -32,22 +32,49 @@ export function damageFrom(view: Flawed & Pick<PlayView, "blood" | "beast" | "pa
   return hurt ? { kind: "change", tracker: "health", amount: hurt.each ? changed : 1, damage: hurt.damage, note: hurt.name } : null;
 }
 
+/** The Beast traits a flaw gives as the character feeds (Conspicuous Consumption), as a tap to make with the Blood; null for none. */
+export function beastFrom(view: Flawed & Pick<PlayView, "beast" | "panels">, what: TapWhat): TapWhat | null {
+  if (what.kind !== "change" || !what.fed || !view.panels.beast) return null;
+  const giving = (view.flaws?.beast ?? []).filter((f) => f.feeding);
+  const amount = Math.min(giving.reduce((sum, f) => sum + f.feeding, 0), view.beast.most - view.beast.value);
+  return amount > 0 ? { kind: "change", tracker: "beast", amount, note: giving.map((f) => f.name).join(", ") } : null;
+}
+
+type NamedNote = { name: string; page: string | null; note: string };
+
+/** What the flaws say about Beast traits: those the evening began with, and those feeding brings (#1620). */
+export function beastNotes(view: Flawed & Partial<Pick<PlayView, "beast_from">>): NamedNote[] {
+  const began = view.beast_from ?? [];
+  const held = view.flaws?.beast ?? [];
+  return [
+    ...held.map((f) => {
+      const first = !f.start ? "" : began.some((b) => b.name === f.name) ? " This evening's first is counted." : " It has none from this evening's start: the first comes with the next game.";
+      return { name: f.name, page: f.page, note: f.note + first };
+    }),
+    // Lost since the evening began.
+    ...began
+      .filter((b) => !held.some((f) => f.name === b.name))
+      .map((b) => ({ name: b.name, page: b.page, note: `${b.traits} Beast trait${b.traits === 1 ? "" : "s"} as this evening began. The flaw has gone since, so the next game starts without.` })),
+  ];
+}
+
 /**
- * The taps one tap makes: itself, and the damage a flaw does with it. Undoing either
- * of the two undoes both.
+ * The taps one tap makes: itself, the Beast trait a flaw gives with it, and the damage
+ * a flaw does with either. Undoing any of them undoes them all.
  */
 export function tapsFor(view: Shown | undefined, what: TapWhat, gameId: string | null | undefined, now: Date = new Date()): Tap[] {
   const first = makeTap(what, gameId, now);
   if (!view) return [first];
   if (what.kind === "undo" && what.undoes) {
-    const other = causeOf(what.undoes) ?? resultOf(what.undoes);
-    const paired = view.log.some((e) => e.id === other && !e.undone);
-    return paired ? [first, makeTap({ kind: "undo", undoes: other }, gameId, now)] : [first];
+    const cause = causeOf(what.undoes) ?? what.undoes;
+    const others = [cause, beastOf(cause), resultOf(cause)].filter((id) => id !== what.undoes && view.log.some((e) => e.id === id && !e.undone));
+    return [first, ...others.map((undoes) => makeTap({ kind: "undo", undoes }, gameId, now))];
   }
-  const damage = damageFrom(view, what);
-  const id = damage && resultOf(first.id);
-  // A moment later, so the log always has it after what caused it.
-  return damage && id ? [first, makeTap({ ...damage, id }, gameId, new Date(now.getTime() + 1))] : [first];
+  const beast = beastFrom(view, what);
+  const damage = damageFrom(view, beast ?? what);
+  // Each a moment later, so the log always has it after what caused it.
+  const results = [beast && { ...beast, id: beastOf(first.id) }, damage && { ...damage, id: resultOf(first.id) }].filter((t) => !!t && !!t.id) as TapWhat[];
+  return [first, ...results.map((t, i) => makeTap(t, gameId, new Date(now.getTime() + 1 + i)))];
 }
 
 /** The extra Blood for each point the character heals of its own damage with Blood. */

@@ -183,6 +183,12 @@ def start_night(
         play.reset(db, character, actor, troupe_id=game.troupe_id)
     night = play.start_game(db, character)
     night.willpower_start = None if rested else left_willpower(db, character, night)
+    if not play.game_events(db, night):
+        # The night begins now, with the Beast traits its flaws give now: worked out
+        # again for one checked in to before that nothing came of.
+        night.beast_flaws = None
+        limits = play.limits(db, character, night)
+        night.beast_flaws = [dict(f) for f in limits.beast_flaws]
     db.flush()
     retainer_upkeep.begin(db, character, actor, night, at=now())
     return night

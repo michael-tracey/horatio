@@ -37,6 +37,9 @@ class PlayGame(Record):
     half_blood: Mapped[bool] = mapped_column(default=False, server_default="false")
     # Beast traits the game starts with: a diablerie added them (horatio.diablerie).
     beast_start: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Beast traits its flaws gave as the night began (horatio.flaws_in_play), on top of
+    # those: [{name, page, traits}]. None until then, when the flaws held now count.
+    beast_flaws: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     # Willpower the game starts with, when its player said at check-in that the
     # character had no full day's rest (horatio.checkin): where the game before left
     # it. None for full, as after a day's rest (MET: VtM core, p. 288).

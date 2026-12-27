@@ -738,7 +738,7 @@ Storytellers and assistant storytellers run a quest's next scenario from its pag
 
 Each consequence is applied straight away:
 
-- **A flaw for 60 days**, or **a derangement** for a week or 60 days, is a lasting condition on the character (its **Conditions** card on the sheet), ending on that day, with the flaw while it lasts.
+- **A flaw for 60 days**, or **a derangement** for a week or 60 days, is a lasting condition on the character (its **Conditions** card on the sheet), ending on that day, with the flaw while it lasts. Notoriety takes the bonuses of the character's fleeting status until then. If staff give a flaw through a condition hidden from the player, Horatio counts nothing for it, as that would give it away.
 - **Beast traits** are added to the character's next game.
 - **Background dots expended** are lowered until the scenario is completed: they come back by themselves once it passes, once the quest ends, or once you take the character off it. Influence isn't offered; spend it with an influence attack instead.
 - **An item** is out of use until the quest is over: its holder can't equip it at a game, and it is marked so on their sheet and Play View.
@@ -1644,7 +1644,7 @@ The **Feeding** tab starts with **Feeding by clan**: how many feeding actions ea
 
 With the Rack, a feeding restriction is set on each character's card: the card numbers, by last digit, it may only or never take (Vol. 2, p. 301). A Ventrue's prey is such a restriction, about a fifth of the deck, and different for each Ventrue. The card flags a Ventrue with no feeding numbers it may only take yet, and two Ventrue whose numbers share a last digit, until you set or change them.
 
-A character holding Triumphant needs one feeding action fewer, and never poaches. A character using **Quick Hands, Quick Work** is marked on its card: it doesn't feed, and its results say it starts the next game at half Blood without your answering.
+A character holding Triumphant needs one feeding action fewer, and never poaches, unless it has the flaw Notoriety as the cycle opens. A character using **Quick Hands, Quick Work** is marked on its card: it doesn't feed, and its results say it starts the next game at half Blood without your answering.
 
 ### Assigning and writing responses
 

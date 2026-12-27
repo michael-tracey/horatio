@@ -82,7 +82,6 @@ NOTHING_TO_COUNT: dict[str, str] = {
             "Cannot Cross Running Water",
             "Cappadocian: Falling Apart",
             "Careless",
-            "Conspicuous Consumption",
             "Curiosity",
             "Dark Fate",
             "Daughters of Cacophony: No Encore",
@@ -128,7 +127,6 @@ NOTHING_TO_COUNT: dict[str, str] = {
     "Derangement": "named with the Derangement traits (horatio.play.derangement_flaws)",
     "Lesser Generation 1": "changes the generation's number (horatio.embrace), not its Blood",
     "Lesser Generation 2": "changes the generation's number (horatio.embrace), not its Blood",
-    "Notoriety": "loses the passive bonuses of fleeting status, which are words, not numbers",
     "Tzimisce: Scar Tissue": "rules out powers' alterations, by name in the powers file",
 }
 

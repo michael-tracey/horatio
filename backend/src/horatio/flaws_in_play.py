@@ -8,10 +8,12 @@ only the table can judge, such as whether an attack is magic, is said where it m
 and stops nothing.
 
 The damage is a tap of its own that the Play View makes with the tap that caused it, so
-it is in the game's log and goes with the same Undo.
+it is in the game's log and goes with the same Undo. So is a Beast trait a flaw gives as
+the character feeds. One it starts each evening with is no tap: it is where the game
+starts, kept with the game as the night begins (horatio.play.limits).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel
@@ -70,21 +72,47 @@ class FlawReminder(BaseModel):
     note: str
 
 
+class FlawBeast(BaseModel):
+    """Beast traits a flaw gives: as each evening starts, and each time it feeds."""
+
+    name: str
+    page: str | None
+    start: int = 0
+    feeding: int = 0
+    note: str
+
+
 class FlawsInPlay(BaseModel):
     hurts: list[FlawHurt] = []
     healing: list[FlawHealing] = []
     retests: list[FlawRetest] = []
     reminders: list[FlawReminder] = []
+    beast: list[FlawBeast] = []
+
+
+def beast_given(
+    rows: Iterable[SheetRow], for_now: Iterable[str], rule_set: RuleSetData
+) -> list[FlawBeast]:
+    """The Beast traits the character's flaws give, those of its sheet and those a lasting
+    condition gives `for_now` (horatio.lasting_conditions.flaws_on), each once."""
+    held = [r.definition.name for r in rows if r.category.key == "flaws" and r.trait.rating != 0]
+    return [
+        FlawBeast(name=name, page=rule_set.traits["flaws", name].page_reference, **spec)
+        for name in dict.fromkeys([*held, *for_now])
+        if (spec := (rule_set.trait_properties("flaws", name).get("in_play") or {}).get("beast"))
+    ]
 
 
 def in_play(
     rows: Sequence[SheetRow],
     rule_set: RuleSetData,
     vincula: Callable[[int], int | None],
+    for_now: Iterable[str] = (),
 ) -> FlawsInPlay:
     """What the sheet's flaws do at a game. `vincula` counts those the character feels
-    a Vinculum of a rating or more toward, or gives None where nobody keeps count."""
-    found = FlawsInPlay()
+    a Vinculum of a rating or more toward, or gives None where nobody keeps count. Of the
+    flaws a condition gives `for_now`, only their Beast traits are counted."""
+    found = FlawsInPlay(beast=beast_given(rows, for_now, rule_set))
     seen: set[str] = set()
     for row in rows:
         name = row.definition.name
