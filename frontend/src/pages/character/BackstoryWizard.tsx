@@ -1,10 +1,12 @@
-import { useMutation } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
 import type { AnsweredQuestionOut, AnsweredSetOut } from "../../api/types";
+import { CouldntSave } from "../../components/CouldntSave";
+import { LeaveQuestion } from "../../components/LeaveGuard";
 import { Badge, Button, Card, ErrorText, Input, Textarea } from "../../components/ui";
 import { RadioList } from "../../components/RadioList";
 import { useAction } from "../../hooks";
+import { useAnswers } from "./useAnswers";
 
 /** A point on a scale between two poles, in words, as the server writes it into the backstory. */
 export function scaleLabel(value: number, [a, b]: string[]): string {
@@ -12,9 +14,9 @@ export function scaleLabel(value: number, [a, b]: string[]): string {
 }
 
 /**
- * Answering the troupe's backstory questions, one set at a time. Each answer saves
- * as the player leaves it, so a draft can be left and come back to. Building a set
- * writes its answers into the backstory, one section each.
+ * Answering the troupe's backstory questions, one set at a time. Answers save as the
+ * player types and as they leave (useAnswers), so a draft can be left and come back to.
+ * Building a set writes its answers into the backstory, one section each.
  */
 export function BackstoryWizard({
   characterId,
@@ -33,29 +35,12 @@ export function BackstoryWizard({
 }) {
   const [setId, setSetId] = useState(sets.find((s) => !s.built)?.id ?? sets[0]!.id);
   const current = sets.find((s) => s.id === setId) ?? sets[0]!;
-  const [given, setGiven] = useState<Record<string, string>>(() => Object.fromEntries(sets.flatMap((s) => s.questions.map((q) => [q.id, q.answer]))));
-  const [saved, setSaved] = useState<Record<string, string>>(given);
-  const pending = useRef(new Set<Promise<unknown>>());
+  const answers = useAnswers(characterId);
   const [confirming, setConfirming] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
-  const answer = useMutation({
-    mutationFn: ({ id, value }: { id: string; value: string }) =>
-      unwrap(
-        api.PUT("/api/characters/{character_id}/backstory/answers/{question_id}", {
-          params: { path: { character_id: characterId, question_id: id } },
-          body: { answer: value },
-        }),
-      ),
-    onSuccess: (kept) => setSaved((now) => ({ ...now, [kept.question_id]: kept.answer })),
-  });
-  const keep = (id: string, value: string) => {
-    if (value === saved[id]) return;
-    const sent = answer.mutateAsync({ id, value }).catch(() => undefined);
-    pending.current.add(sent);
-    void sent.finally(() => pending.current.delete(sent));
-  };
   const build = useAction(async (replace: boolean) => {
-    await Promise.all(pending.current);
+    if (!(await answers.saveAll())) throw new Error("Not every answer could be saved, so nothing was built.");
     await unwrap(
       api.POST("/api/characters/{character_id}/backstory/sets/{set_id}/build", {
         params: { path: { character_id: characterId, set_id: current.id } },
@@ -66,14 +51,13 @@ export function BackstoryWizard({
     onBuilt();
   });
   const editedHere = edited.includes(current.id);
-  const unsaved = Object.keys(given).some((id) => (given[id] ?? "") !== (saved[id] ?? ""));
 
   return (
     <Card
       title={`${troupeName}'s questions`}
       actions={
         onClose && (
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={() => (answers.stuck ? setLeaving(true) : onClose())}>
             Back to the backstory
           </Button>
         )
@@ -106,12 +90,20 @@ export function BackstoryWizard({
         }}
       >
         {current.questions.map((q) => (
-          <Question key={q.id} question={q} value={given[q.id] ?? ""} onChange={(v) => setGiven((now) => ({ ...now, [q.id]: v }))} onLeave={(v) => keep(q.id, v)} />
+          <Question key={q.id} question={q} value={answers.text(q)} onChange={(v) => answers.type(q.id, v)} onLeave={() => answers.saveNow(q.id)} />
         ))}
         <p className="text-xs text-mist" aria-live="polite">
-          {answer.isPending ? "Saving…" : unsaved ? "" : "All answers saved."}
+          {answers.saving ? (
+            "Saving…"
+          ) : answers.error ? (
+            <CouldntSave onRetry={() => void answers.saveAll()} />
+          ) : answers.dirty ? (
+            "Not saved yet"
+          ) : (
+            "All answers saved."
+          )}
         </p>
-        <ErrorText error={answer.error} />
+        <ErrorText error={answers.error} />
         {confirming ? (
           <div className="flex flex-col gap-2 rounded-md border border-gold/40 bg-gold/10 p-3 text-sm">
             <p>You have edited the sections built from {current.name} since. Building again replaces them; your writing outside them stays.</p>
@@ -133,11 +125,12 @@ export function BackstoryWizard({
         )}
         <ErrorText error={confirming ? null : build.error} />
       </form>
+      <LeaveQuestion open={leaving} onStay={() => setLeaving(false)} onLeave={() => onClose?.()} />
     </Card>
   );
 }
 
-function Question({ question: q, value, onChange, onLeave }: { question: AnsweredQuestionOut; value: string; onChange: (value: string) => void; onLeave: (value: string) => void }) {
+function Question({ question: q, value, onChange, onLeave }: { question: AnsweredQuestionOut; value: string; onChange: (value: string) => void; onLeave: () => void }) {
   if (q.kind === "heading") return <h3 className="mt-2 border-b border-ash pb-1 text-lg text-gold">{q.text}</h3>;
   const label = (
     <span className="text-parchment">
@@ -150,7 +143,7 @@ function Question({ question: q, value, onChange, onLeave }: { question: Answere
     const options = q.kind === "choice" ? q.options.map((o) => [o, o]) : [1, 2, 3, 4, 5].map((n) => [String(n), scaleLabel(n, q.options)]);
     const pick = (v: string) => {
       onChange(v);
-      onLeave(v);
+      onLeave();
     };
     return (
       <div className="flex flex-col gap-2 text-sm">
@@ -175,7 +168,7 @@ function Question({ question: q, value, onChange, onLeave }: { question: Answere
       {label}
       {hint}
       {q.kind === "long" ? (
-        <Textarea rows={4} value={value} onChange={(e) => onChange(e.target.value)} onBlur={(e) => onLeave(e.target.value)} />
+        <Textarea rows={4} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onLeave} />
       ) : (
         <Input
           value={value}
@@ -184,7 +177,7 @@ function Question({ question: q, value, onChange, onLeave }: { question: Answere
           placeholder={q.kind === "year" ? "YYYY" : undefined}
           className={q.kind === "year" ? "w-28" : undefined}
           onChange={(e) => onChange(e.target.value)}
-          onBlur={(e) => onLeave(e.target.value)}
+          onBlur={onLeave}
         />
       )}
     </label>
