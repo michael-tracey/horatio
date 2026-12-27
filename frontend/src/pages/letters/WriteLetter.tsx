@@ -104,7 +104,8 @@ export function WriteLetter({
   const [goTo, setGoTo] = useState<string | null>(null);
   // The letter going out, while its animation plays.
   const [going, setGoing] = useState<{ sending: Exclude<Sending, { kind: "none" }>; letter: Outgoing; then: () => void } | null>(null);
-  useLeaveWarning(touched && !goTo, { inApp: true });
+  // Not once it has gone, as it's seen going out. Which letter it answers is in the address.
+  useLeaveWarning(touched && !goTo && !going, { inApp: true, query: "reply" });
   useEffect(() => {
     if (goTo) navigate(goTo);
   }, [goTo, navigate]);
@@ -219,7 +220,14 @@ export function WriteLetter({
         <Input value={fields.subject} maxLength={120} onChange={(e) => set({ subject: e.target.value })} />
       </Field>
       <Suspense fallback={<Loading compact />}>
-        <RichEditor initial={fields.body} label="The letter" describedBy={bodyHint} placeholder="Write the letter here…" onChange={(text) => set({ body: text })} />
+        {/* Opening a reply's quote, the editor hands the same words back: nothing was typed. */}
+        <RichEditor
+          initial={fields.body}
+          label="The letter"
+          describedBy={bodyHint}
+          placeholder="Write the letter here…"
+          onChange={(text) => text.trimEnd() !== fields.body.trimEnd() && set({ body: text })}
+        />
       </Suspense>
       <p id={bodyHint} className="text-xs text-mist">
         Up to 20,000 characters. A heading, bold, italics, lists and links show as written.
