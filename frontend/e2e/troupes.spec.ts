@@ -4206,6 +4206,34 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await expect(reply.getByLabel("Subject")).toHaveValue("Re: The masked ball");
   await expect(reply.getByRole("list", { name: "To" })).toContainText("Ysolde Barrow");
   await expect(reply.getByText("Ysolde Barrow wrote:")).toBeVisible();
+
+  // Straight from a new letter back to the reply, as a long press on Back goes (#1670): it asks
+  // before losing what he typed, and each has its own recipient, subject and words.
+  // Leaving the reply as it opened asks nothing.
+  await characterTab(v, "Letters");
+  await v.getByRole("link", { name: "Write a letter" }).click();
+  await expect(reply.getByRole("list", { name: "To" })).toHaveCount(0);
+  await expect(reply.getByLabel("Subject")).toHaveValue("");
+  await reply.getByRole("textbox", { name: "The letter", exact: true }).click();
+  await v.keyboard.type("To whom it may concern.");
+  const leaving = v.getByRole("dialog", { name: "Leave this page?" });
+  await v.evaluate(() => history.go(-2));
+  await leaving.getByRole("button", { name: "Cancel" }).click();
+  await expect(reply.getByText("To whom it may concern.")).toBeVisible();
+  // The browser says a dialog closed on its next frame: moving sooner, faster than anyone could,
+  // would close the next question as it opens.
+  await expect(leaving).toBeHidden();
+  await v.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+  await v.evaluate(() => history.go(-2));
+  await leaving.getByRole("button", { name: "Leave" }).click();
+  await expect(reply.getByLabel("Subject")).toHaveValue("Re: The masked ball");
+  await expect(reply.getByRole("list", { name: "To" })).toContainText("Ysolde Barrow");
+  await expect(reply.getByText("Ysolde Barrow wrote:")).toBeVisible();
+  await expect(reply.getByText("To whom it may concern.")).toHaveCount(0);
+  await v.evaluate(() => history.go(2));
+  await expect(reply.getByLabel("Subject")).toHaveValue("");
+  await expect(reply.getByRole("list", { name: "To" })).toHaveCount(0);
+  await expect(reply.getByText("Ysolde Barrow wrote:")).toHaveCount(0);
 });
 
 test("letters' in-world touches, each with an (i): one in a language the recipient lacks, under an alias he answers, and a courier waylaid (#1474, #1493)", async ({ browser }) => {

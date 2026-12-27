@@ -99,7 +99,8 @@ export function CharacterLetters({ characterId, characterName }: { characterId: 
 
 /**
  * Writing a letter, under the character's Letters tab: a reply (`?reply=<letter>`) starts
- * with the one it answers' sender, its subject and its words quoted.
+ * with the one it answers' sender, its subject and its words quoted. Going straight to another
+ * reply, or a new letter, starts it afresh (#1670), or it would go to whoever the first was to.
  */
 export function CharacterWriteLetter({ characterId, characterName }: { characterId: string; characterName: string }) {
   const found = useCharacterLetters(characterId);
@@ -122,6 +123,7 @@ export function CharacterWriteLetter({ characterId, characterName }: { character
         <p className="text-sm text-mist">{why ?? `${characterName} can't write letters now.`}</p>
       ) : (
         <WriteLetter
+          key={answering?.id ?? "new"}
           characterId={characterId}
           characterName={characterName}
           troupes={troupes}

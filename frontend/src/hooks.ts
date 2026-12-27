@@ -30,27 +30,39 @@ export function useMe() {
   });
 }
 
-/** The forms on screen with changes that going elsewhere in the app would lose. */
-const unsavedForms = new Set<symbol>();
+/** The forms on screen with changes that going elsewhere in the app would lose, each with
+ * the ?query name that says what it is for, if one does. */
+const unsavedForms = new Map<symbol, string | undefined>();
 
 /** The router state of the move to the landing page as someone signs out (#1180). */
 export const SIGNED_OUT = { signedOut: true } as const;
 
 /** Whether going from one page to another in the app asks first (LeaveGuard). Not
- * within a page (only its ?query or #part changes, and the form stays), nor to sign
- * in or on to the landing page as they sign out: the session has ended, and the page
- * can't stay. */
-export function asksBeforeLeaving({ currentLocation, nextLocation }: { currentLocation: { pathname: string }; nextLocation: { pathname: string; state?: unknown } }): boolean {
+ * within a page (only its ?query or #part changes, and the form stays, unless what
+ * changes says what the form is for: useLeaveWarning's `query`), nor to sign in or on to
+ * the landing page as they sign out: the session has ended, and the page can't stay. */
+export function asksBeforeLeaving({
+  currentLocation,
+  nextLocation,
+}: {
+  currentLocation: { pathname: string; search: string };
+  nextLocation: { pathname: string; search: string; state?: unknown };
+}): boolean {
   const signedOut = (nextLocation.state as Partial<typeof SIGNED_OUT> | null | undefined)?.signedOut === true;
-  return unsavedForms.size > 0 && nextLocation.pathname !== currentLocation.pathname && nextLocation.pathname !== "/sign-in" && !signedOut;
+  if (unsavedForms.size === 0 || nextLocation.pathname === "/sign-in" || signedOut) return false;
+  if (nextLocation.pathname !== currentLocation.pathname) return true;
+  const [now, next] = [new URLSearchParams(currentLocation.search), new URLSearchParams(nextLocation.search)];
+  return [...unsavedForms.values()].some((query) => query !== undefined && (now.get(query) ?? "") !== (next.get(query) ?? ""));
 }
 
 /** Ask before leaving the page while `active`: there are changes not yet saved.
  * Closing the tab or reloading asks with the browser's own question. Going to
  * another page in the app asks too, with LeaveGuard's dialog, when `inApp`: a form
  * saved with its button loses its changes when it goes. One that saves itself
- * saves as it goes, so it asks in the app only while its last save failed. */
-export function useLeaveWarning(active: boolean, { inApp = false }: { inApp?: boolean } = {}) {
+ * saves as it goes, so it asks in the app only while its last save failed. A page whose
+ * address says in its ?query what the form is for (a reply, which letter: #1670) names it
+ * in `query`: a change to it starts the form again, so it asks as another page does. */
+export function useLeaveWarning(active: boolean, { inApp = false, query }: { inApp?: boolean; query?: string } = {}) {
   useEffect(() => {
     if (!active) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -63,11 +75,11 @@ export function useLeaveWarning(active: boolean, { inApp = false }: { inApp?: bo
   useEffect(() => {
     if (!active || !inApp) return;
     const form = Symbol("unsaved form");
-    unsavedForms.add(form);
+    unsavedForms.set(form, query);
     return () => {
       unsavedForms.delete(form);
     };
-  }, [active, inApp]);
+  }, [active, inApp, query]);
 }
 
 /** Every setting's default, as the server has them, for before anyone signs in. */
