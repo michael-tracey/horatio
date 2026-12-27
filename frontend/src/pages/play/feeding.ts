@@ -19,7 +19,7 @@ export type Feeding = {
   /** A notification has gone out for it, the page being hidden when it ended. */
   notified?: boolean;
   /** Once the Blood is added: the Blood before and after, for the result. */
-  result?: { before: number; after: number; most: number };
+  result?: { before: number; after: number; most: number; /** The Beast traits a flaw gave with it (#1620). */ beast?: { traits: number; from: string } };
 };
 
 /** The standard feed, core p. 294: 15 minutes for 2 Blood. A plan with no Herd in it is a hunt. */
@@ -86,6 +86,12 @@ export function resultText(plan: Plan, result: NonNullable<Feeding["result"]>): 
   if (before >= most) return { gained: "+0 Blood", rest: `${herdText(plan)}: Blood was full already, at ${most}.` };
   const full = before + plan.blood > most ? ", now full" : "";
   return { gained: `+${after - before} Blood`, rest: `${herdText(plan)}${full}: Blood ${before} → ${after}.` };
+}
+
+/** What the result says of the Beast traits a flaw gave with it: "+1 Beast trait from Conspicuous Consumption." */
+export function beastText(result: NonNullable<Feeding["result"]>, named: (name: string) => string = (n) => n): string | null {
+  const beast = result.beast;
+  return beast ? `+${beast.traits} Beast trait${beast.traits === 1 ? "" : "s"} from ${named(beast.from)}.` : null;
 }
 
 // --- Kept on the device --------------------------------------------------------

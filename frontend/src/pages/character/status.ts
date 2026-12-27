@@ -1,7 +1,26 @@
-import type { BanOut, DerivedOut, EndingOut, JurisdictionOut, PatronChoiceOut, SectDatesOut, SuppressionOut } from "../../api/types";
+import type { BanOut, DerivedOut, EndingOut, JurisdictionOut, PassivesLostOut, PatronChoiceOut, SectDatesOut, SuppressionOut } from "../../api/types";
+import { pageLabel } from "../../components/TraitInfo";
 
 /** What a status no book describes (the Independent Alliance's) does. */
 export const NO_RULES_YET = "No rules yet: no book describes it, so the storytellers say what it does.";
+
+/** The flaw that takes the passive bonuses of fleeting status, with its page: "Notoriety (MET: VTM p. 264)"; null without it. */
+export function lostText(lost: PassivesLostOut | null | undefined): string | null {
+  if (!lost) return null;
+  const page = pageLabel(lost.page);
+  return page ? `${lost.name} (${page})` : lost.name;
+}
+
+/**
+ * What a status does while held. A fleeting one does nothing for a character with
+ * Notoriety, and says so in place of the bonus: spending it is unchanged. Abiding and
+ * innate status keep theirs, whatever the name.
+ */
+export function heldText(passive: string | undefined, type: string, lost: PassivesLostOut | null | undefined): string | null {
+  if (!passive) return null;
+  const why = type === "Fleeting" && passive !== "None." ? lostText(lost) : null;
+  return why ? `Held: no bonus, with ${why}. Spending it still works.` : `Held: ${passive}`;
+}
 
 /** "2 more games", "1 more game". */
 function games(n: number): string {

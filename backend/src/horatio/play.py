@@ -106,7 +106,9 @@ from horatio import (
     audit,
     clan_weaknesses,
     equipment,
+    flaws_in_play,
     influence_effects,
+    lasting_conditions,
     lowered_backgrounds,
     npcs,
     play_effects,
@@ -334,6 +336,8 @@ class Limits:
     half_blood: bool = False
     # Beast traits the game starts with: a diablerie added them (horatio.diablerie).
     beast_start: int = 0
+    # Those of them its flaws gave, on top of the rest: {name, page, traits} each.
+    beast_flaws: tuple[Mapping[str, Any], ...] = ()
     # Willpower the game starts with, if not full: the character had no full day's
     # rest before it (horatio.checkin).
     willpower_start: int | None = None
@@ -1276,7 +1280,11 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
     half = game.half_blood if game is not None else character.half_blood_next_game
     beast = game.beast_start if game is not None else character.beast_next_game
     half = half and panels.feed and feeding_tracked(troupe)
-    beast = beast if panels.beast else 0
+    # Its flaws' Beast traits, as the night began, or before it does, as they are now.
+    begun = game.beast_flaws if game is not None else None
+    given = begun if begun is not None else beast_flaws(db, character, rows, rule_set)
+    given = given if panels.beast else []
+    beast = beast + sum(f["traits"] for f in given) if panels.beast else 0
     usual = blood if house is None else min(house, blood)
     starting = -(-blood // 2) if half else usual
     if vitae is not None:
@@ -1320,6 +1328,7 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
         starting_blood=starting,
         half_blood=half,
         beast_start=min(beast, BEAST_TRAITS),
+        beast_flaws=tuple(given),
         willpower=ratings.get(("willpower_sources", "Willpower"), 0),
         willpower_start=game.willpower_start if game is not None else None,
         willpower_lent=lent_teaching(db, character, game),
@@ -1367,6 +1376,19 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
     if not found.items:
         return found
     return replace(found, equipped=carried_equipped(db, character, game, found))
+
+
+def beast_flaws(
+    db: Session, character: Character, rows: Sequence[sheets.SheetRow], rule_set: RuleSetData
+) -> list[dict[str, Any]]:
+    """The Beast traits its flaws start an evening with (Conspicuous Consumption, core
+    p. 261), as a game keeps them."""
+    for_now = lasting_conditions.flaws_on(db, character)
+    return [
+        {"name": f.name, "page": f.page, "traits": f.start}
+        for f in flaws_in_play.beast_given(rows, for_now, rule_set)
+        if f.start
+    ]
 
 
 def lent_teaching(db: Session, character: Character, game: PlayGame | None) -> int:
@@ -1753,8 +1775,12 @@ def games_events(db: Session, games: Collection[PlayGame]) -> dict[uuid.UUID, li
 def refresh(db: Session, game: PlayGame, limits: Limits) -> Replay:
     """Replay a game after taps arrive, keeping each change and the state. A tap
     undone before it ever counted (sent with its undo, from a phone that was slow
-    or offline) takes what it would have changed, so the log reads as the phone did."""
+    or offline) takes what it would have changed, so the log reads as the phone did.
+    The first tap begins the night, which keeps the Beast traits its flaws gave: a flaw
+    gained or lost after it counts from the next."""
     events = game_events(db, game)
+    if events and game.beast_flaws is None:
+        game.beast_flaws = [dict(f) for f in limits.beast_flaws]
     result = replay(limits, events)
     for event in events:
         if event.id in result.changes:

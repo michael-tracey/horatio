@@ -103,7 +103,8 @@ function view(powers: PowerSwitch[], marks: string[] = [], forms = 1): PlayView 
     effects_made: [],
     conditions: [],
     charges: [],
-    flaws: { hurts: [], healing: [], retests: [], reminders: [] },
+    beast_from: [],
+    flaws: { beast: [], hurts: [], healing: [], retests: [], reminders: [] },
   };
 }
 

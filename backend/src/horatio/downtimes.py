@@ -45,6 +45,7 @@ from horatio import (
     preferences,
     responses,
     retainer_upkeep,
+    sect_status,
     suspensions,
     targets,
     xp_range,
@@ -75,7 +76,7 @@ from horatio.rules import feeding as feeding_rules
 from horatio.rules.allowance import AllowanceLine, allowance
 from horatio.rules.model import SheetTrait
 from horatio.rules.store import read_troupe_rules
-from horatio.sheets import conflict, pending_disciplines, sheet_rows, unprocessable
+from horatio.sheets import conflict, pending_disciplines, rules_for, sheet_rows, unprocessable
 
 if TYPE_CHECKING:
     from horatio import flaw_upkeep
@@ -428,8 +429,17 @@ def allowance_sheet(db: Session, character: Character) -> list[SheetTrait]:
 
 def held_statuses(db: Session, character: Character) -> list[str]:
     """The fleeting and negative status the character holds, by name: Triumphant
-    changes its feeding (horatio.rules.feeding)."""
-    return list(db.scalars(select(HeldStatus.name).where(HeldStatus.character_id == character.id)))
+    changes its feeding (horatio.rules.feeding). Less the fleeting, for one whose flaw
+    takes their passive bonuses (Notoriety)."""
+    names = list(db.scalars(select(HeldStatus.name).where(HeldStatus.character_id == character.id)))
+    if not names:
+        return names
+    rule_set = rules_for(db, character).rule_set
+    sheet = [r.as_rules_trait() for r in sheet_rows(db, character)]
+    if sect_status.passives_lost(db, character, rule_set, sheet) is None:
+        return names
+    statuses = rule_set.statuses
+    return [n for n in names if n not in statuses or statuses[n].type != "Fleeting"]
 
 
 def fill_allowance(

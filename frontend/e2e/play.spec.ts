@@ -2575,6 +2575,136 @@ test("flaws on a scene card and together: Blood Rot and Bestial Instinct with th
   await p.screenshot(shots("throws-flaw-rules"));
 });
 
+test("Conspicuous Consumption: the evening starts with a Beast trait and says why, feeding brings another with Bestial Instinct's damage, and one Undo takes all of it back (#1620)", async ({ browser }) => {
+  const { page: p } = await person(browser, "flesh-eater");
+  const id = await builtVampire(p, "Ambrosine Vael", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]],
+    disciplines: [["Potence", 2], ["Celerity", 1], ["Presence", 1]],
+    flaws: [["Conspicuous Consumption", 3], ["Bestial Instinct", 2]],
+  });
+  const play = async () => {
+    const { blood, beast, health } = (await (await p.request.get(`/api/characters/${id}/play`)).json()) as { blood: { value: number }; beast: { value: number }; health: { marks: string[] } };
+    return { blood: blood.value, beast: beast.value, marks: health.marks.join(" ") };
+  };
+  const full = (await play()).blood;
+  await watchFeeding(p);
+  await p.clock.install();
+  await p.goto(`/play/characters/${id}`);
+  await p.getByLabel("Quick notes").uncheck();
+
+  // The trait is there before the first tap, with its reason, and no damage for it.
+  await expect(p.getByLabel("Beast traits: 1 of 5")).toBeVisible();
+  const why = p.getByRole("list", { name: "From your flaws" }).filter({ hasText: "Conspicuous Consumption:" });
+  await expect(why).toContainText("This evening's first is counted. (MET: VTM p. 261)");
+  expect(await play()).toEqual({ blood: full, beast: 1, marks: "" });
+  await why.scrollIntoViewIfNeeded();
+  await p.screenshot(shots("play-flaw-beast"));
+
+  // The evening begun and the page opened again, it's still the one.
+  for (let i = 0; i < 3; i++) await p.getByRole("button", { name: "Spend Blood", exact: true }).last().click();
+  await expect.poll(play).toEqual({ blood: full - 3, beast: 1, marks: "" });
+  await p.reload();
+  await expect(p.getByLabel("Beast traits: 1 of 5")).toBeVisible();
+
+  // Fed: the Blood, another Beast trait, and Bestial Instinct's damage for gaining it.
+  const feed = async () => {
+    await p.getByRole("button", { name: "Feed", exact: true }).click();
+    const sheet = p.getByRole("dialog", { name: "Feed" });
+    await expect(sheet).toContainText("Conspicuous Consumption:");
+    await sheet.getByRole("button", { name: "Start" }).click();
+    await p.clock.fastForward("15:00");
+  };
+  await feed();
+  const fed = p.getByRole("dialog", { name: "You fed" });
+  await expect(fed).toContainText("+1 Beast trait from Conspicuous Consumption.");
+  await expect.poll(play).toEqual({ blood: full - 1, beast: 2, marks: "aggravated" });
+  await p.waitForTimeout(2000);
+  await p.screenshot(shots("feed-flaw-beast"));
+
+  // Undo takes back all three, and leaves the evening's own.
+  await fed.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(play).toEqual({ blood: full - 3, beast: 1, marks: "" });
+
+  // With no signal it's the same, and sent once when the signal is back.
+  await p.context().setOffline(true);
+  await feed();
+  await expect(fed).toContainText("+1 Beast trait from Conspicuous Consumption.");
+  await fed.getByRole("button", { name: "Done" }).click();
+  await expect(p.getByLabel("Beast traits: 2 of 5")).toBeVisible();
+  await p.context().setOffline(false);
+  await expect.poll(play).toEqual({ blood: full - 1, beast: 2, marks: "aggravated" });
+});
+
+test("Notoriety for 60 days: fleeting status gives no bonus while held on the Status tab and in Throws, and does again once it ends (#1620)", async ({ browser }) => {
+  const custodian = await person(browser, "infamous-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "infamous-lead");
+  const headers = { "X-Horatio": "1" };
+  const troupe = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Gallery of Ill Repute ${run}`, lead_handle: lead.handle } });
+  expect(troupe.status(), await troupe.text()).toBe(201);
+  const troupeId: string = (await troupe.json()).id;
+  const p = lead.page;
+  const send = async (method: "POST" | "PUT", url: string, data: object) => {
+    const response = await p.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  const { id: npc } = await send("POST", `/api/troupes/${troupeId}/npcs`, { name: "Thessaly Crane", wizard: false });
+  for (const [category, name, rating] of [
+    ["clan", "Toreador", null],
+    ["sect", "Camarilla", null],
+    ["attributes", "Physical", 4],
+    ["skills", "Brawl", 2],
+    ["flaws", "Conspicuous Consumption", 3],
+  ] as const)
+    await send("PUT", `/api/characters/${npc}/npc/ratings`, { category, name, rating, detail: "" });
+  await send("POST", `/api/characters/${npc}/status`, { name: "Courageous", patron_text: "Prince Varga" });
+  const inSixtyDays = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+  const { conditions } = await send("POST", `/api/characters/${npc}/conditions`, { name: "Notoriety", flaw: "Notoriety", ends: "date", ends_on: inSixtyDays });
+
+  // The Status tab says the bonus is lost and why, still offers to spend it, and says so for one being added.
+  await p.goto(`/play/characters/${npc}?tab=status`);
+  const lost = "Held: no bonus, with Notoriety (MET: VTM p. 264). Spending it still works.";
+  await expect(p.getByText(lost)).toBeVisible();
+  await expect(p.getByRole("button", { name: "Spend Courageous" })).toBeVisible();
+  await p.getByRole("button", { name: "Add status" }).click();
+  const form = p.getByRole("form", { name: "Add status" });
+  await form.getByLabel("Status").selectOption("Loyal");
+  await expect(form.getByText(lost)).toBeVisible();
+  await p.screenshot(shots("status-notoriety"));
+  await form.getByRole("button", { name: "Cancel" }).click();
+
+  // In Throws, Courageous is there to spend, not as a free maneuver.
+  const throwBrawl = async () => {
+    await p.getByRole("tab", { name: "Pools" }).click();
+    await p.getByRole("button", { name: "Throw Unarmed attack" }).click();
+  };
+  const maneuvers = p.getByRole("region", { name: "Combat maneuvers" });
+  const paying = maneuvers.getByLabel("Paid by", { exact: true }).getByRole("option");
+  await throwBrawl();
+  await expect(paying).toHaveText([/^Spend Courageous/, /^Spend 1 Willpower/]);
+  await expect(maneuvers).toContainText("Courageous gives no free maneuver while held, with Notoriety (MET: VTM p. 264)");
+  await p.screenshot(shots("throws-notoriety"));
+
+  // Staff's card in a scene says why the NPC starts with a Beast trait.
+  await openScene(p, troupeId, "The long gallery");
+  await p.getByRole("combobox", { name: "Add to the scene" }).fill("Thessaly");
+  await p.getByRole("option", { name: /Thessaly Crane/ }).click();
+  const card = p.getByRole("article", { name: "Thessaly Crane" });
+  await expect(card.getByLabel("Beast traits: 1 of 5")).toBeVisible();
+  await expect(card.getByRole("list", { name: "From your flaws" })).toContainText("Conspicuous Consumption:");
+  await p.screenshot(shots("scene-flaw-beast"));
+
+  // Once the 60 days end, the bonus is back.
+  await send("POST", `/api/characters/${npc}/conditions/${conditions[0].id}/end`, {});
+  await p.goto(`/play/characters/${npc}?tab=status`);
+  await expect(p.getByRole("button", { name: "Spend Courageous" })).toBeVisible();
+  await expect(p.getByText(lost)).toHaveCount(0);
+  await throwBrawl();
+  await expect(paying).toHaveText([/^Free: Courageous, once a game/, /^Spend Courageous/, /^Spend 1 Willpower/]);
+});
+
 test("Shape of the Beast on the Play View: a Huge fight form adds Healthy levels and Brawl, flight form ends it, and the Scene shows it", async ({ browser }) => {
   const custodian = await person(browser, "beast-custodian");
   makeCustodian(custodian.email);

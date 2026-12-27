@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio.flaws_in_play import FlawHurt, FlawReminder, FlawRetest
+from horatio.flaws_in_play import FlawBeast, FlawHurt, FlawReminder, FlawRetest
 from horatio.models import CharacterTrait, TraitCategory, TraitDefinition
 from horatio.reference import Cost, Sheet, dearer
 from horatio.rules.files import all_rule_set_files, load_rule_set
@@ -49,16 +49,19 @@ def test_every_flaw_in_play_reads() -> None:
                 continue
             seen.add(name)
             assert category == "flaws", name
-            assert set(spec) <= {"cost", "healing", "hurts", "retest", "reminders"}, name
+            keys = {"beast", "cost", "healing", "hurts", "retest", "reminders"}
+            assert set(spec) <= keys, name
             about = {"name": name, "page": trait.page_reference}
             if "hurts" in spec:
                 assert FlawHurt(**about, **spec["hurts"]).note
+            if "beast" in spec:
+                assert FlawBeast(**about, **spec["beast"]).note
             if "retest" in spec:
                 retest = {k: v for k, v in spec["retest"].items() if k != "unless_vinculum"}
                 assert FlawRetest(**about, **retest).note
             for reminder in spec.get("reminders", []):
                 assert FlawReminder(**about, **reminder).note
-    assert {"Blood Rot", "Slow Healing", "Tenuous Loyalty"} <= seen
+    assert {"Blood Rot", "Conspicuous Consumption", "Slow Healing", "Tenuous Loyalty"} <= seen
 
 
 def test_diluted_blood_makes_each_quietus_power_dearer(troupe: Troupe) -> None:

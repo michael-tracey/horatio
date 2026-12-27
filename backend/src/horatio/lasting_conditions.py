@@ -21,7 +21,8 @@ log. A player who is also staff never sees one on their own character, nor sets 
 
 **A flaw for a while** (p. 235): a condition can name a flaw from the catalogue, shown
 with the character's flaws until it ends. It is not a trait on the sheet, so it costs
-and refunds no XP.
+and refunds no XP. What Play counts for some flaws (Notoriety, Conspicuous Consumption) it
+counts for one given this way too, while it lasts (`flaws_on`).
 
 Staff end one early; a clock or a date ends it by itself. `check_due` finds those whose
 end has come and ends them; it runs from the delivery worker and from check-in, as item
@@ -42,7 +43,7 @@ from functools import cache
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, item_expiry, troupe_zones
+from horatio import audit, item_expiry, request_cache, troupe_zones
 from horatio.models import (
     Answer,
     Character,
@@ -475,6 +476,31 @@ def current(
         for row in of_character(db, character, hidden=hidden, ended=False)
     ]
     return [(row, s) for row, s in found if not s.over]
+
+
+def flaws_on(db: Session, character: Character) -> list[str]:
+    """The flaws its shown conditions give it now. A hidden one's is left out: what it
+    changed would give it away to the player."""
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[CharacterCondition]]:
+        found: dict[uuid.UUID, list[CharacterCondition]] = {}
+        for row in db.scalars(
+            select(CharacterCondition)
+            .where(
+                CharacterCondition.character_id.in_(ids),
+                CharacterCondition.flaw.is_not(None),
+                CharacterCondition.hidden.is_(False),
+                CharacterCondition.ended_at.is_(None),
+            )
+            .order_by(CharacterCondition.created_at, CharacterCondition.id)
+        ):
+            found.setdefault(row.character_id, []).append(row)
+        return found
+
+    rows = request_cache.read_ahead(db, "condition_flaws", character.id, read, [])
+    return list(
+        dict.fromkeys(r.flaw for r in rows if r.flaw and not standing(db, r, character).over)
+    )
 
 
 def ended_since(db: Session, character: Character, since: datetime) -> list[CharacterCondition]:

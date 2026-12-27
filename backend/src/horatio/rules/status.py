@@ -84,6 +84,8 @@ Some merits and flaws change the fleeting cap (`cap_changes`): Reputation carrie
 1 more (p. 252), Tainted Embrace 1 fewer (p. 405), on top of any ban. One lets a
 character no sect has Accepted hold a sect's fleeting status all the same
 (`outsiders`): Emissary to the Camarilla, one Camarilla fleeting status (p. 404).
+One takes the passive bonuses of fleeting status from its holder, who still holds and
+spends it (`passives_lost`): Notoriety (p. 264).
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -303,6 +305,16 @@ class CapChangeData:
 
 
 @dataclass(frozen=True)
+class PassivesLostData:
+    """A merit or flaw whose holder gets none of the passive bonuses of its fleeting
+    status; spending it does what it does for anyone (Notoriety)."""
+
+    category: str
+    name: str
+    page: str | None = None
+
+
+@dataclass(frozen=True)
 class OutsiderData:
     """A merit that lets a character no sect has Accepted hold up to `fleeting`
     fleeting status of `sect` (Emissary to the Camarilla)."""
@@ -343,6 +355,7 @@ class StatusRulesData:
     sects: Mapping[str, SectData] = field(default_factory=dict[str, SectData])
     social_ages: tuple[SocialAgeStatusData, ...] = ()
     cap_changes: tuple[CapChangeData, ...] = ()
+    passives_lost: tuple[PassivesLostData, ...] = ()
     outsiders: tuple[OutsiderData, ...] = ()
     path_stances: Mapping[str, PathStanceData] = field(default_factory=dict[str, PathStanceData])
 
@@ -531,6 +544,10 @@ def cap_change_from_dict(raw: Mapping[str, Any]) -> CapChangeData:
     )
 
 
+def passives_lost_from_dict(raw: Mapping[str, Any]) -> PassivesLostData:
+    return PassivesLostData(category=raw["category"], name=raw["name"], page=raw.get("page"))
+
+
 def outsider_from_dict(raw: Mapping[str, Any]) -> OutsiderData:
     return OutsiderData(
         category=raw["category"],
@@ -578,6 +595,7 @@ def status_rules_from(
     cap_changes: Iterable[Mapping[str, Any]] = (),
     outsiders: Iterable[Mapping[str, Any]] = (),
     path_stances: Iterable[Mapping[str, Any]] = (),
+    passives_lost: Iterable[Mapping[str, Any]] = (),
 ) -> StatusRulesData:
     by_name: dict[str, SectData] = {}
     for raw in sects:
@@ -596,6 +614,7 @@ def status_rules_from(
         sects=by_name,
         social_ages=tuple(social_age_from_dict(a) for a in social_ages),
         cap_changes=tuple(cap_change_from_dict(c) for c in cap_changes),
+        passives_lost=tuple(passives_lost_from_dict(p) for p in passives_lost),
         outsiders=tuple(outsider_from_dict(o) for o in outsiders),
         path_stances=stances,
     )
@@ -629,6 +648,7 @@ def status_rules_to_dict(rules: StatusRulesData, titles: Sequence[TitleData]) ->
         "sects": [plain(s) for s in rules.sects.values()],
         "social_ages": [plain(a) for a in rules.social_ages],
         "cap_changes": [plain(c) for c in rules.cap_changes],
+        "passives_lost": [plain(p) for p in rules.passives_lost],
         "outsiders": [plain(o) for o in rules.outsiders],
         "path_stances": [plain(p) for p in rules.path_stances.values()],
         "titles": [
@@ -651,6 +671,7 @@ def status_rules_from_dict(raw: Mapping[str, Any]) -> StatusRulesData:
         raw.get("cap_changes", []),
         raw.get("outsiders", []),
         raw.get("path_stances", []),
+        raw.get("passives_lost", []),
     )
 
 
@@ -805,6 +826,9 @@ def check_status_rules(
             raise ValueError(f"a cap change names an unknown trait {change.name!r}")
         if not change.fleeting:
             raise ValueError(f"the cap change of {change.name!r} changes nothing")
+    for lost in rules.passives_lost:
+        if (lost.category, lost.name) not in known_traits:
+            raise ValueError(f"a loss of passive bonuses names an unknown trait {lost.name!r}")
     for outsider in rules.outsiders:
         if (outsider.category, outsider.name) not in known_traits:
             raise ValueError(f"an outsider rule names an unknown trait {outsider.name!r}")

@@ -35,6 +35,13 @@ class StatusAbout(BaseModel):
     no_rules_yet: bool = False
 
 
+class PassivesLostOut(BaseModel):
+    """The flaw that takes the passive bonuses of the character's fleeting status."""
+
+    name: str
+    page: str | None
+
+
 class DerivedOut(BaseModel):
     name: str
     type: str
@@ -185,6 +192,8 @@ class StatusOut(BaseModel):
     # (Emissary to the Camarilla), named in `outsider_through`.
     outsider_sect: str | None = None
     outsider_through: str | None = None
+    # Its fleeting status does nothing while held, only when spent (Notoriety).
+    passives_lost: PassivesLostOut | None = None
     disgraced: bool
     # Its fleeting status suppressed: not carried into a game, and none gained.
     suppressed: list[SuppressionOut] = []
@@ -276,6 +285,11 @@ def about(status: sect_status.StatusData) -> StatusAbout:
         page=status.page,
         no_rules_yet=status.no_rules_yet,
     )
+
+
+def passives_lost_out(found: sect_status.Standing) -> PassivesLostOut | None:
+    lost = found.passives_lost
+    return PassivesLostOut(name=lost.name, page=lost.page) if lost else None
 
 
 def derived_out(d: sect_status.Derived, names: dict[uuid.UUID, str]) -> DerivedOut:
@@ -412,6 +426,7 @@ def status_out(db: DbSession, user: User, character: Character) -> StatusOut:
         cap_why=found.cap_why,
         outsider_sect=found.outsider.sect if found.outsider else None,
         outsider_through=found.outsider.name if found.outsider else None,
+        passives_lost=passives_lost_out(found),
         disgraced=found.disgraced,
         suppressed=[suppression_out(s) for s in found.suppressing],
         taken_by=found.taken_by,

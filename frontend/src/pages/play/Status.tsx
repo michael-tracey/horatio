@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
-import type { CarriedOut, ConditionOut, PlayStatusOut, PlayView, StatusChoiceIn, StatusIn } from "../../api/types";
+import type { CarriedOut, ConditionOut, PassivesLostOut, PlayStatusOut, PlayView, StatusChoiceIn, StatusIn } from "../../api/types";
 import { claimsText } from "../../boonStatus";
 import { pageLabel } from "../../components/TraitInfo";
 import { Badge, Button, Empty, ErrorText, Input } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
-import { capText, endingText, NO_RULES_YET, outsiderText, suppressedText } from "../character/status";
+import { capText, endingText, heldText, NO_RULES_YET, outsiderText, suppressedText } from "../character/status";
 import { AddStatus, useStatus } from "../character/StatusCard";
 import { Others } from "./Others";
 import type { Shown } from "./tracker";
@@ -115,6 +115,7 @@ export function StatusTab({
                 <StatusRow
                   key={item.key}
                   item={item}
+                  lost={status.passives_lost}
                   spend={() => spend(item)}
                   undo={item.spent_by ? () => undo(item.spent_by!) : undefined}
                   extra={item.name === "Praised" && item.type === "Fleeting" && !item.spent ? <PraisedClaims characterId={view.character_id} online={online} /> : undefined}
@@ -332,10 +333,11 @@ function PraisedClaims({ characterId, online }: { characterId: string; online: b
   );
 }
 
-function StatusRow({ item, spend, undo, extra }: { item: CarriedOut; spend: () => void; undo?: () => void; extra?: ReactNode }) {
+function StatusRow({ item, lost, spend, undo, extra }: { item: CarriedOut; lost?: PassivesLostOut | null; spend: () => void; undo?: () => void; extra?: ReactNode }) {
   const dates = useDates();
   const about = item.about;
   const page = pageLabel(about?.page);
+  const held = heldText(about?.passive, item.type, lost);
   const forGood = item.key.startsWith("held:");
   return (
     <li className="flex items-start gap-3 py-2">
@@ -350,7 +352,7 @@ function StatusRow({ item, spend, undo, extra }: { item: CarriedOut; spend: () =
           )}
         </p>
         {about?.no_rules_yet && <p className="text-xs text-mist">{NO_RULES_YET}</p>}
-        {about?.passive && <p className="text-xs text-mist">Held: {about.passive}</p>}
+        {held && <p className="text-xs text-mist">{held}</p>}
         {about?.spent && <p className="text-xs text-mist">Spent: {about.spent}</p>}
         {about?.censure && <p className="text-xs text-mist">Censure: {about.censure}</p>}
         {about?.punishment && <p className="text-xs text-mist">Punishment: {about.punishment}</p>}

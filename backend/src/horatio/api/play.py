@@ -543,6 +543,14 @@ class NotepadIn(BaseModel):
     text: str = Field(max_length=play_notepads.MAX_LENGTH)
 
 
+class BeastFromOut(BaseModel):
+    """Beast traits a flaw gave as the night began (Conspicuous Consumption)."""
+
+    name: str
+    page: str | None
+    traits: int
+
+
 class PlayView(BaseModel):
     character_id: uuid.UUID
     character_name: str
@@ -604,6 +612,8 @@ class PlayView(BaseModel):
     health: Health
     morality: Morality | None
     beast: Tracker
+    # The Beast traits its flaws gave as the night began, counted in `beast`.
+    beast_from: list[BeastFromOut] = []
     derangements: Derangements
     expendables: list[ExpendableOut]
     # Each Retainer's health and Blood (its pool and the rest are in the reference).
@@ -1225,6 +1235,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         if limits.morality_name
         else None,
         beast=Tracker(value=state["beast"], most=play.BEAST_TRAITS, start=limits.beast_start),
+        beast_from=[BeastFromOut(**f) for f in limits.beast_flaws],
         derangements=Derangements(
             value=state["derangements"],
             most=play.DERANGEMENT_TRAITS,
@@ -1352,6 +1363,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
             rows,
             sheets.rules_for(db, character).rule_set,
             lambda least: vinculum.strong(db, play.home_troupe(db, character), character, least),
+            lasting_conditions.flaws_on(db, character),
         ),
         game=game_out(db, game, events) if game else None,
         venue=venue_out(night.venue) if night else None,

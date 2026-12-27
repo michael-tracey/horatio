@@ -135,6 +135,7 @@ export function ManeuverPicker({ c, update, m }: { c: Challenge; update: Challen
   const focuses = (["Strength", "Dexterity"] as const).filter((f) => m.means.focuses.includes(f));
   const notes = [
     ...m.rules.filter((r) => (r.on_help ? helps : attack && !defending)).map((r) => `${r.source}: ${r.note}.`),
+    !defending && list.length > 0 && m.means.courageous && m.means.heldLost && `Courageous gives no free maneuver while held, with ${m.means.heldLost}; spending it still does.`,
     !defending && list.length > 0 && "Declare it before the test. One maneuver a round (p. 280).",
     defending && m.means.focuses.includes("Stamina") && "Stamina focus: a combat maneuver can't knock you out or down unless the attacker's Physical is higher than yours (p. 280).",
     assisted && "Assist Attacker: your ally spends their standard action, and one maneuver is free; you can still pay for one of your own (pp. 282–283).",

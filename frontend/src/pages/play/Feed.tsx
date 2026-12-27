@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import type { FlawBeast } from "../../api/types";
 import { useClanName } from "../../components/ClanNames";
 import { RadioList } from "../../components/RadioList";
 import { Button } from "../../components/ui";
-import { clockText, fedBlood, feedChoices, feedName, feedNote, compareText, defaultPlan, giveText, loadFeeding, loadSound, planText, resultText, saveFeeding, saveSound, type Feeding, type Plan } from "./feeding";
-import { tapId, type makeTap, type Shown } from "./tracker";
+import { beastFrom } from "./flaws";
+import { FlawNotes } from "./FlawNotes";
+import { beastText, clockText, fedBlood, feedChoices, feedName, feedNote, compareText, defaultPlan, giveText, loadFeeding, loadSound, planText, resultText, saveFeeding, saveSound, type Feeding, type Plan } from "./feeding";
+import { beastOf, tapId, type makeTap, type Shown } from "./tracker";
 import { useWakeLock } from "./wakeLock";
 
 type Tap = (what: Parameters<typeof makeTap>[0]) => void;
@@ -63,12 +66,17 @@ export function Feed({
     const already = view.log.find((e) => e.id === feeding.tapId);
     if (already) {
       // Added before (on this device, before a reload): show what it did.
-      change({ ...feeding, result: { before: already.before ?? view.blood.value, after: already.after ?? view.blood.value, most } });
+      const gave = view.log.find((e) => e.id === beastOf(feeding.tapId) && !e.undone);
+      const beast = gave && { traits: (gave.after ?? gave.amount) - (gave.before ?? 0), from: gave.note };
+      change({ ...feeding, result: { before: already.before ?? view.blood.value, after: already.after ?? view.blood.value, most, beast } });
       return;
     }
     const before = view.blood.value;
-    tap({ id: feeding.tapId, kind: "change", tracker: "blood", amount: feeding.plan.blood, note: feedNote(feeding.plan) });
-    change({ ...feeding, result: { before, after: fedBlood(feeding.plan, before, most), most } });
+    const what = { id: feeding.tapId, kind: "change" as const, tracker: "blood", amount: feeding.plan.blood, note: feedNote(feeding.plan), fed: true };
+    // Made with it, and taken back with it.
+    const gave = beastFrom(view, what);
+    tap(what);
+    change({ ...feeding, result: { before, after: fedBlood(feeding.plan, before, most), most, beast: gave ? { traits: gave.amount!, from: gave.note! } : undefined } });
     if (sound) playFed();
     vibrate();
   }, [feeding, over, shown]);
@@ -108,6 +116,7 @@ export function Feed({
       herd={view.herd}
       blood={view.blood}
       notes={notes}
+      flaws={view.panels.beast ? (view.flaws?.beast ?? []).filter((f) => f.feeding) : []}
       onCancel={onClose}
       onStart={(plan) => {
         // Starting is a tap, so the browser lets the page play sound and ask to notify.
@@ -124,12 +133,15 @@ function StartSheet({
   herd,
   blood,
   notes,
+  flaws,
   onStart,
   onCancel,
 }: {
   herd: number;
   blood: { value: number; most: number };
   notes: string[];
+  /** The flaws that give a Beast trait with it (#1620). */
+  flaws: FlawBeast[];
   onStart: (plan: Plan) => void;
   onCancel: () => void;
 }) {
@@ -167,6 +179,7 @@ function StartSheet({
             {named(n)}
           </p>
         ))}
+        <FlawNotes className="" flaws={flaws} />
         <p className="text-sm text-mist">Tell a storyteller or narrator you're feeding first.</p>
         {full && <p className="text-sm text-mist">Blood is full now, so feeding adds nothing unless some is spent first.</p>}
         <p className="text-xs text-mist">{choices.length > 1 ? "Hunting: core p. 294. Herd: core pp. 102–103." : "Hunting: core p. 294."}</p>
@@ -227,6 +240,7 @@ function Countdown({
 function Finished({ plan, result, onDone, onUndo }: { plan: Plan; result: NonNullable<Feeding["result"]>; onDone: () => void; onUndo: () => void }) {
   const [motion] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const { gained, rest } = resultText(plan, result);
+  const beast = beastText(result, useClanName());
   return (
     <div className="fixed inset-0 z-30 overflow-hidden bg-night pt-safe pb-safe" role="dialog" aria-modal="true" aria-label="You fed">
       <div className={motion ? "feed-rise absolute inset-0" : "feed-fade absolute inset-0"} data-motion={motion ? "fill" : "fade"} data-testid="feed-fill">
@@ -242,6 +256,7 @@ function Finished({ plan, result, onDone, onUndo }: { plan: Plan; result: NonNul
             <strong className="font-display text-4xl text-blood-bright">{gained}</strong>
             <span className="text-parchment">{rest}</span>
           </p>
+          {beast && <p className="text-parchment">{beast}</p>}
           <div className="flex w-full gap-2">
             <Button className="min-h-12 flex-1" onClick={onDone} autoFocus>
               Done

@@ -197,6 +197,8 @@ export type Means = {
   focuses: readonly string[];
   /** Holds Courageous, unspent. */
   courageous: boolean;
+  /** The flaw that takes what Courageous does while held, "Notoriety (MET: VTM p. 264)": only spending it is left (#1620). */
+  heldLost?: string | null;
   willpower: number | undefined;
 };
 
@@ -233,7 +235,7 @@ export function ways(m: Maneuver, applied: readonly Applied[], uses: Uses, means
   if (assisted && !applied.some((a) => a.paid === "assist")) out.push("assist");
   if (own) return out;
   for (const focus of m.free) if (means.focuses.includes(focus) && !uses.focuses.includes(focus)) out.push(`focus:${focus}`);
-  if (means.courageous && uses.game !== (gameId ?? "none")) out.push("courageous-held");
+  if (means.courageous && !means.heldLost && uses.game !== (gameId ?? "none")) out.push("courageous-held");
   if (means.courageous) out.push("courageous-spent");
   out.push("willpower");
   return out;

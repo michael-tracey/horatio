@@ -20,7 +20,8 @@ import { Feed, FeedButton } from "./Feed";
 import { Frenzy } from "./Frenzy";
 import { frenzyNumbers } from "./frenzy";
 import { FlawNotes } from "./FlawNotes";
-import { countsRetests, hurtsOn, remindersAt, RETEST, retesting } from "./flaws";
+import { lostText } from "../character/status";
+import { beastNotes, countsRetests, hurtsOn, remindersAt, RETEST, retesting } from "./flaws";
 import { trackersOf } from "./pools";
 import { KindBadge } from "../character/NpcKindBadge";
 import { asShown, switchesShown } from "./lifted";
@@ -182,7 +183,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
   const maneuvering = (r: NonNullable<typeof reference>): Maneuvering => ({
     characterId,
     where: { fight: view.data?.fight?.id ?? null, game: shown.game?.id ?? null },
-    means: { focuses: r.traits.filter((t) => t.category === "focus_physicals").map((t) => t.name), courageous: !!courageous, willpower: shown.willpower.value },
+    means: { focuses: r.traits.filter((t) => t.category === "focus_physicals").map((t) => t.name), courageous: !!courageous, heldLost: courageous?.type === "Fleeting" ? lostText(shown.status?.passives_lost) : null, willpower: shown.willpower.value },
     // A reference kept on the phone from before has none.
     rules: r.maneuvers ?? [],
     spendWillpower: () => tap({ kind: "change", tracker: "willpower", amount: -1, damage: null }),
@@ -308,7 +309,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
                   most={shown.beast.most}
                   spendIsUp
                   unhurt={hurtsOn(shown, "beast").length > 0 ? UNHURT.beast : undefined}
-                  warning={<><FlawNotes flaws={hurtsOn(shown, "beast")} /><ShownWarning warning={beastWarning(shown.beast.value, shown.beast.most, shown.morality, reference && frenzyNumbers(reference.frenzy, shown.willpower.value, shown.beast.value, shown.morality, onKeys(shown)).against)} /></>}
+                  warning={<><FlawNotes flaws={[...beastNotes(shown), ...hurtsOn(shown, "beast")]} /><ShownWarning warning={beastWarning(shown.beast.value, shown.beast.most, shown.morality, reference && frenzyNumbers(reference.frenzy, shown.willpower.value, shown.beast.value, shown.morality, onKeys(shown)).against)} /></>}
                   record={record}
                   small
                 />

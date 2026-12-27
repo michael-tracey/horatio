@@ -1492,3 +1492,72 @@ def test_the_letter_seals_migration_seals_letters_already_sent(
             connection.execute(text("delete from characters where id = :id"), {"id": agnes})
             connection.execute(text("delete from troupes where id = :id"), {"id": troupe})
             connection.execute(text("delete from users where id = :id"), {"id": user})
+
+
+def test_the_beast_flaws_migration_leaves_begun_nights_as_played(
+    engine: Engine, alembic_config: Config
+) -> None:
+    """Migration 0363 (#1620): a game over, checked in to or with a tap already counted no
+    Beast traits from flaws, and keeps none; one not begun yet counts them as it begins."""
+    command.downgrade(alembic_config, "0362")
+    user = uuid.uuid4()
+    nights = ("ended", "checked in", "tapped", "not begun")
+    ids = {key: (uuid.uuid4(), uuid.uuid4()) for key in nights}
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "insert into users (id, email, display_name, handle)"
+                    " values (:id, 'maw@example.com', 'Maw', 'maw')"
+                ),
+                {"id": user},
+            )
+            for key, (character, game) in ids.items():
+                connection.execute(
+                    text(
+                        "insert into characters (id, player_id, splat, name)"
+                        " values (:id, :player, 'vampire', :name)"
+                    ),
+                    {"id": character, "player": user, "name": f"Agnes, {key}"},
+                )
+                connection.execute(
+                    text(
+                        "insert into play_games (id, character_id, number, ended_at, upkeep)"
+                        " values (:id, :character, 1, :ended, cast(:upkeep as jsonb))"
+                    ),
+                    {
+                        "id": game,
+                        "character": character,
+                        "ended": "2026-12-01" if key == "ended" else None,
+                        "upkeep": "{}" if key == "checked in" else None,
+                    },
+                )
+            connection.execute(
+                text(
+                    "insert into play_events"
+                    " (game_id, client_id, actor_id, happened_at, kind, tracker, amount)"
+                    " values (:game, :client, :user, now(), 'change', 'blood', -1)"
+                ),
+                {"game": ids["tapped"][1], "client": uuid.uuid4(), "user": user},
+            )
+
+        command.upgrade(alembic_config, "head")
+
+        with engine.connect() as connection:
+            kept = {
+                key: connection.scalar(
+                    text("select beast_flaws from play_games where id = :id"), {"id": game}
+                )
+                for key, (_, game) in ids.items()
+            }
+        assert kept == {"ended": [], "checked in": [], "tapped": [], "not begun": None}
+    finally:
+        command.upgrade(alembic_config, "head")
+        with engine.begin() as connection:
+            for character, game in ids.values():
+                connection.execute(
+                    text("delete from play_events where game_id = :id"), {"id": game}
+                )
+                connection.execute(text("delete from play_games where id = :id"), {"id": game})
+                connection.execute(text("delete from characters where id = :id"), {"id": character})
+            connection.execute(text("delete from users where id = :id"), {"id": user})
