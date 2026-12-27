@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../api/client";
 import type { CheckInOffer } from "../api/types";
@@ -95,6 +95,14 @@ export function CheckInForm({ offer }: { offer: CheckInOffer }) {
   const [source, setSource] = useState("");
   const picked = offer.characters.find((c) => c.id === chosen);
   const question = picked ? statusQuestion(picked) : ({ kind: "none" } as const);
+  // Whether the form is still on screen: it may be left while a check-in is under way (#1672).
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const ready = !!chosen && (question.kind !== "choose" || !!source);
   const go = useAction(async () => {
     const done = await unwrap(
@@ -104,8 +112,8 @@ export function CheckInForm({ offer }: { offer: CheckInOffer }) {
       }),
     );
     // The Play View opening is the answer: a toast would go with the page it was on.
-    if (done.play_view) navigate(`/play/characters/${done.character_id}`);
-    // With none to open, the page stays, its character checked in.
+    if (done.play_view && here.current) navigate(`/play/characters/${done.character_id}`);
+    // With none to open, or another page gone to since, the page stays: say it here.
     else toast({ message: `${done.character_name} is checked in.` });
   });
 

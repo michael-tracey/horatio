@@ -219,7 +219,7 @@ export const routes = createRoutesFromElements(
         <Route path="/characters/import" element={<ImportCharacterPage />} />
         <Route path="/characters/:characterId/*" element={<Kept><ForCharacter><Afresh by="characterId"><CharacterPage /></Afresh></ForCharacter></Kept>} />
         <Route path="/check-in" element={<CheckInPage />} />
-        <Route path="/check-in/:code" element={<CheckInPage />} />
+        <Route path="/check-in/:code" element={<Afresh by="code"><CheckInPage /></Afresh>} />
         <Route path="/troupes" element={<TroupesPage />} />
         <Route path="/troupes/:troupeId/*" element={<ForTroupe><Afresh by="troupeId"><TroupePage /></Afresh></ForTroupe>} />
         <Route path="/rules" element={<RulesPage />} />

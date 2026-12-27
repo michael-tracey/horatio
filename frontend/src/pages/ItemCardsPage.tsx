@@ -17,6 +17,7 @@ import { CARD_SIZES, cardGrid, cardItems, cardOf, firstTicked, printedOn, usedUp
 export function CharacterItemCardsPage() {
   const { characterId = "" } = useParams();
   const [params] = useSearchParams();
+  const only = params.get("items");
   const held = useQuery({
     queryKey: ["character-equipment", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/equipment", { params: { path: { character_id: characterId } } })),
@@ -26,12 +27,13 @@ export function CharacterItemCardsPage() {
   const name = held.data.items[0]?.character_name;
   return (
     <Cards
+      key={`${characterId}/${only ?? ""}`}
       back={{ label: name ?? "The character", to: `/characters/${characterId}/equipment` }}
       characterId={characterId}
       title={name}
       troupe={held.data.home_troupe_name ?? null}
       items={held.data.items}
-      chosen={params.get("items")?.split(",").filter(Boolean)}
+      chosen={only?.split(",").filter(Boolean)}
     />
   );
 }
@@ -50,6 +52,7 @@ export function TroupeItemCardsPage() {
   if (held.error) return <p className="p-8 text-black">{held.error.message}</p>;
   return (
     <Cards
+      key={`${troupeId}/${ids?.join(",") ?? ""}`}
       back={{ label: "Characters", to: `/troupes/${troupeId}/roster` }}
       title={held.data.troupe_name}
       troupe={held.data.troupe_name}
@@ -63,7 +66,8 @@ export function TroupeItemCardsPage() {
  * statistics on a card for a storyteller to check and sign before play. On screen, Back,
  * the size and Print above, and a tick for each item, a used-up one unticked at first
  * (#1404); printed, as many to a page as the person's paper holds, touching, with cut
- * marks along every cut line.
+ * marks along every cut line. Its `key` says whose items they are, and which: the ticks start
+ * again for others (#1672), which Afresh can't do, as the address's `?` part names them too.
  */
 function Cards({
   items,
