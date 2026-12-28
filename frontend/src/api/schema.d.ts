@@ -4109,6 +4109,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/npc/numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Numbers
+         * @description An NPC's health levels, Willpower, resource and extra tracks (#1691), for its
+         *     staff and the person it is assigned to.
+         */
+        get: operations["read_numbers_api_characters__character_id__npc_numbers_get"];
+        /**
+         * Set Numbers
+         * @description Set an NPC's own numbers in place of what Horatio works out (#1691), all at once:
+         *     one left out goes back to Horatio's. Never for a player's character.
+         */
+        put: operations["set_numbers_api_characters__character_id__npc_numbers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/npc/picks": {
         parameters: {
             query?: never;
@@ -21406,6 +21432,47 @@ export interface components {
              */
             unreadable: boolean;
         };
+        /**
+         * BackupNumbers
+         * @description What staff set on an NPC in place of what Horatio works out (issue #1691).
+         */
+        BackupNumbers: {
+            /**
+             * Heals
+             * @default
+             */
+            heals: string;
+            /**
+             * Health
+             * @default {}
+             */
+            health: {
+                [key: string]: number;
+            };
+            /**
+             * Members
+             * @default {}
+             */
+            members: {
+                [key: string]: string;
+            };
+            /**
+             * Resists
+             * @default
+             */
+            resists: string;
+            /** Resource Per Turn */
+            resource_per_turn?: number | null;
+            /** Resource Size */
+            resource_size?: number | null;
+            /**
+             * Tracks
+             * @default []
+             */
+            tracks: components["schemas"]["BackupTrack"][];
+            /** Willpower */
+            willpower?: number | null;
+        };
         /** BackupOut */
         BackupOut: {
             /**
@@ -21580,6 +21647,13 @@ export interface components {
             name: string;
             /** Troupe */
             troupe: string;
+        };
+        /** BackupTrack */
+        BackupTrack: {
+            /** Boxes */
+            boxes: number;
+            /** Name */
+            name: string;
         };
         /**
          * BackupTrait
@@ -25027,6 +25101,7 @@ export interface components {
              * @default []
              */
             letters: components["schemas"]["BackupLetter"][];
+            npc_numbers?: components["schemas"]["BackupNumbers"] | null;
             picture?: components["schemas"]["BackupPicture"] | null;
             player?: components["schemas"]["BackupPlayer"] | null;
             /**
@@ -31770,6 +31845,11 @@ export interface components {
             character_name: string;
             /** Free */
             free: string[];
+            /**
+             * Numbers
+             * @default []
+             */
+            numbers: string[];
             /** Refusal */
             refusal: string | null;
             /** Retainers */
@@ -32074,6 +32154,17 @@ export interface components {
             boxes: number;
             /** Name */
             name: string;
+        };
+        /** HealthNumberOut */
+        HealthNumberOut: {
+            /** Book */
+            book: number;
+            /** Name */
+            name: string;
+            /** Now */
+            now: number;
+            /** Own */
+            own: number | null;
         };
         /** HeldBack */
         HeldBack: {
@@ -37409,6 +37500,19 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** MemberTrackOut */
+        MemberTrackOut: {
+            /** Key */
+            key: string;
+            /** Most */
+            most: number;
+            /** Name */
+            name: string;
+            /** Start */
+            start: number;
+            /** Value */
+            value: number;
+        };
         /** MembersIn */
         MembersIn: {
             /** Character Ids */
@@ -38866,6 +38970,71 @@ export interface components {
             to_page: number | null;
             vol2?: components["schemas"]["VariantOut"] | null;
         };
+        /**
+         * NpcNumbersIn
+         * @description An NPC's own numbers, all of them: one left out goes back to Horatio's.
+         */
+        NpcNumbersIn: {
+            /**
+             * Heals
+             * @default
+             */
+            heals: string;
+            /**
+             * Health
+             * @default {}
+             */
+            health: {
+                [key: string]: number;
+            };
+            /**
+             * Members
+             * @default {}
+             */
+            members: {
+                [key: string]: string;
+            };
+            /**
+             * Resists
+             * @default
+             */
+            resists: string;
+            /** Resource Per Turn */
+            resource_per_turn?: number | null;
+            /** Resource Size */
+            resource_size?: number | null;
+            /**
+             * Tracks
+             * @default []
+             */
+            tracks: components["schemas"]["TrackIn"][];
+            /** Willpower */
+            willpower?: number | null;
+        };
+        /**
+         * NpcNumbersOut
+         * @description What an NPC has, with Horatio's own numbers beside those its staff set (#1691).
+         *     A group of Stock NPCs' are each member's.
+         */
+        NpcNumbersOut: {
+            /** Heals */
+            heals: string;
+            /** Health */
+            health: components["schemas"]["HealthNumberOut"][];
+            /** Members */
+            members: {
+                [key: string]: string;
+            };
+            /** Resists */
+            resists: string;
+            /** Resource Name */
+            resource_name: string;
+            resource_per_turn: components["schemas"]["NumberOut"];
+            resource_size: components["schemas"]["NumberOut"];
+            /** Tracks */
+            tracks: components["schemas"]["TrackOut"][];
+            willpower: components["schemas"]["NumberOut"];
+        };
         /** NpcOut */
         NpcOut: {
             /** Archived At */
@@ -39125,6 +39294,18 @@ export interface components {
              * @enum {string}
              */
             type: "elite" | "underworld";
+        };
+        /**
+         * NumberOut
+         * @description One of an NPC's numbers (#1691).
+         */
+        NumberOut: {
+            /** Book */
+            book: number;
+            /** Now */
+            now: number;
+            /** Own */
+            own: number | null;
         };
         /** NuminaOut */
         NuminaOut: {
@@ -41023,6 +41204,7 @@ export interface components {
             npc_kind?: string | null;
             /** Npc Kind Name */
             npc_kind_name?: string | null;
+            numbers?: components["schemas"]["NpcNumbersOut"] | null;
             /**
              * @default {
              *       "beast": true,
@@ -47606,6 +47788,12 @@ export interface components {
              * @default false
              */
             struck: boolean;
+            /**
+             * Tracks
+             * @default []
+             */
+            tracks: components["schemas"]["MemberTrackOut"][];
+            willpower?: components["schemas"]["Tracker"] | null;
         };
         /** StockNpcOptionsIn */
         StockNpcOptionsIn: {
@@ -47642,6 +47830,7 @@ export interface components {
             notes: string;
             /** Npc Kind */
             npc_kind: string;
+            numbers: components["schemas"]["NpcNumbersOut"];
             /** Rating */
             rating: number;
             /** Sect */
@@ -49514,6 +49703,30 @@ export interface components {
             status_choices: components["schemas"]["StatusChoice"][];
             /** Titles */
             titles: components["schemas"]["TitleOut"][];
+        };
+        /** TrackIn */
+        TrackIn: {
+            /** Boxes */
+            boxes: number;
+            /**
+             * Id
+             * @default
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TrackOut
+         * @description An extra track staff gave an NPC: armour, an animal companion's health.
+         */
+        TrackOut: {
+            /** Boxes */
+            boxes: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * TrackedPart
@@ -60064,6 +60277,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Tally"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_numbers_api_characters__character_id__npc_numbers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NpcNumbersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_numbers_api_characters__character_id__npc_numbers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NpcNumbersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NpcNumbersOut"];
                 };
             };
             /** @description Validation Error */

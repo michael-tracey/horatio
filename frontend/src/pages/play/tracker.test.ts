@@ -308,7 +308,7 @@ describe("items equipped (#306)", () => {
 });
 
 describe("a group of Stock NPCs (#1056)", () => {
-  const member = (number: number) => ({ number, name: `Member ${number}`, marks: [] as string[], blood: { value: 10, most: 10, start: 10 }, struck: false });
+  const member = (number: number) => ({ number, name: `Member ${number}`, marks: [] as string[], blood: { value: 10, most: 10, start: 10 }, struck: false, tracks: [] });
   const group = () =>
     view({
       npc_form: "stock",
@@ -354,6 +354,37 @@ describe("a group of Stock NPCs (#1056)", () => {
   it("says in the toast which member took it", () => {
     expect(tapToast(withPending(group(), []), change("member:2/health", 1, 1, "aggravated"))).toBe("Member 2 took 1 aggravated · 1/2 marked");
     expect(tapToast(withPending(group(), []), change("member:3/blood", -1, 1))).toBe("Member 3 spent 1 Blood · 9/10");
+  });
+});
+
+describe("numbers staff set on an NPC (#1691)", () => {
+  const track = (value: number) => ({ key: "track:a1", name: "Armour", value, most: 3, start: 3 });
+  const numbers = { tracks: [{ id: "a1", name: "Armour", boxes: 3 }] } as unknown as PlayView["numbers"];
+
+  it("taps and undoes an extra track, as the server does", () => {
+    const armour = { key: "track:a1", name: "Armour", detail: "", group: "Extra tracks", uses: 3, left: 3, counter_id: null, owed: 0 };
+    const wolf = view({ numbers, expendables: [armour] });
+    const hit = change("track:a1", -1, 1);
+    const shown = withPending(wolf, [hit, change("track:a1", -5, 2)]);
+    expect(shown.expendables[0]!.left).toBe(0);
+    expect(shown.log.map((e) => e.text)).toEqual(["Armour 2 → 0", "Armour 3 → 2"]);
+    expect(withPending(wolf, [hit, makeTap({ kind: "undo", undoes: hit.id }, "g1", at(2))]).expendables[0]!.left).toBe(3);
+    expect(tapToast(withPending(wolf, []), hit)).toBe("Armour −1 · 2 of 3 left");
+  });
+
+  it("taps a named member's own tracks and Willpower apart", () => {
+    const member = (number: number, name: string) => ({ number, name, marks: [], blood: { value: 5, most: 5, start: 5 }, struck: false, willpower: { value: 2, most: 2, start: 2 }, tracks: [track(3)] });
+    const group = view({ numbers, npc_form: "stock", stock_members: [member(1, "Bramble"), member(2, "Member 2")] });
+    const shown = withPending(group, [change("member:1/track:a1", -1, 1), change("member:2/willpower", -1, 2), change("member:1/track:b2", -1, 3)]);
+    expect(shown.stock_members.map((m) => [m.tracks[0]!.value, m.willpower!.value])).toEqual([
+      [2, 2],
+      [3, 1],
+    ]);
+    expect(shown.log.map((e) => e.text)).toEqual(["Bramble: An extra track −1", "Member 2: Willpower 2 → 1", "Bramble: Armour 3 → 2"]);
+    // The server's view is left as it was.
+    expect(group.stock_members[0]!.tracks[0]!.value).toBe(3);
+    expect(tapToast(withPending(group, []), change("member:1/track:a1", -1, 1))).toBe("Bramble: Armour −1 · 2/3");
+    expect(tapToast(withPending(group, []), change("member:2/willpower", -1, 1))).toBe("Member 2 spent 1 Willpower · 1/2");
   });
 });
 

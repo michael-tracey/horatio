@@ -42,7 +42,8 @@ import { useChallenge } from "./Challenge";
 import type { Maneuvering } from "./Maneuvers";
 import { useChosenThrowImages } from "./chosenThrows";
 import { load } from "./challenge";
-import { causeOf, DRANK, incapacitated, influenceStanding, latestUndoable, tapsToast, type Damage, type Shown, type ShownEntry, type Tap } from "./tracker";
+import { OwnNumbersNote, ownTracks } from "./ownNumbers";
+import { causeOf, DRANK, incapacitated, influenceStanding, latestUndoable, tapsToast, TRACK, type Damage, type Shown, type ShownEntry, type Tap } from "./tracker";
 import { TrackerStrip } from "./TrackerStrip";
 import { AskStorytellers } from "./AskStorytellers";
 import { PlayConversations } from "../conversations/TalkPrivately";
@@ -172,7 +173,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
     if (change.amount < 0 && influenceStanding(shown, change.tracker)) setSpending(change);
     // Quick notes ask what a spend was for; restoring needs no reason, and Blood,
     // Willpower and healing are tapped too often in a game to stop and type.
-    else if (quickNotes && change.amount < 0 && !UNNOTED.has(change.tracker)) setAsking(change);
+    else if (quickNotes && change.amount < 0 && !UNNOTED.has(change.tracker) && !change.tracker.startsWith(TRACK)) setAsking(change);
     else tap({ kind: "change", tracker: change.tracker, amount: change.amount, damage: change.damage ?? null, unhurt: change.unhurt });
   };
   // With no clan weakness while a switch lifts it for the night (#1218).
@@ -289,6 +290,9 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
               warning={<FlawNotes flaws={remindersAt(shown, "willpower")} />}
             />
             <HealthTracker view={shown} record={record} />
+            {ownTracks(shown).map((t) => (
+              <BoxTracker key={t.key} title={t.name} tracker={t.key} value={t.left} most={t.uses} record={record} />
+            ))}
             <div className="grid gap-3">
               {shown.morality && (
                 <BoxTracker
@@ -885,6 +889,9 @@ export function HealthTracker({ view, record }: { view: PlayView; record: Record
         </p>
       )}
       <FlawNotes flaws={remindersAt(view, "health")} />
+      <div className="mt-2">
+        <OwnNumbersNote view={view} />
+      </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Button variant="danger" className="min-h-12" disabled={marks.length >= total} onClick={() => damage("normal", 1)}>
           + Normal
@@ -920,6 +927,8 @@ function Expendables({
   onChange: (view: PlayView) => Promise<void>;
 }) {
   const path = { params: { path: { character_id: view.character_id } } };
+  // An NPC's extra tracks (#1691) are beside its health instead.
+  const uses = view.expendables.filter((e) => !e.key.startsWith(TRACK));
   const [form, setForm] = useState({ name: "", uses: 3 });
   const [adding, setAdding] = useState(false);
   const add = useAction(async () => {
@@ -946,11 +955,11 @@ function Expendables({
         </label>
       }
     >
-      {view.expendables.length === 0 && (
+      {uses.length === 0 && (
         <EmptyState title="Nothing on this sheet is limited to so many uses a game.">Count anything else with Add a counter, below.</EmptyState>
       )}
       <ul className="divide-y divide-ash">
-        {view.expendables.map((e) => (
+        {uses.map((e) => (
           <ExpendableRow key={e.key} item={e} record={record} onRemove={e.counter_id && online ? () => remove.mutate(e.counter_id!) : undefined} />
         ))}
       </ul>

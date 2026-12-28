@@ -136,6 +136,17 @@ from horatio.models import (
 )
 from horatio.rules.equipment import EQUIPPED_KINDS, EquipmentRules
 from horatio.rules.model import RuleSetData
+from horatio.rules.npc_kinds import Resource
+from horatio.rules.npc_numbers import (
+    HEALTH_LEVELS,
+    STOCK_HEALTH,
+    Numbers,
+    Own,
+    Track,
+    stock_numbers,
+    with_own,
+)
+from horatio.rules.npc_numbers import numbers as npc_numbers
 from horatio.rules.splats import SPLATS, Panels, Vitae, both
 
 # Most blood, and blood a turn, by Generation dots (MET: VTM pp. 100-101).
@@ -161,13 +172,12 @@ ALLY = "ally:"
 # Equipping an item: +1 equips it, -1 takes it off.
 EQUIP = "equip:"
 # A member of a group of Stock NPCs (issue #1056): "member:2/health", "member:2/blood",
-# and "member:2/struck", struck off by hand (issue #1075).
+# and "member:2/struck", struck off by hand (issue #1075); with numbers staff set (#1691),
+# "member:2/willpower" and "member:2/track:<id>" too.
 MEMBER = "member:"
-MEMBER_TRACKERS = ("health", "blood", "struck")
 # Weapons in hand take at most two hands (MET: VTM p. 516).
 HANDS = 2
 WEAPONS = ("melee", "ranged")
-HEALTH_LEVELS = ("Healthy", "Injured", "Incapacitated")
 TRACKERS = ("blood", "willpower", "health", "morality", "beast", "derangements")
 # Drinking vitae, for a ghoul: +n adds that much vitae to "blood" (core p. 297).
 DRANK = "drank"
@@ -175,7 +185,8 @@ DAMAGE = ("normal", "aggravated")
 # A Stock NPC's trackers: its kind's resource, kept as "blood", and its health
 # levels, one track of them (MET: VTM p. 490).
 STOCK_TRACKERS = frozenset({"blood", "health"})
-STOCK_HEALTH = "Health levels"
+# The heading for an NPC's extra tracks (#1691) among its limited uses.
+EXTRA_TRACKS = "Extra tracks"
 # A device whose clock runs ahead cannot put a tap in the future.
 CLOCK_SLACK = timedelta(minutes=1)
 
@@ -391,6 +402,11 @@ class Limits:
     # The members of a group of Stock NPCs (issue #1056), each with `health` and `blood`
     # of its own; 0 for anyone else, a single Stock NPC too.
     members: int = 0
+    # The Willpower each member has, where staff gave the group some (#1691).
+    member_willpower: int = 0
+    # What an NPC has, with Horatio's own numbers beside those staff set (#1691); None
+    # for a player's character. The rest of these limits have them counted already.
+    numbers: Numbers | None = None
     # The fixed trackers the character has; a Stock NPC has no Willpower and so on.
     trackers: frozenset[str] = frozenset(TRACKERS)
     # The Play View's panels for this character (horatio.rules.splats.Panels).
@@ -475,21 +491,37 @@ class Limits:
 
     def member(self, tracker: str) -> tuple[int, str] | None:
         """The member of a group a tap names, and which of its trackers ("health",
-        "blood", "struck"); None for a member it hasn't."""
+        "blood", "struck", "willpower", "track:<id>"); None for one it hasn't."""
         number, _, what = tracker.removeprefix(MEMBER).partition("/")
-        if not number.isdigit() or what not in MEMBER_TRACKERS:
+        if not number.isdigit() or what not in self.member_most():
             return None
         return (int(number), what) if 1 <= int(number) <= self.members else None
 
+    @property
+    def own(self) -> Own:
+        return self.numbers.own if self.numbers else Own()
+
+    @property
+    def tracks(self) -> tuple[Track, ...]:
+        """The extra tracks staff gave an NPC (#1691): a group's members each have them."""
+        return self.own.tracks
+
+    def member_most(self) -> dict[str, int]:
+        """The highest each tracker of a member goes."""
+        found = {"health": self.health_boxes, "blood": self.blood, "struck": 1}
+        if self.member_willpower:
+            found["willpower"] = self.member_willpower
+        return found | {npcs.track_key(t.id): t.boxes for t in self.tracks}
+
     def member_trackers(self) -> dict[str, int]:
-        """Each member's resource, full as a game starts, and none struck off."""
+        """Each member's resource and the rest it has, full as a game starts, and none
+        struck off."""
+        full = {k: v for k, v in self.member_most().items() if k != "health"}
+        full |= {"blood": self.starting_blood, "struck": 0}
         return {
-            key: value
+            member_key(n, what): value
             for n in range(1, self.members + 1)
-            for key, value in (
-                (member_key(n, "blood"), self.starting_blood),
-                (member_key(n, "struck"), 0),
-            )
+            for what, value in full.items()
         }
 
     @property
@@ -623,7 +655,7 @@ class Limits:
             member = self.member(tracker)
             if member is None:
                 return None
-            return {"health": self.health_boxes, "blood": self.blood}.get(member[1], 1)
+            return self.member_most()[member[1]]
         if tracker.startswith(reference.CHARGE):
             counter = self.charge(tracker)
             return counter.most if counter else None
@@ -740,10 +772,18 @@ class Limits:
             return f"{name}: {'Blood' if what == 'blood' else 'health'}" if what else name
         if tracker.startswith(MEMBER):
             number, _, what = tracker.removeprefix(MEMBER).partition("/")
-            whose = npcs.member_name(int(number)) if number.isdigit() else "A member"
-            return f"{whose}: " + {"blood": self.blood_name, "struck": "struck off"}.get(
-                what, "health"
-            )
+            whose = self.own.member_name(int(number)) if number.isdigit() else "A member"
+            if what.startswith(npcs.TRACK):
+                return f"{whose}: {self.name(what)}"
+            return f"{whose}: " + {
+                "blood": self.blood_name,
+                "struck": "struck off",
+                "willpower": "Willpower",
+            }.get(what, "health")
+        if tracker.startswith(npcs.TRACK):
+            track = tracker.removeprefix(npcs.TRACK)
+            here = next((t.name for t in self.tracks if t.id == track), None)
+            return here or self.own.gone.get(track, "An extra track")
         # A trait no longer on the sheet: "trait:backgrounds/Herd/" reads "Herd".
         parts = tracker.removeprefix("trait:").split("/")
         return ": ".join(p for p in parts[1:] if p) if len(parts) == 3 else tracker
@@ -807,6 +847,8 @@ def known_tracker(tracker: str) -> bool:
         or (tracker.startswith(MEMBER) and "/" in tracker)
         # A Stock NPC's kind's pools (#1382): "pool:Minor Miracles".
         or (tracker.startswith(npcs.POOL) and len(tracker) > len(npcs.POOL))
+        # An extra track staff gave an NPC (#1691): "track:<id>".
+        or (tracker.startswith(npcs.TRACK) and len(tracker) > len(npcs.TRACK))
         or (tracker.startswith(reference.CHARGE) and len(tracker) > len(reference.CHARGE))
         or (tracker.startswith(SWITCH) and len(tracker) > len(SWITCH))
         or (tracker.startswith(PICK) and "/" in tracker)
@@ -1236,6 +1278,21 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
     vitae = splat.vitae
     if vitae is not None:
         blood, per_turn, house, blood_name = vitae.most, vitae.per_turn, None, "Vitae"
+    health = tuple((level, ratings.get(("health_levels", level), 0)) for level in HEALTH_LEVELS)
+    willpower = ratings.get(("willpower_sources", "Willpower"), 0)
+    numbers = None
+    if character.kind == "npc":
+        # What staff set on this NPC stands in place of all that (#1691).
+        numbers = npc_numbers(
+            npcs.own_numbers(character), health, willpower, Resource(blood_name, blood, per_turn)
+        )
+        if numbers.own.resource_size is not None:
+            house = None
+        blood, per_turn = numbers.resource_size, numbers.resource_per_turn
+        willpower = numbers.willpower
+        health = tuple((level.name, level.boxes) for level in numbers.health)
+        if vitae is not None:
+            vitae = replace(vitae, most=blood, pool=max(vitae.pool, blood), per_turn=per_turn)
     path = next((r for r in rows if r.category.key == "paths"), None)
 
     expendables: list[Expendable] = []
@@ -1275,6 +1332,7 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
     ]
     # Attacks and Boosts holding on the character move its Influences counters.
     expendables = influence_effects.play_uses(db, character, expendables)
+    expendables += extra_tracks(numbers)
     # A game not started yet starts at half if the last downtime said so, unless its
     # troupe has since stopped tracking feeding (the mark is kept for if it starts again).
     half = game.half_blood if game is not None else character.half_blood_next_game
@@ -1329,10 +1387,11 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
         half_blood=half,
         beast_start=min(beast, BEAST_TRAITS),
         beast_flaws=tuple(given),
-        willpower=ratings.get(("willpower_sources", "Willpower"), 0),
+        willpower=willpower,
+        numbers=numbers,
         willpower_start=game.willpower_start if game is not None else None,
         willpower_lent=lent_teaching(db, character, game),
-        health=tuple((level, ratings.get(("health_levels", level), 0)) for level in HEALTH_LEVELS),
+        health=health,
         morality=(path.trait.rating or 0) if path and panels.morality else 0,
         morality_name=path.definition.name if path and panels.morality else None,
         expendables=tuple(expendables),
@@ -1399,17 +1458,45 @@ def lent_teaching(db: Session, character: Character, game: PlayGame | None) -> i
     return teaching.lent(db, character, game) + quest_runs.willpower_held(db, character)
 
 
+def numbers(db: Session, npc: Character) -> Numbers:
+    """What an NPC has: its health levels, Willpower, resource, extra tracks and notes
+    beside health, as staff set them, or else as Horatio works them out, with Horatio's
+    beside each (#1691). For any NPC, sheeted or stock; each member's, for a group."""
+    found = limits(db, npc).numbers
+    if found is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only an NPC has numbers of its own.")
+    return found
+
+
+def extra_tracks(numbers: Numbers | None) -> list[Expendable]:
+    """An NPC's extra tracks (#1691), each a limited use, full as a game starts."""
+    return [
+        Expendable(
+            key=npcs.track_key(t.id), name=t.name, detail="", group=EXTRA_TRACKS, uses=t.boxes
+        )
+        for t in (numbers.tracks if numbers else ())
+    ]
+
+
 def stock_limits(db: Session, character: Character) -> Limits:
     """A Stock NPC's trackers, from its stat block (MET: VTM p. 490): its kind's
     resource, full at each game and spent as the kind says, and its health levels
     (twice its rating for a werewolf or a Blood Brother); for a group, each member's.
     An Epic one has Willpower too, and one of a kind with pools of its own (True
     Faith traits, miracles a night) has each, full as a game starts (#1382): a single
-    one, as a group's members share its stat block but not these."""
-    row, block = npcs.stat_block(db, character)
+    one, as a group's members share its stat block but not these. A group staff gave
+    Willpower has it for each member (#1691)."""
+    row, book = npcs.book_block(db, character)
+    numbers = stock_numbers(npcs.own_numbers(character), book)
+    block = with_own(book, numbers.own)
     resource = block.resource
     group = row.count > 1
     trackers = STOCK_TRACKERS | ({"willpower"} if block.willpower else set())
+    pools = [
+        Expendable(key=npcs.pool_key(p.name), name=p.name, detail="", group="Stock", uses=p.most)
+        for p in block.pools
+        if p.most > 0
+    ]
     return Limits(
         generation=0,
         blood=resource.size,
@@ -1421,18 +1508,12 @@ def stock_limits(db: Session, character: Character) -> Limits:
         morality_name=None,
         # A kind with nothing to spend (a drone) has a pool of 0, which the Play View leaves out.
         blood_name=resource.name or "Blood",
-        expendables=()
-        if group
-        else tuple(
-            Expendable(
-                key=npcs.pool_key(p.name), name=p.name, detail="", group="Stock", uses=p.most
-            )
-            for p in block.pools
-            if p.most > 0
-        ),
+        expendables=() if group else (*pools, *extra_tracks(numbers)),
         # A group's members each have their own (issue #1056), and it none of its own.
         trackers=frozenset() if group else frozenset(trackers),
         members=row.count if group else 0,
+        member_willpower=block.willpower if group and numbers.own.willpower is not None else 0,
+        numbers=numbers,
     )
 
 

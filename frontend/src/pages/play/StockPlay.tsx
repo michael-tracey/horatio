@@ -10,6 +10,7 @@ import { StockMembers } from "./StockMembers";
 import type { Damage } from "./tracker";
 import type { Play, Sync } from "./usePlay";
 import { kindPools, poolHint } from "./kindPools";
+import { ownTracks } from "./ownNumbers";
 import { useKeepAwake } from "./wakeLock";
 
 /**
@@ -73,8 +74,18 @@ export function StockPlay({ characterId, play }: { characterId: string; play: Pl
             <BoxTracker title={shown.blood_name} tracker="blood" value={shown.blood.value} most={shown.blood.most} hint={resourceText(stock.stats.resource)} record={record} loud />
           )}
           <HealthTracker view={shown} record={record} />
+          {ownTracks(shown).map((t) => (
+            <BoxTracker key={t.key} title={t.name} tracker={t.key} value={t.left} most={t.uses} record={record} />
+          ))}
           {shown.willpower.most > 0 && (
-            <BoxTracker title="Willpower" tracker="willpower" value={shown.willpower.value} most={shown.willpower.most} hint="Epic: to retest with (Vol. 2 p. 315)" record={record} />
+            <BoxTracker
+              title="Willpower"
+              tracker="willpower"
+              value={shown.willpower.value}
+              most={shown.willpower.most}
+              hint={(stock.numbers?.willpower.book ?? 1) > 0 ? "Epic: to retest with (Vol. 2 p. 315)" : "To retest with"}
+              record={record}
+            />
           )}
           {kindPools(shown).map(({ pool, left }) => (
             <BoxTracker

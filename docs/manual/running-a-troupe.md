@@ -276,6 +276,25 @@ A Stock NPC's page shows its **Stat block** worked out from its kind and rating,
 
 Its **Equipment** card lists what it carries. **Give equipment** gives it an item, as for any character, and each item's **Give** and **Discard** pass it on or drop it; change or take one back from [Characters › Equipment](#equipment). An item doesn't change a Stock NPC's test pool: the book's own sample Stock NPCs list their equipment beside a pool that is still twice their rating (Vol. 2 pp. 319–325). Each item says what it does instead, a weapon's damage and what its qualities give, to add when it's used. Its Play View and its card in a scene show the same, and the card [works out the pool](#scenes) to use each item.
 
+#### An NPC's own numbers
+
+Horatio works out an NPC's health, Willpower and resource (Blood, Rage and so on) from its rating or its sheet. For one with more or less, such as a boss, a spirit or a thug in armour, set your own on its **Its own numbers** card: on a Stock NPC's page, or on a sheeted NPC's **Build** tab.
+
+1. Fill in what you want to change: its health levels, **Willpower**, its resource, and how much of it it can spend a turn. Each box says Horatio's number beneath it. Leave a box empty, or clear it later, for Horatio's number.
+2. **Add a track** for anything else with boxes to mark off, such as armour, a tough hide or an animal companion's health. Give it a name and its number of boxes, up to 10 tracks.
+3. Note how it **Heals** ("1 normal a round") and what it **Resists** ("ignores 2 damage"). They're shown beside its health as reminders; Horatio doesn't apply them.
+4. Choose **Save its numbers**.
+
+Its Play View and its card in a scene use them at once: the boxes are there to tap, with Undo and the log, and work with no signal like any others. Your number shows with Horatio's beside it, such as **Health 12 (8 by the book)**. **Reset** fills every track again. If you lower a number below what's already marked, every box it has left is marked.
+
+- **A sheeted NPC** has three health boxes, **Healthy**, **Injured** and **Incapacitated**: say how many levels are in each. Its sheet itself doesn't change.
+- **A Stock NPC made a full sheet** keeps its numbers, with its health levels shared out over those three.
+- **A group's** numbers are each member's, tracks and Willpower too, and each member can have a name under **Members' names**, in place of *Member 2*.
+- **Given to a player**, an NPC loses them: a player's character has what its sheet gives it. **Give to a player…** and **Claim link…** list what goes before you confirm.
+- They go in the NPC's file when you [export it](#exporting-characters-and-npcs), and come in with it.
+
+Storytellers and assistant storytellers set them. Someone the NPC is [assigned to](#assigning-an-npc-to-play) sees and taps them, but can't change them.
+
 #### Epic Stock NPCs, giant monsters and Volume 2's hunters
 
 Two optional rules are in the Roster's **Settings**, on the **Stock NPCs** card. Both are off until a storyteller chooses them, and the troupe's settings export carries them.
@@ -288,7 +307,7 @@ Two optional rules are in the Roster's **Settings**, on the **Stock NPCs** card.
 
 Volume 2's **Project Twilight drone** and **Arcanum simulacrum** are kinds of their own, whichever book the hunters play by. A drone is always rated 5, and neither has anything to spend.
 
-The pools a kind has besides its resource, such as True Faith traits and miracles, show in the stat block and on the Play View of a single Stock NPC, each tapped like any limited use and full again at each game. An Epic one's Willpower shows there too, and on its card in a scene. A group's members share the stat block, but only its health levels and resource are tracked member by member.
+The pools a kind has besides its resource, such as True Faith traits and miracles, show in the stat block and on the Play View of a single Stock NPC, each tapped like any limited use and full again at each game. An Epic one's Willpower shows there too, and on its card in a scene. A group's members share the stat block, but only its health levels and resource are tracked member by member, with any Willpower or extra tracks [you set](#an-npcs-own-numbers).
 
 Any Stock NPC can be a giant monster: choose its **Size** on its page (Issue 1 p. 113). Its stat block, Play View and scene card say how many Physical attacks it can take a round: 2 for one of human size, 3 for Alpha (a small car), 5 for Beta (a truck), 10 for Delta (a house), and any number for Omega (a skyscraper).
 
@@ -307,6 +326,7 @@ Giving it makes it the player's character, at home in your troupe and already ac
 - its sheet as it stands becomes its accepted sheet, so later changes go through your approvals and [free changes](#free-changes) as any new character's do;
 - its XP balances: each trait's dots are bought at your troupe's prices, and an **Imported** award gives that much, so nothing is left unspent. A trait your costs don't price is kept as free dots;
 - XP the player had banked elsewhere goes in **Unspent XP to carry over**, as its own entry with your reason. Neither is checked against your [XP floor and ceiling](#xp-settings);
+- any [numbers you set on it](#an-npcs-own-numbers) as an NPC go, and it has what its sheet gives it;
 - it leaves the NPCs and shows among the player characters, and on the Who's Who as a player's character. A Retainer linked to it is unlinked, with a line in its owner's log;
 - the player is told *"name is yours now"*, and it's in the troupe log.
 
@@ -1898,7 +1918,7 @@ A Stock NPC's card shows:
 - **Initiative**: its test pool, twice its rating. The book gives Stock NPCs no initiative, so this is the troupe's ruling, and its Physical, Social and Mental count as its test pool too. With no attribute focuses, it loses a tie to a character with a focus in the attribute their initiative comes from.
 - **Test pool** in most challenges, and **Specialised**: the pool for each skill it specialises in, such as Brawl 9.
 - **Powers**, to open: each discipline, path or numina with its dots and what each dot gives, and the single powers its kind gives it. They're there to read, not to switch on. It gets none of its powers' focus effects. One with Celerity acts in Celerity rounds as usual.
-- Its resource and health levels to tap, and what it carries. A [group](#a-group-of-stock-npcs) shows a block for each member, headed by its name, with its health, resource and items.
+- Its resource and health levels to tap, and what it carries. A [group](#a-group-of-stock-npcs) shows a block for each member, headed by its name, with its health, resource and items. Armour and any other [track you gave it](#an-npcs-own-numbers) is there to tap too, on a sheeted NPC's card as well, with your notes on how it heals and what it resists.
 - Under each item, the pool to use it. A weapon shows its attack: the test pool, or the specialised pool for its skill, plus what the weapon's qualities add, such as **Attack Melee 6 (11 for an exceptional success with it)**. Other gear shows the pool it changes, such as **+2 Dodge, against firearms**. The book doesn't say how a weapon adds to a Stock NPC's pool, so Horatio adds it as it does for a sheeted character.
 
 A sheeted NPC's card lists what it carries the same way, each weapon's attack counted with that weapon in hand and the rest of what it has equipped.

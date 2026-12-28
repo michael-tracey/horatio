@@ -39,6 +39,8 @@ class GivePreview(BaseModel):
     free: list[str]
     # Retainers linked to it, which are unlinked.
     retainers: list[LinkedRetainer]
+    # The numbers staff set on it in place of Horatio's (#1691), in words: they go.
+    numbers: list[str] = []
     # Why it can't be given now, if it can't.
     refusal: str | None
 
@@ -104,6 +106,7 @@ def preview_out(found: npc_gifts.Preview) -> GivePreview:
         xp=found.xp,
         free=found.free,
         retainers=[LinkedRetainer(character_name=c, name=n) for c, n in found.retainers],
+        numbers=found.numbers,
         refusal=found.refusal,
     )
 
