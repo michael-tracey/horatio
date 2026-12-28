@@ -10,13 +10,13 @@ import {
   Empty,
   ErrorText,
   Field,
-  Loading,
   Select,
   Textarea,
 } from "../../components/ui";
 import { useDates } from "../../dates";
 import { isOpen, requestStatus, requestWhat } from "../../gameRequests";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 /**
  * What players asked the storytellers at the troupe's latest games (#1371), oldest first:
@@ -35,9 +35,9 @@ export function RequestsTab({ troupeId }: { troupeId: string }) {
       ),
     refetchInterval: 30_000,
   });
-  if (board.isPending) return <Loading />;
-  if (board.error) return <ErrorText error={board.error} />;
-  const games = board.data.games;
+  const loaded = useLoaded(board);
+  if (loaded.instead) return loaded.instead;
+  const games = loaded.data.games;
   return (
     <Card title="Requests">
       <p className="mb-3 text-sm text-mist">
@@ -76,7 +76,7 @@ export function RequestsTab({ troupeId }: { troupeId: string }) {
                       key={r.id}
                       troupeId={troupeId}
                       request={r}
-                      board={board.data}
+                      board={loaded.data}
                       time={dates.time(r.asked_at)}
                     />
                   ))}

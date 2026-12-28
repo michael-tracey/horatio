@@ -5,8 +5,9 @@ import { Navigate, Route, Routes, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { PartPicker } from "../../components/PartPicker";
 import { Toggle } from "../../components/Toggle";
-import { Badge, Button, Card, Empty, ErrorText, Loading, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Textarea } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { kindGroups, kindLabel, kindSlug } from "./specializations";
 
 /**
@@ -21,10 +22,10 @@ export function SpecializationsTab({ troupeId, canEdit }: { troupeId: string; ca
     queryKey: ["troupe-specializations", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/specializations", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (kinds.isPending) return <Loading />;
-  if (kinds.error) return <ErrorText error={kinds.error} />;
+  const loaded = useLoaded(kinds);
+  if (loaded.instead) return loaded.instead;
   const base = setupLink(troupeId, "world", "specialisations");
-  const first = kinds.data[0];
+  const first = loaded.data[0];
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-mist">
@@ -34,14 +35,14 @@ export function SpecializationsTab({ troupeId, canEdit }: { troupeId: string; ca
       <NpcLists troupeId={troupeId} canEdit={canEdit} />
       <PartPicker
         label="Specialisations"
-        parts={kindGroups(kinds.data).map((group) => ({
+        parts={kindGroups(loaded.data).map((group) => ({
           label: group.label,
           parts: group.kinds.map((k) => ({ to: `${base}/${kindSlug(k.category)}`, label: kindLabel(k.name) })),
         }))}
       >
         <Routes>
           {first && <Route index element={<Navigate to={`${base}/${kindSlug(first.category)}`} replace />} />}
-          <Route path=":kind" element={<KindPage troupeId={troupeId} kinds={kinds.data} canEdit={canEdit} />} />
+          <Route path=":kind" element={<KindPage troupeId={troupeId} kinds={loaded.data} canEdit={canEdit} />} />
         </Routes>
       </PartPicker>
     </div>

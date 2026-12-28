@@ -12,8 +12,9 @@ import { SidePanel, useSideBySide } from "../../components/SidePanel";
 import { SortHeading } from "../../components/SortHeading";
 import { SectionLabel } from "../../components/Headings";
 import { useWidePage } from "../../components/widePage";
-import { Badge, Empty, ErrorText, Loading } from "../../components/ui";
+import { Badge, Empty, Loading } from "../../components/ui";
 import { useDates } from "../../dates";
+import { goneOf, NeverLoaded, useLoaded } from "../../loaded";
 import { useOnline } from "../../offline/connection";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { BoonDetail, boonLabel, BoonMarks, LEFT } from "./BoonDetail";
@@ -226,11 +227,13 @@ function Ledger({ troupeId, reviewTo }: { troupeId: string; reviewTo?: string })
   useEffect(() => {
     if (ready) setDrawn(true);
   }, [ready]);
+  const chosen = useLoaded(choices);
   if (choices.isPending || (!party && whole.isPending && !drawn)) return <Loading />;
-  const failed = [...lists, ...everyRow].find((l) => l.error);
-  if (failed) return <ErrorText error={failed.error} />;
-  if (choices.error) return <ErrorText error={choices.error} />;
-  const characters = choices.data;
+  // A list read before stays when reading it again fails, and the boon open beside it (#1689).
+  const failed = [...lists, ...everyRow].find((l) => l.error && (!l.data || goneOf(l.error)));
+  if (failed) return <NeverLoaded query={failed} />;
+  if (chosen.instead) return chosen.instead;
+  const characters = chosen.data;
   // The views' counts, within the search: a party's, both their sections'.
   const counts: Partial<Record<BoonView, number>> = {};
   for (const list of lists) for (const [view, n] of Object.entries(list.data?.counts ?? {})) counts[view as BoonView] = (counts[view as BoonView] ?? 0) + n;

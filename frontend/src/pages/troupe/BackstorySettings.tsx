@@ -7,8 +7,9 @@ import { RadioList } from "../../components/RadioList";
 import { SettingCard, STORYTELLERS_CHANGE, useSaveOnChange } from "../../components/SettingCard";
 import { Toggle } from "../../components/Toggle";
 import { Checkbox } from "../../components/Checkbox";
-import { Badge, Button, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
+import { Badge, Button, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { SETTINGS, settingLink } from "./setupRegistry";
 
 type Mode = BackstorySettingsOut["mode"];
@@ -64,9 +65,9 @@ export function BackstorySettings({ troupeId }: { troupeId: string }) {
   const save = useSaveOnChange((value: { mode: Mode; required: boolean }) =>
     unwrap(api.PUT("/api/troupes/{troupe_id}/backstory-settings", { params: { path: { troupe_id: troupeId } }, body: value })),
   );
-  if (settings.isPending) return <Loading />;
-  if (settings.error) return <ErrorText error={settings.error} />;
-  const s = settings.data;
+  const loaded = useLoaded(settings);
+  if (loaded.instead) return loaded.instead;
+  const s = loaded.data;
   const now = { mode: s.mode, required: s.required };
   const mode = MODES.find((m) => m.value === now.mode)!;
 
@@ -122,9 +123,9 @@ export function BackstoryQuestions({ troupeId }: { troupeId: string }) {
     await unwrap(api.POST("/api/troupes/{troupe_id}/backstory-sets", { ...path, body: { name: newSet } }));
     setNewSet("");
   });
-  if (settings.isPending) return <Loading />;
-  if (settings.error) return <ErrorText error={settings.error} />;
-  const s = settings.data;
+  const loaded = useLoaded(settings);
+  if (loaded.instead) return loaded.instead;
+  const s = loaded.data;
 
   return (
     <div className="flex flex-col gap-4">

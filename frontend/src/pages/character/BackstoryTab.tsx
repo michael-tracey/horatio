@@ -5,10 +5,11 @@ import type { AnsweredSetOut, BackstoryOut, CharacterOut } from "../../api/types
 import { Markdown } from "../../components/Markdown";
 import { EmptyState } from "../../components/EmptyState";
 import { CardHeading } from "../../components/Headings";
-import { Badge, Button, Card, ErrorText, Field, Loading, Notice, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { headings } from "../../markdown";
+import { useLoaded } from "../../loaded";
 import { Differences } from "./BackstoryDifferences";
 import { BackstoryEditor } from "./BackstoryEditor";
 import { backstoryStatus } from "./backstoryStatus";
@@ -50,9 +51,9 @@ export function BackstoryTab({ character }: { character: CharacterOut }) {
   const [editingChoice, setEditing] = useState<boolean | null>(null);
   const [answering, setAnswering] = useState<boolean | null>(null);
 
-  if (backstory.isPending) return <Loading />;
-  if (backstory.error) return <ErrorText error={backstory.error} />;
-  const b = backstory.data;
+  const loaded = useLoaded(backstory);
+  if (loaded.instead) return loaded.instead;
+  const b = loaded.data;
   // A draft not yet submitted opens in the editor, to carry on with.
   const editing = editingChoice ?? (writer && !!b.draft && character.status !== "retired");
   const sets = questions.data?.sets ?? [];

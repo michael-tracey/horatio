@@ -5,11 +5,12 @@ import { api, unwrap } from "../../api/client";
 import type { CycleOut, StaffMember, WorkItemOut } from "../../api/types";
 import { ResponseEditor } from "../../components/ResponseEditor";
 import { useToast } from "../../components/Toast";
-import { Button, Empty, ErrorText, Loading, Select } from "../../components/ui";
+import { Button, Empty, ErrorText, Select } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useAction } from "../../hooks";
 import { roleLabel } from "./roles";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
+import { useLoaded } from "../../loaded";
 import { kindLabels } from "./cycles";
 import {
   assigneeOf,
@@ -55,15 +56,15 @@ export function ResponsesTab({ cycle }: { cycle: CycleOut }) {
   useEffect(() => {
     if (loaded && hash.startsWith("#response-")) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
   }, [loaded, hash]);
-  if (items.isPending) return <Loading />;
-  if (items.error) return <ErrorText error={items.error} />;
+  const found = useLoaded(items);
+  if (found.instead) return found.instead;
 
   // What is ticked is always among what shows: a new filter starts afresh.
   const setFilter = (next: Partial<ResponseFilter>) => {
     updateParams((now) => filterParams(next, now), { replace: true });
     setSelected(new Set());
   };
-  const all = items.data;
+  const all = found.data;
   const shown = all.filter((i) => shows(i, filter));
   const groups = inOrder
     ? byStep(shown).map((g) => ({ characterId: `step-${g.step}`, name: `${g.step}. ${g.name}`, items: g.items }))

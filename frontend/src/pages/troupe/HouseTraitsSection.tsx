@@ -11,10 +11,11 @@ import { useToast } from "../../components/Toast";
 import { useClanName } from "../../components/ClanNames";
 import { RadioList } from "../../components/RadioList";
 import { Checkbox } from "../../components/Checkbox";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useAction, useRulesAction } from "../../hooks";
 import { EffectsEditor, HousePreview, useHousePreview } from "./HouseEffects";
 import { useCatalogue } from "../../catalogue";
+import { useLoaded } from "../../loaded";
 
 const AVAILABILITY: Record<HouseTraitIn["availability"], string> = {
   staff: "Given by staff only",
@@ -65,8 +66,8 @@ export function HouseTraitsSection({ troupeId, canEdit }: { troupeId: string; ca
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/house-traits", path)),
   });
   const troupe = useQuery({ queryKey: ["troupe", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", path)) });
-  if (list.isPending) return <Loading />;
-  if (list.error) return <ErrorText error={list.error} />;
+  const loaded = useLoaded(list);
+  if (loaded.instead) return loaded.instead;
   const splats = troupe.data?.allowed_splats ?? ["vampire"];
 
   return (
@@ -110,7 +111,7 @@ export function HouseTraitsSection({ troupeId, canEdit }: { troupeId: string; ca
           )
         }
       >
-        {list.data.length === 0 ? (
+        {loaded.data.length === 0 ? (
           <EmptyState title="The troupe has no merits or flaws of its own yet.">
             {canEdit ? "Make one with Add a merit or flaw, above. It shows on sheets with a ★." : "Its storytellers make them; each shows on sheets with a ★."}
           </EmptyState>
@@ -134,7 +135,7 @@ export function HouseTraitsSection({ troupeId, canEdit }: { troupeId: string; ca
               </tr>
             </thead>
             <tbody className="divide-y divide-ash">
-              {list.data.map((h) => (
+              {loaded.data.map((h) => (
                 <HouseTraitRow key={h.id} trait={h} troupeId={troupeId} canEdit={canEdit} onChange={() => setEditing(h)} />
               ))}
             </tbody>

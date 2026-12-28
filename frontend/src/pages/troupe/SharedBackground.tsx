@@ -4,11 +4,12 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { SharedBackgroundOut, SharedChoicesOut, SharedEntryOut } from "../../api/types";
 import { DateInput } from "../../components/DateInput";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { CardHeading } from "../../components/Headings";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { actionText, dotsText, entryText, sharersText, totalText } from "./sharedBackgrounds";
 
 /** Said wherever a shared background is shown: nothing here touches a sheet. */
@@ -338,12 +339,12 @@ export function CharacterShared({ characterId }: { characterId: string }) {
     queryKey: ["character-shared", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/shared-backgrounds", { params: { path: { character_id: characterId } } })),
   });
-  if (shared.isPending) return <Loading />;
-  if (shared.error) return <ErrorText error={shared.error} />;
-  if (shared.data.length === 0) return <Empty>This character shares no backgrounds.</Empty>;
+  const loaded = useLoaded(shared);
+  if (loaded.instead) return loaded.instead;
+  if (loaded.data.length === 0) return <Empty>This character shares no backgrounds.</Empty>;
   return (
     <div className="flex flex-col gap-4">
-      {shared.data.map((s) => (
+      {loaded.data.map((s) => (
         <SharedBackgroundView key={s.id} shared={s} />
       ))}
     </div>

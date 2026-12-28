@@ -14,12 +14,13 @@ import { useDates } from "../../dates";
 import { useReducedMotion } from "../../charts/hooks";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
-import { NeverLoaded, useCharacterLetters } from "./CharacterLetters";
+import { goneOf, NeverLoaded } from "../../loaded";
+import { useCharacterLetters } from "./CharacterLetters";
 import { Examined, ForgedLines } from "./ForgedLetter";
 import { ChangeHidden, HiddenLines } from "./HiddenLetter";
 import { OpenAnimation } from "./OpenAnimation";
 import { openedHere, openingFor } from "./opening";
-import { burnedLines, goneOf, returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
+import { burnedLines, returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
 import { SecretLines, SecretReaders } from "./SecretWriting";
 import { useStaysOpen, WriteLetter } from "./WriteLetter";
 

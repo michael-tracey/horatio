@@ -6,7 +6,7 @@ import { Afresh } from "../../components/Afresh";
 import { Avatar } from "../../components/Avatar";
 import { HeadingName } from "../../components/HeadingName";
 import { NotOpenHere } from "../../components/NotOpenHere";
-import { Badge, ErrorText, GroupedTabs, Loading, PageTitle } from "../../components/ui";
+import { Badge, GroupedTabs, Loading, PageTitle } from "../../components/ui";
 import { ApprovalsPages } from "./ApprovalsTab";
 import { BondsPages } from "./BondsPages";
 import { BoonsPages } from "./BoonsPages";
@@ -54,6 +54,7 @@ import { tabCounts } from "./waiting";
 import { WhosWhoPage } from "./WhosWhoTab";
 import { XpAwardsTab } from "./XpAwardsTab";
 import { useCustodian, useCustodianOn } from "../../custodianAccess";
+import { useLoaded } from "../../loaded";
 
 // The court over time (#712) draws with the chart kit, so d3 loads only when it is opened.
 const CourtTab = lazy(() => import("./CourtTab").then((m) => ({ default: m.CourtTab })));
@@ -124,9 +125,9 @@ export function TroupePage() {
     !!troupe.data && (!troupe.data.archived || custodianOn),
   );
 
-  if (troupe.isPending) return <Loading />;
-  if (troupe.error) return <ErrorText error={troupe.error} />;
-  const t = troupe.data;
+  const loaded = useLoaded(troupe);
+  if (loaded.instead) return loaded.instead;
+  const t = loaded.data;
   const can = abilities(t.my_role, custodianOn);
   const base = `/troupes/${t.id}`;
   // A working tab's settings are in Setup, its "Settings ›" opening their card there (#1515).

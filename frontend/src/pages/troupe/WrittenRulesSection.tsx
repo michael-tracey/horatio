@@ -8,13 +8,14 @@ import { EmptyState } from "../../components/EmptyState";
 import { Explainer } from "../../components/Explainer";
 import { Markdown } from "../../components/Markdown";
 import { Toggle } from "../../components/Toggle";
-import { Button, Card, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
+import { Button, Card, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
 import { SECTIONS } from "../rules/rulesBrowser";
 import { RuleAbout } from "./WrittenRulesList";
 import { bySection, sectionLabel, sectionsInUse } from "./writtenRules";
 import { useCatalogue } from "../../catalogue";
 import { SectionLabel } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 
 type Draft = { section: string; title: string; body: string; category: string; trait: string; page: string };
 
@@ -65,9 +66,9 @@ export function WrittenRulesSection({ troupeId, canEdit }: { troupeId: string; c
     setDeleting(null);
   });
   const publish = useRulesAction((show: boolean) => unwrap(api.PUT("/api/troupes/{troupe_id}/written-rules-public", { ...path, body: { public: show } })));
-  if (written.isPending) return <Loading />;
-  if (written.error) return <ErrorText error={written.error} />;
-  const { rules, public: shown } = written.data;
+  const loaded = useLoaded(written);
+  if (loaded.instead) return loaded.instead;
+  const { rules, public: shown } = loaded.data;
   const sections = bySection(rules);
 
   return (

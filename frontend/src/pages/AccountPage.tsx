@@ -7,9 +7,10 @@ import { SectionLabel } from "../components/Headings";
 import { PronounsInput } from "../components/PronounsInput";
 import { useToast } from "../components/Toast";
 import { LinksEditor } from "../components/LinksEditor";
-import { Button, Card, ErrorText, Field, Input, Loading, PageTitle, Tabs, Textarea } from "../components/ui";
+import { Button, Card, ErrorText, Field, Input, PageTitle, Tabs, Textarea } from "../components/ui";
 import { useAction, useLeaveWarning, useMe } from "../hooks";
 import { DevicePanel } from "../offline/DevicePanel";
+import { useLoaded } from "../loaded";
 import { useWriter } from "./blog/writer";
 import { LinesVeilsForm } from "./LinesVeilsForm";
 import { BlogAuthorPage } from "./settings/BlogAuthorPage";
@@ -71,6 +72,7 @@ export function AccountPage() {
       <Tabs tabs={TABS} />
     </>
   );
+  const loaded = useLoaded(player);
   // This device works offline too: Remove is for a phone with no signal as much as any.
   if (onDevice)
     return (
@@ -79,19 +81,18 @@ export function AccountPage() {
         <DevicePanel />
       </>
     );
-  if (player.isPending) return <Loading />;
-  if (player.error) return <ErrorText error={player.error} />;
+  if (loaded.instead) return loaded.instead;
 
   return (
     <>
       {title}
       <Routes>
-        <Route index element={<ProfileForm key={player.data.id} player={player.data} />} />
-        <Route path="lines-veils" element={player.data.lines_veils && <LinesVeilsForm key={`${player.data.id}-lines-veils`} value={player.data.lines_veils} />} />
+        <Route index element={<ProfileForm key={loaded.data.id} player={loaded.data} />} />
+        <Route path="lines-veils" element={loaded.data.lines_veils && <LinesVeilsForm key={`${loaded.data.id}-lines-veils`} value={loaded.data.lines_veils} />} />
         <Route path="blog" element={<BlogAuthorPage />} />
         <Route path="preferences" element={<PreferencesPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="sign-in" element={<SignInPage player={player.data} />} />
+        <Route path="sign-in" element={<SignInPage player={loaded.data} />} />
         <Route path="settings" element={<SettingsMoved />} />
       </Routes>
     </>

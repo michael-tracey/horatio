@@ -4,9 +4,10 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LetterSettingsOut, LetterSummaryOut, StaffLetterOut, StaffLettersOut } from "../../api/types";
 import { ActionMenu, MenuItem } from "../../components/ActionMenu";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { ForgedLines } from "./ForgedLetter";
 import { ChangeHidden, HiddenLines } from "./HiddenLetter";
 import { allowanceWords, burnedLines, deliveryWords, goesOutWords, LETTER_MODES, returnedLine, shortTo, staffAct, stateLabel, toLine, type StaffAction } from "./letters";
@@ -29,9 +30,9 @@ export function TroupeLetters({ troupeId }: { troupeId: string }) {
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/letters", { params: { path: { troupe_id: troupeId }, query: characterId ? { character_id: characterId } : {} } })),
   });
   const deliver = useAction(() => unwrap(api.POST("/api/troupes/{troupe_id}/letters/deliver", { params: { path: { troupe_id: troupeId } } })));
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const data = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const data = loaded.data;
   const s = data.settings;
   return (
     <div className="flex flex-col gap-4">

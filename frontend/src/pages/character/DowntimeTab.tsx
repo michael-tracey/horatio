@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
 import type { AllowanceLineOut, AnswerIn, FeedingIn, HeldLetterOut, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, PackageChoicesOut, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, RecipeChoiceOut, TargetChoiceOut, TerritoryOut, UpkeepIn } from "../../api/types";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { feedingActionsSpent } from "../../feeding";
 import { useAction } from "../../hooks";
@@ -19,6 +19,7 @@ import { baseCost, feedingFromAnswers, keywordOf, withKeywordFeeding } from "./k
 import { ProjectsCard } from "./Projects";
 import { NominationsForm } from "../nominations/NominationsForm";
 import { RemembrancesForm } from "../nominations/RemembrancesForm";
+import { useLoaded } from "../../loaded";
 import { pending, upkeepSpent, withChoice } from "./upkeep";
 import { UpkeepCard } from "./UpkeepCard";
 
@@ -185,9 +186,9 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
   // Going to another page saves at once (above), so only a failed save asks first.
   useLeaveWarning(dirty || saving, { inApp: failed });
 
-  if (downtime.isPending) return <Loading />;
-  if (downtime.error) return <ErrorText error={downtime.error} />;
-  const d = downtime.data;
+  const loaded = useLoaded(downtime);
+  if (loaded.instead) return loaded.instead;
+  const d = loaded.data;
   if (!d)
     return (
       <div className="flex flex-col gap-4">

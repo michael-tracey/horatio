@@ -10,6 +10,7 @@ import { useDates } from "../../dates";
 import { DomainAreaPanel, DomainEditorsSection, NewDomainTerritory, PointActions } from "./DomainEditors";
 import { editsDomain, mayEditArea } from "./domainEdit";
 import { SIZES, TerritoryFields, territoryReady } from "../troupe/FeedingTerritories";
+import { useLoaded } from "../../loaded";
 import { claimantBody, claimantDraft, ClaimantFields, type ClaimantDraft } from "./ClaimantFields";
 import { overlapNote, samePoint, snapTo, snapWords, thereNow, type Reach, type Snap } from "./borders";
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
@@ -953,7 +954,9 @@ function TerritoryChoice({ map, troupeId, areaId, value, onChange }: { map: MapO
   });
   const drawn = new Set(map.areas.filter((a) => a.territory_id && a.id !== areaId).map((a) => a.territory_id));
   const open = (list.data ?? []).filter((t) => !drawn.has(t.id));
-  if (list.error) return <ErrorText error={list.error} />;
+  const loaded = useLoaded(list);
+  // The choice shows while the list loads.
+  if (loaded.instead && !list.isPending) return loaded.instead;
   if (list.data && open.length === 0)
     return <p className="text-mist">{list.data.length ? "Every feeding territory is drawn on this map already." : "The troupe has no feeding territories yet: they're added under City › Feeding territories."}</p>;
   return (
