@@ -15,6 +15,7 @@ from horatio.api.site_services import MailTestOut, mail_off, mail_problem
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError, email
+from horatio.db import waiting
 from horatio.email_design import DEFAULTS, Design, DesignError
 from horatio.permissions import require_custodian_upkeep
 
@@ -229,13 +230,15 @@ def test_design(db: DbSession, user: CurrentUser) -> MailTestOut:
     )
     design: Design = email_design.current(db)
     email_design.compose(mail, shown.body, design)
+    to = user.email
     try:
-        email.deliver(mail)
+        with waiting(db):
+            email.deliver(mail)
     except SendError as error:
         reason, detail = mail_problem(error)
         record(db, user, "mail.design_test_failed", error=reason)
         db.commit()
-        return MailTestOut(ok=False, to=user.email, reason=reason, detail=detail)
-    record(db, user, "mail.design_test_sent", to=user.email)
+        return MailTestOut(ok=False, to=to, reason=reason, detail=detail)
+    record(db, user, "mail.design_test_sent", to=to)
     db.commit()
-    return MailTestOut(ok=True, to=user.email)
+    return MailTestOut(ok=True, to=to)

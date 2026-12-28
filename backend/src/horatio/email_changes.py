@@ -31,6 +31,7 @@ from horatio.audit import record
 from horatio.auth.sessions import hash_token
 from horatio.config import get_settings
 from horatio.connectors import SendError, email
+from horatio.db import waiting
 from horatio.email_design import Body, compose
 from horatio.models import EmailChange, User
 from horatio.permissions import custodian_upkeep
@@ -198,10 +199,12 @@ def deliver(
     text: str,
     action: tuple[str, str] | None = None,
 ) -> None:
+    """Email someone about their change, committed first (horatio.db.waiting)."""
     mail = email.new_message(formataddr((name, mail_to)), subject, mail_sender.sender(db))
     body = Body(text=f"Hello {name},\n\n{text}", action=action)
     compose(mail, body, email_design.current(db))
-    email.deliver(mail)
+    with waiting(db):
+        email.deliver(mail)
 
 
 def email_link(db: Session, by: User, user: User, change: EmailChange, url: str) -> str | None:
@@ -218,6 +221,8 @@ def email_link(db: Session, by: User, user: User, change: EmailChange, url: str)
         f"It works for the next {CHANGE_DAYS} days. Until it's opened, your account keeps "
         "its old address. If you weren't expecting this, ignore this email."
     )
+    # The change may be confirmed or cancelled while the mail server is asked.
+    whose = about(user, change)
     try:
         deliver(
             db,
@@ -228,7 +233,7 @@ def email_link(db: Session, by: User, user: User, change: EmailChange, url: str)
             ("Confirm this address", url),
         )
     except SendError as error:
-        record(db, by, EMAIL_FAILED, **about(user, change), error=str(error))
+        record(db, by, EMAIL_FAILED, **whose, error=str(error))
         return str(error)
     return None
 

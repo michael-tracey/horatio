@@ -14,6 +14,7 @@ Discord's limit for a message.
 """
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -22,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from horatio import audit, discord_webhooks, public_pictures
 from horatio.connectors import discord
+from horatio.db import waiting
 from horatio.models import Character, InCharacterMessage, Troupe, TroupeConnector, User
 
 # Where the chosen channel is kept, in the troupe's Discord connector settings,
@@ -82,38 +84,64 @@ def avatar(npc: Character) -> str | None:
     return public_pictures.avatar_url("character", npc.id, npc.picture_id)
 
 
-def post(db: Session, staff: User, troupe: Troupe, npc: Character, text: str) -> InCharacterMessage:
+def post(
+    db: Session,
+    staff: User,
+    troupe: Troupe,
+    npc: Character,
+    text: str,
+    able: Callable[[], object] = lambda: None,
+) -> InCharacterMessage:
     """Post `text` as the NPC. Raises Unavailable, or discord.SendError when Discord
     refuses (the webhook's error names a missing Manage Webhooks); nothing is kept
-    then. It never falls back to posting as the bot."""
+    then. It never falls back to posting as the bot. Holds no connection while Discord is
+    asked (horatio.db.waiting), so it commits; `able` checks again that the NPC may still
+    post, by raising, before it does."""
     _, channel = where(db, troupe)
+    troupe_id, npc_id = troupe.id, npc.id
     message_id = discord_webhooks.send_as(
         db,
-        troupe.id,
+        troupe_id,
         channel,
         name=npc.name,
         avatar_url=avatar(npc),
         payload=payload(text),
+        apart=lambda: waiting(db),
+        able=able,
     )
+    # It is out, so it is kept whoever may post now; but not without its NPC.
+    if db.get(Character, npc_id) is None:
+        discord_webhooks.delete_as(db, troupe_id, channel, message_id, apart=lambda: waiting(db))
+        raise Unavailable("That NPC was deleted as this was posted, so it was taken back.")
     message = InCharacterMessage(
-        troupe_id=troupe.id,
-        character_id=npc.id,
+        troupe_id=troupe_id,
+        character_id=npc_id,
         sent_by=staff.id,
         channel=channel,
         message_id=message_id,
         body=text,
     )
     db.add(message)
-    audit.record(db, staff, POSTED, troupe_id=troupe.id, character_id=npc.id, text=excerpt(text))
+    audit.record(db, staff, POSTED, troupe_id=troupe_id, character_id=npc_id, text=excerpt(text))
     return message
 
 
 def edit(db: Session, staff: User, message: InCharacterMessage, text: str) -> None:
     """Change the message here and on Discord, where it stays in the channel it went to.
-    Raises discord.SendError, with status 404 when it is no longer on Discord."""
+    Raises discord.SendError, with status 404 when it is no longer on Discord, and
+    LookupError if it was deleted here as Discord was asked. One change of a message at a
+    time (horatio.alone), as no lock is held meanwhile."""
+    found = message.id
     discord_webhooks.edit_as(
-        db, message.troupe_id, message.channel, message.message_id, payload=payload(text)
+        db,
+        message.troupe_id,
+        message.channel,
+        message.message_id,
+        payload=payload(text),
+        apart=lambda: waiting(db),
     )
+    if db.get(InCharacterMessage, found, with_for_update=True, populate_existing=True) is None:
+        raise LookupError("No such message.")
     message.body = text
     message.edited_at = datetime.now(UTC)
     message.edited_by = staff.id
@@ -129,8 +157,18 @@ def edit(db: Session, staff: User, message: InCharacterMessage, text: str) -> No
 
 def delete(db: Session, staff: User, message: InCharacterMessage) -> None:
     """Delete the message on Discord, then here; the log keeps that it was. One already
-    gone from Discord is simply deleted here."""
-    discord_webhooks.delete_as(db, message.troupe_id, message.channel, message.message_id)
+    gone from Discord is simply deleted here. One change of a message at a time, as for
+    `edit`."""
+    found = message.id
+    discord_webhooks.delete_as(
+        db,
+        message.troupe_id,
+        message.channel,
+        message.message_id,
+        apart=lambda: waiting(db),
+    )
+    if db.get(InCharacterMessage, found, with_for_update=True, populate_existing=True) is None:
+        return
     audit.record(
         db,
         staff,

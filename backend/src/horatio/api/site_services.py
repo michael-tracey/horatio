@@ -27,6 +27,7 @@ from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.config import get_settings
 from horatio.connectors import SendError, discord, email
+from horatio.db import waiting
 from horatio.models import (
     AuditEvent,
     CycleParticipant,
@@ -463,16 +464,18 @@ def test_mail(db: DbSession, user: CurrentUser) -> MailTestOut:
         f"If you're reading it, Horatio's mail works, from {sender.from_}.\n\n-- \n"
         f"Sent by Horatio, {get_settings().public_url.rstrip('/')}\n"
     )
+    to = user.email
     try:
-        email.deliver(mail)
+        with waiting(db):
+            email.deliver(mail)
     except SendError as error:
         reason, detail = mail_problem(error)
         record(db, user, "mail.test_failed", error=reason)
         db.commit()
-        return MailTestOut(ok=False, to=user.email, reason=reason, detail=detail)
-    record(db, user, "mail.test_sent", to=user.email)
+        return MailTestOut(ok=False, to=to, reason=reason, detail=detail)
+    record(db, user, "mail.test_sent", to=to)
     db.commit()
-    return MailTestOut(ok=True, to=user.email)
+    return MailTestOut(ok=True, to=to)
 
 
 # --- Discord ------------------------------------------------------------------------
@@ -529,13 +532,14 @@ def discord_status(db: DbSession, user: CurrentUser) -> SiteDiscordOut:
 
 
 @router.post("/discord/check")
-def check_bot(user: CurrentUser) -> BotOut:
+def check_bot(db: DbSession, user: CurrentUser) -> BotOut:
     """Ask Discord who the bot is, with the server's token."""
     require_custodian_upkeep(user)
     if not get_settings().discord_bot_token:
         raise HTTPException(status.HTTP_409_CONFLICT, "HORATIO_DISCORD_BOT_TOKEN is not set.")
     try:
-        bot = discord.whoami()
+        with waiting(db):
+            bot = discord.whoami()
     except SendError as error:
         reason = error.reason
         if reason == "Discord refused Horatio's bot token.":

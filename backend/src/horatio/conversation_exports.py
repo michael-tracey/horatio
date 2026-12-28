@@ -13,6 +13,7 @@ Asking for one is in the troupe's log.
 import shutil
 import tempfile
 import zipfile
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from sqlalchemy.orm import Session
 from horatio import audit, conversation_history, conversation_reading, conversations
 from horatio.buckets import Storage, StorageError, put_checked
 from horatio.conversation_storage import NOT_SET_UP, storage
+from horatio.db import waiting
 from horatio.models import Conversation, ConversationClosing, ConversationExport, Troupe, User
 from horatio.notifications import notify
 
@@ -101,10 +103,13 @@ def zip_name(troupe: Troupe, at: datetime) -> str:
     return f"{slug}-conversations-{at:%Y-%m-%d}.zip"
 
 
-def make_now(db: Session, actor: User, troupe: Troupe) -> Path:
+def make_now(db: Session, actor: User, find: Callable[[], Troupe]) -> Path:
     """A small .zip made while staff wait, in a temporary file the caller removes.
-    Raises HTTPException when it is large (the worker makes those), when there's no
-    room, or nowhere histories are kept."""
+    `find` gives the troupe, and raises if `actor` isn't its staff: it is asked again once
+    the .zip is made, as no connection is held meanwhile (horatio.db.waiting). Raises
+    HTTPException when it is large (the worker makes those), when there's no room, or
+    nowhere histories are kept."""
+    troupe = find()
     store = storage()
     if store is None:
         raise conversations.conflict(NOT_SET_UP)
@@ -119,26 +124,30 @@ def make_now(db: Session, actor: User, troupe: Troupe) -> Path:
     if not room_for(size):
         raise no_room()
     out = Path(tempfile.mkstemp(prefix="horatio-conversations-", suffix=".zip")[1])
+    held = len({c.conversation_id for c in found})
     try:
-        write_zip(store, troupe, found, out)
+        with waiting(db):
+            write_zip(store, troupe, found, out)
+        logged(db, actor, find(), held, "at once")
     except (StorageError, OSError) as error:
         out.unlink(missing_ok=True)
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, f"Horatio couldn't read the histories: {error}"
         ) from None
-    logged(db, actor, troupe, found, "at once")
+    except BaseException:
+        out.unlink(missing_ok=True)
+        raise
     return out
 
 
-def logged(
-    db: Session, actor: User, troupe: Troupe, found: list[ConversationClosing], how: str
-) -> None:
+def logged(db: Session, actor: User, troupe: Troupe, count: int, how: str) -> None:
+    """The .zip in the troupe's log, with how many conversations it holds."""
     audit.record(
         db,
         actor,
         "conversation.histories_exported",
         troupe_id=troupe.id,
-        count=len({c.conversation_id for c in found}),
+        count=count,
         how=how,
     )
 
@@ -164,7 +173,8 @@ def ask(db: Session, actor: User, troupe: Troupe) -> ConversationExport:
     made = ConversationExport(troupe_id=troupe.id, asked_by_id=actor.id, state=QUEUED)
     db.add(made)
     db.flush()
-    logged(db, actor, troupe, found, "made by Horatio, to download when it's ready")
+    held = len({c.conversation_id for c in found})
+    logged(db, actor, troupe, held, "made by Horatio, to download when it's ready")
     return made
 
 

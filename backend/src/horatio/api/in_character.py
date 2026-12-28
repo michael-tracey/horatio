@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import audit, in_character
+from horatio.alone import Busy, alone
 from horatio.api.connectors import connector_row
 from horatio.api.discord import ChannelOut
 from horatio.api.downtimes import staff_troupe
@@ -24,6 +25,7 @@ from horatio.api.posts import known_channel
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError, discord
+from horatio.db import waiting
 from horatio.models import Character, InCharacterMessage, Troupe, User
 from horatio.permissions import (
     TroupeAction,
@@ -145,6 +147,12 @@ def failed(error: SendError) -> HTTPException:
     return HTTPException(status.HTTP_502_BAD_GATEWAY, error.reason)
 
 
+def being_changed() -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT, "Someone is changing that message now. Try again in a moment."
+    )
+
+
 # --- the channel -----------------------------------------------------------------------
 
 
@@ -163,11 +171,12 @@ def in_character_channel(
     channels: list[ChannelOut] = []
     if unavailable is None and guild_id:
         try:
-            channels = [
-                ChannelOut(**c.__dict__) for c in discord.text_channels(guild_id, permissions=True)
-            ]
+            with waiting(db):
+                found = discord.text_channels(guild_id, permissions=True)
+            channels = [ChannelOut(**c.__dict__) for c in found]
         except SendError as failure:
             unavailable = failure.reason
+        troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_NPCS)
     return InCharacterChannelOut(
         server=settings.get("guild_name"),
         unavailable=unavailable,
@@ -190,7 +199,10 @@ def choose_in_character_channel(
     guild_id = row.settings.get("guild_id") if row else None
     if row is None or not guild_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "Connect a Discord server first.")
-    channel = known_channel(guild_id, body.channel) if body.channel else None
+    channel = known_channel(db, troupe.id, guild_id, body.channel) if body.channel else None
+    # Asked again, and with the settings as they are now, as Discord may have taken a while.
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_CONNECTORS)
+    db.refresh(row, with_for_update=True)
     settings = {k: v for k, v in row.settings.items() if k != in_character.SETTING}
     row.settings = {**settings, **({in_character.SETTING: channel} if channel else {})}
     audit.record(
@@ -276,13 +288,18 @@ def post_in_character(
     character_id: uuid.UUID, body: TextIn, db: DbSession, user: CurrentUser
 ) -> InCharacterMessageOut:
     """Post in the In-Character channel as the NPC, under its name and picture."""
-    npc, troupe = staff_npc(db, user, character_id)
     text = text_of(body)
-    reason = why_not(db, troupe, npc)
-    if reason is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, reason)
+
+    def able() -> tuple[Character, Troupe]:
+        npc, troupe = staff_npc(db, user, character_id)
+        reason = why_not(db, troupe, npc)
+        if reason is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, reason)
+        return npc, troupe
+
+    npc, troupe = able()
     try:
-        message = in_character.post(db, user, troupe, npc, text)
+        message = in_character.post(db, user, troupe, npc, text, able)
     except in_character.Unavailable as unavailable:
         raise HTTPException(status.HTTP_409_CONFLICT, str(unavailable)) from None
     except SendError as error:
@@ -301,7 +318,13 @@ def edit_in_character(
     going_out(troupe)
     text = text_of(body)
     try:
-        in_character.edit(db, user, message, text)
+        with alone("in-character", message_id):
+            in_character.edit(db, user, message, text)
+            db.commit()
+    except Busy:
+        raise being_changed() from None
+    except LookupError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such message.") from None
     except SendError as error:
         db.rollback()
         if error.status == 404:
@@ -310,7 +333,6 @@ def edit_in_character(
                 "That message is no longer on Discord, so it can't be edited. Delete it here.",
             ) from None
         raise failed(error) from None
-    db.commit()
     return message_out(db, troupe, message)
 
 
@@ -320,8 +342,11 @@ def delete_in_character(message_id: uuid.UUID, db: DbSession, user: CurrentUser)
     message, _, troupe = staff_message(db, user, message_id)
     going_out(troupe)
     try:
-        in_character.delete(db, user, message)
+        with alone("in-character", message_id):
+            in_character.delete(db, user, message)
+            db.commit()
+    except Busy:
+        raise being_changed() from None
     except SendError as error:
         db.rollback()
         raise failed(error) from None
-    db.commit()

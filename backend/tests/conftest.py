@@ -21,7 +21,7 @@ from horatio import address_lookups, map_tiles
 from horatio.app import app
 from horatio.auth import passwords
 from horatio.config import get_settings
-from horatio.db import get_session, keep_loaded
+from horatio.db import get_session, keep_loaded, may_wait
 from horatio.models import RuleSet
 from horatio.rules.files import DATA_DIR, load_rule_set
 from horatio.rules.model import RuleSetData
@@ -147,6 +147,7 @@ def rolled_back(connection: Connection) -> Iterator[Session]:
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
     # As a request's session does (horatio.db.get_session).
     keep_loaded(session)
+    may_wait(session)
     yield session
     session.close()
     transaction.rollback()

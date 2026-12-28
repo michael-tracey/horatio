@@ -34,7 +34,7 @@ from horatio.auth.viewing import allowed_while_viewing, viewing_for
 from horatio.auth.viewing import end as end_viewing
 from horatio.config import get_settings
 from horatio.connectors import email
-from horatio.db import get_sessionmaker
+from horatio.db import get_sessionmaker, may_wait
 from horatio.models import SecondStepSignIn, User
 from horatio.models import Session as SignInSession
 from horatio.preferences import Preferences
@@ -705,7 +705,9 @@ ON_ITS_WAY = (
 
 def background_session() -> Session:
     """A session of its own, for work done after the response (tests swap it)."""
-    return get_sessionmaker()()
+    db = get_sessionmaker()()
+    may_wait(db)
+    return db
 
 
 def send_requested_reset(user_id: uuid.UUID, url: str) -> None:

@@ -117,6 +117,9 @@ def find_story_address(
     db.commit()
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map.")
+    # Asked again, as the lookup may have taken a while.
+    _, troupe, _ = read_map(db, user, map_id)
+    require_troupe_action(db, user, troupe, TroupeAction.PROPOSE_NEWS)
     return StoryAddressOut(
         result=found.result,
         point=(found.x, found.y) if found.x is not None and found.y is not None else None,

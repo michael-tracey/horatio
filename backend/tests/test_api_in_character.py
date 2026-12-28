@@ -58,8 +58,12 @@ class FakeWebhooks:
         avatar_url: str | None,
         payload: dict[str, Any],
         files: Any = (),
+        apart: discord_webhooks.Apart,
+        able: Callable[[], object],
     ) -> str:
-        self.check()
+        able()
+        with apart():
+            self.check()
         message_id = str(900 + len(self.sent))
         self.sent[message_id] = Sent(channel, name, avatar_url, dict(payload))
         return message_id
@@ -73,12 +77,23 @@ class FakeWebhooks:
         *,
         payload: dict[str, Any],
         files: Any = (),
+        apart: discord_webhooks.Apart,
     ) -> None:
-        self.check()
+        with apart():
+            self.check()
         self.edits.append((channel, message_id, dict(payload)))
 
-    def delete_as(self, db: Session, troupe_id: uuid.UUID, channel: str, message_id: str) -> None:
-        self.check()
+    def delete_as(
+        self,
+        db: Session,
+        troupe_id: uuid.UUID,
+        channel: str,
+        message_id: str,
+        *,
+        apart: discord_webhooks.Apart,
+    ) -> None:
+        with apart():
+            self.check()
         self.deletions.append((channel, message_id))
 
 
