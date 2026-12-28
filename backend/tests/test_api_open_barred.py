@@ -176,7 +176,7 @@ def test_two_in_one_cart_buys_the_first_and_refuses_the_second(troupe: Troupe) -
             "changes": [rating("elder_disciplines", "Fortitude: Personal Armor", 1)],
         },
     ).json()
-    assert planned["elder_disciplines"]["Fortitude: Resilient Mind"] == TOO_THIN
+    assert planned["elder_disciplines"]["Fortitude: Resilient Mind"]["message"] == TOO_THIN
 
 
 def test_without_the_merit_a_neonate_is_refused_as_before(troupe: Troupe) -> None:
@@ -198,7 +198,7 @@ def test_the_elder_power_still_needs_five_dots(troupe: Troupe) -> None:
 
     assert refused(troupe.player, character_id, "elder_disciplines")[
         "Fortitude: Personal Armor"
-    ] == ("An elder power needs all 5 dots of its discipline first. (p. 212)")
+    ] == ("An elder power needs all 5 dots of Fortitude first. (p. 212)")
 
 
 def vizier(troupe: Troupe, *, merit: bool = True) -> str:

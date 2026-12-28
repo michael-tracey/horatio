@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TraitOut } from "../../api/types";
-import { foundElsewhere, openToYou, shownChips, type Choices } from "./choices";
+import { foundElsewhere, openToYou, shownChips, whyNot, type Choices } from "./choices";
 
 const trait = (category: string, name: string) => ({ category, name }) as unknown as TraitOut;
 
@@ -42,5 +42,29 @@ describe("searching the whole part", () => {
 
   it("leaves out what is held", () => {
     expect(foundElsewhere([DISCIPLINES, TECHNIQUES], "disciplines", "fearful", [{ category: "techniques", name: "Fearful Blow", detail: "" }])).toEqual([]);
+  });
+});
+
+describe("why the ones left out can't be taken", () => {
+  const refused = {
+    Talisman: "Talisman is only for Tremere.",
+    Spellslinger: "Spellslinger is only for Tremere.",
+    "Absent Sway": "Absent Sway is only for Toreador.",
+  };
+  const general = { Talisman: "This is only for Tremere.", Spellslinger: "This is only for Tremere.", "Absent Sway": "This is only for Toreador." };
+
+  it("counts those refused alike together, commonest first, and names a trait refused alone", () => {
+    expect(whyNot(["Absent Sway", "Talisman", "Spellslinger"], refused, general)).toEqual([
+      { reason: "This is only for Tremere.", count: 2 },
+      { reason: "Absent Sway is only for Toreador.", count: 1 },
+    ]);
+  });
+
+  it("gives a reason in full where it says the same of all it covers", () => {
+    const why = "A luminary power needs at least one elder power of Fortitude first.";
+    const alike = "A luminary power needs at least one elder power of the same discipline.";
+    const names = ["Fortitude: Indestructible", "Fortitude: Other"];
+    const all = (reason: string) => Object.fromEntries(names.map((n) => [n, reason]));
+    expect(whyNot(names, all(why), all(alike))).toEqual([{ reason: why, count: 2 }]);
   });
 });

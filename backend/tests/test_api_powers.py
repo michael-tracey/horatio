@@ -76,7 +76,7 @@ def unavailable(
         json={"categories": [category], "changes": changes or []},
     )
     assert response.status_code == 200, response.text
-    return response.json()[category]
+    return {name: r["message"] for name, r in response.json()[category].items()}
 
 
 def catalogue(troupe: Troupe, category: str) -> list[dict[str, Any]]:
@@ -179,6 +179,42 @@ def test_what_costs_rule_out_is_unavailable_too(troupe: Troupe) -> None:
     assert found[out_of_clan] == (
         "Luminary Disciplines can be bought only in-clan, Generation background 5 or more."
     )
+
+
+def test_a_power_refused_names_its_discipline_and_is_counted_with_its_like(
+    troupe: Troupe,
+) -> None:
+    character_id = vampire(
+        troupe, "Brujah", 5, ("disciplines", "Celerity", 5), ("disciplines", "Potence", 4)
+    )
+
+    found = troupe.player.client.post(
+        f"/characters/{character_id}/unavailable",
+        json={"categories": ["elder_disciplines", "luminary_disciplines"]},
+    ).json()
+
+    def reasons(category: str, discipline: str) -> set[tuple[str, str]]:
+        return {
+            (r["message"], r["general"])
+            for name, r in found[category].items()
+            if name.startswith(f"{discipline}: ")
+        }
+
+    elder = "An elder power needs all 5 dots of its discipline first. (p. 212)"
+    luminary = (
+        "A luminary power needs at least one elder power of the same discipline. (Vol. 2, p. 192)"
+    )
+    assert reasons("elder_disciplines", "Potence") == {
+        ("An elder power needs all 5 dots of Potence first. (p. 212)", elder)
+    }
+    for discipline in ("Celerity", "Potence"):
+        assert reasons("luminary_disciplines", discipline) == {
+            (
+                f"A luminary power needs at least one elder power of {discipline} first."
+                " (Vol. 2, p. 192)",
+                luminary,
+            )
+        }
 
 
 def test_the_cart_opens_what_it_brings_the_prerequisites_for(troupe: Troupe) -> None:

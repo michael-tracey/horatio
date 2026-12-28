@@ -12,6 +12,8 @@ export type Choices = {
   traits: TraitOut[];
   /** Refused now, with the reason: shown greyed. */
   refused: Record<string, string>;
+  /** Those reasons without the trait, the same for all refused alike, to count them by (whyNot). */
+  general?: Record<string, string>;
   /** Opened past the character's Generation by a merit, with its price: "Hard as Steel: 20 XP". */
   opened?: Record<string, string>;
   /** Not held, and not refused now: what the chip counts. */
@@ -47,13 +49,15 @@ export function useChoices(
   return categories.map((key) => {
     // A house merit given by staff only, or archived, is not the player's to pick.
     const traits = catalogue.traits.filter((t) => t.category === key && t.house?.offered !== false);
-    const refused = planned.data?.[key] ?? {};
+    const reasons = Object.entries(planned.data?.[key] ?? {});
+    const refused = Object.fromEntries(reasons.map(([name, r]) => [name, r.message]));
     const mine = held.filter((h) => h.category === key);
     return {
       key,
       name: catalogue.categories.find((c) => c.key === key)?.name ?? key,
       traits,
       refused,
+      general: Object.fromEntries(reasons.map(([name, r]) => [name, r.general])),
       opened: opened.data?.[key] ?? {},
       canTake: takeable(traits, refused, mine),
       held: mine.length,
@@ -66,13 +70,32 @@ export function useChoices(
  * What "What this character can take" leaves out of a category's list. For merits
  * and flaws, only what no choice there could allow: one refused because of another
  * held stays, greyed with the reason, so unticking the other frees it. For powers,
- * what is refused now.
+ * what is refused now. Either way only what is refused now, with the reason its row
+ * gives: one that something held (or in the cart) allows is there to take.
  */
 export function useBarred(characterId: string, choices: Choices | undefined): Record<string, string> | undefined {
   const kinded = !!choices && byKind(choices.traits);
   const empty = useUnavailable(characterId, choices?.key ?? "", kinded, { asIf: "empty" });
   if (!choices?.ready) return undefined;
-  return kinded ? empty.data : choices.refused;
+  if (!kinded) return choices.refused;
+  return empty.data && Object.fromEntries(Object.entries(choices.refused).filter(([name]) => name in empty.data));
+}
+
+/**
+ * Why the traits named can't be taken, each reason with how many it covers, commonest
+ * first. Those refused alike count together (`general`); a reason that says the same
+ * of all it covers is given as their rows give it, so one trait's names the trait.
+ */
+export function whyNot(names: string[], refused: Record<string, string>, general: Record<string, string> = {}): { reason: string; count: number }[] {
+  const alike = new Map<string, string[]>();
+  for (const name of names) {
+    const reason = refused[name] ?? "";
+    const key = general[name] ?? reason;
+    alike.set(key, [...(alike.get(key) ?? []), reason]);
+  }
+  return [...alike]
+    .map(([key, reasons]) => ({ reason: new Set(reasons).size === 1 ? reasons[0]! : key, count: reasons.length }))
+    .sort((a, b) => b.count - a.count);
 }
 
 /**

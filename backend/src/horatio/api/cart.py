@@ -263,10 +263,17 @@ def opened_after(
     }
 
 
+class PlannedRefusalOut(BaseModel):
+    message: str
+    # The message without the trait, the same for every trait refused alike, to count
+    # them by: a luminary power's doesn't name its discipline.
+    general: str
+
+
 @router.post("/unavailable")
 def unavailable_after(
     character_id: uuid.UUID, body: UnavailableIn, db: DbSession, user: CurrentUser
-) -> dict[str, dict[str, str]]:
+) -> dict[str, dict[str, PlannedRefusalOut]]:
     """For each category, the traits the character cannot take, and why, with the
     sheet as the cart's changes would leave it: a discipline dot in the cart opens
     the techniques that need it straight away. Nothing is saved."""
@@ -278,6 +285,9 @@ def unavailable_after(
     sheet = [r.as_rules_trait() for r in sheets.sheet_rows(db, character)]
     planned = cart.planned(sheet, [to_change(c) for c in body.changes])
     return {
-        category: sheets.unavailable(db, character, category, planned=planned)
+        category: {
+            name: PlannedRefusalOut(message=r.message, general=r.general)
+            for name, r in sheets.refusals(db, character, category, planned=planned).items()
+        }
         for category in dict.fromkeys(body.categories)
     }

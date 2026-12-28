@@ -40384,6 +40384,13 @@ export interface components {
              */
             type: "elite" | "underworld";
         };
+        /** PlannedRefusalOut */
+        PlannedRefusalOut: {
+            /** General */
+            general: string;
+            /** Message */
+            message: string;
+        };
         /**
          * PlayBoonIn
          * @description A boon a player reports for their character.
@@ -63723,7 +63730,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: {
-                            [key: string]: string;
+                            [key: string]: components["schemas"]["PlannedRefusalOut"];
                         };
                     };
                 };

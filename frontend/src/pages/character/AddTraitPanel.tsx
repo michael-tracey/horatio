@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { CatalogueOut, CharacterOut, SheetTraitOut, TraitOut } from "../../api/types";
@@ -10,7 +10,7 @@ import { ChoiceBox, type BoxChoice } from "../../components/ChoiceBox";
 import { Button, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
 import { AskStaff } from "./AskStaff";
 import type { CartLine, Exception } from "./cart";
-import { foundElsewhere, shownChips, useBarred, useChoices } from "./choices";
+import { foundElsewhere, shownChips, useBarred, useChoices, whyNot } from "./choices";
 import { QuickPicks } from "./creation/DotGrid";
 import { detailAsked, detailNeed, fieldSkills, isInstance, isRepeatable, onceOnly, takenDetails } from "./fields";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -42,8 +42,9 @@ export type NewTrait = {
  * Add a trait to one part of the sheet: pick a category from its chips, then from
  * the explaining drop-down (ChoiceBox) of what the character can take there (or
  * everything), see what it costs (priced as it is chosen), and put it in the cart.
- * Traits the rules would refuse are greyed out with the reason, and staff can be
- * asked for one. What the character can take counts the cart.
+ * Traits the rules would refuse are left out, with the commonest reasons under the
+ * list; one searched for is greyed out with its reason, and staff can be asked for it.
+ * What the character can take counts the cart.
  */
 export function AddTraitPanel({
   character,
@@ -73,6 +74,7 @@ export function AddTraitPanel({
   const [category, setCategory] = useState(initial ?? categories[0] ?? "");
   // What is typed in the search, for what "can take" leaves out and what other categories hold.
   const [query, setQuery] = useState("");
+  const leftOutId = useId();
   const named = useClanName();
   const [filter, setFilter] = useState("can");
   const [name, setName] = useState(pick ?? "");
@@ -106,10 +108,17 @@ export function AddTraitPanel({
   const judged = !!current?.ready && (filter !== "can" || barred !== undefined);
   const shown = judged ? applyFilter(all, filter, { ...barred, ...once }).filter((t) => !mine.has(t.name)) : [];
   // Either name finds the clan stored as Assamite (#430).
-  const matching = shown.filter((t) => !q || withClanNames(t.name).toLowerCase().includes(q));
-  // What "can take" leaves out, a tap away: greyed with the reason under Everything.
-  const leftOut =
-    filter === "can" && judged ? all.filter((t) => !mine.has(t.name) && (!q || withClanNames(t.name).toLowerCase().includes(q))).length - matching.length : 0;
+  const matches = (t: TraitOut) => !q || withClanNames(t.name).toLowerCase().includes(q);
+  const matching = shown.filter(matches);
+  // What "can take" leaves out: counted with why under the list, and greyed with the
+  // reason, after what can be taken, for a search that names one.
+  const taking = new Set(shown);
+  const cannot = filter === "can" && judged ? all.filter((t) => !mine.has(t.name) && !taking.has(t)) : [];
+  const rows = q ? [...shown, ...cannot.filter(matches)] : shown;
+  const leftOut = q ? 0 : cannot.length;
+  const reasons = leftOut > 0 ? whyNot(cannot.map((t) => t.name), unavailable, { ...current?.general, ...once }) : [];
+  const said = reasons.slice(0, REASONS_SAID);
+  const unsaid = leftOut - said.reduce((sum, r) => sum + r.count, 0);
   // Nothing here: perhaps it lives in another category.
   const elsewhere = judged && matching.length === 0 ? foundElsewhere(choices, category, query, held).slice(0, 5) : [];
   const switchTo = (key: string, can = true) => {
@@ -175,7 +184,7 @@ export function AddTraitPanel({
 
   // Under the list, in it: that it is still checking, where else a trait typed is, and what "can take" leaves out.
   const footer =
-    !judged || elsewhere.length > 0 || matching.length === 0 || leftOut > 0 ? (
+    !judged || elsewhere.length > 0 || rows.length === 0 || leftOut > 0 ? (
       <ul className="flex flex-col">
         {elsewhere.map((found) => (
           <li key={`${found.category.key}/${found.trait.name}`}>
@@ -193,13 +202,28 @@ export function AddTraitPanel({
             <Loading compact label={`Checking what ${character.name} can take…`} />
           </li>
         )}
-        {judged && matching.length === 0 && elsewhere.length === 0 && leftOut === 0 && <li className="px-2 py-1.5 text-sm text-mist">Nothing matches.</li>}
+        {judged && rows.length === 0 && elsewhere.length === 0 && leftOut === 0 && <li className="px-2 py-1.5 text-sm text-mist">Nothing matches.</li>}
         {leftOut > 0 && (
-          <li className="px-2 py-1.5 text-xs text-mist">
+          <li id={leftOutId} className="px-2 py-1.5 text-xs text-mist">
             {matching.length > 0 ? `${leftOut} more you can't take: ` : `None you can take. ${leftOut} you can't: `}
             <button type="button" onClick={() => setFilter("all")} className="text-gold underline hover:text-parchment pointer-coarse:min-h-10">
               show
             </button>
+            {/* Under the list and its button, so nothing to tap moves as they come. */}
+            <ul aria-label="Why not" className="mt-1 flex flex-col gap-1">
+              {said.map((r) => (
+                <li key={r.reason} className="wrap-anywhere">
+                  {reasons.length > 1 && <span className="text-parchment">{r.count}: </span>}
+                  {named(r.reason)}
+                </li>
+              ))}
+              {unsaid > 0 && (
+                <li>
+                  <span className="text-parchment">{unsaid}: </span>
+                  for other reasons.
+                </li>
+              )}
+            </ul>
           </li>
         )}
       </ul>
@@ -228,7 +252,7 @@ export function AddTraitPanel({
           label={`Search ${cat?.name ?? ""}`}
           placeholder={judged ? `Search ${countOf(shown.length, cat?.name ?? "")}${filter === "can" ? " you can take" : ""}…` : `Search ${cat?.name ?? ""}…`}
           value={trait?.name}
-          choices={shown.map(
+          choices={rows.map(
             (t): BoxChoice => ({
               value: t.name,
               label: t.name,
@@ -266,6 +290,7 @@ export function AddTraitPanel({
           troupeId={rulesTroupe(character)}
           empty={null}
           footer={footer}
+          aria-describedby={leftOut > 0 ? leftOutId : undefined}
           className="min-w-40 flex-1"
         />
       </div>
@@ -388,6 +413,9 @@ export function AddTraitPanel({
     </div>
   );
 }
+
+/** How many reasons are given for what the character can't take; the rest are under "show". */
+const REASONS_SAID = 3;
 
 /** How long a choice must stay put before it is priced: a quote judges the whole sheet. */
 const SETTLE_MS = 400;

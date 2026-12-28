@@ -9,6 +9,9 @@ import type { CartChange } from "./pages/character/cart";
 /** Each request made, in order, answered (with what is refused, and why) only when the test says. */
 const asked: { url: string; query: { picks?: string[]; rating?: number }; changes?: CartChange[]; answer: (refused: Record<string, string>) => Promise<void>; fail: () => Promise<void> }[] = [];
 
+/** Refusals as they come judged with the cart: each with the reason without its trait. */
+const planned = (refused: Record<string, string>) => Object.fromEntries(Object.entries(refused).map(([name, message]) => [name, { message, general: message }]));
+
 vi.mock(import("./api/client"), async (original) => ({
   ...(await original()),
   api: {
@@ -31,7 +34,7 @@ vi.mock(import("./api/client"), async (original) => ({
           url,
           query: {},
           changes: body.changes,
-          answer: (refused) => send({ data: Object.fromEntries(body.categories.map((category) => [category, refused])) }, 200),
+          answer: (refused) => send({ data: Object.fromEntries(body.categories.map((category) => [category, url.endsWith("unavailable") ? planned(refused) : refused])) }, 200),
           fail: () => send({ error: { detail: "Something went wrong." } }, 500),
         });
       }),
@@ -134,7 +137,7 @@ describe("what the sheet's Add panel is judged by, with the cart (#1656)", () =>
 
     await saved(result);
     await asked[1]!.answer({ "Iron Heart": WHY });
-    await waitFor(() => expect(result.current.shown).toEqual({ merits: { "Iron Heart": WHY } }));
+    await waitFor(() => expect(result.current.shown).toEqual({ merits: planned({ "Iron Heart": WHY }) }));
 
     await waitFor(() => expect(asked).toHaveLength(3));
     expect(asked[2]!.changes).toEqual(inCart);
@@ -158,7 +161,7 @@ describe("an answer for another list, or another character, is never shown as th
   type At = { character: string; category: string };
 
   it("leaves nothing for the Add panel to list by, on a switch from Merits to Flaws, until the answer for Flaws comes", async () => {
-    const list = (key: string) => ({ key, traits: [{ name: "Any", kind: "General" }], refused: {}, ready: true }) as unknown as Choices;
+    const list = (key: string) => ({ key, traits: [{ name: "Any", kind: "General" }], refused: { ...ABSENT, ...flaw }, ready: true }) as unknown as Choices;
     const { result, rerender } = page((category: string) => useBarred("agnes", list(category)), "merits" as string);
     await waitFor(() => expect(asked).toHaveLength(1));
     await asked[0]!.answer(ABSENT);
@@ -203,7 +206,7 @@ describe("an answer for another list, or another character, is never shown as th
       (n: number) => [
         useRefusals("agnes", "merits", true, { asIf: "picks", picks: n ? ["Burning Wrath"] : [] }).data?.["Absent Sway"]?.message,
         useUnavailable("agnes", "merits", true, { asIf: "empty" }, `sheet ${n}`).data?.["Absent Sway"],
-        usePlannedUnavailable("agnes", ["merits"], n ? [{ kind: "set", category: "merits", name: "Burning Wrath", detail: "", rating: 3, from_rating: 0, teacher: "" }] : []).data?.merits?.["Absent Sway"],
+        usePlannedUnavailable("agnes", ["merits"], n ? [{ kind: "set", category: "merits", name: "Burning Wrath", detail: "", rating: 3, from_rating: 0, teacher: "" }] : []).data?.merits?.["Absent Sway"]?.message,
       ],
       0 as number,
     );

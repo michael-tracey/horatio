@@ -593,7 +593,7 @@ test("changes on the sheet wait in a cart, and only Spend XP makes them, all or 
   await p.getByRole("option", { name: /^Archaic/ }).click();
   await p.getByRole("button", { name: "Add to cart" }).click();
   // With Archaic in the cart, the Skills panel lists nothing to take until its answer of
-  // what the cart allows comes, as on a slow connection (#1032), then leaves Computer out.
+  // what the cart allows comes, as on a slow connection (#1032), then greys Computer.
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
   await p.route("**/api/characters/*/unavailable", async (route) => {
@@ -607,8 +607,7 @@ test("changes on the sheet wait in a cart, and only Spend XP makes them, all or 
   release();
   await p.unrouteAll({ behavior: "wait" });
   await addList(p, "Skills", "Computer");
-  await expect(p.getByText("None you can take. 1 you can't:")).toBeVisible();
-  await expect(p.getByRole("option", { name: /^Computer/ })).toHaveCount(0);
+  await expect(p.getByRole("option", { name: /^Computer/ })).toBeDisabled();
   await part("Skills").getByRole("button", { name: "Close", exact: true }).click();
   // Computer goes in from another tab, as a cart kept in this browser can: the cart refuses the pair.
   const tab = await p.context().newPage();

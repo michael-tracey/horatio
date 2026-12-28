@@ -95,8 +95,6 @@ test("an Assamite Sorcerer with Thaumaturgically Gifted buys two more paths, and
   await makeChanges(p);
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
   await addList(p, "Merits", "Thaumaturgically Gifted");
-  await expect(p.getByText("None you can take. 1 you can't:")).toBeVisible();
-  await p.getByRole("button", { name: "show", exact: true }).click();
   const row = p.locator('[data-choice="Thaumaturgically Gifted"]');
   await expect(row.getByRole("option", { name: /^Thaumaturgically Gifted/ })).toBeDisabled();
   await expect(row).toContainText("Taken already. Thaumaturgically Gifted may only be purchased once (Vol. 2 Issue 1, p. 27).");
