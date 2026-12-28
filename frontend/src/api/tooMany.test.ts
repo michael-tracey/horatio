@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, unwrap } from "./client";
-import { turnedAway } from "./tooMany";
+import { KeptRequest, patientFetch, turnedAway } from "./tooMany";
 
 const DETAIL = "Too many requests at once from this device or connection. Wait a few seconds, then try again.";
 const nginxs = () => new Response(JSON.stringify({ detail: DETAIL }), { status: 429, headers: { "Content-Type": "application/json", "X-Horatio-Too-Many": "1", "Retry-After": "1" } });
@@ -46,6 +46,25 @@ describe("a request nginx turned away as one of too many (#1601)", () => {
     expect(sent).toHaveLength(3);
     expect(new Set(sent.map((s) => s.body)).size).toBe(1);
     expect(JSON.parse(sent[0]!.body)).toEqual({ splat: "vampire", name: "Wren" });
+  });
+
+  it("is sent again with its files, each time under the boundary its form is sent with", async () => {
+    const got: string[] = [];
+    let tries = 0;
+    vi.stubGlobal("fetch", async (request: Request) => {
+      const form = await request.formData();
+      got.push(`${String(form.get("kind"))} ${await (form.get("file") as File).text()} ${request.headers.get("X-Horatio")}`);
+      return ++tries < 3 ? nginxs() : answer(200, {});
+    });
+    const form = new FormData();
+    form.set("kind", "rock");
+    form.set("file", new File(["a picture"], "rock.webp"));
+    const request = new KeptRequest("http://localhost/api/troupes/t1/portrait", { method: "POST", body: form });
+    request.headers.set("X-Horatio", "1");
+    const sending = patientFetch(request);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect((await sending).status).toBe(200);
+    expect(got).toEqual(Array(3).fill("rock a picture 1"));
   });
 
   it("says so plainly once it has been turned away every time", async () => {

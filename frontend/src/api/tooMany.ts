@@ -30,17 +30,38 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+const bodies = new WeakMap<Request, BodyInit>();
+
+/**
+ * The client's requests, whose bodies are kept so that they can be made again: a body can be
+ * sent only once. Not a `clone()` of each request before it goes, which has the browser send
+ * every body as a stream, hidden from its developer tools and the e2e tests.
+ */
+export class KeptRequest extends Request {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(input, init);
+    if (init?.body != null) bodies.set(this, init.body);
+  }
+}
+
+/** The same request, to send once more. */
+function madeAgain(request: Request): Request {
+  const body = bodies.get(request);
+  if (body === undefined) return request;
+  const headers = new Headers(request.headers);
+  // A form's names the boundary between its parts, which is new each time it is sent.
+  if (body instanceof FormData) headers.delete("Content-Type");
+  return new Request(request, { body, headers });
+}
+
 /** `fetch`, but a request nginx turned away is sent again a few times before its 429 is given. */
 export async function patientFetch(request: Request): Promise<Response> {
-  let next = request;
+  let response = await fetch(request);
   for (const ms of WAITS) {
-    // A request's body can be sent only once, so a copy is kept for the next try.
-    const again = next.clone();
-    const response = await fetch(next);
-    if (!turnedAway(response)) return response;
+    if (!turnedAway(response)) break;
     // Spread out, so that everything turned away together doesn't come back together.
     await wait(ms * (1 + Math.random() / 2), request.signal);
-    next = again;
+    response = await fetch(madeAgain(request));
   }
-  return fetch(next);
+  return response;
 }

@@ -2,7 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import createClient, { type Middleware } from "openapi-fetch";
 import { isNoAnswer, noAnswer, OfflineError } from "../offline/connection";
 import type { paths } from "./schema";
-import { patientFetch } from "./tooMany";
+import { KeptRequest, patientFetch } from "./tooMany";
 
 /** Thrown for any non-2xx response, carrying the API's `detail` message. */
 export class ApiError extends Error {
@@ -83,7 +83,7 @@ const custodianAccess: Middleware = {
   },
 };
 
-const client = createClient<paths>({ credentials: "same-origin", fetch: patientFetch });
+const client = createClient<paths>({ credentials: "same-origin", fetch: patientFetch, Request: KeptRequest });
 client.use(csrf, connection, custodianAccess);
 export const api = client as unknown as Api;
 
