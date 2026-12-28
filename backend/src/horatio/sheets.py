@@ -58,6 +58,7 @@ from horatio.rules.checks import (
     matches,
     traits_in,
     violations,
+    without_name,
 )
 from horatio.rules.conditions import describe as describe_condition
 from horatio.rules.grants import (
@@ -838,9 +839,11 @@ FIELD_TO_BE_CHOSEN = "(to be chosen)"
 class Refusal:
     """Why a trait cannot be taken, and the traits held elsewhere on the sheet that
     the refusing check looks at, as (category, name): Archaic's Computer on Skills,
-    or the clan a clan merit is not for."""
+    or the clan a clan merit is not for. `general` is the message without the trait,
+    the same for every trait refused alike, to count them by."""
 
     message: str
+    general: str
     because: tuple[tuple[str, str], ...] = ()
 
 
@@ -850,11 +853,10 @@ def unavailable(
     category_key: str,
     as_if: str = "sheet",
     picks: Sequence[str] = (),
-    planned: Sequence[SheetTrait] | None = None,
 ) -> dict[str, str]:
     """For each trait in a category the character does not hold, why it cannot be
     taken (`refusals`, by message alone)."""
-    found = refusals(db, character, category_key, as_if, picks, planned)
+    found = refusals(db, character, category_key, as_if, picks)
     return {name: refusal.message for name, refusal in found.items()}
 
 
@@ -976,7 +978,7 @@ def refusals(
             continue
         refused_here = house_refusal(rules, category, name, staff=staff)
         if refused_here is not None:
-            reasons[name] = Refusal(refused_here)
+            reasons[name] = Refusal(refused_here, without_name(refused_here, name))
             continue
         trying = touching
         if rated:
@@ -1040,11 +1042,13 @@ def refusals(
             # Every holder is named, not only the first check's: a Thin Blooded flaw for a
             # Brujah is refused for the Generation and for the clan.
             holders = dict.fromkeys(h for v in new for h in because(v, name))
-            reasons[name] = Refusal(first.message, tuple(holders))
+            # One about another trait keeps its name, or "This" would be the wrong one.
+            general = first.general if first.subject.name == name else first.message
+            reasons[name] = Refusal(first.message, general, tuple(holders))
         elif as_if == "sheet" and rating is not None and at is None:
             refused = not_for_sale(rules, sheet, category, name, rating)
             if refused is not None:
-                reasons[name] = Refusal(refused)
+                reasons[name] = Refusal(refused, refused)
     return reasons
 
 

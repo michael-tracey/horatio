@@ -115,6 +115,11 @@ is for before and after creation alike.
 
 A check's message can name its subject as {name}: "{name} is not in-clan".
 
+Its `discipline_message`, where it has one, says the same with the subject's discipline
+named as {discipline}, the part of a power's name before its ":" ("Fortitude"). It is what
+is said of a trait; the plain message is for reading the rule with no trait in hand, and
+for counting traits refused alike.
+
 A check with `buy_off = true` is about a flaw that another trait makes moot (p. 236:
 Deep Sleeper with Blind the Sun). Holding both breaks it, as any check, but the flaw
 must be bought off at once: the cart offers its buy-off with the purchase that made it
@@ -213,6 +218,8 @@ class CheckData:
     forbids: Condition | None = None
     strength: Strength = "refuse"
     message: str = ""
+    # The message about one power, naming its discipline as {discipline}.
+    discipline_message: str = ""
     page: str | None = None
     # The creation step (a category's picks) that must meet a "complete" check.
     step: str | None = None
@@ -269,6 +276,11 @@ def traits_in(condition: Any) -> set[tuple[str, str | None]]:
     return found
 
 
+def without_name(message: str, name: str) -> str:
+    """A message that opens with a trait's name, saying "This" in its place."""
+    return f"This{message.removeprefix(name)}" if message.startswith(f"{name} ") else message
+
+
 @dataclass(frozen=True)
 class Violation:
     check: CheckData
@@ -282,8 +294,21 @@ class Violation:
 
     @property
     def message(self) -> str:
+        discipline, colon, _ = self.subject.name.partition(":")
+        if colon and self.check.discipline_message:
+            return self.said(self.check.discipline_message.replace("{discipline}", discipline))
+        return self.said(self.check.message)
+
+    @property
+    def general(self) -> str:
+        """The message without the trait, the same for every trait refused alike: "This
+        is only for Tremere.", or a luminary power's without its discipline."""
+        text = without_name(self.check.message, "{name}").replace("{name}", "this")
+        return without_name(self.said(text), self.subject.full_name)
+
+    def said(self, text: str) -> str:
         page = f" ({page_text(self.check.page)})" if self.check.page else ""
-        text = self.check.message or f"{self.subject.full_name} is not allowed here."
+        text = text or f"{self.subject.full_name} is not allowed here."
         return text.replace("{other}", self.other).replace("{name}", self.subject.full_name) + page
 
     @property
@@ -724,6 +749,7 @@ def check_from_dict(raw: Mapping[str, Any]) -> CheckData:
         forbids=raw.get("forbids"),
         strength=raw.get("strength", "refuse"),
         message=raw.get("message", ""),
+        discipline_message=raw.get("discipline_message", ""),
         page=raw.get("page"),
         step=raw.get("step"),
         once_finished=raw.get("once_finished"),

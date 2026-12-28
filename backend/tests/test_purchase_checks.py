@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio.models import CharacterTrait, TraitCategory, TraitDefinition, XpEntry
-from horatio.rules.checks import CheckData, Context, violations
+from horatio.rules.checks import CheckData, Context, Violation, violations
 from horatio.rules.files import DATA_DIR, load_rule_set
 from horatio.rules.model import SheetTrait
 from tests.api_helpers import Person, Troupe, new_character
@@ -48,10 +48,30 @@ def test_a_luminary_power_needs_an_elder_power_of_its_discipline() -> None:
     another = [*alone, t("elder_disciplines", "Auspex: Clairvoyance")]
     its_own = [*alone, t("elder_disciplines", "Animalism: Conquer the Beast")]
 
-    needs = "A luminary power needs at least one elder power of the same discipline."
+    needs = "A luminary power needs at least one elder power of Animalism first."
     assert broken(alone, "luminary_disciplines") == [f"{needs} (Vol. 2, p. 192)"]
     assert broken(another, "luminary_disciplines") == [f"{needs} (Vol. 2, p. 192)"]
     assert broken(its_own, "luminary_disciplines") == []
+
+
+@pytest.mark.parametrize(
+    ("message", "general"),
+    [
+        ("{name} is a Sabbat merit.", "This is a Sabbat merit."),
+        ("Talisman is only for Tremere.", "This is only for Tremere."),
+        ("Those are in-clan, and {name} is not one.", "Those are in-clan, and this is not one."),
+        ("", "This is not allowed here."),
+        ("A Brujah cannot take Talisman.", "A Brujah cannot take Talisman."),
+    ],
+)
+def test_traits_refused_alike_share_a_reason(message: str, general: str) -> None:
+    check = CheckData(key="test", category="merits", message=message, page="9")
+
+    assert Violation(check, t("merits", "Talisman")).general == f"{general} (p. 9)"
+
+
+def test_no_message_shown_without_a_trait_has_a_gap_for_its_discipline() -> None:
+    assert not [c.key for c in vampire_checks() if "{discipline}" in c.message]
 
 
 def test_a_luminary_elder_learns_only_one() -> None:

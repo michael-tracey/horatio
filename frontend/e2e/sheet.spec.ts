@@ -473,9 +473,12 @@ test("the sheet points to the techniques and elder powers a character can take",
   await expect(elder.getByRole("option", { name: "Celerity: Projectile", exact: true })).toBeVisible();
   await expect(elder.getByRole("option", { name: /^Animalism: / })).toHaveCount(0);
   await expect(p.getByText(/^\d+ more you can't take:/)).toBeVisible();
+  // Why, straight away, counted together whatever the discipline (#1681).
+  await expect(p.getByRole("list", { name: "Why not" })).toContainText("An elder power needs all 5 dots of its discipline first.");
+  await p.screenshot(shots("why-not"));
   await p.getByLabel("Show").selectOption({ label: "Everything" });
   await expect((await addList(p, "Elder Disciplines")).getByRole("option", { name: /^Animalism: / }).first()).toBeDisabled();
-  await expect(p.getByText("An elder power needs all 5 dots of its discipline first.", { exact: false }).first()).toBeVisible();
+  await expect(p.getByText("An elder power needs all 5 dots of Animalism first.", { exact: false }).first()).toBeVisible();
   await p.screenshot(shots("elder-powers"));
 
   // A power's name finds it in whichever category it lives.
@@ -509,6 +512,7 @@ test("the sheet points to the techniques and elder powers a character can take",
   await expect(chips.getByRole("button", { name: "Elder Disciplines", exact: true })).toBeVisible();
   await addList(p, "Elder Disciplines");
   await expect(p.getByText(/^None you can take\. \d+ you can't:/)).toBeVisible();
+  await expect(p.getByRole("list", { name: "Why not" })).toContainText("A Pretender Elder can learn only one elder power.");
   await p.getByRole("button", { name: "show", exact: true }).click();
   await expect(p.getByLabel("Show")).toHaveValue("all");
   await expect(p.getByText("A Pretender Elder can learn only one elder power.", { exact: false }).first()).toBeVisible();
@@ -540,11 +544,10 @@ test("only a character with a ritual discipline sees rituals, up to its path's l
   await expect(p.getByRole("button", { name: "Add to cart" })).toHaveCount(0);
   // A ritual of each level comes before one of the next.
   await p.getByRole("combobox", { name: "Search Rituals", exact: true }).fill(ritual(2));
-  await expect(p.getByText("None you can take. 1 you can't:")).toBeVisible();
-  await p.getByRole("button", { name: "show", exact: true }).click();
+  // Left out of what the character can take, but found by name, greyed with the reason.
+  await expect(p.getByRole("option", { name: ritual(2), exact: true })).toBeDisabled();
   await expect(p.getByText("A thaumaturge learns a ritual of each level before one of the next.", { exact: false })).toBeVisible();
   await p.getByRole("combobox", { name: "Search Rituals", exact: true }).fill(ritual(3));
-  // Left out of what the character can take, but a tap away, with the reason.
   await expect(p.getByText("A level 3 Thaumaturgy ritual needs a path of Thaumaturgy at 3 or more.", { exact: false })).toBeVisible();
 });
 
@@ -627,12 +630,10 @@ test("a player asks staff for an elder power the rules refuse, free, and a story
   await part("Disciplines").getByRole("button", { name: "Add" }).click();
   await p.getByRole("navigation", { name: "Categories" }).getByRole("button", { name: /^Elder Disciplines/ }).click();
   await addList(p, "Elder Disciplines", "Celerity: Zephyr");
-  // Left out of what Wren can take: shown greyed, with the reason, a tap away.
-  await expect(p.getByText("None you can take. 1 you can't:")).toBeVisible();
-  await p.getByRole("button", { name: "show", exact: true }).click();
+  // Left out of what Wren can take, but found by name: greyed, with the reason.
   const row = p.locator('[data-choice="Celerity: Zephyr"]');
   await expect(row.getByRole("option", { name: /^Celerity: Zephyr/ })).toBeDisabled();
-  await expect(row).toContainText("An elder power needs all 5 dots of its discipline first.");
+  await expect(row).toContainText("An elder power needs all 5 dots of Celerity first.");
   await row.getByRole("button", { name: "Ask staff" }).click();
   const ask = p.getByRole("form", { name: "Ask staff for Celerity: Zephyr" });
   await ask.getByLabel("Why").fill("A gift of the Methuselah's blood");
@@ -645,7 +646,7 @@ test("a player asks staff for an elder power the rules refuse, free, and a story
   await expect(line.getByText("Exception", { exact: true })).toBeVisible();
   await expect(line.getByText("Needs approval")).toBeVisible();
   await expect(line).toContainText("Asked of staff, free: A gift of the Methuselah's blood");
-  await expect(line).toContainText("Against the rules: An elder power needs all 5 dots of its discipline first.");
+  await expect(line).toContainText("Against the rules: An elder power needs all 5 dots of Celerity first.");
   await p.screenshot(shots("exception-cart"));
   await p.getByRole("button", { name: "Spend XP" }).click();
   await expect(p.getByText("Some of it waits for the home troupe's approval.")).toBeVisible();
@@ -659,7 +660,7 @@ test("a player asks staff for an elder power the rules refuse, free, and a story
   const card = l.locator("section").filter({ hasText: "Wren" });
   await expect(card.getByText("Exception, free")).toBeVisible();
   await expect(card).toContainText("Celerity: Zephyr 0 → 1, asked for free");
-  await expect(card).toContainText("Against the rules: An elder power needs all 5 dots of its discipline first.");
+  await expect(card).toContainText("Against the rules: An elder power needs all 5 dots of Celerity first.");
   await expect(card).toContainText("A gift of the Methuselah's blood");
   await l.screenshot(shots("exception-approval"));
   await card.getByRole("button", { name: "Approve", exact: true }).click();

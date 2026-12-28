@@ -54800,6 +54800,24 @@
         "title": "PlanOut",
         "type": "object"
       },
+      "PlannedRefusalOut": {
+        "properties": {
+          "general": {
+            "title": "General",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "general"
+        ],
+        "title": "PlannedRefusalOut",
+        "type": "object"
+      },
       "PlayBoonIn": {
         "description": "A boon a player reports for their character.",
         "properties": {
@@ -103059,7 +103077,7 @@
                 "schema": {
                   "additionalProperties": {
                     "additionalProperties": {
-                      "type": "string"
+                      "$ref": "#/components/schemas/PlannedRefusalOut"
                     },
                     "type": "object"
                   },
