@@ -3,11 +3,11 @@ import { Link, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LetterSummaryOut } from "../../api/types";
 import { LinkButton } from "../../components/LinkButton";
-import { Badge, Empty, ErrorText, Loading } from "../../components/ui";
+import { Badge, Button, Empty, ErrorText, Loading } from "../../components/ui";
 import { useDates } from "../../dates";
-import { quoted, replySubject, stateLabel, toLine, writingTroupes } from "./letters";
+import { goneOf, quoted, replySubject, stateLabel, toLine, writingTroupes } from "./letters";
 import { SignetEditor } from "./SignetEditor";
-import { WriteLetter } from "./WriteLetter";
+import { useStaysOpen, WriteLetter } from "./WriteLetter";
 
 /** A character's letters, and whether it can write another where. */
 export function useCharacterLetters(characterId: string) {
@@ -97,10 +97,23 @@ export function CharacterLetters({ characterId, characterName }: { characterId: 
   );
 }
 
+/** What a letter's form needs didn't load: why, and a way to ask again (#1678). */
+export function NeverLoaded({ query }: { query: { error: unknown; refetch: () => unknown } }) {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <ErrorText error={query.error} />
+      <Button variant="secondary" onClick={() => void query.refetch()}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 /**
  * Writing a letter, under the character's Letters tab: a reply (`?reply=<letter>`) starts
  * with the one it answers' sender, its subject and its words quoted. Going straight to another
  * reply, or a new letter, starts it afresh (#1670), or it would go to whoever the first was to.
+ * Once open, it stays as it is when a refresh of either fails (#1678).
  */
 export function CharacterWriteLetter({ characterId, characterName }: { characterId: string; characterName: string }) {
   const found = useCharacterLetters(characterId);
@@ -111,15 +124,18 @@ export function CharacterWriteLetter({ characterId, characterName }: { character
     queryFn: () => unwrap(api.GET("/api/letters/{letter_id}", { params: { path: { letter_id: replyId! } } })),
     enabled: !!replyId,
   });
-  if (found.isPending || (replyId && reply.isPending)) return <Loading />;
-  if (found.error || reply.error) return <ErrorText error={found.error ?? reply.error} />;
-  const { can, why } = writingTroupes(found.data.troupes);
   const answering = reply.data;
+  const { can, why } = writingTroupes(found.data?.troupes ?? []);
   const troupes = answering ? can.filter((t) => t.troupe_id === answering.troupe_id) : can;
+  const loaded = !!found.data && (!replyId || !!answering);
+  const open = useStaysOpen(replyId ?? "new", loaded && troupes.length > 0);
+  if (found.isPending || (replyId && reply.isPending)) return <Loading />;
+  if (!found.data) return <NeverLoaded query={found} />;
+  if (replyId && !answering) return <NeverLoaded query={reply} />;
   return (
     <section aria-label="Write a letter" className="flex flex-col gap-3 rounded-lg border border-ash bg-dusk p-4 sm:p-5">
       <h2 className="text-lg text-gold">{answering ? `Answering “${answering.subject}”` : `A letter from ${characterName}`}</h2>
-      {troupes.length === 0 ? (
+      {!open ? (
         <p className="text-sm text-mist">{why ?? `${characterName} can't write letters now.`}</p>
       ) : (
         <WriteLetter
@@ -127,6 +143,8 @@ export function CharacterWriteLetter({ characterId, characterName }: { character
           characterId={characterId}
           characterName={characterName}
           troupes={troupes}
+          every={found.data.troupes}
+          gone={goneOf(found.error, reply.error)}
           computer={found.data.computer}
           replyTo={answering?.id}
           aliasTo={answering && !answering.sender_id && !answering.unsigned ? answering.sender_name : undefined}

@@ -12,7 +12,8 @@ import { DEFAULT_PREFERENCES } from "../../hooks";
 /**
  * Going straight from one reply to another, or to a new letter, for the same character
  * (#1670): each starts with its own recipient, subject and words, and what was typed is
- * never thrown away without asking.
+ * never thrown away without asking. And what refreshes behind the form (#1678), failing or
+ * saying it can't be sent now, never takes the form away.
  */
 
 // jsdom can't type in the formatted editor. Like it, this takes its words only as it opens,
@@ -81,9 +82,16 @@ let sent: Body[];
 /** Holds the answer to a letter saved until let go, when set. */
 let held: Promise<void> | null;
 let lessMotion: boolean;
+/** How a path's next requests fail, by path. */
+let failing: Record<string, (() => unknown) | undefined>;
+/** The troupes the character's letters say it can write in, or not. */
+let writesIn: LetterTroupeOut[];
+/** The paths asked, in turn. */
+let asked: string[];
 
 const ok = (data: unknown) => ({ data, response: new Response(null, { status: 200 }) });
-const none = () => ({ error: { detail: "No such thing." }, response: new Response(null, { status: 404 }) });
+const refusal = (status: number, detail: string) => () => ({ error: { detail }, response: new Response(null, { status }) });
+const none = refusal(404, "No such thing.");
 
 beforeAll(() => {
   // jsdom has no modal dialogs.
@@ -99,16 +107,21 @@ beforeEach(() => {
   sent = [];
   held = null;
   lessMotion = true;
+  failing = {};
+  writesIn = [troupe];
+  asked = [];
   localStorage.clear();
   window.matchMedia = ((query: string) => ({ matches: lessMotion && query.includes("reduced-motion"), media: query, addEventListener: () => {}, removeEventListener: () => {} })) as never;
   vi.spyOn(api, "GET").mockImplementation((async (path: string, init: Init) => {
+    asked.push(path);
+    if (failing[path]) return failing[path]();
     switch (path) {
       case "/api/auth/me":
         return ok(me);
       case "/api/characters/{character_id}":
         return ok(mara);
       case "/api/characters/{character_id}/letters":
-        return ok({ troupes: [troupe], received: [], sent: [], waiting: [], drafts: [], unread: 0, computer: 0, can_change_signet: false } as unknown as CharacterLettersOut);
+        return ok({ troupes: writesIn, received: [], sent: [], waiting: [], drafts: [], unread: 0, computer: 0, can_change_signet: false } as unknown as CharacterLettersOut);
       case "/api/characters/{character_id}/letters/choices":
         return ok([]);
       case "/api/letters/{letter_id}": {
@@ -134,6 +147,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   delete letters.new;
+  delete letters.draft;
 });
 
 const WRITE = "/characters/mara/letters/write";
@@ -287,5 +301,136 @@ describe("while a letter is being sent", () => {
     await go(-1);
     expect(asking()).toBeNull();
     expect(shown()).toEqual(DEBT);
+  });
+});
+
+const LETTERS = "/api/characters/{character_id}/letters";
+const LETTER = "/api/letters/{letter_id}";
+const broken = refusal(500, "Something went wrong (500).");
+const noAnswer = () => {
+  throw new TypeError("Failed to fetch");
+};
+
+/** Coming back to the window: everything on screen is asked again, and answered. */
+async function comeBack() {
+  asked = [];
+  await act(async () => {
+    window.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((done) => setTimeout(done, 50));
+  });
+  expect(asked).toContain(LETTERS);
+}
+
+describe("when what is behind the form is asked again", () => {
+  const TYPED = { subject: "Yes, gladly", words: "I'll wear green." };
+  const DRAFT = { ...letter("draft", "mara", "Mara", "The ball", "Dear Nils"), state: "draft", can_edit: true, recipients: [{ character_id: "nils", name: "Nils" }], reply_as: [] } as unknown as LetterOut;
+  const write = () => {
+    type("Subject", TYPED.subject);
+    type("The letter", TYPED.words);
+  };
+
+  it.each([
+    ["a new letter", "the character's letters", WRITE, LETTERS, [], "a server error", broken],
+    ["a new letter", "the character's letters", WRITE, LETTERS, [], "no answer", noAnswer],
+    ["a reply", "the character's letters", replying("ball"), LETTERS, ["Nils"], "a server error", broken],
+    ["a reply", "the character's letters", replying("ball"), LETTERS, ["Nils"], "no answer", noAnswer],
+    ["a reply", "the letter it answers", replying("ball"), LETTER, ["Nils"], "a server error", broken],
+    ["a reply", "the letter it answers", replying("ball"), LETTER, ["Nils"], "no answer", noAnswer],
+  ])("keeps %s as it is when %s can't be refreshed (%s, %s, %s, %s)", { timeout: 20_000 }, async (_what, _which, address, path, to, _how, fails) => {
+    await open(address);
+    write();
+    const form = box("The letter");
+    failing[path] = fails;
+    await comeBack();
+    expect(asked).toContain(path);
+    expect(shown()).toEqual({ to, ...TYPED });
+    // The same form, not one opened again.
+    expect(box("The letter")).toBe(form);
+    expect(screen.queryByRole("alert")).toBeNull();
+    failing = {};
+    await comeBack();
+    expect(box("The letter")).toBe(form);
+    expect(shown()).toEqual({ to, ...TYPED });
+  });
+
+  it.each([
+    ["a new letter", WRITE, LETTERS, [], "No such character."],
+    ["a reply", replying("ball"), LETTERS, ["Nils"], "No such character."],
+    ["a reply", replying("ball"), LETTER, ["Nils"], "No such letter."],
+  ])("says so above %s once what it needs is gone, and keeps the words (%s, %s)", { timeout: 20_000 }, async (_what, address, path, to, why) => {
+    await open(address);
+    write();
+    failing[path] = refusal(404, why);
+    await comeBack();
+    expect(screen.getByRole("alert").textContent).toBe(why);
+    expect(shown()).toEqual({ to, ...TYPED });
+  });
+
+  it.each([
+    ["a new letter", WRITE, []],
+    ["a reply", replying("ball"), ["Nils"]],
+  ])("says why %s can't be sent now, and keeps the words", { timeout: 20_000 }, async (_what, address, to) => {
+    await open(address);
+    write();
+    writesIn = [{ ...troupe, why_not: "Mara is retired." }];
+    await comeBack();
+    expect(screen.getByRole("alert").textContent).toBe("Mara is retired.");
+    expect(shown()).toEqual({ to, ...TYPED });
+    writesIn = [troupe];
+    await comeBack();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(shown()).toEqual({ to, ...TYPED });
+  });
+
+  it("keeps a new letter in the troupe it was for, when that one stops and another doesn't", { timeout: 20_000 }, async () => {
+    const hull = { ...troupe, troupe_id: "hull", troupe_name: "Hull" };
+    writesIn = [troupe, hull];
+    await open(WRITE);
+    write();
+    writesIn = [{ ...troupe, why_not: "York is archived." }, hull];
+    await comeBack();
+    expect(screen.getByRole("alert").textContent).toBe("York is archived.");
+    expect(box("Troupe").value).toBe("york");
+    type("Troupe", "hull");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(shown()).toEqual({ to: [], ...TYPED });
+  });
+
+  it.each([
+    ["the draft", LETTER],
+    ["the character's letters", LETTERS],
+  ])("keeps a draft being written when %s can't be refreshed, and says when it's gone", { timeout: 20_000 }, async (_what, path) => {
+    letters.draft = DRAFT;
+    await open("/letters/draft");
+    write();
+    failing[path] = broken;
+    await comeBack();
+    expect(asked).toContain(path);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(shown()).toEqual({ to: ["Nils"], ...TYPED });
+    failing[path] = none;
+    await comeBack();
+    expect(screen.getByRole("alert").textContent).toBe("No such thing.");
+    expect(shown()).toEqual({ to: ["Nils"], ...TYPED });
+  });
+
+  it.each([
+    ["a reply", "the letter it answers", replying("ball"), LETTER, BALL],
+    ["a draft", "the character's letters", "/letters/draft", LETTERS, { to: ["Nils"], subject: "The ball", words: "Dear Nils" }],
+  ])("offers to try again for %s when %s never loaded", { timeout: 20_000 }, async (_what, _which, address, path, opened) => {
+    letters.draft = DRAFT;
+    failing[path] = broken;
+    const router = createMemoryRouter(routes, { initialEntries: [address] });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Something went wrong (500).", {}, { timeout: 10_000 });
+    expect(screen.queryByLabelText("The letter")).toBeNull();
+    failing = {};
+    await click("Try again");
+    await screen.findByLabelText("The letter");
+    expect(shown()).toEqual(opened);
   });
 });

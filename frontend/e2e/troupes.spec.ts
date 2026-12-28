@@ -4234,6 +4234,22 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await expect(reply.getByLabel("Subject")).toHaveValue("");
   await expect(reply.getByRole("list", { name: "To" })).toHaveCount(0);
   await expect(reply.getByText("Ysolde Barrow wrote:")).toHaveCount(0);
+
+  // Coming back to the window asks for his letters again: failing, that leaves what he has
+  // written as it is (#1678).
+  await reply.getByLabel("Subject").fill("Before midnight");
+  await reply.getByRole("textbox", { name: "The letter", exact: true }).click();
+  await v.keyboard.type("I will bring the silver mask.");
+  const his = `**/api/characters/${tobiah}/letters`;
+  await v.route(his, (route) => route.fulfill({ status: 500, json: { detail: "The letters are lost for now." } }));
+  const failed = v.waitForResponse((r) => r.url().endsWith(`/api/characters/${tobiah}/letters`) && r.status() === 500);
+  await v.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await failed;
+  await v.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(reply.getByLabel("Subject")).toHaveValue("Before midnight");
+  await expect(reply.getByText("I will bring the silver mask.")).toBeVisible();
+  await expect(v.getByText("The letters are lost for now.")).toHaveCount(0);
+  await v.unroute(his);
 });
 
 test("letters' in-world touches, each with an (i): one in a language the recipient lacks, under an alias he answers, and a courier waylaid (#1474, #1493)", async ({ browser }) => {

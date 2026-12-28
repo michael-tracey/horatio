@@ -14,14 +14,14 @@ import { useDates } from "../../dates";
 import { useReducedMotion } from "../../charts/hooks";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
-import { useCharacterLetters } from "./CharacterLetters";
+import { NeverLoaded, useCharacterLetters } from "./CharacterLetters";
 import { Examined, ForgedLines } from "./ForgedLetter";
 import { ChangeHidden, HiddenLines } from "./HiddenLetter";
 import { OpenAnimation } from "./OpenAnimation";
 import { openedHere, openingFor } from "./opening";
-import { burnedLines, returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
+import { burnedLines, goneOf, returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
 import { SecretLines, SecretReaders } from "./SecretWriting";
-import { WriteLetter } from "./WriteLetter";
+import { useStaysOpen, WriteLetter } from "./WriteLetter";
 
 /**
  * One letter (#1473), for its sender's side, those it came to and the troupe's staff: who it
@@ -60,24 +60,26 @@ export function LetterPage() {
   });
   useTitle(found.data ? (found.data.unreadable ? `A letter in ${found.data.language}` : found.data.subject) || "Letter" : "Letter");
   if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  return found.data.can_edit ? <Draft letter={found.data} /> : <Letter letter={found.data} />;
+  // A draft being written stays open when a refresh fails (#1678).
+  if (found.error && !found.data?.can_edit) return <ErrorText error={found.error} />;
+  return found.data.can_edit ? <Draft letter={found.data} gone={goneOf(found.error)} /> : <Letter letter={found.data} />;
 }
 
-function Draft({ letter }: { letter: LetterOut }) {
+function Draft({ letter, gone }: { letter: LetterOut; gone: Error | null }) {
   const sender = letter.sender_id ?? "";
   const found = useCharacterLetters(sender);
+  const troupes = writingTroupes(found.data?.troupes ?? []).can.filter((t) => t.troupe_id === letter.troupe_id);
+  const open = useStaysOpen(letter.id, troupes.length > 0);
   if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const troupes = writingTroupes(found.data.troupes).can.filter((t) => t.troupe_id === letter.troupe_id);
+  if (!found.data) return <NeverLoaded query={found} />;
   const troupe = found.data.troupes.find((t) => t.troupe_id === letter.troupe_id);
   return (
     <div className="flex flex-col gap-4">
       <BackLink to={`/characters/${sender}/letters`} label={`${letter.sender_name}'s letters`} />
       <PageTitle subtitle={`A draft from ${letter.sender_name}`}>{letter.subject || "A letter"}</PageTitle>
       <Card title="Draft">
-        {troupes.length ? (
-          <WriteLetter characterId={sender} characterName={letter.sender_name} troupes={troupes} draft={letter} computer={found.data.computer} />
+        {open ? (
+          <WriteLetter characterId={sender} characterName={letter.sender_name} troupes={troupes} every={found.data.troupes} gone={gone ?? goneOf(found.error)} draft={letter} computer={found.data.computer} />
         ) : (
           <p className="text-sm text-mist">{troupe?.why_not ?? `${letter.sender_name} can't send letters now.`}</p>
         )}

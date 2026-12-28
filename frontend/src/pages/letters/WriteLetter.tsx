@@ -16,6 +16,16 @@ import { endingFor, sendingFor, type Sending } from "./sending";
 
 const RichEditor = lazy(() => import("../character/RichEditor"));
 
+/**
+ * Whether the form for `letter` shows: from when it can be written, and then for as long as
+ * the page is open, whatever a refresh says, or the words typed would go with it (#1678).
+ */
+export function useStaysOpen(letter: string, can: boolean): boolean {
+  const [opened, setOpened] = useState<string | null>(null);
+  if (can && opened !== letter) setOpened(letter);
+  return can || opened === letter;
+}
+
 /** A letter's fields as the form keeps them. */
 export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subject: string; body: string };
 
@@ -31,6 +41,10 @@ export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subj
  * `LetterAwards`. Where the troupe sends packages with letters (#1497), it can enclose an item
  * or a letter the character holds, for one recipient.
  *
+ * It stays open while what is behind it is asked again (#1678). Its troupe is kept as it last
+ * was, should it no longer be one of `troupes`, those it can be written in: the form says why
+ * (`every`, the character's troupes), or that what it needs is `gone`, above the words.
+ *
  * Once Send works, the letter is seen going out (#1475): sealed in an envelope with the seal
  * it was sent with (#1491), or, with Computer 3 or more (`computer`), sent from a terminal.
  */
@@ -38,6 +52,8 @@ export function WriteLetter({
   characterId,
   characterName,
   troupes,
+  every,
+  gone = null,
   start,
   replyTo,
   aliasTo,
@@ -48,6 +64,8 @@ export function WriteLetter({
   characterId: string;
   characterName: string;
   troupes: LetterTroupeOut[];
+  every: LetterTroupeOut[];
+  gone?: Error | null;
   computer?: number;
   start?: Partial<LetterFields>;
   replyTo?: string;
@@ -75,7 +93,10 @@ export function WriteLetter({
     setTouched(true);
     setFields((f) => ({ ...f, ...change }));
   };
-  const troupe = troupes.find((t) => t.troupe_id === fields.troupeId) ?? troupes[0];
+  const now = troupes.find((t) => t.troupe_id === fields.troupeId);
+  const [last, setLast] = useState(now ?? troupes[0]);
+  if (now && now !== last) setLast(now);
+  const troupe = now ?? last;
   const choices = useQuery({
     queryKey: ["letters", "choices", characterId, fields.troupeId],
     queryFn: () =>
@@ -111,6 +132,10 @@ export function WriteLetter({
   }, [goTo, navigate]);
   const discard = useAction(() => unwrap(api.DELETE("/api/letters/{letter_id}", { params: { path: { letter_id: draft!.id } } })));
   if (!troupe) return null;
+  const offered = now ? troupes : [troupe, ...troupes];
+  // Not while it is saved, sent or thrown away: what is asked again then is what that changed.
+  const settling = save.isPending || discard.isPending || !!going || !!goTo;
+  const stopped = gone ?? (now ? null : (every.find((t) => t.troupe_id === troupe.troupe_id)?.why_not ?? `${characterName} can't write letters now.`));
   const notTo = (choices.data ?? []).filter((c) => !fields.to.some((p) => p.id === c.id));
   // Not the character it's forged as (#1495), who never sees it.
   const left = notTo.filter((c) => !(awards.forged && c.id === awards.forgedAs));
@@ -173,10 +198,11 @@ export function WriteLetter({
         {troupe.mode === "approval" && troupe.as_player ? " The storytellers approve it first." : ""}
         {troupe.on_behalf ? ` You write as staff, on ${characterName}'s behalf: it needs no approval, and doesn't count.` : ""}
       </p>
-      {troupes.length > 1 && !draft && !replyTo && (
+      {!settling && <ErrorText error={stopped} />}
+      {offered.length > 1 && !draft && !replyTo && (
         <Field label="Troupe">
           <Select value={fields.troupeId} onChange={(e) => set({ troupeId: e.target.value, to: [] })}>
-            {troupes.map((t) => (
+            {offered.map((t) => (
               <option key={t.troupe_id} value={t.troupe_id}>
                 {t.troupe_name}
               </option>
