@@ -39,6 +39,9 @@ class BuildEntry(BaseModel):
     started_at: datetime
     # The latest change to the character or any of its traits.
     changed_at: datetime
+    # Staff can open its sheet to change it (#1677): not while it asks another troupe to
+    # be its home, which locks it.
+    editable: bool
 
 
 class BuildCount(BaseModel):
@@ -95,6 +98,7 @@ def being_built(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[
                 broken=_broken(db, character),
                 started_at=character.created_at,
                 changed_at=changed,
+                editable=builds.built_for(db, character) == troupe_id,
             )
         )
     # Newest change first; the id breaks a tie, as rows made together share a time.
@@ -114,8 +118,9 @@ def being_built_count(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
 def print_build(
     troupe_id: uuid.UUID, character_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> PrintedSheet:
-    """The sheet of a character being built here, to read: staff see it, but neither
-    change it nor open its Play View, as it isn't in the troupe."""
+    """The sheet of a character being built here, to read or print. Staff change it on its
+    page (horatio.permissions.can_change_sheet), but don't open its Play View, as it isn't
+    in the troupe."""
     troupe = _troupe(db, user, troupe_id)
     character = db.get(Character, character_id)
     if (

@@ -9,9 +9,9 @@ from pydantic import BaseModel, Field
 
 from horatio import cart, sheets, teaching
 from horatio.api.routing import APIRouter
-from horatio.api.sheets import FreePickIn, players_character
+from horatio.api.sheets import FreePickIn, changed_sheet, keep_change
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.permissions import visible_character
+from horatio.permissions import sheet_character
 from horatio.trait_exceptions import Ask
 
 router = APIRouter(prefix="/characters/{character_id}", tags=["sheets"])
@@ -195,14 +195,14 @@ def spend_cart(character_id: uuid.UUID, body: CartIn, db: DbSession, user: Curre
     earlier ones had been made, and the sheet they end with checked against the
     one they started from. If any is refused, none is made, and each line says
     what it costs or why it is refused. A dry run says the same, saving nothing."""
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
     balance = sheets.xp_balance(db, character)
     savepoint = db.begin_nested()
     outcomes = cart.apply_changes(db, user, character, [to_change(c) for c in body.changes])
     applied = not body.dry_run and all(o.refused is None for o in outcomes)
     if applied:
         savepoint.commit()
-        db.commit()
+        keep_change(db, user, character)
     else:
         savepoint.rollback()
     return CartOut(
@@ -250,7 +250,7 @@ def opened_after(
     """For each category, the traits a merit opens past a check for the character,
     and why they cost what they do ("Hard as Steel: 20 XP"), with the sheet as the
     cart's changes would leave it. Nothing is saved."""
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     rules = sheets.rules_for(db, character)
     unknown = next((c for c in body.categories if c not in rules.rule_set.categories), None)
     if unknown is not None:
@@ -277,7 +277,7 @@ def unavailable_after(
     """For each category, the traits the character cannot take, and why, with the
     sheet as the cart's changes would leave it: a discipline dot in the cart opens
     the techniques that need it straight away. Nothing is saved."""
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     rules = sheets.rules_for(db, character)
     unknown = next((c for c in body.categories if c not in rules.rule_set.categories), None)
     if unknown is not None:

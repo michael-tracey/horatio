@@ -58,9 +58,20 @@ Switching on, and its end, go in the audit log with your reason. And in a troupe
 
 What the custodian isn't:
 
-- **Not a player's stand-in.** Like staff, the custodian can read any character's sheet, with custodian access on, but only a character's player edits it. To see exactly what a player sees, use [View as](#viewing-as-someone).
+- **Not a player's stand-in.** With custodian access on, the custodian can read any character's sheet, and [change it](#changing-a-characters-sheet) as its player does. The rest of the character stays its player's. To see exactly what a player sees, use [View as](#viewing-as-someone).
 - **Not one of every troupe's staff.** The custodian isn't listed on a troupe's Staff tab, and isn't sent each troupe's approvals and downtimes. Their bell has only the custodian's own work, such as new troupe requests and articles sent for the blog, and a note each time someone signs up, which opens **Custodian › People** with that person found.
 - **Not a role you give in the app.** There's no button to make someone the custodian, or to stop being one. See [Becoming the custodian](#becoming-the-custodian) and [Removing a custodian](#removing-a-custodian).
+
+## Changing a character's sheet
+
+With custodian access on, you can change the sheet of any player's active character, whether it has a home troupe or not: open the character, and the sheet has the same **+**, **−**, **Add** and cart its player has. One still in creation has a **Create** tab, with the steps of its creation. A line at the top says whose character it is.
+
+- The same rules, costs and starting picks apply to you as to its player. What its home troupe must approve waits in its **Approvals**, as it would if the player asked, and dots the troupe has accepted stay.
+- You can't change the sheet while the character waits for a troupe to accept it, or once it is retired.
+- The player is told in the bell that you changed it. Changes you make one after another make one message, not one each. The character's log names you beside each change.
+- Your cart is your own: you never see or spend what the player has waiting in theirs.
+
+Everything else is the player's: finishing creation, choosing the troupe it is built for, asking to join a troupe or leaving one, entering its own XP, its backstory, its downtimes, and retiring or deleting it.
 
 ## Becoming the custodian
 

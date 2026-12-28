@@ -12,6 +12,13 @@ Roles come from CONTEXT.md:
   actions assigned to them or to any narrator, but never see character sheets;
 - players see only their own characters' sheets.
 
+A player's character is changed by its player alone (`can_edit_character`), but for its
+sheet (#1677): the running staff of the troupe it is being built for change that too,
+until it asks to join (`builds_sheet`), and so does the custodian with custodian access
+on. `can_change_sheet` is the one place that says so. It opens the sheet and nothing
+else: finishing creation, joining and leaving troupes, retiring, the backstory,
+downtimes and the rest stay the player's.
+
 The one exception to the last two is an NPC a storyteller assigns to a narrator or a
 player (#1341, horatio.npc_assignments): `plays_npc` is the one place that says so, and
 `playable_character` the one way an endpoint lets them in, for its sheet as a player
@@ -45,11 +52,13 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Literal
 
 from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, and_, exists, or_, select, true
 from sqlalchemy.orm import Session
 
+from horatio.builds import built_for
 from horatio.models import (
     Approval,
     Character,
@@ -116,6 +125,7 @@ class TroupeAction(StrEnum):
     ANSWER_REQUESTS = "answer_requests"
     HAND_ON_REQUESTS = "hand_on_requests"
     MANAGE_CONVERSATIONS = "manage_conversations"
+    EDIT_BUILDS = "edit_builds"
 
 
 _LEAD = {Role.LEAD_STORYTELLER}
@@ -237,6 +247,9 @@ TROUPE_POLICY: dict[TroupeAction, frozenset[Role]] = {
     # the limits; approving and refusing their requests; and stopping one player from
     # asking (horatio.conversations, #1465). Running staff ask on behalf of anyone.
     TroupeAction.MANAGE_CONVERSATIONS: frozenset(_STORYTELLERS),
+    # Changing the sheet of a character being built for the troupe, as its player does,
+    # until it asks to join (horatio.builds, #1677): never the rest of the character.
+    TroupeAction.EDIT_BUILDS: frozenset(_RUNNING),
 }
 
 # What the custodian may do in any troupe that isn't archived without custodian access
@@ -608,6 +621,81 @@ def can_edit_character(db: Session, user: User, character: Character) -> bool:
     )
 
 
+def builds_sheet(db: Session, user: User, character: Character) -> bool:
+    """Whether `user` is running staff of the troupe the character is being built for
+    (horatio.builds.built_for): they see and change its sheet, and nothing else of it.
+    Not once it asks to join a troupe, is accepted or retired, is built for another, or
+    the troupe is archived. Asks nothing of the custodian's powers."""
+    if character.kind != "pc" or character.building_troupe_id is None:
+        return False
+    if character.home_troupe_id is not None or character.status != "active":
+        return False
+    troupe = db.get(Troupe, character.building_troupe_id)
+    return (
+        troupe is not None
+        and troupe.archived_at is None
+        and allows(troupe_role(db, user, troupe), TroupeAction.EDIT_BUILDS)
+        and built_for(db, character) == troupe.id
+    )
+
+
+def can_change_sheet(db: Session, user: User, character: Character) -> bool:
+    """Who changes a character's sheet (#1677): whoever edits the character
+    (`can_edit_character`), and for a player's active character the running staff of the
+    troupe it is being built for (`builds_sheet`) and the custodian with custodian access
+    on. All by the same rules as its player. For the sheet alone: anything else asks
+    `can_edit_character`."""
+    if can_edit_character(db, user, character):
+        return True
+    if character.kind != "pc" or character.status != "active":
+        return False
+    return builds_sheet(db, user, character) or acting_as_custodian(
+        user,
+        character.building_troupe_id if character.home_troupe_id is None else None,
+        character=character,
+    )
+
+
+SheetAccess = Literal["player", "build", "custodian"]
+
+
+def sheet_access(db: Session, user: User, character: Character) -> SheetAccess | None:
+    """As what `user` may change a player's character's sheet, for its page to say so and
+    offer it: `can_change_sheet`, but looking only, so not a use of the custodian's
+    powers. None if they may not, and for an NPC."""
+    if character.kind != "pc":
+        return None
+    if character.player_id == user.id:
+        return "player"
+    if builds_sheet(db, user, character):
+        return "build"
+    acting = acting_of(user)
+    if character.status == "active" and acting is not None and acting.access_id is not None:
+        return "custodian"
+    return None
+
+
+def sheet_only(db: Session, user: User, character: Character) -> bool:
+    """Whether `user` sees the character only as staff of the troupe it is being built
+    for: its sheet, to change it, and nothing else (its other troupes, log, notes...).
+    Looking only, as `sheet_access`."""
+    if character.player_id == user.id or not builds_sheet(db, user, character):
+        return False
+    acting = acting_of(user)
+    if acting is not None and acting.access_id is not None:
+        return False
+    return not _running_staff_of(db, user, character)
+
+
+def sheet_character(db: Session, user: User, character_id: uuid.UUID) -> Character:
+    """As `visible_character`, letting in the staff of the troupe it is being built for as
+    well (`builds_sheet`): only for what changing a sheet reads."""
+    character = db.get(Character, character_id)
+    if character is not None and builds_sheet(db, user, character):
+        return character
+    return visible_character(db, user, character_id)
+
+
 def can_delete_character(db: Session, user: User, character: Character) -> bool:
     """A PC is deleted only by its player. An NPC by its troupe's lead and storytellers,
     and the custodian with custodian access on (#1457); its assistant storytellers can
@@ -624,13 +712,15 @@ def can_fill_in_detail(db: Session, user: User, character: Character) -> bool:
     """Who may fill in a trait held without its detail: a Crafts without its field, an
     unnamed Retainer, a Haunted from before it asked whom (#1433). Whoever edits the
     character (its player; an NPC's running staff), and the running staff of a player's
-    character's home troupe, who give it traits by exception (horatio.trait_exceptions).
-    Only its player changes a detail already set, and only before acceptance
-    (horatio.sheets.set_detail)."""
+    character's home troupe, who give it traits by exception (horatio.trait_exceptions);
+    before it has one, whoever changes its sheet (`can_change_sheet`). A detail already
+    set changes only before acceptance (horatio.sheets.set_detail)."""
     if can_edit_character(db, user, character):
         return True
-    if character.kind != "pc" or character.home_troupe_id is None:
+    if character.kind != "pc":
         return False
+    if character.home_troupe_id is None:
+        return can_change_sheet(db, user, character)
     home = db.get_one(Troupe, character.home_troupe_id)
     return open_to(user, home) and may(
         user, troupe_role(db, user, home), TroupeAction.APPROVE_CHANGES, home

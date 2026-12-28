@@ -780,7 +780,7 @@ def preview(db: Session, character: Character) -> list[Found]:
     )
     # Two links with one label, such as either side of a Vinculum tie, are one line.
     found: dict[str, Found] = {}
-    for i, n in sorted(db.execute(counts).tuples().all()):
+    for i, n in sorted((row.i, row.n) for row in db.execute(counts)):
         if not n:
             continue
         link = LINKS[i]

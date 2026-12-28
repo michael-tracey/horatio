@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { DateInput } from "../../components/DateInput";
@@ -7,10 +7,11 @@ import { EmptyState } from "../../components/EmptyState";
 import { Badge, Button, Card, ErrorText, Field, Input, Loading } from "../../components/ui";
 import { useDates, type Dates } from "../../dates";
 import { useAction } from "../../hooks";
+import { lazyPart } from "../../staleBuild";
 import { cycleLine, cyclePath, cycleStatus } from "./cycles";
 
 // The dashboard draws with the chart kit, so d3 loads only when Downtimes is opened.
-const DowntimeDashboard = lazy(() => import("./DowntimeDashboard").then((m) => ({ default: m.DowntimeDashboard })));
+const DowntimeDashboard = lazyPart(() => import("./DowntimeDashboard").then((m) => ({ default: m.DowntimeDashboard })));
 
 /**
  * The troupe's Downtimes, for its storytellers and assistant storytellers: the dashboard
@@ -19,9 +20,7 @@ const DowntimeDashboard = lazy(() => import("./DowntimeDashboard").then((m) => (
 export function DowntimesPage({ troupeId }: { troupeId: string }) {
   return (
     <div className="flex flex-col gap-8">
-      <Suspense fallback={<Loading />}>
-        <DowntimeDashboard troupeId={troupeId} />
-      </Suspense>
+      <DowntimeDashboard troupeId={troupeId} />
       <CyclesTab troupeId={troupeId} />
     </div>
   );

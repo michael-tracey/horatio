@@ -260,11 +260,19 @@
         mode: '0700'
       when: maps_bucket | length > 0
 
+    # A new config is checked with the rest of the host's before it replaces the old (#1601).
+    - name: Install the nginx config check
+      copy:
+        src: check-nginx.sh
+        dest: "{{ app_dir }}/check-nginx.sh"
+        mode: '0750'
+
     - name: Configure nginx (HTTP only until there is a certificate)
       template:
         src: nginx-horatio.conf.j2
         dest: /etc/nginx/sites-available/horatio.conf
         mode: '0644'
+        validate: "{{ app_dir }}/check-nginx.sh %s"
       vars:
         tls: "{{ cert.stat.exists }}"
 
@@ -290,6 +298,7 @@
         src: nginx-horatio.conf.j2
         dest: /etc/nginx/sites-available/horatio.conf
         mode: '0644'
+        validate: "{{ app_dir }}/check-nginx.sh %s"
       vars:
         tls: true
       when: not cert.stat.exists

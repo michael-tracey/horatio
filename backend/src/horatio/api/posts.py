@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import audit, delivery, map_news, pictures, posts
-from horatio.api.connectors import connector_row
+from horatio.api.connectors import SERVER_CHANGED, connector_row
 from horatio.api.discord import ChannelOut
 from horatio.api.map_news import StoryPlaceIn, StoryPlaceOut, place_out, set_place
 from horatio.api.pictures import CropIn, as_fractions, uploads
@@ -31,6 +31,7 @@ from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import read_upload
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError, discord
+from horatio.db import waiting
 from horatio.models import Delivery, NewsAgency, Post, Troupe, User
 from horatio.notifications import notify
 from horatio.permissions import (
@@ -859,11 +860,13 @@ def mark_post_sent(post_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Post
     return post_out(db, user, post)
 
 
-def known_channel(guild_id: str, channel: str) -> str:
-    """A channel of the connected server's, or 422."""
+def known_channel(db: Session, troupe_id: uuid.UUID, guild_id: str, channel: str) -> str:
+    """A channel of the connected server's, or 422; 409 if another server was connected
+    while Discord was asked. The caller checks again who may choose it (horatio.db.waiting)."""
     try:
         channel = discord.snowflake(channel, "That")
-        known = {c.id for c in discord.text_channels(guild_id)}
+        with waiting(db):
+            known = {c.id for c in discord.text_channels(guild_id)}
     except ValueError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     except SendError as error:
@@ -875,6 +878,9 @@ def known_channel(guild_id: str, channel: str) -> str:
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Pick a channel from the connected server's text channels.",
         )
+    row = connector_row(db, troupe_id, "discord")
+    if row is None or row.settings.get("guild_id") != guild_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, SERVER_CHANGED)
     return channel
 
 
@@ -891,11 +897,12 @@ def post_channels(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Cha
     channels: list[ChannelOut] = []
     if unavailable is None and guild_id:
         try:
-            channels = [
-                ChannelOut(**c.__dict__) for c in discord.text_channels(guild_id, permissions=True)
-            ]
+            with waiting(db):
+                found = discord.text_channels(guild_id, permissions=True)
+            channels = [ChannelOut(**c.__dict__) for c in found]
         except SendError as failure:
             unavailable = failure.reason
+        troupe = writing_troupe(db, user, troupe_id)
     chosen = settings.get("post_channels") or {}
     return ChannelsOut(
         server=settings.get("guild_name"),
@@ -912,14 +919,20 @@ def choose_post_channel(
     troupe_id: uuid.UUID, body: ChannelIn, db: DbSession, user: CurrentUser
 ) -> ChannelsOut:
     """Choose the channel for a kind of post, or none (in the app only)."""
-    troupe = running_troupe(db, troupe_id)
-    if not may(db, user, troupe, TroupeAction.MANAGE_CONNECTORS):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the storytellers choose channels.")
+
+    def choosing() -> Troupe:
+        troupe = running_troupe(db, troupe_id)
+        choosing_channels(db, user, troupe)
+        return troupe
+
+    troupe = choosing()
     row = connector_row(db, troupe.id, "discord")
     guild_id = row.settings.get("guild_id") if row else None
     if row is None or not guild_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "Connect a Discord server first.")
-    channel = known_channel(guild_id, body.channel) if body.channel else None
+    channel = known_channel(db, troupe_id, guild_id, body.channel) if body.channel else None
+    troupe = choosing()
+    db.refresh(row, with_for_update=True)
     chosen = {**(row.settings.get("post_channels") or {}), body.kind: channel}
     row.settings = {**row.settings, "post_channels": {k: v for k, v in chosen.items() if v}}
     audit.record(
@@ -958,6 +971,11 @@ def own_agency(db: Session, user: User, agency_id: uuid.UUID) -> tuple[NewsAgenc
     return agency, writing_troupe(db, user, agency.troupe_id)
 
 
+def choosing_channels(db: Session, user: User, troupe: Troupe) -> None:
+    if not may(db, user, troupe, TroupeAction.MANAGE_CONNECTORS):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the storytellers choose channels.")
+
+
 def agency_channel(
     db: Session, user: User, troupe: Troupe, now: str | None, wanted: str | None
 ) -> str | None:
@@ -965,21 +983,24 @@ def agency_channel(
     wanted = wanted or None
     if wanted == now:
         return now
-    if not may(db, user, troupe, TroupeAction.MANAGE_CONNECTORS):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the storytellers choose channels.")
+    choosing_channels(db, user, troupe)
     if wanted is None:
         return None
     row = connector_row(db, troupe.id, "discord")
     guild_id = row.settings.get("guild_id") if row else None
     if not guild_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "Connect a Discord server first.")
-    return known_channel(guild_id, wanted)
+    return known_channel(db, troupe.id, guild_id, wanted)
 
 
 @router.post("/troupes/{troupe_id}/agencies", status_code=status.HTTP_201_CREATED)
 def new_agency(troupe_id: uuid.UUID, body: AgencyIn, db: DbSession, user: CurrentUser) -> AgencyOut:
     troupe = writing_troupe(db, user, troupe_id)
     channel = agency_channel(db, user, troupe, None, body.discord_channel)
+    if channel is not None:
+        # Asked again, as Discord may have taken a while.
+        troupe = writing_troupe(db, user, troupe_id)
+        choosing_channels(db, user, troupe)
     agency = posts.keep_agency(db, user, troupe, None, body.name, body.description, body.colour)
     agency.discord_channel = channel
     db.commit()
@@ -994,9 +1015,12 @@ def change_agency(
     # Its channel is chosen under Connectors › Discord (#882): the agency's own form
     # leaves it out, and so leaves it as it is.
     if "discord_channel" in body.model_fields_set:
-        agency.discord_channel = agency_channel(
-            db, user, troupe, agency.discord_channel, body.discord_channel
-        )
+        before = agency.discord_channel
+        channel = agency_channel(db, user, troupe, before, body.discord_channel)
+        if channel != before:
+            agency, troupe = own_agency(db, user, agency_id)
+            choosing_channels(db, user, troupe)
+        agency.discord_channel = channel
     posts.keep_agency(db, user, troupe, agency, body.name, body.description, body.colour)
     db.commit()
     return agency_out(agency)

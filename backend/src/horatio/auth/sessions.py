@@ -27,6 +27,8 @@ def hash_token(token: str) -> str:
 # A session's last use is written at most this often, so a page asking for many
 # things at once writes nothing more than once in a while.
 ACTIVE_EVERY = timedelta(minutes=5)
+# nginx tells a session's requests by its token's length (deploy/nginx-horatio.conf.j2).
+SESSION_TOKEN_BYTES = 32
 # As much of a User-Agent as is kept: enough to tell the browser and system.
 USER_AGENT_LENGTH = 512
 
@@ -36,7 +38,7 @@ def start_session(db: Session, user: User, request: Request) -> str:
     saying why, while they are suspended, however they signed in. It keeps the
     browser and the address `request` came from."""
     suspensions.refuse(db, user)
-    token = secrets.token_urlsafe(32)
+    token = secrets.token_urlsafe(SESSION_TOKEN_BYTES)
     now = datetime.now(UTC)
     db.add(
         SignInSession(

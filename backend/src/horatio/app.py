@@ -180,9 +180,10 @@ from horatio.api import (
 from horatio.api import location_pictures as location_picture_routes
 from horatio.auth import custodian_access as access_on
 from horatio.auth.deps import DbSession
-from horatio.auth.two_step import allowed_first, two_step_first
+from horatio.auth.two_step import two_step_first
 from horatio.auth.viewing import read_only_while_viewing
 from horatio.config import get_settings
+from horatio.db import answered
 
 
 @asynccontextmanager
@@ -344,6 +345,8 @@ api = APIRouter(
         Depends(nul_text.refuse_in_form),
         Depends(read_only_while_viewing),
         Depends(two_step_first),
+        # Entered before `kept`, so left after it, which still uses the session.
+        Depends(answered, scope="function"),
         Depends(access_on.kept, scope="function"),
     ],
 )
@@ -514,13 +517,16 @@ api.include_router(setting_style.presets_router)
 api.include_router(two_step.troupe_router)
 
 
-@api.get("/health")
-@allowed_first
-def health() -> dict[str, str]:
+app.include_router(api, prefix="/api")
+
+
+# That Horatio answers, for a deploy to wait on. Without the API's checks, and async, so it
+# takes no turn, thread or connection and answers however busy the rest is.
+@app.get("/api/health")
+async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-app.include_router(api, prefix="/api")
 # World maps' tiles, fonts and icons (#1520): files anyone may read, as nginx serves
 # the tiles, so without the API's checks, each of which asks the database.
 app.include_router(world_maps.files_router, prefix="/api")

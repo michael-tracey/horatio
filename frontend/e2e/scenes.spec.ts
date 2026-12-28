@@ -325,6 +325,52 @@ test("taps on a scene's cards outlast a reload made before they are saved: the f
   expect(await blood()).toBe(9);
 });
 
+test("taps on a scene's cards turned away as too many requests wait, and each is saved once, in order (#1601)", async ({ browser }) => {
+  const custodian = await person(browser, "crowded-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "crowded-lead");
+  const headers = { "X-Horatio": "1" };
+  const court = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Crowds ${run}`, lead_handle: lead.handle } });
+  expect(court.status(), await court.text()).toBe(201);
+  const troupeId: string = (await court.json()).id;
+  const p = lead.page;
+  const made = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Osric", wizard: false } });
+  expect(made.status(), await made.text()).toBe(201);
+  const osric = (await made.json()).id;
+  const sceneId = await openScene(p, troupeId, "Crush at the door");
+  const sceneApi = `/api/troupes/${troupeId}/scenes/${sceneId}`;
+  expect((await p.request.put(`${sceneApi}/characters/${osric}`, { headers })).status()).toBe(200);
+  expect((await p.request.post(`${sceneApi}/fight`, { headers, data: {} })).status()).toBe(201);
+  await p.reload();
+  const card = p.getByRole("article", { name: "Osric" });
+  const inFight = card.getByRole("region", { name: "Osric in the fight" });
+  await expect(inFight.getByLabel("Physical attacks: 0 of 2")).toBeVisible();
+
+  // nginx turns away every tap, as it does past its limit (deploy/nginx-horatio.conf.j2).
+  let full = true;
+  let turnedAway = 0;
+  for (const url of [`**${sceneApi}/fight/cards/*`, `**/api/characters/${osric}/play/taps`])
+    await p.route(url, (route) => {
+      if (!full) return route.continue();
+      turnedAway++;
+      return route.fulfill({ status: 429, headers: { "X-Horatio-Too-Many": "1", "Retry-After": "1" }, json: { detail: "Too many requests at once from this device or connection. Wait a few seconds, then try again." } });
+    });
+  for (let i = 0; i < 2; i++) await inFight.getByRole("button", { name: "A Physical attack at Osric" }).click();
+  await inFight.getByRole("button", { name: "Holds" }).click();
+  await card.getByRole("button", { name: "Spend Blood", exact: true }).click();
+  // Past the few tries a request gets by itself, for both.
+  await expect.poll(() => turnedAway, { timeout: 30_000 }).toBeGreaterThan(8);
+  await expect(inFight.getByLabel("Physical attacks: 2 of 2")).toBeVisible();
+  await expect(card.getByLabel("Blood: 9 of 10")).toBeVisible();
+  await expect(card.getByRole("status")).toContainText("waiting");
+
+  full = false;
+  await expect(card.getByRole("status")).toHaveText("Saved", { timeout: 30_000 });
+  const { fight } = await (await p.request.get(sceneApi)).json();
+  expect(fight.cards[0]).toMatchObject({ physical: 2, holding: true });
+  expect((await (await p.request.get(`/api/characters/${osric}/play`)).json()).blood.value).toBe(9);
+});
+
 test("a Scene card shows an NPC's best attacks and defences, and its Pools and Powers sections follow a form", async ({ browser }) => {
   const custodian = await person(browser, "pools-custodian");
   makeCustodian(custodian.email);

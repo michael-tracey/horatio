@@ -501,8 +501,9 @@ def reset_password(
     record(db, user, "account.reset_link", member=target.display_name, user_id=target.id)
     link = ResetLink(url=reset_url(token), expires_at=expires_at)
     if send:
+        to = target.email
         link.email_error = email_reset(db, target, link.url, by=user)
-        link.emailed_to = None if link.email_error else target.email
+        link.emailed_to = None if link.email_error else to
     db.commit()
     return link
 

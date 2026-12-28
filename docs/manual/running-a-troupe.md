@@ -1434,7 +1434,11 @@ Each approval says what was asked and when, with **Open sheet**. Add a **Note to
 
 ### Being built
 
-**Approvals › Being built**, the second part of Approvals, lists the characters players are building to this troupe's rules that haven't asked to make it home yet, newest change first, with a count on the part. Each shows its player, its clan and sect once chosen, and whether it's **In creation** (with the picks still to place) or **Finished, not yet submitted**. It also lists the rules Finish creation would refuse it on as it stands. **Read the sheet** opens the sheet to read and print; you can't change it or open its Play View. Once its player asks to join, it leaves this list for **To decide**.
+**Approvals › Being built**, the second part of Approvals, lists the characters players are building to this troupe's rules that haven't asked to make it home yet, newest change first, with a count on the part. Each shows its player, its clan and sect once chosen, and whether it's **In creation** (with the picks still to place) or **Finished, not yet submitted**. It also lists the rules Finish creation would refuse it on as it stands. **Read the sheet** opens the sheet to read and print.
+
+To help a player who is stuck, choose the character's name, or **Change the sheet**. The lead storyteller, storytellers and assistant storytellers can change the sheet as the player does, with the same rules, costs and starting picks: the steps of its creation, and once that's finished, the sheet and its cart. Narrators can't. A line at the top says whose character it is. The player is told in the bell (one message for a run of changes), and the character's log names who made each change. If you and the player change the same step of creation at once, the later save is refused and shows what the other chose, so neither undoes the other's work.
+
+You see and change its sheet alone. Its log, backstory and Play View stay closed to you, and only the player finishes its creation, chooses another troupe or asks to join. Once they ask, it leaves this list for **To decide** and you can no longer change it. Nor can you if they choose another troupe to build it for. A character that is asking another troupe to be its home stays on the list to read, but not to change.
 
 ### Characters asking to join
 

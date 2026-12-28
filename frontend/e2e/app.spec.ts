@@ -561,6 +561,99 @@ test("a session check that fails says so on the page with Try again, not the sig
   expect(new URL(page.url()).pathname).toBe("/troupes");
 });
 
+/** How many times the page itself has been loaded from now on: a reload is one more. */
+function pageLoads(page: Page): () => number {
+  let loads = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) loads += 1;
+  });
+  return () => loads;
+}
+
+/** A deploy, as the browser finds it out: the site's index.html, asked for afresh, names another first script. */
+async function deployed(page: Page) {
+  await page.route("**/index.html?*", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/\/assets\/index-[^"]+\.js/, "/assets/index-newbuild.js") });
+  });
+}
+
+for (const [what, files] of [
+  ["the first script", "**/assets/index-*.js"],
+  ["a file the first script needs", "**/assets/react-dom-*.js"],
+]) {
+  test(`when ${what} fails to load, the loading screen says so, and Try again opens the page (#1679)`, async ({ browser }) => {
+    const page = await (await browser.newContext()).newPage();
+    const loads = pageLoads(page);
+    await page.route(files!, (route) => route.abort());
+    // The public blog's page, which is the same index.html with a preview of its own.
+    await page.goto("/blog");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Horatio couldn't load. Check your connection, then try again.");
+    await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
+    await expect(page.getByText("Loading…")).toBeHidden();
+    await page.screenshot(shots("first-scripts-failed"));
+
+    // Still no connection: it says so where it is, rather than leave for the browser's own error page.
+    await page.context().setOffline(true);
+    await page.keyboard.press("Tab");
+    await expect(alert.getByRole("button", { name: "Try again" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(alert).toContainText("Horatio still couldn't load.");
+    await expect(alert.getByRole("button", { name: "Try again" })).toBeFocused();
+    expect(loads()).toBe(1);
+
+    await page.context().setOffline(false);
+    await page.unroute(files!);
+    await alert.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator(".splash")).toHaveCount(0);
+    expect(loads()).toBe(2);
+  });
+}
+
+test("first scripts that are slow aren't said to have failed (#1679)", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  let arrive = () => {};
+  const arrived = new Promise<void>((done) => (arrive = done));
+  await page.route("**/assets/index-*.js", async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.goto("/sign-in", { waitUntil: "commit" });
+  await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
+  // Long enough for a timer that gave up on it to have gone off.
+  await page.waitForTimeout(12_000);
+  await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  arrive();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+});
+
+test("a page that fails to load on a bad connection says so, never that Horatio was updated, and Try again opens it (#1679)", async ({ browser }) => {
+  const { page } = await person(browser, "Badlineo");
+  await page.goto("/characters");
+  const loads = pageLoads(page);
+  await page.route("**/assets/AccountPage-*.js", (route) => route.abort());
+  await (await topBar(page)).getByRole("link", { name: /^Your account/ }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("This page couldn't load. Check your connection, then try again.");
+  await expect(page.getByText("Horatio has been updated")).toHaveCount(0);
+  expect(loads()).toBe(0);
+  await page.screenshot(shots("page-failed"));
+
+  // With no connection at all it stays, and says so again.
+  await page.context().setOffline(true);
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(alert).toContainText("This page still couldn't load.");
+  expect(loads()).toBe(0);
+
+  await page.context().setOffline(false);
+  await page.unroute("**/assets/AccountPage-*.js");
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+});
+
 test("a page whose file is gone after a deploy reloads once, then says Horatio was updated", async ({ browser }) => {
   const { page } = await person(browser, "Staleo");
   let asked = 0;
@@ -568,13 +661,69 @@ test("a page whose file is gone after a deploy reloads once, then says Horatio w
     asked += 1;
     return route.fulfill({ status: 404, contentType: "text/plain", body: "not found" });
   });
+  await deployed(page);
   await page.goto("/characters");
+  const loads = pageLoads(page);
   await (await topBar(page)).getByRole("link", { name: /^Your account/ }).click();
   await expect(page.getByText("Horatio has been updated. Reload to continue.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
   // One reload was tried, and no more: two asks for the file, not a loop.
+  await expect.poll(loads).toBe(1);
   expect(asked).toBeGreaterThan(0);
   expect(asked).toBeLessThanOrEqual(3);
+});
+
+test("a file that fails to load beside a half-written article never costs its words (#1679)", async ({ browser }) => {
+  const { email, page } = await person(browser, "Halfwritten");
+  makeCustodian(email);
+  await page.goto("/characters");
+  const loads = pageLoads(page);
+  // The editor's files, its styles too, fail, though only once there are words in the form.
+  let fail = () => {};
+  const failed = new Promise<void>((done) => (fail = done));
+  await page.route("**/assets/RichEditor-*", async (route) => {
+    await failed;
+    await route.abort();
+  });
+  await page.goto("/blog/write/new");
+  await page.getByLabel("Title").fill("A night at Elysium");
+  const before = loads();
+  fail();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("This part of the page couldn't load. Check your connection, then try again.");
+  await expect(page.getByLabel("Title")).toHaveValue("A night at Elysium");
+  await page.screenshot(shots("part-failed"));
+
+  // Nor does the search box's: Help's pages are a file of their own.
+  await page.route("**/assets/content-*.js", (route) => route.abort());
+  await page.keyboard.press("Control+k");
+  const asked = page.waitForEvent("requestfailed", (request) => /\/assets\/content-/.test(request.url()));
+  await page.getByRole("searchbox", { name: "Search for" }).fill("downtime");
+  await asked;
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByLabel("Title")).toHaveValue("A night at Elysium");
+
+  // Try again loads the editor where it is, with no reload, though Help's file is still lost.
+  await page.unroute("**/assets/RichEditor-*");
+  await alert.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("textbox", { name: "Article", exact: true })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByLabel("Title")).toHaveValue("A night at Elysium");
+  // With its styles, which failed as well.
+  await expect.poll(() => page.evaluate(() => [...document.styleSheets].filter((s) => /\/assets\/RichEditor-/.test(s.href ?? "")).length)).toBe(1);
+  expect(loads()).toBe(before);
+});
+
+test("the service worker never answers for the site when the app asks whether it was updated (#1679)", async ({ browser }) => {
+  const { page } = await person(browser, "Freshasker", { serviceWorkers: "allow" });
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.context().setOffline(true);
+  const answers = (path: string) => page.evaluate((url) => fetch(url, { cache: "no-store" }).then((r) => r.ok, () => false), path);
+  expect(await answers("/index.html")).toBe(true);
+  expect(await answers("/index.html?fresh=1")).toBe(false);
+  await page.context().setOffline(false);
 });
 
 test("the browser keeps the rules and asks again with their ETag: while they hold, no body comes (#643)", async ({ browser }) => {

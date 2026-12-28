@@ -11,6 +11,7 @@ from horatio.api.routing import APIRouter
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.config import get_settings
+from horatio.db import waiting
 from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(prefix="/backups", tags=["backups"])
@@ -53,7 +54,8 @@ def make_backup(db: DbSession, user: CurrentUser) -> BackupOut:
     if directory is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Backups are not set up here.")
     try:
-        made = backups.make(directory, get_settings().database_url)
+        with waiting(db):
+            made = backups.make(directory, get_settings().database_url)
     except backups.BackupError as error:
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, str(error)) from None
     record(db, user, "backup.made", name=made.name)

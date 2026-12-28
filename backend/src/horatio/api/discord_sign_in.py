@@ -54,6 +54,7 @@ from horatio.auth.sessions import hash_token, start_session
 from horatio.auth.two_step import allowed_first
 from horatio.config import get_settings
 from horatio.connectors import SendError, discord
+from horatio.db import waiting as apart
 from horatio.models import DiscordSignIn, User
 
 router = APIRouter(prefix="/auth/discord", tags=["auth"])
@@ -222,7 +223,8 @@ def finish_sign_in(
         db.commit()
         return back("throttled")
     try:
-        account = discord.account_from_code(code)
+        with apart(db):
+            account = discord.account_from_code(code)
     except SendError:
         record(db, None, "account.sign_in_failed", kind="discord", **from_ip)
         db.commit()

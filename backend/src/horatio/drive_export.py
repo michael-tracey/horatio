@@ -10,10 +10,11 @@ new folder.
 
 Exporting reads the cycle and writes only to Drive and to these records: nothing about
 the cycle's responses, delivery or completion changes. Two exports of one troupe's
-cycles at once wait for each other (the connection's row is locked), so a cycle never
-gets two docs.
+cycles at once are refused, the second being asked to try again (horatio.alone), so a cycle
+never gets two docs.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
@@ -23,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from horatio import cycle_archive as archives
 from horatio import google_drive as google
+from horatio.db import waiting
 from horatio.google_drive import GoogleError
 from horatio.models import CycleDriveDoc, DowntimeCycle, Troupe, TroupeDrive, User
 
@@ -43,6 +45,7 @@ MOVED = (
     "The troupe's Drive folder has changed since this cycle was last exported, so this is a"
     " new doc in it."
 )
+CHANGED = "The troupe's Google Drive connection has just been changed. Try again."
 
 
 def folder_name(troupe: Troupe) -> str:
@@ -88,48 +91,75 @@ def export(
     troupe: Troupe,
     archive: archives.Archive,
     zone: ZoneInfo,
+    again: Callable[[], object] = lambda: None,
 ) -> Exported:
     """The archive in the troupe's Drive folder, as the cycle's Google Doc. Raises
-    GoogleError, with words to show staff, when it can't be."""
-    drive = connection(db, troupe, lock=True)
+    GoogleError, with words to show staff, when it can't be. Holds no connection or lock
+    while Google is asked (horatio.db.waiting), so one at a time for a troupe
+    (horatio.alone); `again` raises if the person may no longer do this after a wait."""
+    drive = connection(db, troupe)
     if drive is None or not connected(drive):
         raise GoogleError(NOT_CONNECTED)
     if google.unavailable() is not None:
         raise GoogleError(google.NOT_SET_UP)
-    access = access_for(drive)
+    connected_with = drive.refresh_token
+    cycle_id = cycle.id
+
+    def still(drive_now: TroupeDrive | None) -> TroupeDrive:
+        """The connection asked with, as it is now and locked."""
+        if drive_now is None or drive_now.refresh_token != connected_with:
+            raise GoogleError(CHANGED)
+        return drive_now
+
     notes: list[str] = []
     assert drive.folder_id is not None
-    if google.reachable(access, drive.folder_id) is None:
-        folder = google.make_folder(access, drive.folder_name or folder_name(troupe))
+    folder: google.File | None = None
+    named = drive.folder_name or folder_name(troupe)
+    with waiting(db):
+        access = access_for(drive)
+        if google.reachable(access, drive.folder_id) is None:
+            folder = google.make_folder(access, named)
+    again()
+    drive = still(connection(db, troupe, lock=True))
+    if folder is not None:
         drive.folder_id, drive.folder_name, drive.folder_url = folder.id, folder.name, folder.url
         notes.append(NEW_FOLDER)
     page = archives.html(archive, zone)
     name = doc_name(archive)
-    row = db.scalar(select(CycleDriveDoc).where(CycleDriveDoc.cycle_id == cycle.id))
+    row = db.scalar(select(CycleDriveDoc).where(CycleDriveDoc.cycle_id == cycle_id))
     doc: google.File | None = None
-    if row is not None and row.folder_id == drive.folder_id:
-        if google.reachable(access, row.file_id) is not None:
-            doc = google.rewrite_doc(access, row.file_id, name, page)
-        else:
-            notes.append(NEW_DOC)
-    elif row is not None and not notes:
+    folder_id = drive.folder_id
+    assert folder_id is not None
+    same_folder = row is not None and row.folder_id == folder_id
+    if row is not None and not same_folder and not notes:
         notes.append(MOVED)
-    created = doc is None
-    if doc is None:
-        doc = google.make_doc(access, drive.folder_id, name, page)
+    with waiting(db):
+        if row is not None and same_folder:
+            if google.reachable(access, row.file_id) is not None:
+                doc = google.rewrite_doc(access, row.file_id, name, page)
+            else:
+                notes.append(NEW_DOC)
+        created = doc is None
+        if doc is None:
+            doc = google.make_doc(access, folder_id, name, page)
+    # The doc is written, so it is kept, whoever may export now; but not without its cycle.
+    still(connection(db, troupe, lock=True))
+    if db.get(DowntimeCycle, cycle_id) is None:
+        raise GoogleError("That cycle has just been deleted.")
+    row = db.scalar(select(CycleDriveDoc).where(CycleDriveDoc.cycle_id == cycle_id))
     now = datetime.now(UTC)
     if row is None:
         row = CycleDriveDoc(
-            cycle_id=cycle.id,
+            cycle_id=cycle_id,
             file_id=doc.id,
-            folder_id=drive.folder_id,
+            folder_id=folder_id,
             url=doc.url,
             exported_by=user.id,
             exported_at=now,
         )
         db.add(row)
     else:
-        row.file_id, row.folder_id, row.url = doc.id, drive.folder_id, doc.url
+        row.file_id, row.folder_id, row.url = doc.id, folder_id, doc.url
         row.exported_by, row.exported_at = user.id, now
     db.flush()
     return Exported(url=doc.url, created=created, notes=notes, exported_at=now)

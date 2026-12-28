@@ -41,6 +41,7 @@ moved, so the custodian could reverse it by hand, a character move at a time.
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from email.message import EmailMessage
 from email.utils import formataddr
 
 from sqlalchemy import ColumnElement, and_, delete, func, select, update
@@ -59,6 +60,7 @@ from horatio import (
 )
 from horatio.auth import two_step, viewing
 from horatio.connectors import SendError, email
+from horatio.db import waiting
 from horatio.email_design import Body, compose
 from horatio.models import (
     AuthIdentity,
@@ -729,11 +731,12 @@ def _email(
     db: Session, actor: User, keep: User, found: Preview, merged_email: str, reason: str
 ) -> None:
     """Tell the person at both their addresses, if Horatio can send email. A refusal
-    is logged; the merge stands."""
+    is logged; the merge stands, committed before they are sent (horatio.db.waiting)."""
     if not email.configured():
         return
     text = email_text(actor, keep, found, merged_email, reason)
     design = email_design.current(db)
+    mails: dict[str, EmailMessage] = {}
     for address in dict.fromkeys([keep.email, merged_email], None):
         mail = email.new_message(
             formataddr((keep.display_name, address)),
@@ -741,15 +744,21 @@ def _email(
             mail_sender.sender(db),
         )
         compose(mail, Body(text=text), design)
-        try:
-            email.deliver(mail)
-        except SendError as error:
-            audit.record(
-                db,
-                actor,
-                "account.merge_email_failed",
-                kept_id=keep.id,
-                kept_handle=keep.handle,
-                to=address,
-                error=str(error),
-            )
+        mails[address] = mail
+    refused: dict[str, str] = {}
+    with waiting(db):
+        for address, mail in mails.items():
+            try:
+                email.deliver(mail)
+            except SendError as error:
+                refused[address] = str(error)
+    for address, why in refused.items():
+        audit.record(
+            db,
+            actor,
+            "account.merge_email_failed",
+            kept_id=keep.id,
+            kept_handle=keep.handle,
+            to=address,
+            error=why,
+        )

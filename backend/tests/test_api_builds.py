@@ -192,7 +192,7 @@ def test_a_tie_on_the_time_falls_to_the_newest_made(troupe: Troupe) -> None:
     assert [e["character_name"] for e in listed(troupe)] == ["Newer", "Older"]
 
 
-def test_staff_read_its_sheet_but_cannot_open_or_change_it(troupe: Troupe) -> None:
+def test_staff_print_its_sheet_but_do_not_open_its_play_view(troupe: Troupe) -> None:
     agnes = building(troupe, "Agnes")
 
     printed = troupe.storyteller.client.get(f"/troupes/{troupe.id}/builds/{agnes}/print")
@@ -200,8 +200,7 @@ def test_staff_read_its_sheet_but_cannot_open_or_change_it(troupe: Troupe) -> No
     assert printed.json()["character_name"] == "Agnes"
     assert "@example.com" not in printed.text
 
-    # Nothing else opens to them: not the sheet, nor the Play View or its taps.
-    assert troupe.storyteller.client.get(f"/characters/{agnes}/sheet").status_code == 404
+    # They change the sheet on its page (test_api_sheet_edits), but not its Play View.
     assert troupe.storyteller.client.get(f"/characters/{agnes}/play").status_code == 404
     tap = troupe.storyteller.client.post(
         f"/characters/{agnes}/play/taps", json={"kind": "blood", "amount": -1}

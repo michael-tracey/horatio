@@ -104,7 +104,7 @@ def send(db: DbSession, by: User, target: User, change: EmailChange, url: str) -
     out = EmailChangeOut(**shown.model_dump())
     if email.configured():
         out.email_error = email_changes.email_link(db, by, target, change, url)
-        out.emailed_to = None if out.email_error else change.new_email
+        out.emailed_to = None if out.email_error else out.new_email
     if by.id != target.id and out.emailed_to is None:
         out.url = url
     return out
@@ -218,7 +218,8 @@ def confirm_email_change(token: str, db: DbSession) -> Confirmed:
     """Confirm a change from the link sent to the new address: the email changes,
     and the old address is told."""
     user, old, made_by = email_changes.confirm(db, live(db, token))
+    new = user.email
     db.commit()
     email_changes.email_notice(db, user, old, made_by)
     db.commit()
-    return Confirmed(email=user.email)
+    return Confirmed(email=new)

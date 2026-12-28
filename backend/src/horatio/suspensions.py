@@ -20,6 +20,7 @@ shown it.
 import uuid
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from email.message import EmailMessage
 from email.utils import formataddr
 from zoneinfo import ZoneInfo
 
@@ -27,10 +28,11 @@ from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, and_, delete, exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import email_design, mail_sender, preferences
+from horatio import email_design, fetching, mail_sender, preferences
 from horatio.audit import record
 from horatio.config import get_settings
 from horatio.connectors import SendError, email
+from horatio.db import after_commit, waiting
 from horatio.email_design import Body, compose
 from horatio.models import Character, Suspension, User
 from horatio.models import Session as SignInSession
@@ -112,16 +114,24 @@ def site() -> str:
     return get_settings().public_url.rstrip("/")
 
 
-def notify(db: Session, user: User, by: User | None, subject: str, text: str) -> str | None:
-    """Email `user` about their suspension. Logs a refusal, and returns it."""
-    if not email.configured():
-        return None
+def letter(db: Session, user: User, subject: str, text: str) -> EmailMessage:
+    """An email to `user` about their suspension."""
     mail = email.new_message(
         formataddr((user.display_name, user.email)), subject, mail_sender.sender(db)
     )
     compose(mail, Body(text=f"Hello {user.display_name},\n\n{text}"), email_design.current(db))
+    return mail
+
+
+def notify(db: Session, user: User, by: User, subject: str, text: str) -> str | None:
+    """Email `user` about their suspension, committed first (horatio.db.waiting). Logs a
+    refusal, and returns it."""
+    if not email.configured():
+        return None
+    mail = letter(db, user, subject, text)
     try:
-        email.deliver(mail)
+        with waiting(db):
+            email.deliver(mail)
     except SendError as error:
         record(db, by, EMAIL_FAILED, member=user.display_name, user_id=user.id, error=str(error))
         return str(error)
@@ -179,14 +189,31 @@ def suspend(
     return suspension, error
 
 
-def lifted(db: Session, user: User, by: User | None, text: str) -> str | None:
-    return notify(
-        db,
-        user,
-        by,
-        "Your Horatio account is no longer suspended",
-        f"{text} You can sign in again: {site()}",
-    )
+LIFTED_SUBJECT = "Your Horatio account is no longer suspended"
+
+
+def again(text: str) -> str:
+    return f"{text} You can sign in again: {site()}"
+
+
+def tell_ended(db: Session, user: User) -> None:
+    """Email `user` that their suspension has ended, apart from whatever found that it
+    had, such as their signing in: once that is committed, and without it waiting on the
+    mail server. A refusal is logged."""
+    if not email.configured():
+        return
+    mail = letter(db, user, LIFTED_SUBJECT, again("The suspension of your account has ended."))
+    about = {"member": user.display_name, "user_id": user.id}
+
+    def send() -> None:
+        try:
+            email.deliver(mail)
+        except SendError as error:
+            with fetching.open_session() as own:
+                record(own, None, EMAIL_FAILED, **about, error=str(error))
+                own.commit()
+
+    after_commit(db, lambda: fetching.launch(send))
 
 
 def lift(db: Session, by: User, user: User, reason: str) -> str | None:
@@ -204,12 +231,14 @@ def lift(db: Session, by: User, user: User, reason: str) -> str | None:
     suspension.lift_reason = reason
     db.flush()
     record(db, by, LIFTED, member=user.display_name, user_id=user.id, reason=reason)
-    return lifted(db, user, by, "Horatio's custodian has lifted the suspension of your account.")
+    text = again("Horatio's custodian has lifted the suspension of your account.")
+    return notify(db, user, by, LIFTED_SUBJECT, text)
 
 
 def end_due(db: Session, user_ids: Iterable[uuid.UUID] | None = None) -> int:
     """Record as lifted the suspensions whose end date has passed (only `user_ids`'
-    when given), logging and emailing each. Returns how many ended."""
+    when given), logging each, and emailing each once that is committed. Returns how many
+    ended."""
     at = now()
     query = (
         select(Suspension)
@@ -224,7 +253,7 @@ def end_due(db: Session, user_ids: Iterable[uuid.UUID] | None = None) -> int:
         suspension.lifted_at = suspension.ends_at
         user = db.get_one(User, suspension.user_id)
         record(db, None, LIFTED, member=user.display_name, user_id=user.id, kind="ended")
-        lifted(db, user, None, "The suspension of your account has ended.")
+        tell_ended(db, user)
     db.flush()
     return len(ended)
 

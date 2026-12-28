@@ -1,15 +1,16 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { ConversationMessagesOut, ConversationOut, MessageOut } from "../../api/types";
 import { Markdown } from "../../components/Markdown";
 import { Badge, Button, Card, Empty, ErrorText, Field, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { lazyPart } from "../../staleBuild";
 import { ACCEPT, MAX_BYTES } from "../news/PostForm";
 import { CONVERSATION_REFRESH, SHOWN } from "./conversations";
 
-const RichEditor = lazy(() => import("../character/RichEditor"));
+const RichEditor = lazyPart(() => import("../character/RichEditor"), <Loading compact />);
 
 /** How long after the writer stops before their draft is kept. */
 const DRAFT_KEPT_AFTER = 1500;
@@ -195,9 +196,7 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
           </Select>
         </Field>
       )}
-      <Suspense fallback={<Loading compact />}>
-        <RichEditor key={fresh} initial={fresh === 0 ? (draft?.text ?? "") : ""} label={label} describedBy={hintId} placeholder="Write a message…" short onChange={setText} />
-      </Suspense>
+      <RichEditor key={fresh} initial={fresh === 0 ? (draft?.text ?? "") : ""} label={label} describedBy={hintId} placeholder="Write a message…" short onChange={setText} />
       <p id={hintId} className="text-xs text-mist">
         Up to {data.text_limit.toLocaleString("en-GB")} characters{text.length > data.text_limit * 0.8 ? ` (${text.length.toLocaleString("en-GB")} so far)` : ""}. Until you send it, only you see it,
         and you can change it or throw it away. Once sent, it can't be changed or deleted.

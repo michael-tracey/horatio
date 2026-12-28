@@ -13,6 +13,7 @@ from horatio.api.downtimes import staff_cycle, staff_troupe
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import CONNECTORS
+from horatio.db import waiting
 from horatio.models import (
     Character,
     CycleParticipant,
@@ -50,12 +51,17 @@ class ConnectorChange(BaseModel):
     settings: dict[str, Any] = {}
 
 
-def connector_row(db: DbSession, troupe_id: uuid.UUID, kind: str) -> TroupeConnector | None:
-    return db.scalar(
-        select(TroupeConnector).where(
-            TroupeConnector.troupe_id == troupe_id, TroupeConnector.kind == kind
-        )
+# Said when another storyteller connected or disconnected a server while Discord was asked.
+SERVER_CHANGED = "The troupe's Discord server has just been changed. Try again."
+
+
+def connector_row(
+    db: DbSession, troupe_id: uuid.UUID, kind: str, *, lock: bool = False
+) -> TroupeConnector | None:
+    query = select(TroupeConnector).where(
+        TroupeConnector.troupe_id == troupe_id, TroupeConnector.kind == kind
     )
+    return db.scalar(query.with_for_update() if lock else query)
 
 
 def connectors_out(db: DbSession, troupe_id: uuid.UUID, user: User) -> list[ConnectorOut]:
@@ -97,8 +103,18 @@ def change_connector(
     if body.enabled and (reason := connector.unavailable()) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, reason)
     row = connector_row(db, troupe.id, kind)
+    before = row.settings if row else {}
     try:
-        settings = connector.check_settings(body.settings, row.settings if row else {})
+        connector.check_settings(body.settings, before)
+        with waiting(db):
+            connector.verify(body.settings, before)
+        # Asked again, and set against what is stored now: either may have changed.
+        troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_CONNECTORS)
+        row = connector_row(db, troupe.id, kind, lock=True)
+        now = row.settings if row else {}
+        if now.get("guild_id") != before.get("guild_id"):
+            raise HTTPException(status.HTTP_409_CONFLICT, SERVER_CHANGED)
+        settings = connector.check_settings(body.settings, now)
     except ValueError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     if row is None:

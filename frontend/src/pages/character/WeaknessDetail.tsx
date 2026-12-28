@@ -4,6 +4,7 @@ import type { CharacterOut, SheetOut, WeaknessDetailOut } from "../../api/types"
 import { useClanName } from "../../components/ClanNames";
 import { Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { editsForPlayer } from "./sheetAccess";
 
 /** What the player names with the clan for its weakness and can name now: their clan's own, not the book's (the Vizier's). */
 export function toName(sheet: Pick<SheetOut, "weakness_details">): WeaknessDetailOut | undefined {
@@ -46,7 +47,7 @@ export function WeaknessDetailField({ character, detail, once = false }: { chara
       }}
     >
       <Field
-        label={`Your ${detail.asked.label.toLowerCase()}`}
+        label={`${editsForPlayer(character) ? `${character.name}'s` : "Your"} ${detail.asked.label.toLowerCase()}`}
         hint={`${named(detail.weakness)}${detail.page ? ` (p. ${detail.page})` : ""}: ${detail.asked.hint}${once ? " You name it once: it can't change after, and the change is logged." : ""}`}
       >
         <Input maxLength={200} value={words} onChange={(e) => setWords(e.target.value)} />

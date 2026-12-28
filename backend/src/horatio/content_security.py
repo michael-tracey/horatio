@@ -9,8 +9,9 @@ It is a second lock, behind showing people's words safely, not in place of it: w
 someone's words ever put on a page as HTML, no script in them would run.
 
 - **Scripts** come from Horatio's own files alone, with no `unsafe-inline` and no
-  `unsafe-eval`. index.html's two short inline scripts (the theme and the loading
-  screen's motif, frontend/src/loaders/indexHtml.tsx) are let in by their hashes, worked
+  `unsafe-eval`. index.html's three short inline scripts (the theme, the loading
+  screen's motif, and the one that says so if the app's own don't load,
+  frontend/src/loaders/indexHtml.tsx) are let in by their hashes, worked
   out from the built page as it is taken up (`with_scripts`), so a new build needs
   nothing changed here. `X-Content-Type-Options: nosniff`, beside this header, keeps a
   file someone uploaded from being run as one of Horatio's own scripts.

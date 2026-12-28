@@ -30,6 +30,7 @@ from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.config import get_settings
 from horatio.connectors import SendError, discord
+from horatio.db import waiting
 from horatio.models import AuthIdentity, User
 
 router = APIRouter(tags=["players"])
@@ -149,9 +150,13 @@ def finish_link(
     if error or not code:
         return back("cancelled")
     try:
-        account = discord.account_from_code(code)
+        with waiting(db):
+            account = discord.account_from_code(code)
     except SendError as failure:
         return back(failure.reason)
+    if user.merged_into_id is not None:
+        # Merged into another account while Discord was asked.
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in first.")
     holder = discord_links.holder_of(db, account.id)
     if holder is not None and holder.id != user.id:
         audit.record(db, user, "account.discord_link_refused", other_user_id=holder.id)

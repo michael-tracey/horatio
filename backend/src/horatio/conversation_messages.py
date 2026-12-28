@@ -40,6 +40,7 @@ import json
 import secrets
 import tempfile
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,7 @@ from horatio import audit, conversation_ending, conversation_history, conversati
 from horatio.buckets import Storage, StorageError, delete_prefix, put_checked, read
 from horatio.connectors import discord
 from horatio.conversation_storage import NOT_SET_UP, storage
+from horatio.db import waiting
 from horatio.models import (
     Character,
     Conversation,
@@ -198,80 +200,101 @@ def save_draft(
     return draft
 
 
-def throw_away(db: Session, user: User, conversation: Conversation) -> None:
-    """Throw `user`'s draft away, with its pictures. Commits nothing."""
+def throw_away(db: Session, user: User, conversation: Conversation) -> list[str]:
+    """Throw `user`'s draft away. Commits nothing; returns the names of its pictures, to
+    forget (`forget_pictures`) once this is committed."""
     draft = draft_of(db, user, conversation)
     if draft is None:
-        return
+        return []
     names = [str(f["picture"]) for f in draft.files or [] if f.get("picture")]
     db.delete(draft)
     db.flush()
-    forget_pictures(conversation, names)
+    return names
 
 
-def forget_pictures(conversation: Conversation, names: list[str]) -> None:
+def forget_pictures(db: Session, conversation: Conversation, names: list[str]) -> None:
+    """Delete pictures no message has any more. Commits first, and holds no connection
+    while the bucket is asked (horatio.db.waiting)."""
     store = storage()
-    if store is None:
+    if store is None or not names:
         return
-    for name in names:
-        with contextlib.suppress(StorageError, FileNotFoundError):
-            store.delete(picture_key(conversation, name))
+    keys = [picture_key(conversation, name) for name in names]
+    with waiting(db):
+        for key in keys:
+            with contextlib.suppress(StorageError, FileNotFoundError):
+                store.delete(key)
 
 
 def add_picture(
     db: Session,
     user: User,
-    conversation: Conversation,
+    find: Callable[[], Conversation],
     data: bytes,
     filename: str,
     character_id: uuid.UUID | None = None,
-) -> ConversationMessage:
+) -> tuple[Conversation, ConversationMessage]:
     """Attach a picture to `user`'s draft (starting one if they have none), shrunk as a
-    history's are and kept where histories are. Commits nothing; raises HTTPException."""
+    history's are and kept where histories are. `find` gives the conversation, locked, and
+    raises if they may not write in it: it is asked again once the picture is kept, as no
+    connection or lock is held meanwhile (horatio.db.waiting). Doesn't commit the draft;
+    raises HTTPException."""
+
+    def ready() -> tuple[Conversation, ConversationMessage | None]:
+        conversation = find()
+        draft = draft_of(db, user, conversation)
+        writer_of(db, user, conversation, draft.character_id if draft else character_id)
+        if draft is not None and len(draft.files or []) >= MOST_PICTURES:
+            raise conversations.unprocessable(
+                f"A message has at most {MOST_PICTURES} pictures: send the rest in the next one."
+            )
+        return conversation, draft
+
+    conversation, _ = ready()
     store = storage()
     if store is None:
         raise conversations.conflict(NO_PICTURES)
-    draft = draft_of(db, user, conversation)
-    if draft is None:
-        draft = save_draft(db, user, conversation, "", character_id)
-    else:
-        writer_of(db, user, conversation, draft.character_id)
-    if len(draft.files or []) >= MOST_PICTURES:
-        raise conversations.unprocessable(
-            f"A message has at most {MOST_PICTURES} pictures: send the rest in the next one."
-        )
     name = f"{secrets.randbits(62)}.webp"
-    with tempfile.TemporaryDirectory(prefix="horatio-picture-") as folder:
+    key = picture_key(conversation, name)
+    with waiting(db), tempfile.TemporaryDirectory(prefix="horatio-picture-") as folder:
         path = Path(folder) / name
         try:
             width, height = pictures.write_shrunk(data, path, conversation_history.PICTURE_WIDTH)
         except pictures.PictureError as error:
             raise conversations.unprocessable(str(error)) from None
         try:
-            put_checked(store, picture_key(conversation, name), path, "image/webp")
+            put_checked(store, key, path, "image/webp")
         except StorageError as error:
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY, f"Horatio couldn't keep the picture: {error}"
             ) from None
     shown = (filename or "picture").strip()[:200] or "picture"
-    draft.files = [
-        *(draft.files or []),
-        {"name": shown, "picture": name, "width": width, "height": height},
-    ]
-    db.flush()
-    return draft
+    try:
+        conversation, draft = ready()
+        if draft is None:
+            draft = save_draft(db, user, conversation, "", character_id)
+        draft.files = [
+            *(draft.files or []),
+            {"name": shown, "picture": name, "width": width, "height": height},
+        ]
+        db.flush()
+    except BaseException:
+        db.rollback()
+        with waiting(db), contextlib.suppress(StorageError, FileNotFoundError):
+            store.delete(key)
+        raise
+    return conversation, draft
 
 
 def remove_picture(
     db: Session, user: User, conversation: Conversation, name: str
 ) -> ConversationMessage:
-    """Take a picture off `user`'s draft. Commits nothing."""
+    """Take a picture off `user`'s draft. Commits nothing: forget it (`forget_pictures`)
+    once this is committed."""
     draft = draft_of(db, user, conversation)
     if draft is None or not any(f.get("picture") == name for f in draft.files or []):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture.")
     draft.files = [f for f in draft.files or [] if f.get("picture") != name]
     db.flush()
-    forget_pictures(conversation, [name])
     return draft
 
 

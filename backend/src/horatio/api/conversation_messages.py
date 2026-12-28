@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import File, Form, HTTPException, Query, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -16,8 +16,9 @@ from horatio import conversation_messages, conversations, pictures
 from horatio.api.conversations import locked_conversation, seen_conversation
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.buckets import StorageError
+from horatio.buckets import StorageError, read
 from horatio.conversation_storage import storage
+from horatio.db import waiting
 from horatio.models import Conversation, ConversationMessage, User
 
 router = APIRouter(tags=["conversations"])
@@ -205,8 +206,9 @@ def save_draft(
 def throw_away_draft(conversation_id: uuid.UUID, db: DbSession, user: CurrentUser) -> None:
     """Throw the viewer's message away, with its pictures, before it is sent."""
     conversation = writable(db, user, conversation_id)
-    conversation_messages.throw_away(db, user, conversation)
+    names = conversation_messages.throw_away(db, user, conversation)
     db.commit()
+    conversation_messages.forget_pictures(db, conversation, names)
 
 
 @router.post("/conversations/{conversation_id}/draft/pictures")
@@ -218,10 +220,14 @@ def attach_picture(
     character_id: Annotated[uuid.UUID | None, Form()] = None,
 ) -> DraftOut:
     """Attach a picture to the viewer's message not sent yet."""
-    conversation = writable(db, user, conversation_id)
     data = file.file.read(pictures.MAX_BYTES + 1)
-    draft = conversation_messages.add_picture(
-        db, user, conversation, data, file.filename or "picture", character_id
+    conversation, draft = conversation_messages.add_picture(
+        db,
+        user,
+        lambda: writable(db, user, conversation_id),
+        data,
+        file.filename or "picture",
+        character_id,
     )
     db.commit()
     found = draft_out(conversation, draft)
@@ -239,6 +245,7 @@ def remove_picture(
     db.commit()
     found = draft_out(conversation, draft)
     assert found is not None
+    conversation_messages.forget_pictures(db, conversation, [name])
     return found
 
 
@@ -275,31 +282,39 @@ def hide_message(
 
 @router.get(
     "/conversations/{conversation_id}/pictures/{name}",
-    response_class=StreamingResponse,
+    response_class=Response,
     responses={200: {"content": {"image/webp": {}}}},
 )
 def message_picture(
     conversation_id: uuid.UUID, name: str, db: DbSession, user: CurrentUser
-) -> StreamingResponse:
+) -> Response:
     """A picture in a conversation held in Horatio while it is open, for those who may
     read it (a draft's, for its writer only). Once it closes, its pictures are its
     history's."""
-    conversation = readable(db, user, conversation_id)
-    if not conversation_messages.picture_shown(db, user, conversation, name):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture.")
+
+    def shown() -> Conversation:
+        conversation = readable(db, user, conversation_id)
+        if not conversation_messages.picture_shown(db, user, conversation, name):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture.")
+        return conversation
+
     store = storage()
+    key = conversation_messages.picture_key(shown(), name)
     if store is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture.")
     try:
-        pieces = store.stream(conversation_messages.picture_key(conversation, name))
+        with waiting(db):
+            picture = read(store, key)
     except FileNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture.") from None
     except StorageError as error:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, f"Horatio couldn't read the picture just now: {error}"
         ) from None
-    return StreamingResponse(
-        pieces,
+    # Asked again: it may have been hidden meanwhile.
+    shown()
+    return Response(
+        picture,
         media_type="image/webp",
         headers={"Cache-Control": "private, max-age=604800, immutable"},
     )

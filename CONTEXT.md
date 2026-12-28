@@ -48,7 +48,7 @@ A troupe its lead storyteller or the custodian has deleted: closed to all use bu
 _Avoid_: Deleted troupe, closed troupe
 
 **Custodian**:
-The site administrator, above all troupes, who appoints lead storytellers, manages the system itself, and can do anything in any troupe, but only with **custodian access** switched on. Until then a custodian sees the troupes as their roles make them, like any other player, though the site's upkeep, which gives no edge as a player, works without it.
+The site administrator, above all troupes, who appoints lead storytellers, manages the system itself, and can do anything in any troupe, but only with **custodian access** switched on. Until then a custodian sees the troupes as their roles make them, like any other player, though the site's upkeep, which gives no edge as a player, works without it. With it on they can change the sheet of any player's active character, by the same rules as its player, who is told; what else is the player's (finishing creation, joining and leaving troupes, retiring, the backstory, downtimes) stays theirs.
 _Avoid_: Admin, superuser, site owner
 
 **Custodian Access**:
@@ -142,7 +142,7 @@ A player's own characters, whether or not they are in any troupe.
 _Avoid_: Library, roster
 
 **Accepted Character**:
-A character a troupe has accepted as its home troupe. Until then the character has no home troupe: its player edits it freely and it takes part in no downtimes.
+A character a troupe has accepted as its home troupe. Until then the character has no home troupe: its player edits it freely and it takes part in no downtimes. While it is being built for a troupe and has asked none to be its home, that troupe's storytellers and assistant storytellers can change its sheet too, by the same rules, and see nothing else of it.
 _Avoid_: Approved character, draft (there are no per-troupe drafts)
 
 **Visiting Troupe**:

@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { AgencyOut, MapOut, MapPinOut, MapStoryOut, StoryPlaceIn } from "../../api/types";
 import { DateInput } from "../../components/DateInput";
 import { RadioList } from "../../components/RadioList";
 import { Button, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
+import { lazyPart } from "../../staleBuild";
 import { ImageMap } from "../maps/ImageMap";
 import { today, withPast } from "../maps/mapEdit";
 import { drawable, opening, shown, type LayerKey, type Target } from "../maps/mapLayers";
@@ -13,7 +14,7 @@ import { setupLink } from "../troupe/setupRegistry";
 import { daysProblem, goneBy, MOST_DAYS } from "./storyFade";
 
 // MapLibre loads only for a real-world map, as on the map screen.
-const WorldMap = lazy(() => import("../maps/WorldMap"));
+const WorldMap = lazyPart(() => import("../maps/WorldMap"));
 
 type Point = [number, number];
 type Fade = "troupe" | "own" | "stays";
@@ -260,16 +261,14 @@ function Canvas({
   if (!area?.style) return null;
   middle.current ??= () => (map.view ? [map.view.lon, map.view.lat] : [(area.west + area.east) / 2, (area.south + area.north) / 2]);
   return (
-    <Suspense fallback={<Loading />}>
-      <WorldMap
-        {...shared}
-        style={area.style}
-        where={{ view: map.view, bounds: map.bounds, box: [area.west, area.south, area.east, area.north] }}
-        onReady={(m) => {
-          middle.current = m && (() => [m.getCenter().lng, m.getCenter().lat]);
-        }}
-      />
-    </Suspense>
+    <WorldMap
+      {...shared}
+      style={area.style}
+      where={{ view: map.view, bounds: map.bounds, box: [area.west, area.south, area.east, area.north] }}
+      onReady={(m) => {
+        middle.current = m && (() => [m.getCenter().lng, m.getCenter().lat]);
+      }}
+    />
   );
 }
 
