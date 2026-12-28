@@ -26,7 +26,7 @@ import { KeepQuestion, useKeptOnDevice } from "./offline/Offline";
 import { OldKeptBoundary as Kept } from "./offline/OldKeptBoundary";
 import { UpdatePrompt } from "./offline/UpdatePrompt";
 import { RequireSignIn } from "./RequireSignIn";
-import { isLoadFailure, LazyPages, UpdatedMessage } from "./staleBuild";
+import { LazyPages, PageFailed } from "./staleBuild";
 import { useTextSize } from "./textSize";
 import { useTheme } from "./useTheme";
 
@@ -96,7 +96,7 @@ function App() {
 
 /** A page that broke outside LazyPages (the header, say): a message, not a blank screen. */
 function RouteError() {
-  return <UpdatedMessage failedToLoad={isLoadFailure(useRouteError())} />;
+  return <PageFailed error={useRouteError()} />;
 }
 
 /** Every page, for main.tsx's router: a data router, so LeaveGuard can ask before a

@@ -1096,14 +1096,22 @@ test("the custodian chooses the loading animation, which shows as Horatio next o
   await c.screenshot(shots("loading-animation"));
 
   // Opening Horatio again, the screen before the app arrives shows it: kept on this device.
-  await c.route("**/assets/**", (route) => route.abort());
-  await c.goto("/characters");
+  // The app's scripts are held back, not lost: then it would say it couldn't load (#1679).
+  let arrive = () => {};
+  const arrived = new Promise<void>((done) => (arrive = done));
+  await c.route("**/assets/*.js", async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await c.goto("/characters", { waitUntil: "commit" });
   const splash = c.locator("#root > .splash");
   await expect(splash).toHaveAttribute("data-motif", key);
   await expect(splash.locator(`.loader-${key}`)).toBeVisible();
   await expect(splash.locator(".loader-drip")).toBeHidden();
   await expect(c.getByRole("status", { name: "Loading" })).toBeVisible();
-  await c.unroute("**/assets/**");
+  arrive();
+  await expect(splash).toHaveCount(0);
+  await c.unroute("**/assets/*.js");
 
   // Anyone may ask which it is, signed in or not.
   const signedOut = await (await browser.newContext()).newPage();

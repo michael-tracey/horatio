@@ -47,8 +47,8 @@ async function open(page: Page, path: string) {
   const policy = response!.headers()["content-security-policy"] ?? "";
   expect(policy, path).toContain("default-src 'none'");
   const scripts = policy.split("; ").find((d) => d.startsWith("script-src "))!;
-  // The two scripts built into index.html, by their hashes, and nothing looser.
-  expect(scripts.match(/'sha256-[^']+'/g), path).toHaveLength(2);
+  // The three scripts built into index.html, by their hashes, and nothing looser.
+  expect(scripts.match(/'sha256-[^']+'/g), path).toHaveLength(3);
   expect(scripts, path).not.toContain("unsafe");
   await page.waitForLoadState("networkidle");
   await expect(page.locator(".splash"), path).toHaveCount(0);

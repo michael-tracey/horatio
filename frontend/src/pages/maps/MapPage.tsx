@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { MapOut, MapPinOut, MapStoryOut, MapSummaryOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
@@ -9,6 +9,7 @@ import { Segmented } from "../../components/Segmented";
 import { useSideBySide } from "../../components/SidePanel";
 import { Button, Card, ErrorText, Loading, Notice, Select } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
+import { lazyPart } from "../../staleBuild";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { setupLink } from "../troupe/setupRegistry";
 import { asPlayer, AsPlayerBar, SeeAsPlayer, useMapAsPlayer } from "./AsPlayer";
@@ -32,7 +33,7 @@ import { useTerritoryAddress } from "./territoryAddress";
 import { TimeBar, useThroughTime } from "./ThroughTime";
 
 // MapLibre GL and pmtiles, about a megabyte, load only with a real-world map; the tools come with them.
-const WorldMap = lazy(() => import("./WorldMap"));
+const WorldMap = lazyPart(() => import("./WorldMap"));
 
 /** Where staff keep the troupe's maps: the Maps card in Setup › The world (#1522). */
 const mapsSetup = (troupeId: string) => `${setupLink(troupeId, "world")}#setting-maps`;
@@ -336,26 +337,24 @@ function OneMap({ map, troupeId, as, feeds }: { map: MapOut; troupeId: string; a
           />
         ) : (
           map.tile_area?.style && (
-            <Suspense fallback={<Loading />}>
-              <WorldMap
-                name={map.name}
-                style={map.tile_area.style}
-                where={{ view: map.view, bounds: map.bounds, box: [map.tile_area.west, map.tile_area.south, map.tile_area.east, map.tile_area.north] }}
-                areas={drawn.areas}
-                pins={drawn.pins}
-                stories={drawn.stories}
-                feeding={plates}
-                chosen={chosen}
-                going={going}
-                card={cardBox}
-                onChoose={choose}
-                onPoint={onPoint}
-                unlocked={unlocked}
-                onDrag={onDrag}
-                onReady={(m) => setWorldReady(!!m)}
-                editing={tools.on ? tools.editing : undefined}
-              />
-            </Suspense>
+            <WorldMap
+              name={map.name}
+              style={map.tile_area.style}
+              where={{ view: map.view, bounds: map.bounds, box: [map.tile_area.west, map.tile_area.south, map.tile_area.east, map.tile_area.north] }}
+              areas={drawn.areas}
+              pins={drawn.pins}
+              stories={drawn.stories}
+              feeding={plates}
+              chosen={chosen}
+              going={going}
+              card={cardBox}
+              onChoose={choose}
+              onPoint={onPoint}
+              unlocked={unlocked}
+              onDrag={onDrag}
+              onReady={(m) => setWorldReady(!!m)}
+              editing={tools.on ? tools.editing : undefined}
+            />
           )
         )}
         {place && !tools.on && (

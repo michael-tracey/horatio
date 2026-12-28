@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BlogArticleOut, BlogBodyPictureOut, BlogTagOut, BlogTroupeOut, BlogWriterOut, MyAuthor } from "../../api/types";
@@ -13,6 +13,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTitle
 import { useDates, type Dates } from "../../dates";
 import { useAction, useLeaveWarning, useMe } from "../../hooks";
 import { manualLink } from "../../manualLink";
+import { lazyPart } from "../../staleBuild";
 import { BlogArticleView } from "./BlogArticleView";
 import { BodyPictureForm, pictureTool, type Placing } from "./BodyPicture";
 import { deletable, standing, statusText, taggable, toggled, troupeLinked, withRetired, working } from "./blog";
@@ -20,7 +21,7 @@ import { HeroPicture } from "./HeroPicture";
 import { TagChips } from "./TagChips";
 import { useWriter } from "./writer";
 
-const RichEditor = lazy(() => import("../character/RichEditor"));
+const RichEditor = lazyPart(() => import("../character/RichEditor"));
 
 const MINE = ["blog-mine"];
 
@@ -369,18 +370,16 @@ function ArticleEditor({ article, writer, tags, author }: { article?: BlogArticl
 
           <fieldset disabled={waiting || busy} className="min-w-0">
             <legend className="sr-only">Its words</legend>
-            <Suspense fallback={<Loading />}>
-              <RichEditor
-                key={editorKey}
-                initial={form.body}
-                onChange={(b) => set({ body: b })}
-                label="Article"
-                placeholder="Write your article here…"
-                pictures
-                moreTools={(editor) => [pictureTool(editor, placing !== null, setPlacing)]}
-                panel={placing && <BodyPictureForm key={placing.chosen ? "change" : "add"} articleId={article?.id} placing={placing} onDone={() => setPlacing(null)} onAdded={(p) => setAdded((was) => [...was, p])} />}
-              />
-            </Suspense>
+            <RichEditor
+              key={editorKey}
+              initial={form.body}
+              onChange={(b) => set({ body: b })}
+              label="Article"
+              placeholder="Write your article here…"
+              pictures
+              moreTools={(editor) => [pictureTool(editor, placing !== null, setPlacing)]}
+              panel={placing && <BodyPictureForm key={placing.chosen ? "change" : "add"} articleId={article?.id} placing={placing} onDone={() => setPlacing(null)} onAdded={(p) => setAdded((was) => [...was, p])} />}
+            />
           </fieldset>
         </div>
 

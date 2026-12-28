@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Map as Maplibre } from "maplibre-gl";
-import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { MapOut, MapSummaryOut, TroupeOut } from "../../api/types";
@@ -11,11 +11,12 @@ import { useToast } from "../../components/Toast";
 import { Toggle } from "../../components/Toggle";
 import { Badge, Button, ErrorText, Field, Input, Loading, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
+import { lazyPart } from "../../staleBuild";
 import { boxAround, viewBox } from "../maps/mapEdit";
 import { SETTINGS } from "./setupRegistry";
 
 // MapLibre loads only for a real-world map's view, as on the map screen.
-const WorldMap = lazy(() => import("../maps/WorldMap"));
+const WorldMap = lazyPart(() => import("../maps/WorldMap"));
 
 type Kind = MapSummaryOut["kind"];
 type MapChange = { name?: string; claims_shown?: boolean; main?: true; view?: { lat: number; lon: number; zoom: number }; bounds?: [number, number, number, number] | null; tile_area_id?: string | null };
@@ -414,18 +415,16 @@ function WorldPlace({ troupeId, map, canEdit, worldMaps, keep }: { troupeId: str
         <>
           {/* Drawn afresh when newer data comes: its tiles' address changes with it. */}
           <div key={area.tiles} className="h-64 overflow-hidden rounded-md border border-ash">
-            <Suspense fallback={<Loading />}>
-              <WorldMap
-                name={map.name}
-                style={area.style!}
-                where={{ view: map.view, bounds: map.bounds, box: [area.west, area.south, area.east, area.north] }}
-                areas={map.areas}
-                pins={map.pins}
-                chosen={null}
-                onChoose={() => {}}
-                onReady={setShown}
-              />
-            </Suspense>
+            <WorldMap
+              name={map.name}
+              style={area.style!}
+              where={{ view: map.view, bounds: map.bounds, box: [area.west, area.south, area.east, area.north] }}
+              areas={map.areas}
+              pins={map.pins}
+              chosen={null}
+              onChoose={() => {}}
+              onReady={setShown}
+            />
           </div>
           {canEdit && (
             <div>
