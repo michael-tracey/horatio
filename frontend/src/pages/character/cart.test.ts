@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { added, askable, askException, costText, describe as describeLine, loadCart, ordered, pick, plannedRating, setRating, swap, toChange, unaskable, unpick, withBuyOffs, without, type CartLine } from "./cart";
+import { added, cartKey, askable, askException, costText, describe as describeLine, loadCart, ordered, pick, plannedRating, setRating, swap, toChange, unaskable, unpick, withBuyOffs, without, type CartLine } from "./cart";
 
 const brawl = { category: "skills", name: "Brawl", detail: "", rating: 2 };
 
@@ -152,6 +152,16 @@ describe("costText", () => {
     expect(costText(-2)).toBe("2 XP back");
     expect(costText(0)).toBe("");
     expect(costText(null)).toBe("");
+  });
+});
+
+describe("cartKey", () => {
+  it("keeps the player's cart apart from that of anyone else who changes the sheet (#1677)", () => {
+    const pc = { id: "a", kind: "pc", player_id: "p" };
+    expect(cartKey(pc, "p")).toBe("a");
+    expect(cartKey(pc, undefined)).toBe("a");
+    expect(cartKey(pc, "st")).toBe("a.st");
+    expect(cartKey({ ...pc, kind: "npc" }, "st")).toBe("a");
   });
 });
 

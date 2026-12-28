@@ -2906,7 +2906,7 @@ def set_detail(
     Crafts bought before fields were asked for. Before acceptance its player can
     change any detail; afterwards, and with `fill_only` (staff who don't edit the
     character, horatio.permissions.can_fill_in_detail), only a missing one is filled
-    in. A player's character's player is told when someone else fills it in."""
+    in, and its player is told when someone else does so."""
     ensure_unlocked(db, character)
     definition, category = find_definition(db, character, category_key, name)
     trait = db.scalar(
@@ -2931,7 +2931,7 @@ def set_detail(
     if clash is not None:
         raise conflict(f"The character already has {name}: {detail}.")
     rename_detail(db, user, character, definition, trait, detail)
-    if character.kind == "pc" and user.id != character.player_id:
+    if fill_only and character.kind == "pc" and user.id != character.player_id:
         notifications.notify(
             db,
             [character.player_id],

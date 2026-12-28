@@ -58,6 +58,11 @@ LET_IN: list[tuple[str, str, dict[str, Any]]] = [
     ("player", "DELETE /conversations/{conversation_id}/characters/{character_id}", {}),
     ("assistant", "DELETE /conversations/{conversation_id}/characters/{character_id}", {}),
     ("player", "PUT /characters/{character_id}/pronouns", {}),
+    (
+        "player",
+        "PUT /characters/{character_id}/traits",
+        {"category": "skills", "name": "Athletics", "rating": 1},
+    ),
     ("player", "PUT /characters/{character_id}/identities", {}),
     ("assistant", "PUT /characters/{character_id}/identities", {}),
     ("assistant", "POST /quests/{quest_id}/log", {}),

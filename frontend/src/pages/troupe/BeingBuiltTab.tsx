@@ -16,7 +16,7 @@ export function BeingBuiltTab({ troupeId }: { troupeId: string }) {
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/builds", { params: { path: { troupe_id: troupeId } } })),
   });
 
-  const about = "Characters built to this troupe's rules whose players haven't asked to make it home yet. Once they ask, they move to To decide.";
+  const about = "Characters built to this troupe's rules whose players haven't asked to make it home yet. You can change their sheets to help until they ask; then they move to To decide.";
   return (
     <>
       {builds.isPending ? (
@@ -45,12 +45,13 @@ export function BeingBuiltTab({ troupeId }: { troupeId: string }) {
 function BuildCard({ troupeId, build: b }: { troupeId: string; build: BuildEntry }) {
   const named = useClanName();
   const dates = useDates();
+  const print = `/print/troupes/${troupeId}/builds/${b.character_id}`;
   const what = [b.clan && named(b.clan), b.sect].filter(Boolean).join(", ");
 
   return (
     <Card
       title={
-        <Link to={`/print/troupes/${troupeId}/builds/${b.character_id}`} className="inline-flex items-center gap-2 hover:underline">
+        <Link to={b.editable ? `/characters/${b.character_id}` : print} className="inline-flex items-center gap-2 hover:underline">
           <Avatar name={b.character_name} picture={b.picture} clan={b.clan} size="xs" />
           {b.character_name}
         </Link>
@@ -78,7 +79,15 @@ function BuildCard({ troupeId, build: b }: { troupeId: string; build: BuildEntry
       )}
       <p className="mt-2 text-xs text-mist">
         Last changed {dates.dateTime(b.changed_at)} · started {dates.date(b.started_at)} ·{" "}
-        <Link to={`/print/troupes/${troupeId}/builds/${b.character_id}`} className="underline hover:text-parchment">
+        {b.editable && (
+          <>
+            <Link to={`/characters/${b.character_id}`} className="underline hover:text-parchment">
+              Change the sheet
+            </Link>{" "}
+            ·{" "}
+          </>
+        )}
+        <Link to={print} className="underline hover:text-parchment">
           Read the sheet
         </Link>
       </p>

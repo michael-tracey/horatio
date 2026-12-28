@@ -1959,7 +1959,9 @@ export interface paths {
         };
         /**
          * Read Character
-         * @description The character, for whoever sees it, and the person an NPC is assigned to (#1341).
+         * @description The character, for whoever sees it, the staff of the troupe it is being built for,
+         *     who see and change its sheet alone (#1677), and the person an NPC is assigned to
+         *     (#1341).
          */
         get: operations["read_character_api_characters__character_id__get"];
         put?: never;
@@ -2966,8 +2968,9 @@ export interface paths {
         };
         /**
          * Domitor Choices
-         * @description The vampires, PCs and NPCs, that the ghoul's player can see and bind it to,
-         *     whose names hold `q`: the first 20 by name.
+         * @description The vampires, PCs and NPCs, that `user` can see and bind the ghoul to, whose names
+         *     hold `q`: the first 20 by name. Before a home troupe accepts it, only those its
+         *     player can see too, whoever is changing its sheet.
          */
         get: operations["domitor_choices_api_characters__character_id__domitor_choices_get"];
         put?: never;
@@ -5326,7 +5329,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Retainers */
+        /**
+         * Read Retainers
+         * @description The list, for whoever sees the sheet: the staff of the troupe the character is
+         *     being built for too, to read (#1677).
+         */
         get: operations["read_retainers_api_characters__character_id__retainers_get"];
         /**
          * Save Retainers
@@ -5460,8 +5467,9 @@ export interface paths {
         };
         /**
          * Read Sheet
-         * @description The sheet, for whoever sees the character, and the person an NPC is assigned to
-         *     (#1341), who sees it as a player sees their own.
+         * @description The sheet, for whoever sees the character, the staff of the troupe it is being
+         *     built for (#1677), and the person an NPC is assigned to (#1341), who sees it as a
+         *     player sees their own.
          */
         get: operations["read_sheet_api_characters__character_id__sheet_get"];
         put?: never;
@@ -5980,7 +5988,8 @@ export interface paths {
          * Set Detail
          * @description Fill in a trait's missing detail, such as a Crafts bought without a field or a
          *     Haunted from before it asked whom: for its player, an NPC's running staff, and a
-         *     player's character's home troupe's running staff (`can_fill_in_detail`, #1433).
+         *     player's character's home troupe's running staff, or before it has one whoever
+         *     changes its sheet (`can_fill_in_detail`, #1433, #1677).
          */
         put: operations["set_detail_api_characters__character_id__traits_detail_put"];
         post?: never;
@@ -13631,8 +13640,9 @@ export interface paths {
         };
         /**
          * Print Build
-         * @description The sheet of a character being built here, to read: staff see it, but neither
-         *     change it nor open its Play View, as it isn't in the troupe.
+         * @description The sheet of a character being built here, to read or print. Staff change it on its
+         *     page (horatio.permissions.can_change_sheet), but don't open its Play View, as it isn't
+         *     in the troupe.
          */
         get: operations["print_build_api_troupes__troupe_id__builds__character_id__print_get"];
         put?: never;
@@ -24245,6 +24255,8 @@ export interface components {
             clan: string | null;
             /** Creation Complete */
             creation_complete: boolean;
+            /** Editable */
+            editable: boolean;
             /** Picture */
             picture: string | null;
             /** Player Handle */
@@ -24339,6 +24351,13 @@ export interface components {
             pronouns: string | null;
             /** Rules Sect */
             rules_sect?: string | null;
+            /** Sheet Access */
+            sheet_access?: ("player" | "build" | "custodian") | null;
+            /**
+             * Sheet Only
+             * @default false
+             */
+            sheet_only: boolean;
             /** Splat */
             splat: string;
             starting_xp?: components["schemas"]["StartingXpOut"] | null;
@@ -24713,6 +24732,8 @@ export interface components {
         CategoryPicks: {
             /** Picks */
             picks: components["schemas"]["CategoryPick"][];
+            /** Was */
+            was?: components["schemas"]["CategoryPick"][] | null;
         };
         /** CaughtUp */
         CaughtUp: {
@@ -25296,6 +25317,13 @@ export interface components {
             pronouns: string | null;
             /** Rules Sect */
             rules_sect?: string | null;
+            /** Sheet Access */
+            sheet_access?: ("player" | "build" | "custodian") | null;
+            /**
+             * Sheet Only
+             * @default false
+             */
+            sheet_only: boolean;
             /** Splat */
             splat: string;
             /** Status */
@@ -25397,6 +25425,13 @@ export interface components {
             pronouns: string | null;
             /** Rules Sect */
             rules_sect?: string | null;
+            /** Sheet Access */
+            sheet_access?: ("player" | "build" | "custodian") | null;
+            /**
+             * Sheet Only
+             * @default false
+             */
+            sheet_only: boolean;
             /** Splat */
             splat: string;
             /** Status */
@@ -38901,6 +38936,13 @@ export interface components {
             pronouns: string | null;
             /** Rules Sect */
             rules_sect?: string | null;
+            /** Sheet Access */
+            sheet_access?: ("player" | "build" | "custodian") | null;
+            /**
+             * Sheet Only
+             * @default false
+             */
+            sheet_only: boolean;
             /** Splat */
             splat: string;
             /** Status */

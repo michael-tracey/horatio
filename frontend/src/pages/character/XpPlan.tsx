@@ -39,7 +39,7 @@ function asCartLine(l: PlanLine): CartLine {
  */
 export function XpPlan({ character, mine }: { character: CharacterOut; mine: boolean }) {
   const retired = character.status === "retired";
-  const cart = useCart(character.id);
+  const cart = useCart(character);
   // The cart lives in this browser, so it goes with the request; a retired character buys nothing.
   const inCart = retired ? [] : cart.lines.map(toChange);
   const keyFor = (changes: CartChange[]) => ["xp-plan", character.id, changes];

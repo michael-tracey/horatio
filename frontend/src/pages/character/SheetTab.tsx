@@ -188,12 +188,16 @@ function useCreation(character: CharacterOut) {
 export function SheetTab({
   character,
   mine,
+  edits = mine,
   badge = false,
   give = false,
   readOnly = false,
 }: {
   character: CharacterOut;
+  /** Its player is looking. */
   mine: boolean;
+  /** Whether this viewer changes the sheet: its player, or whoever changes it for them (#1677). */
+  edits?: boolean;
   /** Read alone, with nothing to change: an NPC assigned to the viewer to play (#1341). */
   readOnly?: boolean;
   /** Whether this viewer prints badges: the troupe's staff and the custodian. */
@@ -215,9 +219,11 @@ export function SheetTab({
   const [opening, setOpening] = useState<string | undefined>();
   const [picking, setPicking] = useState<string | undefined>();
   const kinds = useSpecializations(character.id);
-  // Changes wait in the cart until Spend XP; only the player has one.
-  const cart = useCart(character.id);
-  const shopping = mine && character.kind === "pc";
+  // Changes wait in the cart until Spend XP; only whoever changes the sheet has one.
+  const cart = useCart(character);
+  // Staff of the troupe it is being built for see its sheet and nothing else of it.
+  const sheetOnly = !!character.sheet_only;
+  const shopping = edits && character.kind === "pc";
   const prices = useCartPrices(character.id, shopping ? cart.lines : []);
   // The cart is kept on this device, so going to another page in the app loses nothing.
   useLeaveWarning(shopping && cart.lines.length > 0);
@@ -240,7 +246,7 @@ export function SheetTab({
   const movingHome = s.pending_approvals.some(
     (a) => a.kind === "home_troupe_change",
   );
-  const locked = !mine || movingHome || s.status === "retired";
+  const locked = !edits || movingHome || s.status === "retired";
   const lines = shopping ? cart.lines : [];
   // Traits the cart adds show on the sheet too, not yet spent.
   const adds: SheetTraitOut[] = added(lines, s.traits).flatMap((l) => {
@@ -397,13 +403,13 @@ export function SheetTab({
   // An NPC's running staff change it; the person it is assigned to only reads it (#1341).
   const npcEdits = character.kind === "npc" && !readOnly;
   // Who fills in a detail held without it, such as a Crafts' field, a Retainer's name or
-  // whom Haunted is about (#1433): the player on their own sheet, an NPC's running staff,
+  // whom Haunted is about (#1433): whoever changes the sheet, an NPC's running staff,
   // and the home troupe's running staff on a player's character, who give it traits
   // (horatio.permissions.can_fill_in_detail). Changing one already set is not theirs.
   const fillsIn =
     s.status !== "retired" &&
     !movingHome &&
-    ((mine && !locked) || npcEdits || (give && !mine && character.kind === "pc" && !!character.home_troupe_id));
+    ((edits && !locked) || npcEdits || (give && !mine && character.kind === "pc" && !!character.home_troupe_id));
   const raisable = (t: SheetTraitOut) =>
     canRaise(t, { npc: npcEdits, retired: s.status === "retired", locked, fixed: derived.has(t.category) || !!askedOf(t) });
   // Health sits after the part its category belongs to (with willpower), or last.
@@ -433,7 +439,7 @@ export function SheetTab({
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:hidden">
             <XpLine available={available} afterCart={lines.length > 0 && left != null} mine={mine} sheet={s} />
             {/* With changes in the cart there is nothing to switch: Spend XP or Clear ends them first. */}
-            {mine && !locked && lines.length === 0 && (
+            {edits && !locked && lines.length === 0 && (
               <Button variant="secondary" onClick={() => (changing ? stopChanging() : setChanging(true))}>
                 {changing ? "Done" : "Make changes"}
               </Button>
@@ -441,7 +447,7 @@ export function SheetTab({
           </div>
         )}
         {s.free_changes && <FreeChangesNotice free={s.free_changes} />}
-        {mine &&
+        {edits &&
           character.kind === "pc" &&
           !character.creation_complete &&
           creation.data && (
@@ -452,6 +458,7 @@ export function SheetTab({
               held={s.traits}
               cart={cart}
               locked={locked}
+              mine={mine}
             />
           )}
         {s.problems.length > 0 && (
@@ -465,14 +472,14 @@ export function SheetTab({
                     p.strength === "refuse" ? "text-blood-bright" : "text-mist"
                   }
                 >
-                  {named(missingDetail(p, { fillsIn: fillsIn || mine, npc: character.kind === "npc" }))}
+                  {named(missingDetail(p, { fillsIn: fillsIn || edits, npc: character.kind === "npc" }))}
                 </li>
               ))}
             </ul>
           </Card>
         )}
         <ExceptionsCard exceptions={s.exceptions} />
-        <DiablerieWaiting character={character} mine={mine} />
+        {!sheetOnly && <DiablerieWaiting character={character} mine={mine} />}
         {parts.length === 0 && (
           <Empty>
             The sheet is empty{mine ? "" : " until the player builds it"}.
@@ -581,7 +588,7 @@ export function SheetTab({
                                 points={pointsOf(t)}
                                 about={aboutOf(t)}
                                 more={
-                                  t.category === "disciplines" && !inCart(t) ? (
+                                  t.category === "disciplines" && !inCart(t) && !sheetOnly ? (
                                     <SheetPowers
                                       characterId={character.id}
                                       splat={character.splat}
@@ -612,7 +619,7 @@ export function SheetTab({
                                   character={character}
                                   trait={t}
                                   // Only an NPC's running staff see it, and they choose for it (#577).
-                                  editable={(npcEdits || (mine && !locked)) && s.status !== "retired"}
+                                  editable={(npcEdits || (edits && !locked)) && s.status !== "retired"}
                                 />
                               ),
                               !inCart(t) && (retainersUnder.has(t) || addsRetainerTo(t)) && (
@@ -639,7 +646,7 @@ export function SheetTab({
                                   }
                                 />
                               ),
-                              !inCart(t) && t.category === "backgrounds" && t.name === "Alternate Identity" && (
+                              !sheetOnly && !inCart(t) && t.category === "backgrounds" && t.name === "Alternate Identity" && (
                                 <IdentityPanel key={`${t.id}/identity`} character={character} detail={t.detail} />
                               ),
                               mine && !inCart(t) && t.category === "backgrounds" && t.name === "Haven" && (
@@ -654,7 +661,7 @@ export function SheetTab({
                                   character={character}
                                   kind={kindOf(t)!}
                                   tuck={tuck}
-                                  editable={mine && !locked && s.status !== "retired"}
+                                  editable={edits && !locked && s.status !== "retired"}
                                 />
                               ),
                               fillsIn &&
@@ -698,12 +705,12 @@ export function SheetTab({
                   character={character}
                   kind={k}
                   tuck={tuck}
-                  editable={mine && !locked && s.status !== "retired"}
+                  editable={edits && !locked && s.status !== "retired"}
                   orphaned
                 />
               ))}
               {/* A flaw a condition gives for a while (#1372): no trait, no XP. */}
-              {group === flawsGroup && <TemporaryFlaws characterId={character.id} />}
+              {group === flawsGroup && !sheetOnly && <TemporaryFlaws characterId={character.id} />}
               {canAdd && catalogue.data && pointsTo(group) && (
                 <OpenToYou
                   character={character}
@@ -726,17 +733,21 @@ export function SheetTab({
         </div>
       </div>
       <aside className="flex flex-col gap-3">
-        <PrintAndBadge character={character} badge={badge} />
-        {/* Its player binds a ghoul to another domitor until a home troupe accepts it. */}
+        <PrintAndBadge character={character} badge={badge} to={sheetOnly && character.building_troupe_id ? `/print/troupes/${character.building_troupe_id}/builds/${character.id}` : undefined} />
+        {/* Whoever changes the sheet binds a ghoul to another domitor until a home troupe accepts it. */}
         {hasDomitor && (
           <DomitorCard character={character} sheet={s} catalogue={catalogue.data} canChange={!locked && character.kind === "pc" && character.home_troupe_id === null} />
         )}
         {/* Staff run a ghoul's Embrace from here; once done, it shows what it did. */}
-        {(hasDomitor || character.splat === "vampire") && character.kind === "pc" && <EmbraceCard character={character} catalogue={catalogue.data} />}
+        {!sheetOnly && (hasDomitor || character.splat === "vampire") && character.kind === "pc" && <EmbraceCard character={character} catalogue={catalogue.data} />}
         <WeaknessDetailsCard character={character} sheet={s} mine={!locked} />
-        <InfluenceEffects characterId={character.id} />
-        <BackgroundChanges characterId={character.id} characterName={character.name} canLower={give} />
-        <ConditionsCard characterId={character.id} name={character.name} />
+        {!sheetOnly && (
+          <>
+            <InfluenceEffects characterId={character.id} />
+            <BackgroundChanges characterId={character.id} characterName={character.name} canLower={give} />
+            <ConditionsCard characterId={character.id} name={character.name} />
+          </>
+        )}
         <Card dense title="Experience">
           <dl id="experience" className="grid grid-cols-3 gap-2 text-center">
             <div>
@@ -810,14 +821,16 @@ export function SheetTab({
             onSpent={() => setChanging(false)}
           />
         )}
-        {!mine && <HouseTraitsCard characterId={character.id} sheet={s} />}
-        {!mine && <LocationsCard characterId={character.id} />}
-        <HeldLocationsCard characterId={character.id} mine={mine} />
-        <BondsCard characterId={character.id} name={character.name} mine={mine} />
-        {!mine && <BoonsCard characterId={character.id} />}
-        {!mine && character.kind === "pc" && <NotepadCard characterId={character.id} name={character.name} />}
-        {(character.creation_complete || !mine) && (
-          <TroupesCard character={character} sheet={s} mine={mine} />
+        {!sheetOnly && (
+          <>
+            {!mine && <HouseTraitsCard characterId={character.id} sheet={s} />}
+            {!mine && <LocationsCard characterId={character.id} />}
+            <HeldLocationsCard characterId={character.id} mine={mine} />
+            <BondsCard characterId={character.id} name={character.name} mine={mine} />
+            {!mine && <BoonsCard characterId={character.id} />}
+            {!mine && character.kind === "pc" && <NotepadCard characterId={character.id} name={character.name} />}
+            {(character.creation_complete || !mine) && <TroupesCard character={character} sheet={s} mine={mine} edits={edits} />}
+          </>
         )}
         {mine && movingHome && (
           <Notice>
@@ -825,6 +838,7 @@ export function SheetTab({
             on the Troupes tab to edit.
           </Notice>
         )}
+        {edits && !mine && movingHome && <Notice>The sheet is locked while the home troupe request waits.</Notice>}
       </aside>
       {showCart && <CartBar characterId={character.id} cart={cart} />}
     </div>
@@ -1183,10 +1197,13 @@ function TroupesCard({
   character,
   sheet,
   mine,
+  edits,
 }: {
   character: CharacterOut;
   sheet: SheetOut;
   mine: boolean;
+  /** Whether this viewer changes the sheet, and so takes back what waits on it. */
+  edits: boolean;
 }) {
   const named = useClanName();
   const withdraw = useAction((approvalId: string) =>
@@ -1278,7 +1295,7 @@ function TroupesCard({
                     </>
                   )}
                 </span>
-                {mine && !d.quest && (
+                {edits && !d.quest && (
                   <Button
                     variant="ghost"
                     onClick={() => withdraw.mutate(d.approval_id)}
@@ -1319,7 +1336,10 @@ function CreationPanel({
   held,
   cart,
   locked,
+  mine,
 }: {
+  /** Only its player finishes creation. */
+  mine: boolean;
   character: CharacterOut;
   creation: CreationOut;
   catalogue: CatalogueOut | undefined;
@@ -1475,9 +1495,11 @@ function CreationPanel({
             </div>
           ))}
         </div>
-        <FinishCreation character={character} cart={cart} disabled={locked} variant="secondary" className="mt-4">
-          {left > 0 ? `Finish creation (${left} picks left)` : "Finish creation"}
-        </FinishCreation>
+        {mine && (
+          <FinishCreation character={character} cart={cart} disabled={locked} variant="secondary" className="mt-4">
+            {left > 0 ? `Finish creation (${left} picks left)` : "Finish creation"}
+          </FinishCreation>
+        )}
       </details>
     </Card>
   );
