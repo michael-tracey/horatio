@@ -28,18 +28,25 @@ from horatio import (
     social_age,
 )
 from horatio.api.routing import APIRouter
+from horatio.api.sheets import changed_sheet, keep_change, locked_sheet
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.creation import grant_starting_traits
 from horatio.models import Approval, Character, RuleSet, Troupe, User
 from horatio.permissions import (
+    SheetAccess,
     TroupeAction,
     acting_as_custodian,
     assigned_only,
+    builds_sheet,
     can_change_leaving,
     can_delete_character,
     can_edit_character,
+    can_view_character,
     may,
     playable_character,
+    sheet_access,
+    sheet_character,
+    sheet_only,
     troupe_role,
     visible_character,
 )
@@ -103,6 +110,12 @@ class CharacterOut(BaseModel):
     # The caller sees it only as an NPC assigned to them to view and play (#1341), not
     # as its player or staff: its sheet and Play View, nothing else.
     assigned_to_you: bool = False
+    # As what the caller may change a player's character's sheet (#1677): its player,
+    # staff of the troupe it is being built for ("build"), or the custodian with
+    # custodian access on. None if they only read it, for an NPC, and in a list.
+    sheet_access: SheetAccess | None = None
+    # The caller sees it only as such staff: its sheet, and nothing else of it.
+    sheet_only: bool = False
     # When its troupe's staff archived an NPC, and who (horatio.npc_archive); None while
     # it isn't.
     archived_at: datetime | None = None
@@ -475,10 +488,20 @@ def my_next_steps(db: DbSession, user: CurrentUser) -> list[CharacterNextOut]:
 
 @router.get("/{character_id}")
 def read_character(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> CharacterOut:
-    """The character, for whoever sees it, and the person an NPC is assigned to (#1341)."""
-    character = playable_character(db, user, character_id)
+    """The character, for whoever sees it, the staff of the troupe it is being built for,
+    who see and change its sheet alone (#1677), and the person an NPC is assigned to
+    (#1341)."""
+    character = db.get(Character, character_id)
+    building = character is not None and builds_sheet(db, user, character)
+    if character is None or not building:
+        character = playable_character(db, user, character_id)
     found = character_out(db, character)
-    found.assigned_to_you = assigned_only(db, user, character)
+    found.assigned_to_you = not building and assigned_only(db, user, character)
+    found.sheet_access = sheet_access(db, user, character)
+    found.sheet_only = sheet_only(db, user, character)
+    if found.sheet_only:
+        found.play_view = False
+        found.next_rename_on = None
     return found
 
 
@@ -571,6 +594,13 @@ def bind(db: DbSession, user: User, ghoul: Character, body: DomitorIn) -> None:
             domitor = visible_character(db, user, body.character_id)
         except HTTPException as error:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No such domitor.") from error
+        # Someone changing the sheet for its player links only what the player could.
+        if (
+            ghoul.kind == "pc"
+            and ghoul.home_troupe_id is None
+            and not can_view_character(db, db.get_one(User, ghoul.player_id), domitor)
+        ):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No such domitor.")
     domitors.set_domitor(
         db,
         user,
@@ -604,15 +634,18 @@ def domitor_out(db: DbSession, ghoul: Character, user: User) -> DomitorOut | Non
 @router.get("/{character_id}/domitor")
 def read_domitor(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> DomitorOut | None:
     """A ghoul's domitor; None while it has none, and for a vampire."""
-    return domitor_out(db, visible_character(db, user, character_id), user)
+    return domitor_out(db, sheet_character(db, user, character_id), user)
 
 
 def binding_ghoul(db: DbSession, user: User, character_id: uuid.UUID) -> Character:
-    """The ghoul, if `user` may bind it to a domitor: its player, until a home troupe
-    accepts it; after that, the home troupe's running staff."""
-    ghoul = visible_character(db, user, character_id)
+    """The ghoul, locked, if `user` may bind it to a domitor: whoever changes its sheet
+    (`changed_sheet`), until a home troupe accepts it; after that, the home troupe's
+    running staff."""
+    ghoul = locked_sheet(db, user, character_id)
     if ghoul.home_troupe_id is None:
-        return editable_character(db, user, character_id)
+        if ghoul.status == "retired":
+            raise HTTPException(status.HTTP_409_CONFLICT, "This character is retired.")
+        return changed_sheet(db, user, character_id)
     home = db.get_one(Troupe, ghoul.home_troupe_id)
     if not may(user, troupe_role(db, user, home), TroupeAction.APPROVE_CHANGES, home):
         raise HTTPException(
@@ -626,8 +659,9 @@ def binding_ghoul(db: DbSession, user: User, character_id: uuid.UUID) -> Charact
 def domitor_choices(
     character_id: uuid.UUID, db: DbSession, user: CurrentUser, q: str = ""
 ) -> list[DomitorChoiceOut]:
-    """The vampires, PCs and NPCs, that the ghoul's player can see and bind it to,
-    whose names hold `q`: the first 20 by name."""
+    """The vampires, PCs and NPCs, that `user` can see and bind the ghoul to, whose names
+    hold `q`: the first 20 by name. Before a home troupe accepts it, only those its
+    player can see too, whoever is changing its sheet."""
     ghoul = binding_ghoul(db, user, character_id)
     if not domitors.has_domitor(ghoul):
         raise HTTPException(status.HTTP_409_CONFLICT, "Only a ghoul has a domitor.")
@@ -651,8 +685,8 @@ def change_domitor(
     troupe accepts it; after that, the home troupe's running staff, once the old bond
     has faded."""
     ghoul = binding_ghoul(db, user, character_id)
-    bind(db, user, lock_character(db, ghoul.id), body)
-    db.commit()
+    bind(db, user, ghoul, body)
+    keep_change(db, user, ghoul)
     return domitor_out(db, ghoul, user)
 
 

@@ -519,6 +519,26 @@ def test_once_accepted_the_home_troupes_staff_change_the_domitor(troupe: Troupe)
     ]
 
 
+def test_a_troupes_staff_bind_a_ghoul_built_for_it_only_to_a_domitor_its_player_can_see(
+    troupe: Troupe,
+) -> None:
+    """They change its sheet for its player (#1677), who can't see their vampire."""
+    assert allow(troupe, ["vampire", "ghoul"]).status_code == 200
+    made = troupe.player.client.post(
+        "/characters",
+        json={"splat": "ghoul", "name": "Elmer", "building_troupe_id": troupe.id},
+    )
+    assert made.status_code == 201, made.text
+    ghoul = made.json()["id"]
+    theirs = new_character(troupe, troupe.storyteller, "Vasquez", finished=False, clan="Toreador")
+
+    choices = troupe.storyteller.client.get(f"/characters/{ghoul}/domitor/choices")
+    assert choices.json() == []
+    assert bind(troupe.storyteller, ghoul, {"character_id": theirs}).status_code == 404
+    named = bind(troupe.storyteller, ghoul, typed("Marcus", "Brujah"))
+    assert named.status_code == 200, named.text
+
+
 def test_a_deleted_domitor_is_kept_by_name(troupe: Troupe) -> None:
     vampire = vampire_domitor(troupe)
     ghoul = ghoul_of(troupe.player, {"character_id": vampire})

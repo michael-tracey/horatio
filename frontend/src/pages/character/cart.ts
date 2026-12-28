@@ -1,11 +1,14 @@
 /**
  * The cart: changes to a sheet gathered on the Sheet tab, saved nowhere until
  * Spend XP (or Apply picks, during creation) sends them all at once. It is
- * kept in this browser, one per character, so it survives a reload.
+ * kept in this browser, one per character, so it survives a reload. Whoever else
+ * changes the sheet (#1677) has a cart of their own, never the player's.
  */
 
 import { useSyncExternalStore } from "react";
 import type { components } from "../../api/schema";
+import type { CharacterOut } from "../../api/types";
+import { useMe } from "../../hooks";
 import type { FreePick } from "./freeChoices";
 import { NO_TEACHER, type TeacherChoice } from "./teachers";
 
@@ -302,8 +305,15 @@ export type Cart = {
   clear: () => void;
 };
 
-/** A character's cart, shared by everything on the page that shows it. */
-export function useCart(characterId: string): Cart {
+/** What a cart is kept under: the character's for its player (and an NPC's), and one of
+ * their own for each other person who changes the sheet, though they share a browser. */
+export function cartKey(character: Pick<CharacterOut, "id" | "kind" | "player_id">, viewerId: string | undefined): string {
+  return character.kind === "pc" && viewerId && viewerId !== character.player_id ? `${character.id}.${viewerId}` : character.id;
+}
+
+/** The viewer's cart for a character, shared by everything on the page that shows it. */
+export function useCart(character: Pick<CharacterOut, "id" | "kind" | "player_id">): Cart {
+  const characterId = cartKey(character, useMe().data?.id);
   const lines = useSyncExternalStore(subscribe, () => read(characterId));
   const write = (next: CartLine[]) => {
     carts.set(characterId, next);

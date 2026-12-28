@@ -28,7 +28,7 @@ from horatio.models import (
     Troupe,
     User,
 )
-from horatio.permissions import visible_character
+from horatio.permissions import sheet_character, visible_character
 from horatio.rules import animal_benefits
 
 router = APIRouter(prefix="/characters/{character_id}", tags=["retainers"])
@@ -308,7 +308,9 @@ def retainers_out(db: Session, character: Character, user: User) -> RetainersOut
 
 @router.get("/retainers")
 def read_retainers(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> RetainersOut:
-    return retainers_out(db, visible_character(db, user, character_id), user)
+    """The list, for whoever sees the sheet: the staff of the troupe the character is
+    being built for too, to read (#1677)."""
+    return retainers_out(db, sheet_character(db, user, character_id), user)
 
 
 @router.put("/retainers")

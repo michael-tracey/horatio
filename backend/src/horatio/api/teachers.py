@@ -15,7 +15,7 @@ from horatio.api.house_rules import house_splat
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, TeacherRule, Teaching, Troupe
-from horatio.permissions import TroupeAction, playable_character, visible_character
+from horatio.permissions import TroupeAction, playable_character, sheet_character
 from horatio.rules.model import SheetTrait
 from horatio.rules.teachers import TeacherRuleData, TeacherRuleProblem, check_rule, describe
 
@@ -199,7 +199,7 @@ def character_teacher_rules(
     """The troupe's teacher rules that apply to the character as its sheet stands
     (who it is, whether creation is finished), for the sheet to ask for a teacher
     before adding a trait one is about. The purchase itself is judged again."""
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     troupe_id = teaching.asks_teachers(character)
     if troupe_id is None:
         return []
@@ -239,7 +239,7 @@ def teacher_options(
 ) -> TeacherOptionsOut | None:
     """Whether buying the trait from `current` to `rating` needs a teacher here, and
     the troupe's characters who qualify; null if it needs none."""
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     try:
         definition, _ = sheets.find_definition(db, character, category, name)
     except HTTPException:

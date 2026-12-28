@@ -46,6 +46,7 @@ USES = {
     "horatio.closing": "reads by action",
     "horatio.downtimes": "reads by action",
     "horatio.troupe_fit": "reads by action",
+    "horatio.sheet_edits": "whether someone changed a character in the last half hour",
     "horatio.play_influence": "reads by action",
     "horatio.retainers": "reads by action",
     "horatio.import_boons": "reads by action",

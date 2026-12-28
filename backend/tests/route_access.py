@@ -79,6 +79,10 @@ PLAYER = Policy("the character's player", EVERYONE - {"player"})
 PLAYER_OR_STAFF = Policy(
     "the character's player, and running staff", OUTSIDERS | {"other", "narrator", "custodian_off"}
 )
+# Changing the sheet (#1677): its player, and the custodian with custodian access on; and
+# while it is being built for a troupe, that troupe's running staff. The character asked
+# about has a home, so none of its staff do.
+SHEET = Policy("the character's player, and the custodian with access on", EVERYONE - {"player"})
 LEAD = Policy("the lead storyteller", EVERYONE - {"lead"})
 # Running staff; a narrator only what is assigned to them.
 ASSIGNED = Policy(
@@ -339,18 +343,8 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
             # An NPC: staff who may delete_npcs.
             "DELETE /characters/{character_id}",
             "POST /characters/{character_id}/retire",
-            "PUT /characters/{character_id}/creation/picks",
-            "PUT /characters/{character_id}/creation/categories/{category}",
-            "POST /characters/{character_id}/creation/picks/remove",
             "POST /characters/{character_id}/creation/complete",
-            "PUT /characters/{character_id}/traits",
-            "PUT /characters/{character_id}/weakness-detail",
-            "PUT /characters/{character_id}/traits/choices",
-            "PUT /characters/{character_id}/primary-path",
-            "POST /characters/{character_id}/traits/change",
             "POST /characters/{character_id}/xp/self-entered",
-            "DELETE /characters/{character_id}/disciplines/{approval_id}",
-            "POST /characters/{character_id}/cart",
             "PUT /characters/{character_id}/xp-plan",
             "POST /characters/{character_id}/diablerie/ask",
             "DELETE /characters/{character_id}/diablerie/ask",
@@ -394,6 +388,21 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
             "POST /characters/{character_id}/vaulderies",
             "POST /characters/{character_id}/vaulderies/{vaulderie_id}/withdraw",
             "PUT /characters/{character_id}/jyhad-card/text",
+        ),
+    ),
+    (
+        SHEET,
+        (
+            "PUT /characters/{character_id}/creation/picks",
+            "PUT /characters/{character_id}/creation/categories/{category}",
+            "POST /characters/{character_id}/creation/picks/remove",
+            "PUT /characters/{character_id}/traits",
+            "PUT /characters/{character_id}/weakness-detail",
+            "PUT /characters/{character_id}/traits/choices",
+            "PUT /characters/{character_id}/primary-path",
+            "POST /characters/{character_id}/traits/change",
+            "DELETE /characters/{character_id}/disciplines/{approval_id}",
+            "POST /characters/{character_id}/cart",
         ),
     ),
     (

@@ -42,7 +42,7 @@ Open it to read its sheet (or a Stock NPC's stat block), and choose **Play** to 
 Under **New character**, on the right of the Characters page (below your characters on a phone, where **New character** at the top takes you to it):
 
 1. Give it a **Name**.
-2. Choose **Which troupe will you play in?** Choosing the troupe makes its house rules apply while you build: its prices, starting points, banned traits and specialisation lists. Choose **No troupe yet (book rules)** to build by the book and bring it to a troupe later. You can change this until a troupe accepts the character. The hint under it says what XP the character starts with: 30, or the troupe's XP floor (or, where the troupe uses the New Character Incentive, its starting XP and a quarter of the XP a character could have earned there). Before you build, read **The setting** tab on the troupe's page: its Setting Style Document, with the chronicle's themes and moods, its teaser, how rare each clan is there, what costs differ and the rules particular to it. When the staff change it, the bell tells you what changed. While you build to a troupe's rules, its storytellers and assistant storytellers can see the character under **Approvals › Being built** and read its sheet, though they can't change it.
+2. Choose **Which troupe will you play in?** Choosing the troupe makes its house rules apply while you build: its prices, starting points, banned traits and specialisation lists. Choose **No troupe yet (book rules)** to build by the book and bring it to a troupe later. You can change this until a troupe accepts the character. The hint under it says what XP the character starts with: 30, or the troupe's XP floor (or, where the troupe uses the New Character Incentive, its starting XP and a quarter of the XP a character could have earned there). Before you build, read **The setting** tab on the troupe's page: its Setting Style Document, with the chronicle's themes and moods, its teaser, how rare each clan is there, what costs differ and the rules particular to it. When the staff change it, the bell tells you what changed. While you build to a troupe's rules, its storytellers and assistant storytellers can see the character under **Approvals › Being built**, and can read and [change its sheet](#when-someone-else-changes-your-sheet) to help you.
 3. Choose the **Splat**. A troupe may take only some splats; the list shows only those.
 4. Press **Create**.
 
@@ -111,6 +111,17 @@ You can delete a character only once it has left every troupe. Otherwise retire 
 A troupe moving to Horatio may already have your character, as one of its NPCs. Its storytellers either give it to you once you've signed up, and you're told *"name is yours now"*, or send you a **claim link**.
 
 Open the link to see the character's name and portrait. If you have no account yet, choose **Sign up to claim it**; after signing up you come back to the same page. Then choose **Claim *name***. The character is yours at once, at home in the troupe and already accepted, with its XP history showing what its sheet cost and any unspent XP carried over. A link works once, for 30 days; if yours has run out, ask the troupe for a new one.
+
+### When someone else changes your sheet
+
+Your character is yours, but two others can change its **sheet**:
+
+- **The troupe you build it for.** While you build to a troupe's rules, its lead storyteller, storytellers and assistant storytellers can change the sheet from **Approvals › Being built**, to help you. That ends when you ask to join, or choose another troupe or **No troupe yet (book rules)** under **Which troupe will you play in?**
+- **The custodian**, for any active character, with [custodian access](custodian.md#custodian-access) on.
+
+They do so by the same rules and at the same costs as you, and what your home troupe must approve still waits for it. The bell tells you who changed the sheet, one message for a run of changes, and the character's **Log** says what they changed. They never see or spend your cart. If someone changes a step of creation while you have it open, your next save there is refused and the step shows what they chose, so you can choose again.
+
+Finishing creation, joining and leaving troupes, entering your own XP, the backstory, downtimes, and retiring or deleting the character stay yours alone.
 
 ### Backing up a character
 

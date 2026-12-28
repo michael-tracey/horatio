@@ -105,7 +105,11 @@ CANDIDATES = 20
 def candidates(db: Session, user: User, ghoul: Character, query: str = "") -> list[Candidate]:
     """The vampires `user` can see whose names hold `query`, that the ghoul could be
     bound to: those with a clan, not retired, nor NPCs archived. For each, the in-clan disciplines
-    the ghoul would have: its clan's, or a Caitiff's three."""
+    the ghoul would have: its clan's, or a Caitiff's three. Before the ghoul has a home troupe
+    its player can see them too, whoever changes its sheet for them (#1677)."""
+    seen = [viewable_characters(user)]
+    if ghoul.kind == "pc" and ghoul.home_troupe_id is None and ghoul.player_id != user.id:
+        seen.append(viewable_characters(db.get_one(User, ghoul.player_id)))
     vampires = [key for key, splat in SPLATS.items() if not splat.has_domitor]
     has_clan = exists(
         select(CharacterTrait.id)
@@ -116,7 +120,7 @@ def candidates(db: Session, user: User, ghoul: Character, query: str = "") -> li
     found = db.scalars(
         select(Character)
         .where(
-            viewable_characters(user),
+            *seen,
             Character.splat.in_(vampires),
             Character.status != "retired",
             npc_archive.shown(),

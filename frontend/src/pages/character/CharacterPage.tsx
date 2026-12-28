@@ -42,6 +42,7 @@ import { useCharacterTrail } from "./characterTrail";
 import { ChoiceInfo } from "./Info";
 import { useClanName } from "../../components/ClanNames";
 import { SheetTab } from "./SheetTab";
+import { editsForPlayer } from "./sheetAccess";
 import { NpcAssignmentsCard } from "../troupe/NpcAssignments";
 import { StatBlock } from "../troupe/StockNpcBuilder";
 import { NextForCharacter } from "./NextSteps";
@@ -56,7 +57,21 @@ import { useSevenTaps } from "../jyhad/taps";
 import { useCharacterCatalogue } from "../../catalogue";
 import { useCustodianOn } from "../../custodianAccess";
 
+/** A character's page. Staff of the troupe it is being built for, who see its sheet and
+ * nothing else of it, have a page of just that (#1677). */
 export function CharacterPage() {
+  const { characterId = "" } = useParams();
+  const character = useQuery({
+    queryKey: ["character", characterId],
+    queryFn: () => unwrap(api.GET("/api/characters/{character_id}", { params: { path: { character_id: characterId } } })),
+  });
+  if (character.isPending) return <Loading />;
+  // Said here: the whole page would ask again as it opens, and be put away while it waits.
+  if (character.error) return <ErrorText error={character.error} />;
+  return character.data.sheet_only ? <BuiltForTroupe character={character.data} /> : <WholeCharacter />;
+}
+
+function WholeCharacter() {
   const { characterId = "" } = useParams();
   // The Downtime and Backstory tabs have their own main button (Submit, Approve), so
   // Play steps back there (#920).
@@ -276,6 +291,9 @@ export function CharacterPage() {
   // sheet on a tab of its own, and the tabs for a character in play (experience,
   // downtimes, influence) wait until it's done.
   const creating = mine && !c.creation_complete;
+  // The custodian, with access on, changes its sheet for its player (#1677).
+  const forPlayer = editsForPlayer(c);
+  const building = forPlayer && !c.creation_complete;
   const influence = mine || custodian || (!!home.data && abilities(home.data.my_role, custodian).running);
   // The custodian renames at any time; the player once every 3 months in a troupe.
   const canRename = custodian || (mine && c.status === "active");
@@ -288,6 +306,7 @@ export function CharacterPage() {
       <SheetTab
         character={c}
         mine={mine}
+        edits={mine || forPlayer}
         badge={!mine || custodian}
         give={!mine && (custodian || (!!home.data && abilities(home.data.my_role, custodian).running))}
       />
@@ -297,6 +316,7 @@ export function CharacterPage() {
   return (
     <>
       {!mine && <StaffView character={c} trail={trail} />}
+      {forPlayer && <EditingFor character={c} as="custodian" />}
       {crumbs}
       <Header character={c}>
         <PageTitle
@@ -304,7 +324,7 @@ export function CharacterPage() {
           actions={
             <div className="flex flex-wrap items-center gap-3">
               {c.status === "retired" && <Badge>Retired</Badge>}
-              {creating ? !onCreate && primaryLink(`${base}/create`, "Continue creating") : play}
+              {creating || building ? !onCreate && primaryLink(`${base}/create`, "Continue creating") : play}
               {c.status === "active" && <GiveEquipment character={c} />}
               <CharacterMenu
                 character={c}
@@ -337,6 +357,7 @@ export function CharacterPage() {
           base,
           mine,
           creating,
+          building,
           staffQuests,
           questsOn: !!quests.data?.enabled,
           influence,
@@ -367,7 +388,7 @@ export function CharacterPage() {
         {writes && <Route path="letters" element={<CharacterLetters characterId={c.id} characterName={c.name} />} />}
         {writes && <Route path="letters/write" element={<CharacterWriteLetter characterId={c.id} characterName={c.name} />} />}
         {/* Once it's made, the wizard's address leads to the sheet (as finishing it does). */}
-        {mine && <Route path="create/:step?" element={creating ? <CreationWizard character={c} /> : <Navigate to={base} replace />} />}
+        {(mine || forPlayer) && <Route path="create/:step?" element={creating || building ? <CreationWizard character={c} /> : <Navigate to={base} replace />} />}
         {mine && (
           <>
             <Route path="troupes" element={<TroupesTab character={c} />} />
@@ -379,6 +400,89 @@ export function CharacterPage() {
         <Route path="*" element={backstory.isLoading || quests.isLoading || home.isLoading || talks.isLoading || mail.isLoading ? <Loading /> : <NotOpenHere name={c.name} to={base} />} />
       </Routes>
     </>
+  );
+}
+
+/**
+ * A character being built for a troupe, as that troupe's running staff change it (#1677):
+ * its sheet and the steps of its creation, until its player asks to join. Opened from
+ * Approvals › Being built. The rest of it, and finishing it, is its player's.
+ */
+function BuiltForTroupe({ character: c }: { character: CharacterOut }) {
+  const base = `/characters/${c.id}`;
+  const onCreate = !!useMatch("/characters/:characterId/create/*");
+  const troupeId = c.building_troupe_id!;
+  const troupe = useQuery({
+    queryKey: ["troupe", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupeId } } })),
+  });
+  const creating = !c.creation_complete;
+  const t = troupe.data;
+  return (
+    <>
+      <Breadcrumb
+        crumbs={[
+          { label: t?.name ?? "Troupe", to: `/troupes/${troupeId}` },
+          { label: "Being built", to: `/troupes/${troupeId}/approvals/being-built` },
+        ]}
+        className="mb-1"
+      />
+      <PageTitle
+        subtitle={<Identity character={c} lead={c.splat} />}
+        actions={
+          creating &&
+          !onCreate && (
+            <LinkButton variant="primary" to={`${base}/create`}>
+              Continue creating
+            </LinkButton>
+          )
+        }
+      >
+        {c.name}
+        <Pronouns pronouns={c.pronouns} className="text-base text-mist" />
+      </PageTitle>
+      <EditingFor character={c} as={t?.my_role ? `${roleLabel(t.my_role).toLowerCase()} of ${t.name}` : "staff of the troupe it is being built for"} />
+      {creating && (
+        <CharacterTabs
+          groups={[
+            {
+              label: "Sheet",
+              tabs: [
+                { to: `${base}/create`, label: "Create" },
+                { to: base, label: "Sheet", end: true },
+              ],
+            },
+          ]}
+        />
+      )}
+      <Routes>
+        <Route index element={<SheetTab character={c} mine={false} edits />} />
+        <Route path="create/:step?" element={creating ? <CreationWizard character={c} /> : <Navigate to={base} replace />} />
+        <Route path="*" element={<NotOpenHere name={c.name} to={base} />} />
+      </Routes>
+    </>
+  );
+}
+
+/** For whoever changes a character's sheet for its player (#1677): whose it is, as whom
+ * they change it, and that its player is told. */
+function EditingFor({ character: c, as }: { character: CharacterOut; as: string }) {
+  const player = useQuery({
+    queryKey: ["player", c.player_id],
+    queryFn: () => unwrap(api.GET("/api/players/{user_id}", { params: { path: { user_id: c.player_id } } })),
+  });
+  if (!player.data) return null;
+  return (
+    <div role="note" aria-label="Changing another player's sheet" className="mb-4 rounded-md border border-gold/40 bg-gold/5 px-3 py-2 text-sm text-mist">
+      <span className="text-parchment">
+        This is{" "}
+        <Link to={`/players/${c.player_id}`} className="hover:text-gold">
+          {player.data.display_name}
+        </Link>
+        &apos;s character
+      </span>{" "}
+      <AtHandle handle={player.data.handle} />. You can change its sheet as {as}. They are told when you do, and the log says who made each change.
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, tabSettings, closeTabSettings, setupSection, setupPage, addList, chooseIn, makeChanges, openSections } from "./support";
+import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, pickedAt, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, tabSettings, closeTabSettings, setupSection, setupPage, addList, chooseIn, makeChanges, openSections } from "./support";
 
 /** A troupe's setup: its rules, XP range, staff, profile and archiving, and asking for one. */
 
@@ -2948,7 +2948,7 @@ test("staff see the characters being built to their rules, read a sheet, and one
   await expect(marisolCard.getByText(`@${player.handle}`)).toBeVisible();
   await expect(l.getByText(player.email)).toHaveCount(0);
 
-  // Its sheet opens to read, not to change.
+  // Its sheet opens to read, or to print.
   await marisolCard.getByRole("link", { name: "Read the sheet" }).click();
   await expect(l).toHaveURL(new RegExp(`/print/troupes/${troupeId}/builds/${marisol}`));
   await expect(l.getByText("Marisol").first()).toBeVisible();
@@ -2967,6 +2967,93 @@ test("staff see the characters being built to their rules, read a sheet, and one
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/approvals/being-built$`));
   await l.locator("main").getByRole("navigation", { name: "Approvals", exact: true }).getByRole("link", { name: "To decide" }).click();
   await expect(l.getByText("Asking to make this home")).toBeVisible();
+});
+
+test("a storyteller changes the sheet of a character being built for their troupe, whose player is told and keeps what only a player does (#1677)", async ({ browser }) => {
+  test.slow();
+  const custodian = await person(browser, "helpbuild-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "helpbuild-lead");
+  const player = await person(browser, "helpbuild-play");
+  const headers = { "X-Horatio": "1" };
+  const troupeName = `Court of Helping Hands ${run}`;
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: troupeName, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const p = player.page;
+  const begun = await p.request.post("/api/characters", { headers, data: { splat: "vampire", name: "Perpetua", building_troupe_id: troupeId } });
+  expect(begun.status(), await begun.text()).toBe(201);
+  const id: string = (await begun.json()).id;
+  const clan = await p.request.put(`/api/characters/${id}/traits`, { headers, data: { category: "clan", name: "Brujah", rating: null } });
+  expect(clan.status(), await clan.text()).toBe(200);
+  // The player has the Skills step open meanwhile.
+  await p.goto(`/characters/${id}/create/skills`);
+  await expect.poll(pickedAt(p, "Skills", 4)).toEqual([""]);
+
+  // From Being built, the lead opens it: its sheet and its creation, and whose it is.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/approvals/being-built`);
+  await l.getByRole("link", { name: "Change the sheet" }).click();
+  await expect(l).toHaveURL(new RegExp(`/characters/${id}$`));
+  const whose = l.getByRole("note", { name: "Changing another player's sheet" });
+  await expect(whose).toContainText("This is helpbuild-play's character");
+  await expect(whose).toContainText(`as lead storyteller of ${troupeName}`);
+  await expectTrail(l, [troupeName, "Being built"]);
+  await expect(l.getByRole("link", { name: "Log", exact: true })).toHaveCount(0);
+  await l.screenshot(shots("building-staff-sheet"));
+  await l.getByRole("link", { name: "Continue creating" }).click();
+  await expect(l.getByLabel("Which troupe will you play in?")).toHaveCount(0);
+  await l.goto(`/characters/${id}/create/skills`);
+  await choosePick(l, "Skills", 4, "Brawl");
+  await expect(l.getByText(/^Saved /)).toBeVisible();
+  // Finishing it is its player's.
+  await l.goto(`/characters/${id}/create/concept`);
+  await expect(whose).toBeVisible();
+  await expect(l.getByRole("button", { name: "Finish creation" })).toHaveCount(0);
+
+  // The player's own pick, made on the step as it was, gives way: they see the lead's, and are told.
+  await choosePick(p, "Skills", 4, "Dodge");
+  await expect(p.getByRole("alert").filter({ hasText: "Someone else has just changed Perpetua's skills" })).toBeVisible();
+  await expect.poll(pickedAt(p, "Skills", 4)).toEqual(["Brawl"]);
+  await p.screenshot(shots("building-changed-meanwhile"));
+  // And goes on from there.
+  await choosePick(p, "Skills", 3, "Dodge", 0);
+  await expect(p.getByText(/^Saved /)).toBeVisible();
+  const told = await (await p.request.get("/api/notifications")).json();
+  expect(told.items.map((i: { summary: string }) => i.summary)).toContain(`helpbuild-lead (@${lead.handle}) changed Perpetua's sheet.`);
+
+  // Built for no troupe any more, it is closed to them.
+  const moved = await p.request.put(`/api/characters/${id}/building-troupe`, { headers, data: { troupe_id: null } });
+  expect(moved.status(), await moved.text()).toBe(200);
+  expect((await l.request.get(`/api/characters/${id}/sheet`)).status()).toBe(404);
+});
+
+test("the custodian changes a player's sheet from its page, with a cart of their own (#1677)", async ({ browser }) => {
+  const custodian = await person(browser, "helpsheet-cust");
+  makeCustodian(custodian.email);
+  const player = await person(browser, "helpsheet-play");
+  const p = player.page;
+  const id = await builtVampire(p, "Leocadia", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Herd", 3], ["Fame", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  const c = custodian.page;
+  await c.goto(`/characters/${id}`);
+  await expect(c.getByRole("note", { name: "Changing another player's sheet" })).toContainText("You can change its sheet as custodian.");
+  await makeChanges(c);
+  await c.getByRole("button", { name: "Raise Herd" }).click();
+  await expect(c.getByText("Herd 3 → 4")).toBeVisible();
+  // The player's cart holds nothing of it.
+  await p.goto(`/characters/${id}`);
+  await expect(p.getByRole("heading", { name: "Leocadia" })).toBeVisible();
+  await expect(p.getByText("Herd 3 → 4")).toHaveCount(0);
+  await c.getByRole("button", { name: "Spend XP" }).click();
+  await expect(c.getByText(/^Spent \d+ XP\.$/)).toBeVisible();
+  const sheet = await (await p.request.get(`/api/characters/${id}/sheet`)).json();
+  expect(sheet.traits.find((t: { name: string }) => t.name === "Herd").rating).toBe(4);
+  const told = await (await p.request.get("/api/notifications")).json();
+  expect(told.items.filter((i: { summary: string }) => i.summary.endsWith("changed Leocadia's sheet."))).toHaveLength(1);
 });
 
 test("the characters list and each Troupes tab say where a character stands: in creation, waiting, at home, or with no home yet, and whose rules it is built to (#368, #569)", async ({ browser }) => {

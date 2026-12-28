@@ -9,6 +9,8 @@ export type TabsFor = {
   mine: boolean;
   /** Its player is still creating it. */
   creating: boolean;
+  /** The custodian is looking at one still in creation: they open its wizard too (#1677). */
+  building?: boolean;
   /** Its home troupe's storytellers and assistants are looking, and it runs quests. */
   staffQuests: boolean;
   /** A troupe it is in runs quests. */
@@ -43,7 +45,7 @@ export function characterTabGroups(t: TabsFor): TabGroup[] {
   const quests = questsView(t);
   const questsTab = { to: `${base}/quests`, label: "Quests" };
   return [
-    { label: "Create", tabs: creating ? [{ to: `${base}/create`, label: "Create" }] : [] },
+    { label: "Create", tabs: creating || t.building ? [{ to: `${base}/create`, label: "Create" }] : [] },
     {
       label: "Sheet",
       tabs: [

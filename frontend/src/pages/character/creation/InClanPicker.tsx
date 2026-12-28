@@ -209,7 +209,11 @@ export function MoveStartingDots({ character, creation, picks }: { character: Ch
     unwrap(
       api.PUT("/api/characters/{character_id}/creation/categories/{category}", {
         params: { path: { character_id: character.id, category: "disciplines" } },
-        body: { picks: Object.entries(next).map(([key, rating]) => ({ name: traitOf(key), rating, detail: "" })) },
+        body: {
+          picks: Object.entries(next).map(([key, rating]) => ({ name: traitOf(key), rating, detail: "" })),
+          // Refused if someone else has changed them since this page had them (#1677).
+          was: creation.pools.filter((p) => p.category === "disciplines").flatMap((p) => p.traits.map((t) => ({ name: t.name, detail: t.detail, rating: t.pick }))),
+        },
       }),
     ),
   );

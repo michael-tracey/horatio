@@ -200,9 +200,11 @@ GROUPS = (
                 "sheets",
                 "Changes to your sheets",
                 "Staff giving or removing a house trait or an exception, a diablerie recorded"
-                " or declined, an Embrace, and free changes ending.",
+                " or declined, an Embrace, free changes ending, and staff of the troupe your"
+                " character is built for, or the custodian, changing its sheet.",
                 (
                     "sheet.given",
+                    "sheet.changed",
                     "sheet.diablerie",
                     "sheet.embrace",
                     "character.free_changes_ended",

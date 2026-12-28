@@ -7,18 +7,18 @@ from typing import Literal
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
-from horatio import languages, sheets, specializations
+from horatio import languages, sheet_edits, sheets, specializations
 from horatio.api.downtimes import staff_troupe
 from horatio.api.routing import APIRouter
-from horatio.api.sheets import SheetOut, sheet_out
+from horatio.api.sheets import SheetOut, locked_sheet, sheet_for
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.models import Troupe
+from horatio.models import Character, Troupe
 from horatio.permissions import (
     TroupeAction,
+    builds_sheet,
     can_edit_character,
     can_fill_in_detail,
     playable_character,
-    visible_character,
 )
 from horatio.rules import languages as language_rules
 from horatio.rules.store import read_troupe_rules
@@ -71,7 +71,9 @@ class DetailChange(BaseModel):
 def character_kinds(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[KindOut]:
     """The specializations on the character's sheet, for whoever reads it: the person an
     NPC is assigned to as well (#1341)."""
-    character = playable_character(db, user, character_id)
+    character = db.get(Character, character_id)
+    if character is None or not builds_sheet(db, user, character):
+        character = playable_character(db, user, character_id)
     return [
         KindOut(
             category=k.category,
@@ -96,15 +98,16 @@ def set_detail(
 ) -> SheetOut:
     """Fill in a trait's missing detail, such as a Crafts bought without a field or a
     Haunted from before it asked whom: for its player, an NPC's running staff, and a
-    player's character's home troupe's running staff (`can_fill_in_detail`, #1433)."""
-    character = visible_character(db, user, character_id)
+    player's character's home troupe's running staff, or before it has one whoever
+    changes its sheet (`can_fill_in_detail`, #1433, #1677)."""
+    character = locked_sheet(db, user, character_id)
     if not can_fill_in_detail(db, user, character):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             "Only the character's player or its troupe's staff can fill in its details.",
         )
-    fill_only = not can_edit_character(db, user, character)
-    character = sheets.lock_character(db, character.id)
+    # Once it has a home troupe, only a missing detail is filled in, whoever does.
+    fill_only = character.home_troupe_id is not None and not can_edit_character(db, user, character)
     with sheets.checked(db, character, user):
         sheets.set_detail(
             db,
@@ -115,8 +118,11 @@ def set_detail(
             body.detail.strip(),
             fill_only=fill_only,
         )
+    # Filling one in after acceptance tells its player what it was (horatio.sheets.set_detail).
+    if not fill_only:
+        sheet_edits.tell_player(db, user, character)
     db.commit()
-    return sheet_out(db, character)
+    return sheet_for(db, user, character)
 
 
 @router.get("/troupes/{troupe_id}/specializations")

@@ -4,14 +4,15 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import asdict
 
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import clan_merits, creation, creation_xp, sheets
 from horatio.api.routing import APIRouter
-from horatio.api.sheets import TraitRefOut, players_character
+from horatio.api.sheets import TraitRefOut, changed_sheet, keep_change, players_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character
-from horatio.permissions import visible_character
+from horatio.permissions import sheet_character
 from horatio.rules.grants import raised_by
 from horatio.rules.splats import clan_choice
 
@@ -212,6 +213,10 @@ class CategoryPick(BaseModel):
 
 class CategoryPicks(BaseModel):
     picks: list[CategoryPick]
+    # The category's saved picks as the page making the change last had them. Given, the
+    # change is refused (412) if they are otherwise now: someone else changed them
+    # meanwhile, and replacing the lot would undo what they did (#1677).
+    was: list[CategoryPick] | None = None
 
 
 class Unpick(BaseModel):
@@ -372,18 +377,30 @@ def creation_out(db: DbSession, character: Character) -> CreationOut:
 
 @router.get("")
 def read_creation(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> CreationOut:
-    return creation_out(db, visible_character(db, user, character_id))
+    return creation_out(db, sheet_character(db, user, character_id))
 
 
 @router.put("/picks")
 def place_pick(
     character_id: uuid.UUID, body: Pick, db: DbSession, user: CurrentUser
 ) -> CreationOut:
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
     with sheets.checked(db, character, user):
         creation.place_pick(db, user, character, body.category, body.name, body.detail, body.rating)
-    db.commit()
+    keep_change(db, user, character)
     return creation_out(db, character)
+
+
+def saved_picks(db: DbSession, character: Character, category: str) -> list[tuple[str, str, int]]:
+    """The category's picks as `creation_out` lists them, but for its pools."""
+    clan = clan_merits.held(db, character).names if category == "merits" else ()
+    return sorted(
+        (r.definition.name, r.trait.detail, r.trait.creation_pick or 0)
+        for p in creation.pools_with_strays(db, character)
+        if p.category == category
+        for r in p.traits
+        if r.definition.name not in clan
+    )
 
 
 @router.put("/categories/{category}")
@@ -391,7 +408,17 @@ def set_category_picks(
     character_id: uuid.UUID, category: str, body: CategoryPicks, db: DbSession, user: CurrentUser
 ) -> CreationOut:
     """Replace every creation pick in one category at once: one step of the wizard."""
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
+    if body.was is not None and saved_picks(db, character, category) != sorted(
+        (p.name, p.detail, p.rating) for p in body.was
+    ):
+        found = creation.rules_for(db, character).rule_set.categories.get(category)
+        name = found.name.lower() if found is not None else "picks"
+        raise HTTPException(
+            status.HTTP_412_PRECONDITION_FAILED,
+            f"Someone else has just changed {character.name}'s {name}, so your last"
+            " change there wasn't saved. This is how they are now.",
+        )
     with sheets.checked(db, character, user):
         creation.set_category_picks(
             db,
@@ -400,7 +427,7 @@ def set_category_picks(
             category,
             [creation.PickSpec(name=p.name, rating=p.rating, detail=p.detail) for p in body.picks],
         )
-    db.commit()
+    keep_change(db, user, character)
     return creation_out(db, character)
 
 
@@ -408,11 +435,11 @@ def set_category_picks(
 def remove_pick(
     character_id: uuid.UUID, body: Unpick, db: DbSession, user: CurrentUser
 ) -> CreationOut:
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
     # Taking a pick back takes what it granted with it (a Path merit's Morality).
     with sheets.checked(db, character, user):
         creation.remove_pick(db, user, character, body.category, body.name, body.detail)
-    db.commit()
+    keep_change(db, user, character)
     return creation_out(db, character)
 
 

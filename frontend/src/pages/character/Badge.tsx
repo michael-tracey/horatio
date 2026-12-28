@@ -11,10 +11,10 @@ import { useAction, usePreferences } from "../../hooks";
  * [Print] [Badge], side by side at the top of a side panel: the Sheet tab's, and
  * an NPC's Build tab's. Without `badge`, Print fills the width.
  */
-export function PrintAndBadge({ character, badge = true }: { character: CharacterOut; badge?: boolean }) {
+export function PrintAndBadge({ character, badge = true, to }: { character: CharacterOut; badge?: boolean; /** Where Print goes, if not the character's own print page. */ to?: string }) {
   return (
     <div className={badge ? "grid grid-cols-2 gap-2 [&>button]:w-full" : "grid"}>
-      <PrintButton characterId={character.id} />
+      <PrintButton to={to ?? `/print/characters/${character.id}`} />
       {badge && <BadgeButton character={character} />}
     </div>
   );
@@ -22,9 +22,8 @@ export function PrintAndBadge({ character, badge = true }: { character: Characte
 
 /** Print, with ratings as the person's setting shows them; the chevron prints
  * once the other way. */
-function PrintButton({ characterId }: { characterId: string }) {
+function PrintButton({ to }: { to: string }) {
   const { ratings } = usePreferences();
-  const to = `/print/characters/${characterId}`;
   return (
     <SplitLink
       to={to}

@@ -1,7 +1,7 @@
 import { useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { api, unwrap } from "../../../api/client";
+import { api, ApiError, unwrap } from "../../../api/client";
 import type { BuildingTroupeOut, CatalogueOut, CharacterOut, CreationOut, SheetOut, TraitOut, TraitRefOut } from "../../../api/types";
 import { useClanName } from "../../../components/ClanNames";
 import { ClanWeakness } from "../../../components/ClanWeakness";
@@ -11,6 +11,7 @@ import { Button, Card, ErrorText, Field, Input, Loading, Notice, Textarea } from
 import { useAction, useRatingRefusals, useRefusals, useUnavailable } from "../../../hooks";
 import { BuildFor } from "../BuildFor";
 import { useCart } from "../cart";
+import { editsForPlayer } from "../sheetAccess";
 import { FinishCreation } from "../CartPanel";
 import { quickPicks } from "../traitFilter";
 import { DotGrid, PointsList, type RatingBar } from "./DotGrid";
@@ -143,6 +144,15 @@ function saved(creation: CreationOut): { picks: Record<string, Picks>; details: 
   return { picks, details };
 }
 
+/** A category's picks as the API takes them. */
+const asSent = (picks: Picks | undefined, details: Record<string, string> | undefined) =>
+  Object.entries(picks ?? {}).map(([key, rating]) => ({ name: traitOf(key), rating, detail: (details?.[key] ?? "").trim() }));
+
+/** The picks each category had when this browser last saved it, by character and category:
+ * while the server still has them, no one else has changed them since. */
+const ownSaves = new Map<string, string>();
+const saveKey = (picks: Picks | undefined, details: Record<string, string> | undefined) => JSON.stringify(asSent(picks, details).sort((a, b) => `${a.name}/${a.detail}`.localeCompare(`${b.name}/${b.detail}`)));
+
 /** Added to the Backgrounds intro where the rules have Generation (not a ghoul's). */
 const GENERATION_INTRO =
   "Generation is a background too, and a vampire needs at least 1 dot of it to go on. It is the strength of the blood: 1 dot is the 11th generation, with 10 Blood, spending 1 a turn; each dot more holds and spends more (pp. 100-101).";
@@ -160,6 +170,8 @@ function allowedFor(creation: CreationOut, category: string): Allowed {
   return Object.fromEntries(creation.pools.filter((p) => p.category === category).map((p) => [p.rating, p.allowed]));
 }
 
+const conflictKey = (characterId: string) => ["creation-conflict", characterId];
+
 export function CreationWizard({ character }: { character: CharacterOut }) {
   const { step: stepKey = "concept" } = useParams();
   const navigate = useNavigate();
@@ -171,6 +183,8 @@ export function CreationWizard({ character }: { character: CharacterOut }) {
   // A ghoul takes its clan and in-clan disciplines from its domitor, chosen on Concept.
   const hasDomitor = useHasDomitor(character.splat);
   const domitor = useDomitor(character, !!hasDomitor);
+  // Someone else changed a step while it was open here (StepView): said until read, whichever step is next.
+  const conflict = useQuery({ queryKey: conflictKey(character.id), queryFn: () => null as string | null, enabled: false });
   // What choosing the troupe on Concept did to the starting XP is said there until the
   // step is left, not again on coming back (#1298).
   const client = useQueryClient();
@@ -219,6 +233,16 @@ export function CreationWizard({ character }: { character: CharacterOut }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
+      {conflict.data && (
+        <div role="alert" className="lg:col-span-2">
+          <Notice>
+            {named(conflict.data)}{" "}
+            <Button variant="ghost" onClick={() => client.setQueryData(conflictKey(character.id), null)}>
+              OK
+            </Button>
+          </Notice>
+        </div>
+      )}
       <nav aria-label="Creation steps" className="min-w-0">
         <StepBar steps={steps} index={index} stuck={stuck} characterId={character.id}>
           {(onGo) => (
@@ -476,11 +500,20 @@ function StepView({
   // category's only where nothing was tapped since: a tap made while a save is on its
   // way is kept, and saved next.
   const synced = useRef({ picks: before, details: savedDetail });
+  // The saved picks the taps here were made on: sent with them, so the server refuses to
+  // replace what someone else has changed since (#1677). New saved picks move it on only
+  // where nothing was tapped, or where they are what this browser itself saved.
+  const base = useRef({ picks: before, details: savedDetail });
   useEffect(() => {
     const was = synced.current;
     synced.current = { picks: before, details: savedDetail };
     const untouched = (c: string) => !differs(picks[c] ?? {}, details[c] ?? {}, was.picks[c] ?? {}, was.details[c] ?? {});
     const categories = new Set([...Object.keys(picks), ...Object.keys(before)]);
+    for (const c of categories)
+      if (untouched(c) || ownSaves.get(`${character.id}/${c}`) === saveKey(before[c], savedDetail[c])) {
+        base.current.picks = { ...base.current.picks, [c]: before[c] ?? {} };
+        base.current.details = { ...base.current.details, [c]: savedDetail[c] ?? {} };
+      }
     setPicks(Object.fromEntries([...categories].map((c) => [c, untouched(c) ? (before[c] ?? {}) : (picks[c] ?? {})])));
     // A field typed with a space at its end keeps it: only what was saved is trimmed.
     const typed = (c: string) =>
@@ -503,22 +536,52 @@ function StepView({
   // The categories whose picks or fields differ from those saved.
   const changed = step.categories.filter((c) => differs(picks[c] ?? {}, details[c] ?? {}, before[c] ?? {}, savedDetail[c] ?? {}));
   const trimmed = (category: string) => Object.fromEntries(Object.entries(details[category] ?? {}).map(([key, value]) => [key, value.trim()]));
-  const put = (category: string) =>
+  const put = (category: string, was: ReturnType<typeof asSent> | null) =>
     unwrap(
       api.PUT("/api/characters/{character_id}/creation/categories/{category}", {
         params: { path: { character_id: character.id, category } },
-        body: { picks: Object.entries(picks[category] ?? {}).map(([key, rating]) => ({ name: traitOf(key), rating, detail: (details[category]?.[key] ?? "").trim() })) },
+        body: { picks: asSent(picks[category], details[category]), was },
         // Kept going if the page is closed meanwhile.
         keepalive: true,
       }),
     );
   const client = useQueryClient();
   const [savedAt, setSavedAt] = useState<Date>();
+  // One save after another, each on what the last left.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  /** Someone else changed the category first: take theirs, and say so. */
+  const giveWay = async (category: string, why: string) => {
+    client.setQueryData(conflictKey(character.id), why);
+    const theirs = await unwrap(api.GET("/api/characters/{character_id}/creation", { params: { path: { character_id: character.id } } }));
+    const now = saved(theirs);
+    for (const held of [synced, base])
+      held.current = { picks: { ...held.current.picks, [category]: now.picks[category] ?? {} }, details: { ...held.current.details, [category]: now.details[category] ?? {} } };
+    setPicks((p) => ({ ...p, [category]: now.picks[category] ?? {} }));
+    setDetails((d) => ({ ...d, [category]: now.details[category] ?? {} }));
+    client.setQueryData(["creation", character.id], theirs);
+    await client.invalidateQueries({ queryKey: ["sheet", character.id] });
+  };
   const save = useAction(async () => {
     const sent = changed.map((c) => [c, picks[c] ?? {}, trimmed(c)] as const);
     if (!sent.length) return needs;
-    let now: CreationOut | undefined;
-    for (const [category] of sent) now = await put(category);
+    const saveAll = async () => {
+      let now: CreationOut | undefined;
+      for (const [category] of sent) {
+        try {
+          now = await put(category, asSent(base.current.picks[category], base.current.details[category]));
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 412) await giveWay(category, error.message);
+          throw error;
+        }
+        const kept = saved(now);
+        base.current = { picks: { ...base.current.picks, [category]: kept.picks[category] ?? {} }, details: { ...base.current.details, [category]: kept.details[category] ?? {} } };
+        ownSaves.set(`${character.id}/${category}`, saveKey(kept.picks[category], kept.details[category]));
+      }
+      return now;
+    };
+    const saving = queue.current.then(saveAll);
+    queue.current = saving.catch(() => undefined);
+    const now = await saving;
     synced.current = {
       picks: { ...synced.current.picks, ...Object.fromEntries(sent.map(([c, p]) => [c, p])) },
       details: { ...synced.current.details, ...Object.fromEntries(sent.map(([c, , d]) => [c, d])) },
@@ -570,7 +633,7 @@ function StepView({
     const dirty = step.categories.filter((c) => differs(picks[c] ?? {}, details[c] ?? {}, synced.current.picks[c] ?? {}, synced.current.details[c] ?? {}));
     if (!dirty.length || clash) return;
     // A page being closed has no time for one save after another.
-    if (how === "closing") for (const c of dirty) put(c).catch(() => undefined);
+    if (how === "closing") for (const c of dirty) put(c, saving ? null : asSent(base.current.picks[c], base.current.details[c])).catch(() => undefined);
     else if (how === "gone" || !saving) send(undefined);
   };
   useEffect(() => {
@@ -820,7 +883,7 @@ function StepView({
           {!ghoul && <MoveStartingDots character={character} creation={creation} picks={picks.disciplines ?? {}} />}
         </div>
       )}
-      {step.key === "backgrounds" && havenDots(sheet) > 0 && <WizardHaven character={character} />}
+      {step.key === "backgrounds" && havenDots(sheet) > 0 && !editsForPlayer(character) && <WizardHaven character={character} />}
       {/* What merits and flaws change on this step: below its picks, folded (#545). */}
       {FROM_MERITS[step.key] && step.key !== "concept" && (
         <Optional label={OPTIONAL[step.key]!} open={fromMeritTaken(sheet, step.key) || here.some((n) => !!n.trait && inFold(step.key, n.trait))} className="mt-6">
@@ -841,7 +904,8 @@ function StepView({
           <Notice>Before moving on: {needs.map((n) => named(n.message)).join(" ")}</Notice>
         </div>
       )}
-      <ErrorText error={save.error} />
+      {/* Refused as someone else changed it first: said above the steps. */}
+      <ErrorText error={save.error instanceof ApiError && save.error.status === 412 ? null : save.error} />
       <div className="mt-6 flex items-center justify-between gap-2 border-t border-ash pt-4">
         <Button variant="secondary" disabled={!onBack || save.isPending} onClick={() => move(onBack, false)}>
           Back
@@ -923,7 +987,8 @@ function ConceptStep({
       {(makingOwn || sheet.traits.some((t) => t.category === "archetype" && t.name === CUSTOM_ARCHETYPE)) && (
         <OwnArchetype character={character} sheet={sheet} onSaved={() => setMakingOwn(false)} />
       )}
-      <BuildForCharacter character={character} xp={creation.xp ?? null} />
+      {/* Which troupe it is built for is its player's to choose. */}
+      {!editsForPlayer(character) && <BuildForCharacter character={character} xp={creation.xp ?? null} />}
       {clan && !ghoul && (
         <Optional label={OPTIONAL.concept!} open={fromMeritTaken(sheet, "concept")}>
           <FromMerits character={character} creation={creation} sheet={sheet} catalogue={catalogue} traits={FROM_MERITS.concept!} />
@@ -1039,7 +1104,7 @@ function ReviewStep({
   const ghoulDots = ghoul && dotBudget(creation, "disciplines");
   const savedNote = ghoulDots && savedDots(ghoulDots.allowed - ghoulDots.used);
   // Picks placed on the Sheet tab wait in the cart; finishing asks what to do with them.
-  const cart = useCart(character.id);
+  const cart = useCart(character);
   const stepFor = (category: string) => steps.find((s) => s.categories.includes(category));
   const open = creation.pools.filter((p) => p.kind === "picks" && p.remaining > 0);
   // Picks of Crafts, Performance or Science still without a field, while the rules
@@ -1169,15 +1234,19 @@ function ReviewStep({
       ) : (
         <Notice>Everything is placed. After finishing, new dots come from experience.</Notice>
       )}
-      <FinishCreation
-        character={character}
-        cart={cart}
-        disabled={open.length > 0 || unfielded.length > 0 || (!!ghoul && !ghoul.domitor)}
-        className="self-start"
-        onFinished={() => navigate(`/characters/${character.id}`)}
-      >
-        Finish creation
-      </FinishCreation>
+      {editsForPlayer(character) ? (
+        <p className="text-sm text-mist">Finishing creation is for {character.name}&apos;s player.</p>
+      ) : (
+        <FinishCreation
+          character={character}
+          cart={cart}
+          disabled={open.length > 0 || unfielded.length > 0 || (!!ghoul && !ghoul.domitor)}
+          className="self-start"
+          onFinished={() => navigate(`/characters/${character.id}`)}
+        >
+          Finish creation
+        </FinishCreation>
+      )}
     </div>
   );
 }

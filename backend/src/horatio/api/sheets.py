@@ -14,6 +14,7 @@ from horatio import (
     free_changes,
     free_choices,
     house_traits,
+    sheet_edits,
     sheets,
     titles,
     weakness_details,
@@ -36,12 +37,16 @@ from horatio.models import (
 )
 from horatio.permissions import (
     TroupeAction,
+    builds_sheet,
+    can_change_sheet,
     can_edit_character,
     may,
     open_to,
     playable_character,
     plays_npc,
     require_troupe_action,
+    sheet_character,
+    sheet_only,
     troupe_role,
     visible_character,
 )
@@ -779,6 +784,46 @@ def players_character(db: DbSession, user: User, character_id: uuid.UUID) -> Cha
     return sheets.lock_character(db, character.id)
 
 
+def locked_sheet(db: DbSession, user: User, character_id: uuid.UUID) -> Character:
+    """The character, for whoever reads its sheet (`sheet_character`), locked, and read
+    again as it is once locked: who may change it turns on what its player may just have
+    changed (the troupe it is built for, a request to join)."""
+    character = sheet_character(db, user, character_id)
+    return db.get_one(Character, character.id, with_for_update=True, populate_existing=True)
+
+
+def changed_sheet(db: DbSession, user: User, character_id: uuid.UUID) -> Character:
+    """As `players_character`, to change the character's sheet and nothing else (#1677):
+    letting in the staff of the troupe it is being built for, and the custodian with
+    custodian access on, too (`can_change_sheet`). Asked once it is locked, so a player
+    who has just asked to join, or chosen another troupe, has shut the troupe's staff out."""
+    character = locked_sheet(db, user, character_id)
+    if can_edit_character(db, user, character):
+        return character
+    if character.status == "retired":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This character is retired.")
+    if not can_change_sheet(db, user, character):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the character's player can change it.")
+    sheets.ensure_unlocked(db, character)
+    return character
+
+
+def keep_change(db: DbSession, user: User, character: Character) -> None:
+    """Keep a change made to the sheet, its player told if someone else made it."""
+    sheet_edits.tell_player(db, user, character)
+    db.commit()
+
+
+def sheet_for(db: DbSession, user: User, character: Character) -> SheetOut:
+    """The sheet as `user` sees it: staff who see it only as it is being built for their
+    troupe (`sheet_only`) aren't told the other troupes it is in, nor what waits there."""
+    found = sheet_out(db, character)
+    if sheet_only(db, user, character):
+        found.troupes = []
+        found.pending_approvals = []
+    return found
+
+
 def plays_downtime(db: DbSession, user: User, character: Character) -> bool:
     """Whether `user` plays the character's downtime: its player, an NPC's running staff
     (`can_edit_character`), and the person an NPC is assigned to (#1361), who fills in
@@ -797,15 +842,19 @@ def downtime_character(db: DbSession, user: User, character_id: uuid.UUID) -> Ch
 
 @router.get("/sheet")
 def read_sheet(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> SheetOut:
-    """The sheet, for whoever sees the character, and the person an NPC is assigned to
-    (#1341), who sees it as a player sees their own."""
-    return sheet_out(db, playable_character(db, user, character_id))
+    """The sheet, for whoever sees the character, the staff of the troupe it is being
+    built for (#1677), and the person an NPC is assigned to (#1341), who sees it as a
+    player sees their own."""
+    character = db.get(Character, character_id)
+    if character is None or not builds_sheet(db, user, character):
+        character = playable_character(db, user, character_id)
+    return sheet_for(db, user, character)
 
 
 @router.post("/quote")
 def quote(character_id: uuid.UUID, body: TraitChange, db: DbSession, user: CurrentUser) -> QuoteOut:
     """What a change would cost, without making it."""
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     result, current = sheets.quote_change(
         db, character, body.category, body.name, body.detail, body.rating
     )
@@ -833,7 +882,7 @@ def quote(character_id: uuid.UUID, body: TraitChange, db: DbSession, user: Curre
 def change_trait(
     character_id: uuid.UUID, body: TraitChange, db: DbSession, user: CurrentUser
 ) -> ChangeOut:
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
     balance = sheets.xp_balance(db, character)
     with sheets.checked(db, character, user):
         change = sheets.set_trait(
@@ -848,12 +897,12 @@ def change_trait(
             body.teacher,
             teacher_id=body.teacher_id,
         )
-    db.commit()
+    keep_change(db, user, character)
     cost = (change.quote.cost if change.quote else 0) + change.repricing_cost
     if change.asked is not None:
         # Asked of the home troupe: what it holds now (horatio.merit_requests).
         cost = balance - sheets.xp_balance(db, character)
-    return ChangeOut(cost=cost, sheet=sheet_out(db, character))
+    return ChangeOut(cost=cost, sheet=sheet_for(db, user, character))
 
 
 @router.put("/weakness-detail")
@@ -864,10 +913,10 @@ def name_weakness_detail(
     Ventrue's prey. It can change while the character is built; once its creation is
     finished, its player names it once, while it is empty, and it is logged
     (horatio.weakness_details)."""
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
     weakness_details.name(db, user, character, body.detail)
-    db.commit()
-    return sheet_out(db, character)
+    keep_change(db, user, character)
+    return sheet_for(db, user, character)
 
 
 @router.get("/free-choices")
@@ -875,7 +924,7 @@ def free_choices_preview(
     character_id: uuid.UUID, category: str, name: str, db: DbSession, user: CurrentUser
 ) -> list[FreeChoicesOut]:
     """What a merit would let the player choose if the character took it now."""
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     rule_set = sheets.rules_for(db, character).rule_set
     return [
         free_offer_out(rule_set, offer)
@@ -889,7 +938,7 @@ def change_free_choices(
 ) -> ChangeOut:
     """Choose, or change, the free traits a held merit gives (Ventrue Royalty's
     backgrounds), until a home troupe has accepted the character."""
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
     with sheets.checked(db, character, user):
         free_choices.set_choices(
             db,
@@ -908,8 +957,8 @@ def change_free_choices(
         name=body.name,
         picks=len(body.picks),
     )
-    db.commit()
-    return ChangeOut(cost=0, sheet=sheet_out(db, character))
+    keep_change(db, user, character)
+    return ChangeOut(cost=0, sheet=sheet_for(db, user, character))
 
 
 @router.put("/primary-path")
@@ -917,10 +966,10 @@ def name_primary_path(
     character_id: uuid.UUID, body: PrimaryPathChange, db: DbSession, user: CurrentUser
 ) -> SheetOut:
     """Name the primary path of a discipline, for a clan with no in-clan path."""
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
     sheets.name_primary_path(db, user, character, body.discipline, body.path)
-    db.commit()
-    return sheet_out(db, character)
+    keep_change(db, user, character)
+    return sheet_for(db, user, character)
 
 
 @router.post("/traits/change")
@@ -928,13 +977,13 @@ def change_choice(
     character_id: uuid.UUID, body: ChoiceChange, db: DbSession, user: CurrentUser
 ) -> ChangeOut:
     """Swap a focus (or another swappable choice) for another, for its change cost."""
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
     with sheets.checked(db, character, user):
         cost = sheets.change_choice(
             db, user, character, body.category, body.from_name, body.to_name
         )
-    db.commit()
-    return ChangeOut(cost=cost, sheet=sheet_out(db, character))
+    keep_change(db, user, character)
+    return ChangeOut(cost=cost, sheet=sheet_for(db, user, character))
 
 
 @router.get("/unavailable")
@@ -949,7 +998,7 @@ def unavailable(
     """Traits in `category` the character cannot take, and why: with the sheet as it
     is; as if the category's creation picks were `picks` (a wizard step not yet
     saved); or as if the category held nothing (what is barred whatever is chosen)."""
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     rules = sheets.rules_for(db, character)
     if category not in rules.rule_set.categories:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No category {category!r}.")
@@ -970,7 +1019,7 @@ def refusals(
     refusal is because of, so the wizard can point to the step that holds them. With
     `rating`, every trait of a rated category is tried at that many dots, those held
     too: where a pick of that rating clashes (Generation 3 with Thin Blooded)."""
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     rules = sheets.rules_for(db, character)
     if category not in rules.rule_set.categories:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No category {category!r}.")
@@ -991,7 +1040,7 @@ def making_room(
     """The traits chosen in `category` that `name` could swap in for, where the rules
     refuse it as things stand: what a picker offers to swap out to make room for it.
     All are tried in one request, saving nothing; the swap itself is made as a cart."""
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     rules = sheets.rules_for(db, character)
     if (category, name) not in rules.rule_set.traits:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No {name!r} in {category!r}.")
@@ -1153,11 +1202,11 @@ def withdraw_discipline(
 ) -> None:
     """Take back discipline dots still waiting on the home troupe, or a merit or flaw
     request, and get the XP back."""
-    character = players_character(db, user, character_id)
+    character = changed_sheet(db, user, character_id)
     waiting = next(
         (a for a, _ in sheets.pending_purchases(db, character) if a.id == approval_id), None
     )
     if waiting is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such request is waiting.")
     sheets.withdraw(db, user, waiting)
-    db.commit()
+    keep_change(db, user, character)

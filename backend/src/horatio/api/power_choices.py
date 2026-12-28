@@ -12,11 +12,17 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from horatio import audit, reference, sheets
+from horatio import audit, reference, sheet_edits, sheets
 from horatio.api.routing import APIRouter
+from horatio.api.sheets import locked_sheet
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User
-from horatio.permissions import can_edit_character, is_staff_for, visible_character
+from horatio.permissions import (
+    builds_sheet,
+    can_edit_character,
+    is_staff_for,
+    sheet_character,
+)
 
 router = APIRouter(prefix="/characters/{character_id}", tags=["sheets"])
 
@@ -51,8 +57,11 @@ class PowerChoicesIn(BaseModel):
 
 
 def may_change(db: Session, user: User, character: Character, chosen: bool) -> bool:
-    """Staff who see the sheet may always; the player may until something is
-    chosen, or while the character has no home troupe and is edited freely."""
+    """Staff who see the sheet may always, those of the troupe it is being built for among
+    them (#1677); the player may until something is chosen, or while the character has
+    no home troupe and is edited freely."""
+    if builds_sheet(db, user, character):
+        return True
     if is_staff_for(db, user, character):
         return True
     if not can_edit_character(db, user, character):
@@ -99,7 +108,7 @@ def choices_out(db: Session, user: User, character: Character) -> list[PowerChoi
 def read_power_choices(
     character_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> list[PowerChoicesOut]:
-    character = visible_character(db, user, character_id)
+    character = sheet_character(db, user, character_id)
     return choices_out(db, user, character)
 
 
@@ -131,7 +140,7 @@ def set_power_choices(
     character_id: uuid.UUID, body: PowerChoicesIn, db: DbSession, user: CurrentUser
 ) -> list[PowerChoicesOut]:
     """Choose, or for staff change, what a power was bought with."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = locked_sheet(db, user, character_id)
     power = reference.catalogue().power(body.discipline, body.power)
     row = next(
         (
@@ -164,5 +173,6 @@ def set_power_choices(
         before=before,
         after=values,
     )
+    sheet_edits.tell_player(db, user, character)
     db.commit()
     return choices_out(db, user, character)
