@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { ConversationChoiceOut, LetterOut, LetterTroupeOut } from "../../api/types";
@@ -8,6 +8,7 @@ import { useToast } from "../../components/Toast";
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction, useLeaveWarning } from "../../hooks";
+import { lazyPart } from "../../staleBuild";
 import { listed } from "../conversations/conversations";
 import { awardsBody, awardsMissing, awardsOf, LetterAwards, type Awards } from "./LetterAwards";
 import { LetterTouches, touchesBody, touchesOf, type Touches } from "./LetterTouches";
@@ -15,7 +16,7 @@ import { SendAnimation, type Outgoing } from "./SendAnimation";
 import { endingFor, sendingFor, type Sending } from "./sending";
 import { CopyLetter, typedParts, useUnsent } from "./unsent";
 
-const RichEditor = lazy(() => import("../character/RichEditor"));
+const RichEditor = lazyPart(() => import("../character/RichEditor"), <Loading compact />);
 
 /**
  * Whether the form for `letter` shows: from when it can be written, and then for as long as
@@ -256,16 +257,14 @@ export function WriteLetter({
       <Field label="Subject">
         <Input value={fields.subject} maxLength={120} onChange={(e) => set({ subject: e.target.value })} />
       </Field>
-      <Suspense fallback={<Loading compact />}>
-        {/* Opening a reply's quote, the editor hands the same words back: nothing was typed. */}
-        <RichEditor
-          initial={fields.body}
-          label="The letter"
-          describedBy={bodyHint}
-          placeholder="Write the letter here…"
-          onChange={(text) => text.trimEnd() !== fields.body.trimEnd() && set({ body: text })}
-        />
-      </Suspense>
+      {/* Opening a reply's quote, the editor hands the same words back: nothing was typed. */}
+      <RichEditor
+        initial={fields.body}
+        label="The letter"
+        describedBy={bodyHint}
+        placeholder="Write the letter here…"
+        onChange={(text) => text.trimEnd() !== fields.body.trimEnd() && set({ body: text })}
+      />
       <p id={bodyHint} className="text-xs text-mist">
         Up to 20,000 characters. A heading, bold, italics, lists and links show as written.
       </p>
