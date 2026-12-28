@@ -434,3 +434,197 @@ describe("when what is behind the form is asked again", () => {
     expect(shown()).toEqual(opened);
   });
 });
+
+describe("when the character's page behind the form is asked again", () => {
+  const CHARACTER = "/api/characters/{character_id}";
+  const TYPED = { subject: "Yes, gladly", words: "I'll wear green." };
+  const write = () => {
+    type("Subject", TYPED.subject);
+    type("The letter", TYPED.words);
+  };
+  const button = (name: string | RegExp) => screen.queryByRole("button", { name });
+  const page = () => document.body.textContent!;
+  /** Coming back to the window: the character is asked again, and answered. */
+  const comeBack = async () => {
+    asked = [];
+    await act(async () => {
+      window.dispatchEvent(new Event("visibilitychange"));
+      await new Promise((done) => setTimeout(done, 50));
+    });
+    expect(asked).toContain(CHARACTER);
+  };
+  const OFF = { ...troupe, unavailable: "York doesn't use letters.", why_not: "York doesn't use letters." };
+  const COPY = "Copy the letter";
+  const copied = () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    return writeText;
+  };
+  afterEach(() => {
+    delete (navigator as { clipboard?: unknown }).clipboard;
+  });
+
+  it.each([
+    ["a new letter", WRITE, [], "a server error", broken],
+    ["a new letter", WRITE, [], "no answer", noAnswer],
+    ["a reply", replying("ball"), ["Nils"], "a server error", broken],
+    ["a reply", replying("ball"), ["Nils"], "no answer", noAnswer],
+  ])("keeps %s as it is when the character can't be refreshed (%s, %s, %s)", { timeout: 20_000 }, async (_what, address, to, _how, fails) => {
+    await open(address);
+    write();
+    const form = box("The letter");
+    failing[CHARACTER] = fails;
+    await comeBack();
+    expect(shown()).toEqual({ to, ...TYPED });
+    expect(box("The letter")).toBe(form);
+    expect(screen.queryByRole("alert")).toBeNull();
+    failing = {};
+    await comeBack();
+    expect(box("The letter")).toBe(form);
+  });
+
+  it.each([
+    ["a new letter", WRITE, []],
+    ["a reply", replying("ball"), ["Nils"]],
+  ])("keeps %s when the troupe turns letters off, to copy or save and not to send", { timeout: 20_000 }, async (_what, address, to) => {
+    const writeText = copied();
+    await open(address);
+    write();
+    const form = box("The letter");
+    writesIn = [OFF];
+    await comeBack();
+    expect(shown()).toEqual({ to, ...TYPED });
+    expect(box("The letter")).toBe(form);
+    expect(screen.getByRole("alert").textContent).toBe("York doesn't use letters.");
+    expect(button(/^Send/)).toBeNull();
+    fireEvent.submit(screen.getByRole("form", { name: "Write a letter" }));
+    await click(COPY);
+    expect(writeText).toHaveBeenCalledWith("Yes, gladly\n\nI'll wear green.");
+    expect(sent).toEqual([]);
+    writesIn = [troupe];
+    await comeBack();
+    expect(button(/^Send/)).not.toBeNull();
+    writesIn = [OFF];
+    await comeBack();
+    await click("Save as a draft");
+    expect(sent).toMatchObject([{ send: false, body: TYPED.words }]);
+  });
+
+  it("drops the page as before when letters are turned off with nothing typed, or once they left", { timeout: 20_000 }, async () => {
+    const { go } = await open(WRITE);
+    writesIn = [OFF];
+    await comeBack();
+    expect(page()).toContain("This part of Mara isn't open to you");
+    writesIn = [troupe];
+    await comeBack();
+    await screen.findByLabelText("The letter");
+    write();
+    writesIn = [OFF];
+    await comeBack();
+    await go("/characters/mara/log");
+    await click("Leave");
+    await go(WRITE);
+    expect(page()).toContain("This part of Mara isn't open to you");
+    expect(page()).not.toContain(TYPED.words);
+  });
+
+  it.each([
+    ["a new letter", WRITE, 404, "No such character."],
+    ["a new letter", WRITE, 403, "Not yours."],
+    ["a new letter", WRITE, 401, "Not signed in"],
+    ["a reply", replying("ball"), 404, "No such character."],
+  ])("leaves only what was typed in %s once the character is no longer theirs (%s, %s)", { timeout: 20_000 }, async (_what, address, status, why) => {
+    const writeText = copied();
+    const { go } = await open(address);
+    write();
+    failing[CHARACTER] = refusal(status, why);
+    await comeBack();
+    expect(screen.getByRole("alert").textContent).toBe(why);
+    expect([box("Subject").value, box("The letter").value]).toEqual([TYPED.subject, TYPED.words]);
+    expect(box("The letter").readOnly).toBe(true);
+    for (const theirs of ["Mara", "Nils", "York"]) expect(page()).not.toContain(theirs);
+    expect(document.title).not.toContain("Mara");
+    expect(button(/^Send/)).toBeNull();
+    expect(button("Save as a draft")).toBeNull();
+    await click(COPY);
+    expect(writeText).toHaveBeenCalledWith("Yes, gladly\n\nI'll wear green.");
+    // A passing fault then doesn't bring the character back.
+    failing[CHARACTER] = broken;
+    await comeBack();
+    expect(page()).not.toContain("Mara");
+    expect(screen.getByRole("alert").textContent).toBe(why);
+    // Leaving asks first.
+    await go("/characters/mara");
+    expect(asking()).not.toBeNull();
+    await click("Cancel");
+    // Theirs again: the letter opens with all it had.
+    failing = {};
+    await click("Try again");
+    await screen.findByRole("button", { name: "Save as a draft" });
+    expect(shown()).toEqual({ to: address === WRITE ? [] : ["Nils"], ...TYPED });
+  });
+
+  it("never shows the letter a reply quotes, nor anything when nothing was typed", { timeout: 20_000 }, async () => {
+    await open(replying("ball"));
+    const quote = box("The letter").value;
+    type("The letter", `${quote}I'll wear green.`);
+    failing[CHARACTER] = none;
+    await comeBack();
+    expect(box("The letter").value).toBe("I'll wear green.");
+    expect(screen.queryByLabelText("Subject")).toBeNull();
+    cleanup();
+    failing = {};
+    await open(replying("ball"));
+    failing[CHARACTER] = none;
+    await comeBack();
+    expect(screen.queryByLabelText("The letter")).toBeNull();
+    expect(button("Try again")).not.toBeNull();
+  });
+
+  it("says when it couldn't copy", { timeout: 20_000 }, async () => {
+    await open(WRITE);
+    write();
+    failing[CHARACTER] = none;
+    await comeBack();
+    await click(COPY);
+    expect(screen.getByText("Couldn't copy it here: select the words and copy them.")).not.toBeNull();
+  });
+
+  it("keeps what was typed to copy when the page becomes the sheet alone", { timeout: 20_000 }, async () => {
+    await open(WRITE);
+    write();
+    failing[CHARACTER] = () => ok({ ...mara, sheet_only: true, building_troupe_id: "york" });
+    await comeBack();
+    expect(page()).toContain("This part of Mara isn't open to you");
+    expect(box("The letter").value).toBe(TYPED.words);
+  });
+
+  it("offers to try again when the character never loaded", { timeout: 20_000 }, async () => {
+    failing[CHARACTER] = broken;
+    const router = createMemoryRouter(routes, { initialEntries: [WRITE] });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Something went wrong (500).", {}, { timeout: 10_000 });
+    failing = {};
+    await click("Try again");
+    await screen.findByLabelText("The letter");
+    expect(shown()).toEqual(NEW);
+  });
+
+  it("leaves another tab as it is when the character can't be refreshed, and puts it away once it is gone", { timeout: 20_000 }, async () => {
+    const { go } = await open(WRITE);
+    await go("/characters/mara/letters");
+    await screen.findByRole("heading", { name: "Letters" });
+    failing[CHARACTER] = broken;
+    await comeBack();
+    expect(screen.getByRole("heading", { name: "Letters" })).not.toBeNull();
+    expect(screen.queryByText("Something went wrong (500).")).toBeNull();
+    failing[CHARACTER] = none;
+    await comeBack();
+    expect(page()).not.toContain("Mara");
+    expect(screen.getByRole("alert").textContent).toBe("No such thing.");
+  });
+});

@@ -13,6 +13,7 @@ import { awardsBody, awardsMissing, awardsOf, LetterAwards, type Awards } from "
 import { LetterTouches, touchesBody, touchesOf, type Touches } from "./LetterTouches";
 import { SendAnimation, type Outgoing } from "./SendAnimation";
 import { endingFor, sendingFor, type Sending } from "./sending";
+import { CopyLetter, typedParts, useUnsent } from "./unsent";
 
 const RichEditor = lazy(() => import("../character/RichEditor"));
 
@@ -43,7 +44,9 @@ export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subj
  *
  * It stays open while what is behind it is asked again (#1678). Its troupe is kept as it last
  * was, should it no longer be one of `troupes`, those it can be written in: the form says why
- * (`every`, the character's troupes), or that what it needs is `gone`, above the words.
+ * (`every`, the character's troupes), or that what it needs is `gone`, above the words. Send
+ * gives way to copying it then; Save as a draft stays where the server still keeps one. On the
+ * character's page it hands what is typed to `useUnsent`, and opens again with it.
  *
  * Once Send works, the letter is seen going out (#1475): sealed in an envelope with the seal
  * it was sent with (#1491), or, with Computer 3 or more (`computer`), sent from a terminal.
@@ -76,19 +79,21 @@ export function WriteLetter({
   const navigate = useNavigate();
   const toast = useToast();
   const bodyHint = useId();
-  const [fields, setFields] = useState<LetterFields>({
+  const { unsent, keep } = useUnsent();
+  const [opened] = useState<LetterFields>(() => ({
     troupeId: draft?.troupe_id ?? start?.troupeId ?? troupes[0]?.troupe_id ?? "",
     to: draft ? draft.recipients.filter((r) => r.character_id).map((r) => ({ id: r.character_id!, name: r.name, kind: "pc", title: "" })) : (start?.to ?? []),
     subject: draft?.subject ?? start?.subject ?? "",
     body: draft?.body ?? start?.body ?? "",
-  });
+  }));
+  const [fields, setFields] = useState(unsent?.fields ?? opened);
   const dates = useDates();
-  const [touches, setTouches] = useState<Touches>(() => touchesOf(draft));
-  const [awards, setAwards] = useState<Awards>(() => awardsOf(draft, dates));
-  const [enclose, setEnclose] = useState(draft?.enclosure?.key ?? "");
+  const [touches, setTouches] = useState<Touches>(() => unsent?.touches ?? touchesOf(draft));
+  const [awards, setAwards] = useState<Awards>(() => unsent?.awards ?? awardsOf(draft, dates));
+  const [enclose, setEnclose] = useState(unsent?.enclose ?? draft?.enclosure?.key ?? "");
   // Those it goes to by an alias: a reply to a letter under one.
   const fixedTo = draft ? draft.recipients.filter((r) => !r.character_id).map((r) => r.name) : aliasTo ? [aliasTo] : [];
-  const [touched, setTouched] = useState(false);
+  const [touched, setTouched] = useState(!!unsent);
   const set = (change: Partial<LetterFields>) => {
     setTouched(true);
     setFields((f) => ({ ...f, ...change }));
@@ -126,7 +131,9 @@ export function WriteLetter({
   // The letter going out, while its animation plays.
   const [going, setGoing] = useState<{ sending: Exclude<Sending, { kind: "none" }>; letter: Outgoing; then: () => void } | null>(null);
   // Not once it has gone, as it's seen going out. Which letter it answers is in the address.
-  useLeaveWarning(touched && !goTo && !going, { inApp: true, query: "reply" });
+  const unsaved = touched && !goTo && !going;
+  useLeaveWarning(unsaved, { inApp: true, query: "reply" });
+  useEffect(() => keep(unsaved ? { fields, touches, awards, enclose, opened } : null));
   useEffect(() => {
     if (goTo) navigate(goTo);
   }, [goTo, navigate]);
@@ -135,7 +142,10 @@ export function WriteLetter({
   const offered = now ? troupes : [troupe, ...troupes];
   // Not while it is saved, sent or thrown away: what is asked again then is what that changed.
   const settling = save.isPending || discard.isPending || !!going || !!goTo;
-  const stopped = gone ?? (now ? null : (every.find((t) => t.troupe_id === troupe.troupe_id)?.why_not ?? `${characterName} can't write letters now.`));
+  const standing = every.find((t) => t.troupe_id === troupe.troupe_id);
+  const stopped = gone ?? (now ? null : (standing?.why_not ?? `${characterName} can't write letters now.`));
+  // While the troupe's letters are off, say, one can still be kept, but not sent.
+  const canKeep = !gone && !!standing && (standing.as_player || standing.on_behalf);
   const notTo = (choices.data ?? []).filter((c) => !fields.to.some((p) => p.id === c.id));
   // Not the character it's forged as (#1495), who never sees it.
   const left = notTo.filter((c) => !(awards.forged && c.id === awards.forgedAs));
@@ -189,6 +199,7 @@ export function WriteLetter({
       className="flex flex-col gap-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
+        if (stopped) return;
         save.mutate(true, { onSuccess: (letter) => done(letter, true) });
       }}
     >
@@ -310,10 +321,14 @@ export function WriteLetter({
       {awards.forged && awardsMissing(awards, touches.signature) && <p className="text-mist">{awardsMissing(awards, touches.signature)}</p>}
       <ErrorText error={save.error ?? discard.error} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!toNames.length || !fields.subject.trim() || !fields.body.trim() || out || packageTo || !!awardsMissing(awards, touches.signature) || save.isPending || !!going}>
-          {toNames.length ? `Send to ${listed(toNames)}` : "Send"}
-        </Button>
-        <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(false, { onSuccess: (letter) => done(letter, false) })}>
+        {stopped && !settling ? (
+          <CopyLetter parts={typedParts({ fields, touches, awards, enclose })} />
+        ) : (
+          <Button type="submit" disabled={!toNames.length || !fields.subject.trim() || !fields.body.trim() || out || packageTo || !!awardsMissing(awards, touches.signature) || save.isPending || !!going}>
+            {toNames.length ? `Send to ${listed(toNames)}` : "Send"}
+          </Button>
+        )}
+        <Button type="button" variant="secondary" disabled={save.isPending || !canKeep} onClick={() => save.mutate(false, { onSuccess: (letter) => done(letter, false) })}>
           Save as a draft
         </Button>
         {draft && (

@@ -681,6 +681,7 @@ A troupe that doesn't use Discord holds its conversations in Horatio. Each has i
 
 - A letter is from your character to one or more others of the troupe. Their players read it once it's delivered, and the troupe's staff read every letter. You're never told whether it was read.
 - Your troupe may limit how many letters each character sends, each downtime cycle or each week: the form says how many are left, such as "2 of 3 letters left this cycle". Each letter counts once, whatever its recipients; a draft counts for nothing.
+- If your character stops being able to send letters while you write one (your troupe turns them off, say), the form says why and keeps your words: **Copy the letter**, or **Save as a draft** where you still can.
 - Your troupe chooses when letters arrive: at once, some hours later, all together a few days before downtimes are due, or when a storyteller delivers them. Where it asks for it, the storytellers approve each letter first.
 - The storytellers can hold a letter before it goes out, with a note to you, or stop it: it comes back to you with their note, and doesn't count. A refused letter doesn't count either.
 - If a recipient has met Final Death or retired by the time it goes out, it comes back to you for them, unread, and doesn't count; the others still get it.

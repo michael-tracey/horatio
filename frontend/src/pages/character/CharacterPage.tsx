@@ -51,7 +51,9 @@ import { RemembrancesCard } from "../nominations/Remembrances";
 import { StatusTitlesTab } from "./StatusTitlesTab";
 import { TroupesTab } from "./TroupesTab";
 import { CharacterConversations, useCharacterConversations } from "../conversations/TalkPrivately";
-import { CharacterLetters, CharacterWriteLetter, showsLetters, useCharacterLetters } from "../letters/CharacterLetters";
+import { CharacterLetters, CharacterWriteLetter, NeverLoaded, showsLetters, useCharacterLetters } from "../letters/CharacterLetters";
+import { goneOf } from "../letters/letters";
+import { KeepsUnsent, UnsentLetter, useUnsent } from "../letters/unsent";
 import { XpTab } from "./XpTab";
 import { useSevenTaps } from "../jyhad/taps";
 import { useCharacterCatalogue } from "../../catalogue";
@@ -60,14 +62,37 @@ import { useCustodianOn } from "../../custodianAccess";
 /** A character's page. Staff of the troupe it is being built for, who see its sheet and
  * nothing else of it, have a page of just that (#1677). */
 export function CharacterPage() {
+  return (
+    <KeepsUnsent>
+      <CharacterFound />
+    </KeepsUnsent>
+  );
+}
+
+/**
+ * The page once the character has come. A refresh of it that fails leaves the page as it is, or
+ * what is being written on it would go (#1678). But once the answer is that it is gone, or no
+ * longer theirs, nothing of it stays on screen, only a letter they were writing, to copy, until
+ * the character comes again: a passing fault after that doesn't bring the page back.
+ */
+function CharacterFound() {
   const { characterId = "" } = useParams();
   const character = useQuery({
     queryKey: ["character", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}", { params: { path: { character_id: characterId } } })),
   });
+  const [gone, setGone] = useState<Error | null>(null);
+  const now = character.error ? (goneOf(character.error) ?? gone) : null;
+  if (now !== gone) setGone(now);
   if (character.isPending) return <Loading />;
   // Said here: the whole page would ask again as it opens, and be put away while it waits.
-  if (character.error) return <ErrorText error={character.error} />;
+  if (now || !character.data)
+    return (
+      <div className="flex flex-col gap-4">
+        <NeverLoaded query={{ error: now ?? character.error, refetch: character.refetch }} />
+        <UnsentLetter />
+      </div>
+    );
   return character.data.sheet_only ? <BuiltForTroupe character={character.data} /> : <WholeCharacter />;
 }
 
@@ -133,6 +158,8 @@ function WholeCharacter() {
   // Its letters (#1473): a tab where one of its troupes uses them, or it has any.
   const mail = useCharacterLetters(characterId);
   const writes = showsLetters(mail.data);
+  // One being written stays, its form saying why it can't be sent, though the tab goes (#1678).
+  const writing = !!useUnsent().unsent || writes;
   // The counts on Downtime and Results, for its player once the character is in play; and
   // for a sheeted NPC, which takes part in downtimes while it is assigned (#1361).
   const sheetedNpc = character.data?.kind === "npc" && character.data.npc_form === "sheeted";
@@ -147,7 +174,7 @@ function WholeCharacter() {
   const crumbs = trail && <Breadcrumb crumbs={trail} className="mb-1" />;
 
   if (character.isPending) return <Loading />;
-  if (character.error) return <ErrorText error={character.error} />;
+  if (!character.data) return <ErrorText error={character.error} />;
   const c = character.data;
   const base = `/characters/${c.id}`;
   const custodian = custodianOn;
@@ -273,7 +300,7 @@ function WholeCharacter() {
           <Route path="ic-chat" element={<InCharacterTab character={c} />} />
           {talking && <Route path="conversations" element={<CharacterConversations characterId={c.id} characterName={c.name} />} />}
           {writes && <Route path="letters" element={<CharacterLetters characterId={c.id} characterName={c.name} />} />}
-          {writes && <Route path="letters/write" element={<CharacterWriteLetter characterId={c.id} characterName={c.name} />} />}
+          {writing && <Route path="letters/write" element={<CharacterWriteLetter characterId={c.id} characterName={c.name} />} />}
           <Route path="log" element={<CharacterLogTab characterId={c.id} />} />
           {/* Once it's made, the wizard's address leads to the NPC (as finishing it does). */}
           <Route path="create/:step?" element={c.creation_complete ? <Navigate to={base} replace /> : <CreationWizard character={c} />} />
@@ -386,7 +413,7 @@ function WholeCharacter() {
         {backstory.data?.read && <Route path="backstory" element={<BackstoryTab character={c} />} />}
         {talking && <Route path="conversations" element={<CharacterConversations characterId={c.id} characterName={c.name} />} />}
         {writes && <Route path="letters" element={<CharacterLetters characterId={c.id} characterName={c.name} />} />}
-        {writes && <Route path="letters/write" element={<CharacterWriteLetter characterId={c.id} characterName={c.name} />} />}
+        {writing && <Route path="letters/write" element={<CharacterWriteLetter characterId={c.id} characterName={c.name} />} />}
         {/* Once it's made, the wizard's address leads to the sheet (as finishing it does). */}
         {(mine || forPlayer) && <Route path="create/:step?" element={creating || building ? <CreationWizard character={c} /> : <Navigate to={base} replace />} />}
         {mine && (
@@ -458,7 +485,15 @@ function BuiltForTroupe({ character: c }: { character: CharacterOut }) {
       <Routes>
         <Route index element={<SheetTab character={c} mine={false} edits />} />
         <Route path="create/:step?" element={creating ? <CreationWizard character={c} /> : <Navigate to={base} replace />} />
-        <Route path="*" element={<NotOpenHere name={c.name} to={base} />} />
+        <Route
+          path="*"
+          element={
+            <div className="flex flex-col gap-4">
+              <NotOpenHere name={c.name} to={base} />
+              <UnsentLetter />
+            </div>
+          }
+        />
       </Routes>
     </>
   );

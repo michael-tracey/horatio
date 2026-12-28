@@ -4337,6 +4337,38 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await expect(reply.getByText("I will bring the silver mask.")).toBeVisible();
   await expect(v.getByText("The letters are lost for now.")).toHaveCount(0);
   await v.unroute(his);
+
+  // So it is when Tobiah himself can't be asked again. Were he no longer Vale's, only the words
+  // would stay, to copy; and once he is again, the letter opens as it was.
+  const him = `**/api/characters/${tobiah}`;
+  for (const status of [500, 404]) {
+    let refused = 0;
+    await v.route(him, async (route) => {
+      await route.fulfill({ status, json: { detail: `Tobiah is away (${status}).` } });
+      refused += 1;
+    });
+    // Until it is asked: coming back while an earlier answer is on its way asks for no other.
+    await expect(async () => {
+      await v.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+      expect(refused).toBeGreaterThan(0);
+    }).toPass();
+    await v.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    if (status === 500) {
+      await expect(reply.getByLabel("Subject")).toHaveValue("Before midnight");
+      await expect(reply.getByText("I will bring the silver mask.")).toBeVisible();
+      await expect(v.getByText("Tobiah is away (500).")).toHaveCount(0);
+      await v.unroute(him);
+    }
+  }
+  const words = v.getByRole("region", { name: "The letter you were writing" });
+  await expect(v.getByText("Tobiah is away (404).")).toBeVisible();
+  await expect(words.getByLabel("Subject")).toHaveValue("Before midnight");
+  await expect(words.getByLabel("The letter", { exact: true })).toHaveValue("I will bring the silver mask.");
+  await expect(v.getByText("Tobiah Crane")).toHaveCount(0);
+  await v.unroute(him);
+  await v.getByRole("button", { name: "Try again" }).click();
+  await expect(reply.getByLabel("Subject")).toHaveValue("Before midnight");
+  await expect(reply.getByText("I will bring the silver mask.")).toBeVisible();
 });
 
 test("letters' in-world touches, each with an (i): one in a language the recipient lacks, under an alias he answers, and a courier waylaid (#1474, #1493)", async ({ browser }) => {
