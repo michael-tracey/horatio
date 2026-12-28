@@ -247,7 +247,9 @@ def look_up_address(
     too, each with words to show."""
     member_troupe(db, user, troupe_id)
     found = address_lookups.look_up(db, body.address)
+    # What was found is kept, whoever asked; only a member still is told it.
     db.commit()
+    member_troupe(db, user, troupe_id)
     return AddressLookupOut(
         result=found.result,
         latitude=found.latitude,

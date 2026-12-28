@@ -19,11 +19,13 @@ from sqlalchemy import select
 
 from horatio import audit, drive_export
 from horatio import google_drive as google
+from horatio.alone import Busy, alone
 from horatio.api.boon_export import zone_of
 from horatio.api.cycle_archive import archive_of, logged
 from horatio.api.downtimes import staff_cycle, staff_troupe
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession, MaybeUser, current_user
+from horatio.db import waiting
 from horatio.google_drive import GoogleError
 from horatio.models import CycleDriveDoc, Troupe, TroupeDrive, User
 from horatio.permissions import TroupeAction, acting_as_custodian, may, troupe_role
@@ -80,12 +82,16 @@ def available() -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, reason)
 
 
+# What to fix in Horatio, or try again, rather than Google's failure.
+CONFLICTS = (drive_export.NOT_CONNECTED, drive_export.CHANGED, google.NOT_SET_UP)
+
+
 def refused(error: GoogleError) -> HTTPException:
     """Google's refusal as the API says it: a connection that no longer works or isn't
     there is a conflict to fix in Horatio; anything else, Google's failure."""
     code = (
         status.HTTP_409_CONFLICT
-        if error.revoked or error.reason in (drive_export.NOT_CONNECTED, google.NOT_SET_UP)
+        if error.revoked or error.reason in CONFLICTS
         else status.HTTP_502_BAD_GATEWAY
     )
     return HTTPException(code, error.reason)
@@ -145,30 +151,41 @@ def google_callback(
         or drive.pending_until < datetime.now(UTC)
     ):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "That link has expired; try again.")
+    # Used up, and committed, before Google is asked: it works once either way.
     drive.pending_state = drive.pending_by = drive.pending_until = None
+    db.commit()
 
     def back(outcome: str) -> RedirectResponse:
-        db.commit()
         query = urlencode({"google": outcome})
         return RedirectResponse(
-            f"/troupes/{troupe.id}/setup/troupe/connectors?{query}", status_code=303
+            f"/troupes/{troupe_id}/setup/troupe/connectors?{query}", status_code=303
         )
 
     if error or not code:
         return back("cancelled")
+    name = drive_export.folder_name(troupe)
     try:
         available()
-        grant = google.exchange_code(code)
-        email = google.account_email(grant.access_token)
-        folder = google.make_folder(grant.access_token, drive_export.folder_name(troupe))
-        sealed = google.seal(troupe.id, grant.refresh_token)
+        with waiting(db):
+            grant = google.exchange_code(code)
+            email = google.account_email(grant.access_token)
+            folder = google.make_folder(grant.access_token, name)
+            sealed = google.seal(troupe_id, grant.refresh_token)
     except GoogleError as failure:
         return back(failure.reason)
     except HTTPException as failure:
         return back(str(failure.detail))
+    try:
+        # Asked again: they may not run the troupe any more, or it was disconnected.
+        troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_CONNECTORS)
+        drive = drive_export.connection(db, troupe, lock=True)
+        if drive is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "That link has expired; try again.")
+    except HTTPException:
+        with waiting(db):
+            google.revoke(grant.refresh_token)
+        raise
     old = google.unseal(troupe.id, drive.refresh_token) if drive.refresh_token else None
-    if old:
-        google.revoke(old)
     drive.account_email = email
     drive.refresh_token = sealed
     drive.folder_id, drive.folder_name, drive.folder_url = folder.id, folder.name, folder.url
@@ -182,6 +199,10 @@ def google_callback(
         account=email,
         folder=folder.name,
     )
+    db.commit()
+    if old:
+        with waiting(db):
+            google.revoke(old)
     return back("connected")
 
 
@@ -192,13 +213,20 @@ def new_folder(troupe_id: uuid.UUID, body: FolderIn, db: DbSession, user: Curren
     and its docs stay in Drive."""
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_CONNECTORS)
     available()
-    drive = drive_export.connection(db, troupe, lock=True)
+    drive = drive_export.connection(db, troupe)
     if drive is None or not drive_export.connected(drive):
         raise HTTPException(status.HTTP_409_CONFLICT, drive_export.NOT_CONNECTED)
+    connection = drive.refresh_token
     try:
-        folder = google.make_folder(drive_export.access_for(drive), body.name.strip())
+        with waiting(db):
+            folder = google.make_folder(drive_export.access_for(drive), body.name.strip())
     except GoogleError as failure:
         raise refused(failure) from None
+    # Asked again: who may do this, or the account connected, may have changed.
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_CONNECTORS)
+    drive = drive_export.connection(db, troupe, lock=True)
+    if drive is None or drive.refresh_token != connection:
+        raise HTTPException(status.HTTP_409_CONFLICT, drive_export.CHANGED)
     drive.folder_id, drive.folder_name, drive.folder_url = folder.id, folder.name, folder.url
     audit.record(db, user, "connector.google_folder", troupe_id=troupe.id, folder=folder.name)
     db.commit()
@@ -214,12 +242,13 @@ def disconnect_drive(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> 
     if drive is None or drive.refresh_token is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No Google Drive is connected.")
     old = google.unseal(troupe.id, drive.refresh_token)
-    if old:
-        google.revoke(old)
     account = drive.account_email or "a Google account"
     db.delete(drive)
     audit.record(db, user, "connector.google_disconnected", troupe_id=troupe.id, account=account)
     db.commit()
+    if old:
+        with waiting(db):
+            google.revoke(old)
 
 
 # --- a cycle's doc ------------------------------------------------------------------------------
@@ -266,13 +295,28 @@ def export_to_drive(
     again, and `notes` says so. Goes in the troupe's log."""
     found, cycle, troupe = archive_of(db, user, cycle_id, body.include_unanswered)
     try:
-        done = drive_export.export(db, user, cycle, troupe, found, zone_of(user))
+        # One at a time, or two would each make the cycle a doc.
+        with alone("google drive", troupe.id):
+            done = drive_export.export(
+                db,
+                user,
+                cycle,
+                troupe,
+                found,
+                zone_of(user),
+                lambda: staff_cycle(db, user, cycle_id, TroupeAction.ASSIGN_RESPONSES),
+            )
+            logged(db, user, troupe, found, "a Google Doc")
+            db.commit()
+    except Busy:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "One of the troupe's cycles is being saved to Google Drive now. Try again in a moment.",
+        ) from None
     except GoogleError as failure:
         # A folder made again before the failure is kept, so it isn't made twice.
         db.commit()
         raise refused(failure) from None
-    logged(db, user, troupe, found, "a Google Doc")
-    db.commit()
     return DriveExportOut(
         url=done.url, created=done.created, notes=done.notes, exported_at=done.exported_at
     )

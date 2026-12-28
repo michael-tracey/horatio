@@ -161,10 +161,10 @@ def test_at_most_one_request_a_second(troupe: Troupe, nominatim: Nominatim, cloc
     for address in ("1 Front St", "2 Front St", "3 Front St"):
         look_up(troupe, address)
     # The first straight away, each other a second after the one before.
-    assert clock.waits == [0.0, 1.0, 1.0]
+    assert clock.waits == [1.0, 1.0]
     # One kept already doesn't wait at all.
     look_up(troupe, "1 Front St")
-    assert clock.waits == [0.0, 1.0, 1.0]
+    assert clock.waits == [1.0, 1.0]
     assert len(nominatim.asked) == 3
 
 

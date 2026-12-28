@@ -6,13 +6,13 @@ on each part and picture only after checking who asks: the bucket stays private.
 
 import unicodedata
 import uuid
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from fastapi import HTTPException, Query, status
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
@@ -27,9 +27,10 @@ from horatio import (
 from horatio.api.conversations import ConversationOut, conversation_out, staff_of
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.buckets import Storage, StorageError
+from horatio.buckets import Storage, StorageError, read
 from horatio.config import get_settings
 from horatio.conversation_storage import NOT_SET_UP, storage
+from horatio.db import waiting
 from horatio.models import Conversation, ConversationClosing, ConversationExport, Troupe, User
 
 router = APIRouter(tags=["conversations"])
@@ -309,10 +310,15 @@ def history_part(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such part.")
     store = store_or_fail()
     try:
-        threads = conversation_reading.thread_names(conversation_reading.manifest(store, closing))
-        found = conversation_reading.part(store, closing, part)
+        with waiting(db):
+            manifest = conversation_reading.manifest(store, closing)
+            found = conversation_reading.part(store, closing, part)
     except (StorageError, FileNotFoundError, ValueError) as error:
         raise unreadable(error) from None
+    threads = conversation_reading.thread_names(manifest)
+    # Asked again: they may not read it any more.
+    conversation = readable(db, user, conversation_id)
+    closing = kept(db, conversation, history_id)
     staff = staff_reads(db, user, conversation)
     return HistoryPartOut(
         history_id=closing.id,
@@ -324,7 +330,7 @@ def history_part(
 
 @router.get(
     "/conversations/{conversation_id}/history/{history_id}/pictures/{name}",
-    response_class=StreamingResponse,
+    response_class=Response,
     responses={200: {"content": {"image/webp": {}}}},
 )
 def history_picture(
@@ -333,7 +339,7 @@ def history_picture(
     name: str,
     db: DbSession,
     user: CurrentUser,
-) -> StreamingResponse:
+) -> Response:
     """One of a history's pictures, for those who may read it."""
     conversation = readable(db, user, conversation_id)
     closing = kept(db, conversation, history_id)
@@ -342,13 +348,16 @@ def history_picture(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture.")
     store = store_or_fail()
     try:
-        pieces = store.stream(key)
+        with waiting(db):
+            picture = read(store, key)
     except FileNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such picture.") from None
     except StorageError as error:
         raise unreadable(error) from None
-    return StreamingResponse(
-        pieces,
+    # Asked again: they may not read it any more.
+    kept(db, readable(db, user, conversation_id), history_id)
+    return Response(
+        picture,
         media_type="image/webp",
         # Never changes; private, as only those who may read it can.
         headers={"Cache-Control": "private, max-age=604800, immutable"},
@@ -369,20 +378,27 @@ def search_history(
     closings = conversation_reading.closings_of(db, conversation.id)
     staff = staff_reads(db, user, conversation)
     try:
-        hits = conversation_reading.search(store, closings, q, staff)
-        threads = {
-            c.id: conversation_reading.thread_names(conversation_reading.manifest(store, c))
-            for c in {c for c, _, _ in hits}
-        }
+        with waiting(db):
+            found = conversation_reading.search(store, closings, q, staff)
+            hits = [(c.id, n, m) for c, n, m in found]
+            threads = {
+                c.id: conversation_reading.thread_names(conversation_reading.manifest(store, c))
+                for c in {c for c, _, _ in found}
+            }
     except (StorageError, FileNotFoundError, ValueError) as error:
         raise unreadable(error) from None
+    # Asked again: they may not read it any more, or not what its staff hid.
+    conversation = readable(db, user, conversation_id)
+    if staff and not staff_reads(db, user, conversation):
+        staff = False
+        hits = [h for h in hits if not h[2].get("hidden")]
     return [
         HistoryHitOut(
-            history_id=c.id,
+            history_id=history_id,
             part=n,
-            message=message_out(conversation.id, c.id, m, threads[c.id], staff),
+            message=message_out(conversation.id, history_id, m, threads[history_id], staff),
         )
-        for c, n, m in hits
+        for history_id, n, m in hits
     ]
 
 
@@ -549,8 +565,8 @@ def troupe_histories_zip(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser)
     """Every closed conversation's history as a .zip, made while you wait, for the
     troupe's running staff: each as Markdown, with its pictures. A large one is made
     by Horatio instead (`POST …/histories/exports`)."""
+    out = conversation_exports.make_now(db, user, lambda: staff_of(db, user, troupe_id))
     troupe = staff_of(db, user, troupe_id)
-    out = conversation_exports.make_now(db, user, troupe)
     db.commit()
     return FileResponse(
         out,
@@ -594,13 +610,26 @@ def troupe_histories_export(
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such download.")
     store = store_or_fail()
+    name = conversation_exports.zip_name(troupe, export.ready_at or export.created_at)
+    path = export.path
+    # Only opened here, then read as it is sent, after the turn is given back
+    # (horatio.db.answered).
     try:
-        pieces = store.stream(export.path)
+        with waiting(db):
+            pieces = store.stream(path)
     except FileNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such download.") from None
     except StorageError as error:
         raise unreadable(error) from None
-    name = conversation_exports.zip_name(troupe, export.ready_at or export.created_at)
+    try:
+        # Asked again: they may have left the staff meanwhile.
+        staff_of(db, user, troupe_id)
+    except HTTPException:
+        # Read first, as only a generator that has begun closes its file.
+        next(pieces, None)
+        if isinstance(pieces, Generator):
+            pieces.close()
+        raise
     return StreamingResponse(
         pieces,
         media_type="application/zip",

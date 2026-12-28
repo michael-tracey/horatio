@@ -21,12 +21,13 @@ from horatio import (
     notification_choices,
 )
 from horatio.api import discord_account, discord_confirm, discord_sign_in
-from horatio.api.connectors import connector_row
+from horatio.api.connectors import SERVER_CHANGED, connector_row
 from horatio.api.downtimes import staff_troupe
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession, MaybeUser, current_user
 from horatio.auth.two_step import allowed_first, set_up_first
 from horatio.connectors import SendError, discord
+from horatio.db import waiting
 from horatio.models import Character, NewsAgency, Troupe, TroupeConnector, User
 from horatio.permissions import TroupeAction
 
@@ -271,25 +272,29 @@ def discord_callback(
     def back(outcome: str) -> RedirectResponse:
         query = urlencode({"discord": outcome})
         return RedirectResponse(
-            f"/troupes/{troupe.id}/setup/troupe/connectors?{query}", status_code=303
+            f"/troupes/{troupe_id}/setup/troupe/connectors?{query}", status_code=303
         )
 
     overflow = bool(row.settings.get("pending_overflow"))
-    settings = {
+    # Used up, and committed, before Discord is asked: it works once either way.
+    row.settings = {
         k: v for k, v in row.settings.items() if k not in ("pending_state", "pending_overflow")
     }
+    db.commit()
     if error or not code:
-        row.settings = settings
-        db.commit()
         return back("cancelled")
     try:
-        guild_id, guild_name = discord.exchange_code(code)
+        with waiting(db):
+            guild_id, guild_name = discord.exchange_code(code)
     except SendError as failure:
-        row.settings = settings
-        db.commit()
         return back(failure.reason)
+    # Asked again, and with the settings as they are now: either may have changed.
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_CONNECTORS)
+    row = connector_row(db, troupe.id, "discord", lock=True)
+    if row is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That link has expired; try again.")
+    settings = dict(row.settings)
     if overflow:
-        row.settings = settings
         outcome = add_overflow(db, user, troupe, row, guild_id, guild_name)
         db.commit()
         return back(outcome)
@@ -436,22 +441,26 @@ def discord_setup(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Dis
     Discord, and four more for each overflow server."""
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.DELIVER_RESPONSES)
     row = connector_row(db, troupe.id, "discord")
-    guild_id = row.settings.get("guild_id") if row else None
+    settings = row.settings if row else {}
+    guild_id = settings.get("guild_id")
     found: list[discord.Channel] = []
     access: discord.BotAccess | None = None
-    every: list[dict[str, Any]] | None = None
+    servers: list[ServerOut] = []
     if guild_id and discord.configured():
-        try:
-            access = discord.bot_access(guild_id)
-        except SendError:
-            access = None
-        try:
-            every = discord.guild_channels(guild_id)
-        except SendError as failure:
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, failure.reason) from None
-        found = discord.text_channels(
-            guild_id, permissions=access is not None, access=access, found=every
-        )
+        with waiting(db):
+            try:
+                access = discord.bot_access(guild_id)
+            except SendError:
+                access = None
+            try:
+                every = discord.guild_channels(guild_id)
+            except SendError as failure:
+                raise HTTPException(status.HTTP_502_BAD_GATEWAY, failure.reason) from None
+            found = discord.text_channels(
+                guild_id, permissions=access is not None, access=access, found=every
+            )
+            servers = servers_out(settings, every)
+        troupe = staff_troupe(db, user, troupe_id, TroupeAction.DELIVER_RESPONSES)
     listed = discord_channels.characters(db, troupe.id)
     players = {
         u.id: u for u in db.scalars(select(User).where(User.id.in_({c.player_id for c in listed})))
@@ -466,7 +475,7 @@ def discord_setup(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Dis
     ]
     return DiscordSetup(
         guild_id=guild_id,
-        guild_name=row.settings.get("guild_name") if row else None,
+        guild_name=settings.get("guild_name"),
         channels=[ChannelOut(**c.__dict__) for c in found],
         characters=characters,
         suggestions=discord.suggested_channels([(c.id, c.name) for c in characters], found),
@@ -474,7 +483,7 @@ def discord_setup(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Dis
         lacks=discord.missing(access.server_permissions(), discord.FOR_INVITE)
         if access is not None
         else None,
-        servers=servers_out(row.settings, every) if row is not None and every is not None else [],
+        servers=servers,
     )
 
 
@@ -646,9 +655,11 @@ def change_managed(
     names: dict[str, str] = {}
     if roles:
         try:
-            access = discord.bot_access(guild)
+            with waiting(db):
+                access = discord.bot_access(guild)
         except SendError as failure:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, failure.reason) from None
+        troupe, _ = managing_troupe(db, user, troupe_id)
         names = {r.id: r.name for r in access.named_roles}
         if any(r not in names for r in roles):
             raise HTTPException(
@@ -656,6 +667,8 @@ def change_managed(
             )
     row = discord_channels.locked(db, troupe.id)
     assert row is not None
+    if str(row.settings.get("guild_id")) != guild:
+        raise HTTPException(status.HTTP_409_CONFLICT, SERVER_CHANGED)
     parts = discord_channels.managed(row.settings)
     if parts["on"] != body.on:
         audit.record(
@@ -856,26 +869,28 @@ def emoji_setup(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Emoji
     guild_id = row.settings.get("guild_id") if row else None
     if row is None or not guild_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "Connect a Discord server first.")
-    parts = discord_emoji.emoji(row.settings)
-    style = parts["style"]
-    symbols = discord_emoji.available(style)
     lacks: list[str] | None = None
     found_room: EmojiRoomOut | None = None
     if discord.configured():
-        try:
-            access = discord.bot_access(guild_id)
-            lacks = discord.missing(access.server_permissions(), discord.FOR_EMOJI)
-        except SendError:
-            lacks = None
-        try:
-            server = discord.emoji_room(guild_id)
-            found_room = EmojiRoomOut(
-                boost=server.premium_tier,
-                room=discord_emoji.room(server),
-                used=discord_emoji.used(server),
-            )
-        except SendError:
-            found_room = None
+        with waiting(db):
+            try:
+                access = discord.bot_access(guild_id)
+                lacks = discord.missing(access.server_permissions(), discord.FOR_EMOJI)
+            except SendError:
+                lacks = None
+            try:
+                server = discord.emoji_room(guild_id)
+                found_room = EmojiRoomOut(
+                    boost=server.premium_tier,
+                    room=discord_emoji.room(server),
+                    used=discord_emoji.used(server),
+                )
+            except SendError:
+                found_room = None
+        troupe = staff_troupe(db, user, troupe_id, TroupeAction.DELIVER_RESPONSES)
+    parts = discord_emoji.emoji(row.settings)
+    style = parts["style"]
+    symbols = discord_emoji.available(style)
     wanted = discord_emoji.shortcuts(db, troupe, symbols)
     made = parts["made"]
     return EmojiOut(
@@ -952,13 +967,24 @@ def push_emoji(
             "Choose from the symbols the custodian fetched in this style.",
         )
     free: int | None = None
+    guild = str(row.settings["guild_id"])
     try:
-        server = discord.emoji_room(str(row.settings["guild_id"]))
+        with waiting(db):
+            server = discord.emoji_room(guild)
         free = max(discord_emoji.room(server) - discord_emoji.used(server), 0)
     except SendError:
         free = None
+    troupe, _ = managing_troupe(db, user, troupe_id)
     locked = discord_emoji.locked(db, troupe.id)
     assert locked is not None
+    now = discord_emoji.emoji(locked.settings)
+    if (now["on"], now["style"]) != (True, parts["style"]) or str(
+        locked.settings.get("guild_id")
+    ) != guild:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The troupe's emoji settings have just been changed. Try again.",
+        )
     planned = discord_emoji.queue(
         db,
         troupe,

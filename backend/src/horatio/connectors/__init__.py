@@ -85,7 +85,13 @@ class Connector(ABC):
     ) -> dict[str, Any]:
         """A troupe's new settings, tidied, given what is stored now (some settings
         only Horatio sets, such as a connected Discord server); raises ValueError
-        when they cannot work."""
+        when they cannot work. Asks no other service: `verify` does."""
+
+    def verify(self, settings: Mapping[str, Any], current: Mapping[str, Any]) -> None:
+        """Ask the service whether new settings it takes (`check_settings`) can work, where
+        only it can say; raises ValueError when they can't. It may take a while, so it is
+        asked with no database connection held (horatio.db.waiting)."""
+        return None
 
     def unreachable(
         self, settings: Mapping[str, Any], character_ids: Iterable[uuid.UUID]

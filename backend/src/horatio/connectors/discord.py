@@ -1060,7 +1060,8 @@ class DiscordConnector(Connector):
     def check_settings(
         self, settings: Mapping[str, Any], current: Mapping[str, Any]
     ) -> dict[str, Any]:
-        """The server stays as Horatio connected it; channels must be its text channels.
+        """The server stays as Horatio connected it; channels must be its text channels
+        (`verify`).
         The channels for the troupe's posts are chosen apart from these
         (horatio.api.posts), and kept, as is what Horatio does with the server's
         character channels (horatio.discord_channels)."""
@@ -1075,13 +1076,6 @@ class DiscordConnector(Connector):
             test_channel = snowflake(test_channel, "The test channel")
         if (channels or test_channel) and not guild_id:
             raise ValueError("Connect a Discord server before choosing channels.")
-        if guild_id and (channels or test_channel):
-            try:
-                known = {c.id for c in text_channels(guild_id)}
-            except SendError as error:
-                raise ValueError(f"Could not check the channels: {error.reason}") from error
-            if any(c not in known for c in [*channels.values(), test_channel] if c):
-                raise ValueError("Pick channels from the connected server's text channels.")
         return {
             "guild_id": guild_id,
             "guild_name": current.get("guild_name"),
@@ -1109,6 +1103,19 @@ class DiscordConnector(Connector):
             # horatio.conversations.
             **({"conversations": current["conversations"]} if current.get("conversations") else {}),
         }
+
+    def verify(self, settings: Mapping[str, Any], current: Mapping[str, Any]) -> None:
+        """The channels chosen must be the connected server's text channels."""
+        wanted = self.check_settings(settings, current)
+        chosen = [c for c in [*wanted["channels"].values(), wanted["test_channel"]] if c]
+        if not chosen:
+            return
+        try:
+            known = {c.id for c in text_channels(wanted["guild_id"])}
+        except SendError as error:
+            raise ValueError(f"Could not check the channels: {error.reason}") from error
+        if any(c not in known for c in chosen):
+            raise ValueError("Pick channels from the connected server's text channels.")
 
     def unreachable(
         self, settings: Mapping[str, Any], character_ids: Iterable[uuid.UUID]

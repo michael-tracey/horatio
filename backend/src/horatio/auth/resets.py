@@ -26,6 +26,7 @@ from horatio.audit import record
 from horatio.auth.sessions import hash_token
 from horatio.config import get_settings
 from horatio.connectors import SendError, email
+from horatio.db import waiting
 from horatio.email_design import Body, compose
 from horatio.models import AuditEvent, PasswordReset, User
 from horatio.models import Session as SignInSession
@@ -202,7 +203,8 @@ def reset_email_text(user: User, url: str, by: User | None) -> str:
 
 def email_reset(db: Session, user: User, url: str, by: User | None) -> str | None:
     """Email `user` their link, made by the custodian `by` or asked for by themselves
-    (None), and log it. The mail server's refusal, if it refused."""
+    (None), and log it. The mail server's refusal, if it refused. The link is committed
+    first (horatio.db.waiting)."""
     mail = email.new_message(
         formataddr((user.display_name, user.email)),
         "Reset your Horatio password",
@@ -211,11 +213,13 @@ def email_reset(db: Session, user: User, url: str, by: User | None) -> str | Non
     body = Body(text=reset_email_text(user, url, by), action=("Set a new password", url))
     compose(mail, body, email_design.current(db))
     about = {"member": user.display_name, "user_id": user.id}
+    to = user.email
     try:
-        email.deliver(mail)
+        with waiting(db):
+            email.deliver(mail)
     except SendError as error:
         record(db, by or user, "account.reset_email_failed", **about, error=str(error))
         return str(error)
     kind = "custodian" if by is not None else "self"
-    record(db, by or user, "account.reset_sent", **about, kind=kind, to=user.email)
+    record(db, by or user, "account.reset_sent", **about, kind=kind, to=to)
     return None

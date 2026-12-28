@@ -32,6 +32,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from horatio.config import get_settings
+from horatio.db import waiting
 from horatio.models import AddressLookup
 
 # The longest address looked up.
@@ -102,9 +103,10 @@ def kept(db: Session, address: str) -> Lookup | None:
 
 def look_up(db: Session, address: str) -> Lookup:
     """Where the address is. One not looked up before is asked of Nominatim in turn,
-    which may take up to LONGEST_WAIT seconds: so the wait holds no connection to the
-    database, the session's transaction is committed first. What was found is added
-    to the session, for the caller to commit."""
+    which may take up to LONGEST_WAIT seconds, and then up to 10 for its answer: so neither
+    holds a connection to the database, the session's transaction is committed first, and
+    a request gives up its turn (horatio.db.waiting). What was found is added to the
+    session, for the caller to commit, and to check again who asks."""
     address = tidy(address)[:LONGEST]
     if not address:
         return Lookup("not_found", message=NOTHING)
@@ -117,13 +119,17 @@ def look_up(db: Session, address: str) -> Lookup:
     wait = _turn()
     if wait is None:
         return Lookup("busy", message=BUSY)
-    sleep(wait)
+    if wait > 0:
+        with waiting(db):
+            sleep(wait)
     # Someone else may have asked for it while this waited.
     before = kept(db, address)
     if before is not None:
         return before
+    db.commit()
     try:
-        found = ask(address)
+        with waiting(db):
+            found = ask(address)
     except Busy:
         return Lookup("busy", message=BUSY)
     except Failed as error:

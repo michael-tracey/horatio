@@ -14,7 +14,8 @@ sent can no longer be edited or deleted by Horatio: an edit says the message is 
 """
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,6 +29,9 @@ from horatio.models import DiscordWebhook
 
 # The webhook's own name, as the channel's settings on Discord list it.
 NAME = "Horatio"
+# What Discord is asked inside: for a request, horatio.db.waiting, which gives back its
+# database connection. The worker keeps its own, with the locks it holds.
+Apart = Callable[[], AbstractContextManager[None]]
 # Discord's error code for a webhook that no longer exists, and for a wrong token.
 UNKNOWN_WEBHOOK = 10015
 INVALID_TOKEN = 50027
@@ -123,17 +127,20 @@ def keep(db: Session, troupe_id: uuid.UUID, channel: str, hook: Hook) -> Hook:
     return Hook(id=row.webhook_id, token=row.token)
 
 
-def hook_for(db: Session, troupe_id: uuid.UUID, channel: str) -> Hook:
+def hook_for(db: Session, troupe_id: uuid.UUID, channel: str, apart: Apart = nullcontext) -> Hook:
     row = stored(db, troupe_id, channel)
     if row is not None:
         return Hook(id=row.webhook_id, token=row.token)
-    return keep(db, troupe_id, channel, make(channel))
+    with apart():
+        made = make(channel)
+    return keep(db, troupe_id, channel, made)
 
 
-def remade(db: Session, troupe_id: uuid.UUID, channel: str) -> Hook:
+def remade(db: Session, troupe_id: uuid.UUID, channel: str, apart: Apart = nullcontext) -> Hook:
     """A new webhook for the channel, in place of one that has gone from Discord."""
+    with apart():
+        hook = make(channel)
     row = stored(db, troupe_id, channel)
-    hook = make(channel)
     if row is None:
         return keep(db, troupe_id, channel, hook)
     row.webhook_id, row.token = hook.id, hook.token
@@ -170,17 +177,25 @@ def send_as(
     avatar_url: str | None,
     payload: Mapping[str, Any],
     files: Sequence[discord.File] = (),
+    apart: Apart = nullcontext,
+    able: Callable[[], object] = lambda: None,
 ) -> str:
     """Posts to `channel` as `name` with `avatar_url`; returns the message id.
     Without a picture, Discord shows its default one. Raises SendError: status 403,
-    naming Manage Webhooks, when the bot may not make the channel's webhook."""
-    hook = hook_for(db, troupe_id, channel)
+    naming Manage Webhooks, when the bot may not make the channel's webhook. `able` is
+    asked again before each try, and raises if it may no longer post."""
+    hook = hook_for(db, troupe_id, channel, apart)
+    able()
     try:
-        return execute(hook, name, avatar_url, payload, files)
+        with apart():
+            return execute(hook, name, avatar_url, payload, files)
     except SendError as error:
         if not gone(error):
             raise
-    return execute(remade(db, troupe_id, channel), name, avatar_url, payload, files)
+    hook = remade(db, troupe_id, channel, apart)
+    able()
+    with apart():
+        return execute(hook, name, avatar_url, payload, files)
 
 
 def edit_as(
@@ -191,6 +206,7 @@ def edit_as(
     *,
     payload: Mapping[str, Any],
     files: Sequence[discord.File] = (),
+    apart: Apart = nullcontext,
 ) -> None:
     """Change a message sent through the channel's webhook; its sender stays as it
     was. Raises SendError, with status 404 when the message, or the webhook that
@@ -198,13 +214,10 @@ def edit_as(
     row = stored(db, troupe_id, channel)
     if row is None:
         raise SendError("That message is no longer on Discord.", retry=False, status=404)
+    path = f"/webhooks/{row.webhook_id}/{row.token}/messages/{message_id}"
     try:
-        discord.request(
-            "PATCH",
-            f"/webhooks/{row.webhook_id}/{row.token}/messages/{message_id}",
-            bot=False,
-            **discord.message_request(payload, files),
-        )
+        with apart():
+            discord.request("PATCH", path, bot=False, **discord.message_request(payload, files))
     except SendError as error:
         if gone(error):
             raise SendError(
@@ -213,18 +226,23 @@ def edit_as(
         raise
 
 
-def delete_as(db: Session, troupe_id: uuid.UUID, channel: str, message_id: str) -> None:
+def delete_as(
+    db: Session,
+    troupe_id: uuid.UUID,
+    channel: str,
+    message_id: str,
+    *,
+    apart: Apart = nullcontext,
+) -> None:
     """Delete a message sent through the channel's webhook. One already gone is no
     failure, nor is one whose webhook is gone, which Horatio can no longer delete."""
     row = stored(db, troupe_id, channel)
     if row is None:
         return
+    path = f"/webhooks/{row.webhook_id}/{row.token}/messages/{message_id}"
     try:
-        discord.request(
-            "DELETE",
-            f"/webhooks/{row.webhook_id}/{row.token}/messages/{message_id}",
-            bot=False,
-        )
+        with apart():
+            discord.request("DELETE", path, bot=False)
     except SendError as error:
         if error.status != 404 and not gone(error):
             raise

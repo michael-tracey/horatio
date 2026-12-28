@@ -58,6 +58,7 @@ from horatio.auth.sessions import hash_token, user_for_token
 from horatio.config import get_settings
 from horatio.connectors import SendError, email
 from horatio.db import get_session, get_sessionmaker
+from horatio.db import waiting as apart
 from horatio.email_design import Body, compose
 from horatio.models import (
     AuthenticatorApp,
@@ -509,7 +510,8 @@ def email_them(
     db: Session, user: User, subject: str, text: str, kind: str, by: User | None
 ) -> str | None:
     """Email `user` about their two-step sign-in, whatever they chose for other email:
-    it's about their account's safety. A refusal is logged, as `by`'s, and returned."""
+    it's about their account's safety. A refusal is logged, as `by`'s, and returned. What
+    the caller has done is committed first (horatio.db.waiting)."""
     if not email.configured():
         return None
     mail = email.new_message(
@@ -518,7 +520,8 @@ def email_them(
     body = Body(text=text, action=("Open your sign-in settings", account_url()))
     compose(mail, body, email_design.current(db))
     try:
-        email.deliver(mail)
+        with apart(db):
+            email.deliver(mail)
     except SendError as error:
         record(
             db,

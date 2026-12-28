@@ -38,6 +38,7 @@ from horatio.auth.sessions import hash_token, user_for_token
 from horatio.auth.two_step import ACCOUNT_PAGE, allowed_first
 from horatio.config import get_settings
 from horatio.connectors import SendError, discord
+from horatio.db import waiting as apart
 from horatio.models import DiscordSignIn, User
 from horatio.models import Session as SignInSession
 
@@ -191,11 +192,19 @@ def finish_confirm(
         db.commit()
         return back("throttled")
     try:
-        account = discord.account_from_code(code)
+        with apart(db):
+            account = discord.account_from_code(code)
     except SendError:
         record(db, user, "account.discord_confirm_failed", **whose, **from_ip)
         db.commit()
         return back("failed")
+    # Asked again: signed out, say, while Discord was asked.
+    found = signed_in(request, db)
+    if found is None:
+        return back("expired")
+    session, user = found
+    if user.password_hash is not None or user.discord_user_id is None:
+        return back("not_needed")
     if account.id != user.discord_user_id:
         record(db, user, "account.discord_confirm_failed", kind="other_account", **whose, **from_ip)
         db.commit()
