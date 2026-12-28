@@ -7,6 +7,7 @@ import { Badge, Button, Empty, ErrorText, Loading } from "../../components/ui";
 import { useDates } from "../../dates";
 import { goneOf, quoted, replySubject, stateLabel, toLine, writingTroupes } from "./letters";
 import { SignetEditor } from "./SignetEditor";
+import { UnsentLetter } from "./unsent";
 import { useStaysOpen, WriteLetter } from "./WriteLetter";
 
 /** A character's letters, and whether it can write another where. */
@@ -136,7 +137,10 @@ export function CharacterWriteLetter({ characterId, characterName }: { character
     <section aria-label="Write a letter" className="flex flex-col gap-3 rounded-lg border border-ash bg-dusk p-4 sm:p-5">
       <h2 className="text-lg text-gold">{answering ? `Answering “${answering.subject}”` : `A letter from ${characterName}`}</h2>
       {!open ? (
-        <p className="text-sm text-mist">{why ?? `${characterName} can't write letters now.`}</p>
+        <>
+          <p className="text-sm text-mist">{why ?? `${characterName} can't write letters now.`}</p>
+          <UnsentLetter />
+        </>
       ) : (
         <WriteLetter
           key={answering?.id ?? "new"}
