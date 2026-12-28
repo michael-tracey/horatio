@@ -7,7 +7,8 @@
 #   Willpower); leave `pool` out where the book has no standard test pool.
 #   `focus` notes what an attribute focus adds to the whole discipline.
 # [[powers]]: one per dot of a discipline or path. `focus` notes what a focus
-#   adds to that power.
+#   adds to that power. `page` (and `book`, the core book by default) is where the
+#   power begins.
 # `pools` (on either) changes a pool on the Pools tab while the character has
 #   it: { pool, amount, when?, focus? }. `pool` is initiative, dodge, attack,
 #   attack:<Skill>, defense, defense:<Attribute>, discipline (every discipline's
@@ -249,6 +250,7 @@ versus = "Social + Willpower"
 discipline = "Animalism"
 level = 1
 name = "Feral Whispers"
+page = 115
 note = "Talk with animals, or question all the local wildlife within earshot. The Storyteller answers as the animals would."
 focus = { Charisma = "Speak mind to mind with animals that can see you; no growling needed." }
 
@@ -256,6 +258,7 @@ focus = { Charisma = "Speak mind to mind with animals that can see you; no growl
 discipline = "Animalism"
 level = 2
 name = "Beckoning"
+page = 115
 note = "1 Blood, standard action: call up to five small, three medium or one large animal, arriving over about 10 minutes."
 focus = { Charisma = "Give the summoned animals one extra trait, such as flight or cunning." }
 
@@ -263,6 +266,7 @@ focus = { Charisma = "Give the summoned animals one extra trait, such as flight 
 discipline = "Animalism"
 level = 3
 name = "Quell the Beast"
+page = 116
 note = "1 Blood, standard action, Animalism test against someone focused on you: ends their frenzy, or stops them frenzying for an hour."
 focus = { Manipulation = "The victim cannot retest with Willpower at all while it lasts." }
 
@@ -270,6 +274,7 @@ focus = { Manipulation = "The victim cannot retest with Willpower at all while i
 discipline = "Animalism"
 level = 4
 name = "Subsume the Spirit"
+page = 116
 note = "1 Blood, standard action, meeting an animal's eyes: win and your mind moves into its body."
 focus = { Manipulation = "Use the first 2 dots of your Mental and Social in-clan disciplines while inside it." }
 # Core p. 116 (#820): your mind is in an animal; your body lies empty.
@@ -279,6 +284,7 @@ active = { key = "Subsume the Spirit", page = 116, notes = ["Your mind is in the
 discipline = "Animalism"
 level = 5
 name = "Drawing Out the Beast"
+page = 117
 note = "1 Blood, simple action: drop out of frenzy at once, or throw yourself into a rage frenzy."
 focus = { Manipulation = "Enter frenzy even when something (like Quell the Beast) would stop you." }
 
@@ -291,6 +297,7 @@ versus = "Mental + Willpower"
 discipline = "Auspex"
 level = 1
 name = "Heightened Senses"
+page = 118
 note = "Always on: see in total darkness and hear the faintest sounds. Within two steps you sense someone hidden by supernatural concealment, and can try to see through it."
 focus = { Perception = "Sharpen your senses with a simple action instead of a standard one." }
 
@@ -298,6 +305,7 @@ focus = { Perception = "Sharpen your senses with a simple action instead of a st
 discipline = "Auspex"
 level = 2
 name = "Aura Perception"
+page = 118
 note = "1 Blood, standard action, Auspex test: read a target's aura: mood, nature (vampire, ghoul, mortal…) and recent diablerie."
 focus = { Perception = "Free, with no Blood, against a target within three steps." }
 
@@ -305,6 +313,7 @@ focus = { Perception = "Free, with no Blood, against a target within three steps
 discipline = "Auspex"
 level = 3
 name = "Spirit's Touch"
+page = 119
 note = "1 Blood, standard action, touching an object: ask the Storyteller one question about its past, plus one for every five minutes more."
 focus = { Perception = "Ask three questions instead of one." }
 
@@ -312,6 +321,7 @@ focus = { Perception = "Ask three questions instead of one." }
 discipline = "Auspex"
 level = 4
 name = "Telepathy"
+page = 120
 note = "1 Blood: speak mind to mind with a willing target anywhere in the city; against the unwilling, an Auspex test to read surface thoughts."
 focus = { Wits = "Hold a conversation with up to three willing minds at once." }
 
@@ -319,6 +329,7 @@ focus = { Wits = "Hold a conversation with up to three willing minds at once." }
 discipline = "Auspex"
 level = 5
 name = "Psychic Projection"
+page = 120
 note = "1 Blood, standard action: leave your body in a torpor-like state and travel as an invisible, intangible mind."
 focus = { Wits = "Use the first 2 dots of your Mental and Social in-clan disciplines while projecting." }
 # Core p. 120 (#820): your body lies empty while your mind travels.
@@ -337,6 +348,7 @@ active = { key = "Celerity", page = 121, notes = ["For the turn: 1 Blood activat
 discipline = "Celerity"
 level = 1
 name = "Alacrity"
+page = 122
 note = "While Celerity is active, add your number of Celerity powers (techniques and elder powers too) to your initiative."
 pools = [{ pool = "initiative", amount = "powers:Celerity", when = "Celerity" }]
 
@@ -344,6 +356,7 @@ pools = [{ pool = "initiative", amount = "powers:Celerity", when = "Celerity" }]
 discipline = "Celerity"
 level = 2
 name = "Swiftness"
+page = 122
 note = "+5 when checking for an exceptional success with ranged attacks, and when dodging to stop an attacker's exceptional success."
 # Core p. 122 (#1249): the +5 counts only in comparing for an exceptional success.
 pools = [
@@ -356,12 +369,14 @@ pools = [
 discipline = "Celerity"
 level = 3
 name = "Rapidity"
+page = 122
 note = "Activating Celerity gives an extra simple and standard action, in the first Celerity round."
 
 [[powers]]
 discipline = "Celerity"
 level = 4
 name = "Legerity"
+page = 122
 note = "+2 wild card to Dodge pools while Celerity is active, and mundane ranged exceptional successes do 2 extra damage instead of 1."
 pools = [{ pool = "dodge", amount = 2, when = "Celerity" }]
 # Core p. 122: a mundane ranged exceptional success adds 2 instead of 1, with Celerity active.
@@ -371,6 +386,7 @@ damage = [{ attacks = ["Firearms", "Athletics"], exceptional = 1, when = "Celeri
 discipline = "Celerity"
 level = 5
 name = "Fleetness"
+page = 122
 note = "Another extra simple and standard action when Celerity is active, in the second Celerity round."
 
 [[disciplines]]
@@ -383,6 +399,7 @@ note = "Illusions add to the world but can never take anything away."
 discipline = "Chimerstry"
 level = 1
 name = "Ignis Fatuus"
+page = 123
 note = "1 Blood, standard action: an illusion for one sense only (sight, sound, smell or taste)."
 focus = { Charisma = "Those affected can't use combat maneuvers for the rest of the turn." }
 
@@ -390,6 +407,7 @@ focus = { Charisma = "Those affected can't use combat maneuvers for the rest of 
 discipline = "Chimerstry"
 level = 2
 name = "Mirage"
+page = 124
 note = "Standard action: change how an inanimate object looks."
 focus = { Manipulation = "Anyone trying to disbelieve it takes -3." }
 
@@ -397,6 +415,7 @@ focus = { Manipulation = "Anyone trying to disbelieve it takes -3." }
 discipline = "Chimerstry"
 level = 3
 name = "Apparition"
+page = 124
 note = "1 Blood, standard action: an illusion real to every sense, looping or steered while you concentrate."
 focus = { Manipulation = "A simple action sets it to react to a trigger." }
 
@@ -404,6 +423,7 @@ focus = { Manipulation = "A simple action sets it to react to a trigger." }
 discipline = "Chimerstry"
 level = 4
 name = "Permanency"
+page = 125
 note = "1 Blood, simple action: make a Mirage or Apparition last until you dispel it or sunlight touches it."
 focus = { Charisma = "Concentrate three turns to skip the Blood, or pay 1 more Blood to skip the action." }
 
@@ -411,6 +431,7 @@ focus = { Charisma = "Concentrate three turns to skip the Blood, or pay 1 more B
 discipline = "Chimerstry"
 level = 5
 name = "Horrid Reality"
+page = 125
 note = "1 Blood, standard action: for five minutes an Apparition can't be disbelieved and can physically strike people."
 focus = { Charisma = "Spend simple and standard actions to add a combat maneuver to its attack." }
 
@@ -423,6 +444,7 @@ versus = "Mental + Willpower"
 discipline = "Daimoinon"
 level = 1
 name = "Sense the Sin"
+page = 126
 note = "1 Blood, standard action, Daimoinon test: learn a target's Beast traits and Morality rating."
 focus = { Perception = "With no Beast traits, learn roughly when and why they last gained some." }
 
@@ -430,6 +452,7 @@ focus = { Perception = "With no Beast traits, learn roughly when and why they la
 discipline = "Daimoinon"
 level = 2
 name = "Fear the Void Below"
+page = 127
 note = "1 Blood, standard action: bind a promise made to you; breaking it brings Hell's retribution."
 focus = { Intelligence = "A promise-breaker loses 1 Willpower before resisting." }
 
@@ -437,6 +460,7 @@ focus = { Intelligence = "A promise-breaker loses 1 Willpower before resisting."
 discipline = "Daimoinon"
 level = 3
 name = "Conflagration"
+page = 127
 note = "1 Blood, standard action: hurl infernal green fire, Mental + Academics against Physical + Dodge."
 focus = { Intelligence = "Usable in Celerity rounds." }
 
@@ -444,6 +468,7 @@ focus = { Intelligence = "Usable in Celerity rounds." }
 discipline = "Daimoinon"
 level = 4
 name = "Psychomachia"
+page = 128
 note = "1 Blood, standard action, Daimoinon test: conjure the target's own sin as a tormenting manifestation beside them."
 focus = { Perception = "The manifestation gets Willpower to spend." }
 
@@ -451,6 +476,7 @@ focus = { Perception = "The manifestation gets Willpower to spend." }
 discipline = "Daimoinon"
 level = 5
 name = "Condemnation"
+page = 128
 note = "1 Blood, standard action, Daimoinon test: curse the target, e.g. no Blood to boost Physical, or a heavy penalty to some pools."
 focus = { Perception = "Apply two curses instead of one." }
 
@@ -463,6 +489,7 @@ versus = "Social + Willpower"
 discipline = "Dementation"
 level = 1
 name = "Passion"
+page = 129
 note = "1 Blood, standard action, Dementation test: heighten or dampen the target's emotions for an hour."
 focus = { Charisma = "Can also end a fear power on someone, or stoke one." }
 
@@ -470,6 +497,7 @@ focus = { Charisma = "Can also end a fear power on someone, or stoke one." }
 discipline = "Dementation"
 level = 2
 name = "Haunting"
+page = 129
 note = "1 Blood, standard action, Dementation test: visions only the target sees give -3 to their attack pools for the next while."
 focus = { Charisma = "The target also loses their Mental focus while haunted." }
 
@@ -477,6 +505,7 @@ focus = { Charisma = "The target also loses their Mental focus while haunted." }
 discipline = "Dementation"
 level = 3
 name = "Eyes of Chaos"
+page = 130
 note = "Always on: +5 wild card to mundane Investigation, and to Academics for codes and missing clues."
 # Core p. 130 (#1249).
 pools = [
@@ -489,6 +518,7 @@ focus = { Manipulation = "Use it with a simple action instead of a standard one.
 discipline = "Dementation"
 level = 4
 name = "Voice of Madness"
+page = 130
 note = "Describe a derangement to the target for five turns, then 1 Blood and an opposed test to inflict it."
 focus = { Manipulation = "One phrase and a standard action instead of five turns." }
 
@@ -496,6 +526,7 @@ focus = { Manipulation = "One phrase and a standard action instead of five turns
 discipline = "Dementation"
 level = 5
 name = "Total Insanity"
+page = 131
 note = "1 Blood, standard action, opposed test against someone focused on you: drive them insane for an hour."
 focus = { Charisma = "They also lose all their Mental and Social focuses." }
 
@@ -509,6 +540,7 @@ note = "Needs eye contact and a voice the target understands."
 discipline = "Dominate"
 level = 1
 name = "Command"
+page = 132
 note = "Standard action, one-word order, Dominate test: the target obeys at once on their next action."
 focus = { Intelligence = "They follow the Command for three turns instead of one." }
 
@@ -516,6 +548,7 @@ focus = { Intelligence = "They follow the Command for three turns instead of one
 discipline = "Dominate"
 level = 2
 name = "Mesmerism"
+page = 132
 note = "Standard action, Dominate test on a focused target: implant instructions, with a trigger if you like, lasting up to a month."
 focus = { Intelligence = "Lies dormant up to three months and lasts two hours once triggered." }
 
@@ -523,6 +556,7 @@ focus = { Intelligence = "Lies dormant up to three months and lasts two hours on
 discipline = "Dominate"
 level = 3
 name = "Forgetful Mind"
+page = 133
 note = "Standard action, Dominate test: put the target in a trance and alter, erase or rewrite up to 10 minutes of memory."
 focus = { Wits = "Alter up to an hour of memory." }
 
@@ -530,12 +564,14 @@ focus = { Wits = "Alter up to an hour of memory." }
 discipline = "Dominate"
 level = 4
 name = "Conditioning"
+page = 134
 note = "Three uninterrupted hours with a conscious subject: implant a lasting Mesmerism."
 
 [[powers]]
 discipline = "Dominate"
 level = 5
 name = "Possession"
+page = 136
 note = "Standard action, meeting the target's eyes, opposed test: your mind moves into a mortal's body."
 focus = { Wits = "Use the first 2 dots of your Mental and Social in-clan disciplines while possessing." }
 # Core p. 136 (#820): your mind is in a mortal's body; yours lies empty.
@@ -550,30 +586,35 @@ focus = { Stamina = "One more health level in each wound category when you first
 discipline = "Fortitude"
 level = 1
 name = "Endurance"
+page = 137
 note = "Immune to torture; no wound penalties."
 
 [[powers]]
 discipline = "Fortitude"
 level = 2
 name = "Mettle"
+page = 137
 note = "Turn 1 aggravated damage from each attack into normal damage."
 
 [[powers]]
 discipline = "Fortitude"
 level = 3
 name = "Resilience"
+page = 137
 note = "Ignore 1 normal damage from each attack (after Mettle's downgrade, if you like)."
 
 [[powers]]
 discipline = "Fortitude"
 level = 4
 name = "Resistance"
+page = 137
 note = "Turn another aggravated damage from each attack into normal: 2 with Mettle."
 
 [[powers]]
 discipline = "Fortitude"
 level = 5
 name = "Aegis"
+page = 138
 note = "Ignore another normal damage from each attack: 2 with Resilience."
 
 [[disciplines]]
@@ -585,6 +626,7 @@ versus = "Social + Willpower"
 discipline = "Melpominee"
 level = 1
 name = "The Missing Voice"
+page = 138
 note = "1 Blood, simple action: make any sound a voice can, in any range, louder than any human."
 focus = { Appearance = "It can be recorded and carried by phones and speakers." }
 
@@ -592,6 +634,7 @@ focus = { Appearance = "It can be recorded and carried by phones and speakers." 
 discipline = "Melpominee"
 level = 2
 name = "Phantom Speaker"
+page = 138
 note = "1 Blood, simple action: throw your voice to anywhere you can see or know well."
 focus = { Charisma = "Speak from just behind anyone you know, at any range." }
 
@@ -599,6 +642,7 @@ focus = { Charisma = "Speak from just behind anyone you know, at any range." }
 discipline = "Melpominee"
 level = 3
 name = "Madrigal"
+page = 139
 note = "1 Blood, sing three turns: everyone who hears feels the emotion you choose, and gets +2 to resist other emotion powers."
 focus = { Appearance = "+3 instead of +2 to resist other emotion powers." }
 
@@ -606,6 +650,7 @@ focus = { Appearance = "+3 instead of +2 to resist other emotion powers." }
 discipline = "Melpominee"
 level = 4
 name = "Siren's Beckoning"
+page = 139
 note = "1 Blood, standard action: as many listeners as your Performance: Singing dots stop everything to listen while you sing."
 focus = { Charisma = "Mortals don't count towards the number." }
 
@@ -613,6 +658,7 @@ focus = { Charisma = "Mortals don't count towards the number." }
 discipline = "Melpominee"
 level = 5
 name = "Death of the Drum"
+page = 139
 note = "1 Blood, standard action, Melpominee test: your voice does 3 aggravated damage."
 focus = { Charisma = "Shatter objects with it too." }
 # Core p. 139 (issue #600): a Melpominee test, 3 aggravated (4 on an exceptional success).
@@ -628,6 +674,7 @@ versus = "Mental + Willpower"
 discipline = "Mytherceria"
 level = 1
 name = "Fae Sight"
+page = 140
 note = "Always on: read an object's purpose, age, materials and maker at a glance; spot forgeries."
 focus = { Perception = "Find hidden latches and compartments; work out a lock's code in three turns." }
 
@@ -635,6 +682,7 @@ focus = { Perception = "Find hidden latches and compartments; work out a lock's 
 discipline = "Mytherceria"
 level = 2
 name = "Darkling Trickery"
+page = 140
 note = "1 Blood, standard action, Mytherceria test: fae pranks plague the target for an hour."
 focus = { Perception = "Their attacks with combat maneuvers simply fail." }
 
@@ -642,6 +690,7 @@ focus = { Perception = "Their attacks with combat maneuvers simply fail." }
 discipline = "Mytherceria"
 level = 3
 name = "Ay Befriend"
+page = 140
 note = "1 Blood, standard action: summon invisible piskies to run an errand or act for you."
 focus = { Intelligence = "Use it once at game and once in downtime each week." }
 
@@ -649,6 +698,7 @@ focus = { Intelligence = "Use it once at game and once in downtime each week." }
 discipline = "Mytherceria"
 level = 4
 name = "Changeling Ward"
+page = 141
 note = "1 Blood, three turns drawing sigils: a ward that bewilders whoever crosses it."
 focus = { Perception = "Supernatural creatures suffer the after-effects too." }
 
@@ -656,6 +706,7 @@ focus = { Perception = "Supernatural creatures suffer the after-effects too." }
 discipline = "Mytherceria"
 level = 5
 name = "Riddle Phantastique"
+page = 141
 note = "1 Blood, standard action, Mytherceria test: the target is spellbound by your riddle until they solve it."
 focus = { Intelligence = "They take -3 trying to solve it." }
 
@@ -668,6 +719,7 @@ versus = "Mental + Willpower"
 discipline = "Obeah"
 level = 1
 name = "Sense Vitality"
+page = 142
 note = "1 Blood, simple action: for an hour, sense the health, nature and ailments of anyone within 10 steps."
 focus = { Perception = "1 Blood, simple action: +5 to a Medicine challenge." }
 
@@ -675,6 +727,7 @@ focus = { Perception = "1 Blood, simple action: +5 to a Medicine challenge." }
 discipline = "Obeah"
 level = 2
 name = "Anesthetic Touch"
+page = 143
 note = "1 Blood, standard action, a willing target within a step: no pain or wound penalties for an hour (mortals sleep peacefully)."
 focus = { Wits = "A simple action, at anyone willing in sight." }
 
@@ -682,6 +735,7 @@ focus = { Wits = "A simple action, at anyone willing in sight." }
 discipline = "Obeah"
 level = 3
 name = "Corpore Sano"
+page = 143
 note = "1 Blood, standard action, a willing target within a step (you too): heal 1 normal damage, once a turn."
 focus = { Wits = "Spend 1 more Blood to heal aggravated damage instead." }
 # Core p. 143 (#825): on yourself, or a willing target within a step (#823).
@@ -696,6 +750,7 @@ use = [
 discipline = "Obeah"
 level = 4
 name = "Shepherd's Watch"
+page = 143
 note = "1 Blood, standard action: no one with hostile intent can come within five steps of you and those you protect."
 focus = { Wits = "Those protected also get +3 to Dodge and Survival defence pools." }
 
@@ -703,6 +758,7 @@ focus = { Wits = "Those protected also get +3 to Dodge and Survival defence pool
 discipline = "Obeah"
 level = 5
 name = "King's Blessing"
+page = 144
 note = "3 Blood, a minute's touch: cure any physical malady, regrow limbs, heal wounds."
 focus = { Perception = "Can also heal the mind, even curing derangements." }
 # Core p. 144 (#825): a willing target, yourself or someone else (#823).
@@ -721,6 +777,7 @@ note = "Ends if you attack or draw attention to yourself."
 discipline = "Obfuscate"
 level = 1
 name = "Conceal"
+page = 145
 note = "Simple action: hide an object up to three feet long that you carry."
 focus = { Intelligence = "Up to 10 objects, up to six feet long." }
 
@@ -728,6 +785,7 @@ focus = { Intelligence = "Up to 10 objects, up to six feet long." }
 discipline = "Obfuscate"
 level = 2
 name = "Unseen Presence"
+page = 145
 note = "Standard action: become invisible, with what you carry, until you act openly."
 focus = { Wits = "Whisper, or quietly handle unattended objects, without breaking it." }
 # Core p. 145 (#820): invisible until you act openly.
@@ -737,6 +795,7 @@ active = { key = "Unseen Presence", page = 145, notes = ["Invisible, with what y
 discipline = "Obfuscate"
 level = 3
 name = "Mask of a Thousand Faces"
+page = 146
 note = "Simple action: look, sound and smell like a forgettable stranger, or someone you've studied."
 focus = { Wits = "Disguise your clothes and gear too: a phone looks like a shotgun." }
 
@@ -744,6 +803,7 @@ focus = { Wits = "Disguise your clothes and gear too: a phone looks like a shotg
 discipline = "Obfuscate"
 level = 4
 name = "Vanish From the Mind's Eye"
+page = 146
 note = "Use Conceal or Unseen Presence while watched: an Obfuscate test against each observer and you vanish anyway."
 focus = { Intelligence = "A free retest when you lose." }
 
@@ -751,6 +811,7 @@ focus = { Intelligence = "A free retest when you lose." }
 discipline = "Obfuscate"
 level = 5
 name = "Cloak the Gathering"
+page = 147
 note = "Extend Unseen Presence, Mask or Vanish to as many willing allies as your Stealth dots."
 focus = { Intelligence = "Twice your Stealth dots in allies." }
 
@@ -762,6 +823,7 @@ note = "No standard test pool."
 discipline = "Obtenebration"
 level = 1
 name = "Shadow Play"
+page = 147
 note = "1 Blood, simple action: animate nearby shadows for five minutes to obey simple orders."
 focus = { Appearance = "Shadows cling to you: terrifying, and immune to excess fear effects." }
 
@@ -769,6 +831,7 @@ focus = { Appearance = "Shadows cling to you: terrifying, and immune to excess f
 discipline = "Obtenebration"
 level = 2
 name = "Shroud of Night"
+page = 148
 note = "1 Blood, simple action: a six-step cloud of utter darkness anywhere in sight."
 focus = { Manipulation = "Living creatures inside take damage." }
 
@@ -776,6 +839,7 @@ focus = { Manipulation = "Living creatures inside take damage." }
 discipline = "Obtenebration"
 level = 3
 name = "Arms of the Abyss"
+page = 148
 note = "1 Blood, simple action: shadow tentacles rise, one per Obtenebration power you have, to grapple and strike."
 focus = { Manipulation = "The Arms attack with a pool of 10, and hit harder with Potence." }
 # Core pp. 148-149 (#827): one Arm per Obtenebration power, techniques too, five at
@@ -792,6 +856,7 @@ use = [{ label = "Raise the Arms", cost = { blood = 1 }, summon = "Arms of the A
 discipline = "Obtenebration"
 level = 4
 name = "Black Metamorphosis"
+page = 149
 note = "1 Blood, simple action: become a shadow-wreathed horror with four tentacle limbs."
 focus = { Appearance = "Sense your surroundings perfectly, even in magical darkness." }
 # Core p. 149.
@@ -801,6 +866,7 @@ active = { key = "Black Metamorphosis", form = true, page = 149, notes = ["Once 
 discipline = "Obtenebration"
 level = 5
 name = "Tenebrous Form"
+page = 149
 note = "1 Blood, simple and standard actions: become living shadow, immune to Physical attacks but fire and sunlight; no powers or attacks."
 focus = { Manipulation = "1 Blood for glowing eyes: use the first 3 dots of Dominate and Presence." }
 # Core pp. 149-150.
@@ -819,12 +885,14 @@ pools = [
 discipline = "Potence"
 level = 1
 name = "Prowess"
+page = 150
 note = "Brawl and Melee attacks ignore armour."
 
 [[powers]]
 discipline = "Potence"
 level = 2
 name = "Might"
+page = 150
 note = "Brawl and Melee hits do 2 damage (3 on an exceptional success)."
 # Potence, core p. 150: Might makes a Brawl or Melee hit do 2.
 damage = [{ attacks = ["Brawl", "Melee"], amount = 1, page = 150 }]
@@ -833,6 +901,7 @@ damage = [{ attacks = ["Brawl", "Melee"], amount = 1, page = 150 }]
 discipline = "Potence"
 level = 3
 name = "Vigor"
+page = 150
 note = "+5 when checking for an exceptional success with Brawl and Melee."
 # Core p. 150 (#1249): the +5 counts only in comparing for an exceptional success.
 pools = [
@@ -844,6 +913,7 @@ pools = [
 discipline = "Potence"
 level = 4
 name = "Intensity"
+page = 151
 note = "Brawl and Melee exceptional successes add 2 damage instead of 1."
 # Core p. 151: an exceptional success adds 2 instead of the usual 1.
 damage = [{ attacks = ["Brawl", "Melee"], exceptional = 1, page = 151 }]
@@ -852,6 +922,7 @@ damage = [{ attacks = ["Brawl", "Melee"], exceptional = 1, page = 151 }]
 discipline = "Potence"
 level = 5
 name = "Puissance"
+page = 151
 note = "Brawl and Melee hits do 3 damage (more on an exceptional success)."
 # Core p. 151: a hit does 3 in all, which includes Might's extra point.
 damage = [{ attacks = ["Brawl", "Melee"], amount = 1, page = 151 }]
@@ -865,6 +936,7 @@ versus = "Social + Willpower"
 discipline = "Presence"
 level = 1
 name = "Awe"
+page = 151
 note = "1 Blood, standard action: for the scene, everyone nearby pays you attention and wants to be near you; ignoring it costs 1 Willpower."
 focus = { Appearance = "Ignoring your Awe costs 2 Willpower." }
 # Core p. 151 (#820): for the scene, everyone nearby pays you attention.
@@ -874,6 +946,7 @@ active = { key = "Awe", page = 151, notes = ["For the scene: everyone within con
 discipline = "Presence"
 level = 2
 name = "Dread Gaze"
+page = 152
 note = "Standard action, bare your fangs, Presence test: the target won't come within five steps of you for five minutes."
 focus = { Manipulation = "A glare does it, without showing what you are." }
 
@@ -881,6 +954,7 @@ focus = { Manipulation = "A glare does it, without showing what you are." }
 discipline = "Presence"
 level = 3
 name = "Entrancement"
+page = 152
 note = "1 Blood, standard action, Presence test: the target becomes devoted and receptive to you for an hour."
 focus = { Appearance = "Lasts three hours." }
 
@@ -888,6 +962,7 @@ focus = { Appearance = "Lasts three hours." }
 discipline = "Presence"
 level = 4
 name = "Summon"
+page = 152
 note = "1 Blood, standard action, Presence test against someone you know: they come to you; you must stay where you are."
 focus = { Manipulation = "Summon your retainers, ghouls and the blood bound free, with no action." }
 
@@ -895,6 +970,7 @@ focus = { Manipulation = "Summon your retainers, ghouls and the blood bound free
 discipline = "Presence"
 level = 5
 name = "Majesty"
+page = 153
 note = "1 Blood, standard action: for an hour, no one can act against you without spending Willpower and winning a test."
 focus = { Appearance = "You ignore other people's Majesty while yours is up." }
 # Core p. 153 (#820): an hour of Majesty.
@@ -908,6 +984,7 @@ note = "No standard test pool. Transformations can't be combined."
 discipline = "Protean"
 level = 1
 name = "Eyes of the Beast"
+page = 154
 note = "1 Blood, simple action: for an hour your eyes glow red and you see, and fight, perfectly in the dark."
 focus = { Perception = "Always on and free, and your eyes glow only if you want." }
 cost = { blood = 1, unless_focus = "Perception" }
@@ -918,6 +995,7 @@ active = { key = "Eyes of the Beast", page = 154, notes = ["An hour: see perfect
 discipline = "Protean"
 level = 2
 name = "Feral Claws"
+page = 154
 note = "1 Blood, simple action: claws that do aggravated damage with Brawl."
 # Core p. 154.
 damage = [{ attacks = ["Brawl"], type = "aggravated", when = "Feral Claws", note = "Aggravated damage while your Feral Claws are out", page = 154 }]
@@ -930,6 +1008,7 @@ pools = [{ pool = "attack:Brawl", amount = 1, when = "Feral Claws", focus = "Wit
 discipline = "Protean"
 level = 3
 name = "Earth Meld"
+page = 154
 note = "1 Blood, simple action, touching soft earth: sink into the ground, safe to sleep, unable to act."
 focus = { Perception = "Perceive the surroundings while melded and awake." }
 # Core p. 155: not transformative, but it can't be combined with a form, and
@@ -940,6 +1019,7 @@ active = { key = "Earth Meld", form = true, page = 155, notes = ["Can't act or u
 discipline = "Protean"
 level = 4
 name = "Shape of the Beast"
+page = 155
 note = "1 Blood, standard action: become a bat (fly, +3 Dodge, Physical 3 for attacks) or a wolf (+2 Brawl, aggravated bites and claws)."
 focus = { Wits = "Choose other predators for your two forms." }
 # Core pp. 155-156, with the errata in Vol. 2 Issue 1 pp. 16-17: a fight form's
@@ -969,6 +1049,7 @@ damage = [{ attacks = ["Brawl"], type = "aggravated", when = "fight form", note 
 discipline = "Protean"
 level = 5
 name = "Form of Mist"
+page = 156
 note = "1 Blood, standard action: become mist, immune to Physical attacks but fire and sunlight; no Blood, speech, powers or attacks."
 active = { key = "Form of Mist", form = true, page = 156, notes = ["Immune to Physical attacks but fire and sunlight.", "Can't spend Blood, talk, use powers or attack."] }
 focus = { Wits = "Move three steps per simple action whatever the wind, even upwards." }
@@ -982,6 +1063,7 @@ versus = "Mental + Willpower"
 discipline = "Quietus"
 level = 1
 name = "Silence of Death"
+page = 156
 note = "1 Blood, simple action: absolute silence in up to three steps around you."
 focus = { Wits = "Up to five steps, and you can fix it on a place instead of yourself." }
 
@@ -989,6 +1071,7 @@ focus = { Wits = "Up to five steps, and you can fix it on a place instead of you
 discipline = "Quietus"
 level = 2
 name = "Scorpion's Touch"
+page = 157
 note = "1 Blood, simple action: coat a blade with your blood; for three turns a hit poisons, -2 to the victim's Physical attacks."
 focus = { Intelligence = "Stays toxic for five turns." }
 # Core p. 157 (#820): a coated blade poisons for three turns (five with the focus).
@@ -998,6 +1081,7 @@ active = { key = "Scorpion's Touch", page = 157, notes = ["Coats one edged weapo
 discipline = "Quietus"
 level = 3
 name = "Dagon's Call"
+page = 157
 note = "1 Blood, standard action, Quietus test: the target's organs rupture, 2 normal damage each turn they act."
 focus = { Wits = "No line of sight needed if they carry or recently drank your blood." }
 
@@ -1005,6 +1089,7 @@ focus = { Wits = "No line of sight needed if they carry or recently drank your b
 discipline = "Quietus"
 level = 4
 name = "Baal's Caress"
+page = 158
 note = "1 Blood, simple action: coat a blade with your blood; for three turns its hits do aggravated damage."
 focus = { Intelligence = "Stays toxic for five turns." }
 # Core p. 158: a coated weapon's hits are aggravated, not harder.
@@ -1015,6 +1100,7 @@ damage = [{ attacks = ["Melee"], type = "aggravated", when = "Baal's Caress", no
 discipline = "Quietus"
 level = 5
 name = "Taste of Death"
+page = 158
 note = "1 Blood: spit toxic blood for the turn, Physical + Athletics against Physical + Dodge, carrying your other Quietus poisons."
 focus = { Intelligence = "Scorpion's Touch carried this way gives -3 instead of -2." }
 
@@ -1027,6 +1113,7 @@ versus = "Social + Willpower"
 discipline = "Serpentis"
 level = 1
 name = "Eyes of the Serpent"
+page = 159
 note = "1 Blood, simple action, Serpentis test on someone focused on you: they're paralysed while you hold their gaze."
 focus = { Appearance = "Use other powers while holding them; an injury still breaks it." }
 
@@ -1034,6 +1121,7 @@ focus = { Appearance = "Use other powers while holding them; an injury still bre
 discipline = "Serpentis"
 level = 2
 name = "Tongue of the Asp"
+page = 159
 note = "1 Blood, simple action: for an hour, a forked tongue: talk to snakes, and whisper unheard."
 focus = { Charisma = "+1 to tests that rely on your voice, Entrancement included." }
 # Core p. 159 (#820): an hour with a forked tongue.
@@ -1043,6 +1131,7 @@ active = { key = "Tongue of the Asp", page = 159, notes = ["An hour: talk with s
 discipline = "Serpentis"
 level = 3
 name = "Skin of the Adder"
+page = 159
 note = "1 Blood, standard action: scales give +2 to Dodge pools, and you can bite without grappling first."
 focus = { Charisma = "+3 to Dodge instead, and +1 to Brawl when biting." }
 # Core pp. 159 and 161: transformative, close enough to human for weapons.
@@ -1056,6 +1145,7 @@ pools = [
 discipline = "Serpentis"
 level = 4
 name = "Form of the Cobra"
+page = 161
 note = "1 Blood, standard action: become a human-sized cobra that can't be grappled, with a venomous bite."
 focus = { Appearance = "Grow as large as a python or as small as a viper." }
 # Core p. 161.
@@ -1065,6 +1155,7 @@ active = { key = "Form of the Cobra", form = true, page = 161, notes = ["Can't b
 discipline = "Serpentis"
 level = 5
 name = "Heart of Darkness"
+page = 161
 note = "1 Blood and an hour's ritual on a new moon: remove a willing vampire's heart (your own too), safe from staking."
 focus = { Charisma = "Any night, and on an unwilling vampire in torpor." }
 # Core p. 161: the heart stays out until it is put back with another use, so the
@@ -1082,6 +1173,7 @@ note = "Can't be held alongside Celerity."
 discipline = "Temporis"
 level = 1
 name = "Hourglass of the Mind"
+page = 162
 note = "Always on: a perfect sense of time, and you notice time being disturbed within a mile, and who has Temporis or Celerity."
 focus = { Stamina = "Learn the exact Temporis and Celerity powers they have." }
 
@@ -1089,6 +1181,7 @@ focus = { Stamina = "Learn the exact Temporis and Celerity powers they have." }
 discipline = "Temporis"
 level = 2
 name = "Nick of Time"
+page = 162
 note = "1 Blood, simple action: pull a common, lost object to you from another time."
 focus = { Stamina = "Choose the qualities of a weapon or combat item you pull." }
 
@@ -1096,6 +1189,7 @@ focus = { Stamina = "Choose the qualities of a weapon or combat item you pull." 
 discipline = "Temporis"
 level = 3
 name = "Split Second"
+page = 162
 note = "1 Blood, once a turn: an extra simple action on your initiative, not against others or for powers."
 focus = { Stamina = "Two extra simple actions instead of one." }
 # Core p. 162 (#820): for the turn, an extra simple action.
@@ -1105,6 +1199,7 @@ active = { key = "Split Second", page = 162, notes = ["This turn: an extra simpl
 discipline = "Temporis"
 level = 4
 name = "Patience of the Norns"
+page = 163
 note = "1 Blood, standard action: freeze an object in perfect stasis."
 focus = { Stamina = "Turn or slightly move the object while it's frozen." }
 
@@ -1112,6 +1207,7 @@ focus = { Stamina = "Turn or slightly move the object while it's frozen." }
 discipline = "Temporis"
 level = 5
 name = "Clotho's Gift"
+page = 163
 note = "1 Blood: two extra rounds of actions this turn, in the Celerity rounds."
 focus = { Stamina = "One of those standard actions can be a Mental or Social power." }
 # Core p. 163 (#820): two extra rounds of actions this turn.
@@ -1126,6 +1222,7 @@ versus = "Mental + Willpower"
 discipline = "Thanatosis"
 level = 1
 name = "Hag's Wrinkles"
+page = 163
 note = "Standard action: open pouches in your skin to hide items up to a large handgun; a simple action to draw one."
 focus = { Wits = "Loose folds of skin turn blows: +1 to defence pools." }
 
@@ -1133,6 +1230,7 @@ focus = { Wits = "Loose folds of skin turn blows: +1 to defence pools." }
 discipline = "Thanatosis"
 level = 2
 name = "Putrefaction"
+page = 164
 note = "1 Blood, standard action: rot an organic object you touch to uselessness (metal, glass and stone take two)."
 focus = { Wits = "1 Blood, standard action: rot a stake through your own heart." }
 
@@ -1140,6 +1238,7 @@ focus = { Wits = "1 Blood, standard action: rot a stake through your own heart."
 discipline = "Thanatosis"
 level = 3
 name = "Ashes to Ashes"
+page = 164
 note = "1 Blood, standard action: become a pile of ash, immune to Physical damage, fire and sunlight, unable to act."
 focus = { Wits = "Spend Blood while ash to gather yourself back together." }
 # Core p. 164.
@@ -1149,6 +1248,7 @@ active = { key = "Ashes to Ashes", form = true, page = 164, notes = ["Immune to 
 discipline = "Thanatosis"
 level = 4
 name = "Withering"
+page = 164
 note = "Grapple, then 1 Blood: the victim takes a lasting -1 to Physical; at -5 a limb withers."
 focus = { Intelligence = "A limb withers at -3." }
 
@@ -1156,6 +1256,7 @@ focus = { Intelligence = "A limb withers at -3." }
 discipline = "Thanatosis"
 level = 5
 name = "Necrosis"
+page = 165
 note = "1 Blood, simple action: for an hour, a grapple can rot the victim for 3 aggravated damage, once a turn."
 focus = { Intelligence = "4 aggravated damage instead of 3." }
 # Core p. 165 (#820): for an hour, a grapple can rot the victim, once a turn.
@@ -1170,6 +1271,7 @@ versus = "Mental + Willpower"
 discipline = "Valeren"
 level = 1
 name = "Sense Vitality"
+page = 166
 note = "1 Blood, simple action: for an hour, sense the health, nature and ailments of anyone within 10 steps."
 focus = { Perception = "While it's on, Pierce the Heart costs no Willpower." }
 
@@ -1177,6 +1279,7 @@ focus = { Perception = "While it's on, Pierce the Heart costs no Willpower." }
 discipline = "Valeren"
 level = 2
 name = "Burning Touch"
+page = 166
 note = "Grapple, then 1 Blood: searing agony, -3 to all the victim's actions until your next initiative."
 focus = { Wits = "The memory of it makes threats of torture tell." }
 
@@ -1184,6 +1287,7 @@ focus = { Wits = "The memory of it makes threats of torture tell." }
 discipline = "Valeren"
 level = 3
 name = "Mens Sana"
+page = 166
 note = "Once a turn, 1 Blood heals you 1 normal damage, beyond your usual Blood a turn."
 focus = { Wits = "Twice a turn." }
 # Core p. 166 (#825): yourself only; the Blood is beyond your usual Blood a turn.
@@ -1196,6 +1300,7 @@ use = [
 discipline = "Valeren"
 level = 4
 name = "Armor of Caine's Fury"
+page = 167
 note = "1 Blood, simple action: +3 to Dodge and Survival defence pools, while you only fight or close on a foe."
 focus = { Wits = "The benefits of a rage frenzy with none of the drawbacks; immune to fear and hunger frenzy." }
 # Core p. 167; a rage frenzy gives +1 to Physical attacks (p. 301).
@@ -1209,6 +1314,7 @@ pools = [
 discipline = "Valeren"
 level = 5
 name = "Vengeance of Samiel"
+page = 167
 note = "1 Blood, standard action, once a turn: a Brawl or Melee attack that hits automatically."
 focus = { Perception = "It's an exceptional success (they can spend Willpower to make it normal)." }
 
@@ -1220,6 +1326,7 @@ note = "No standard test pool."
 discipline = "Vicissitude"
 level = 1
 name = "Malleable Visage"
+page = 167
 note = "1 Blood, five standard actions sculpting: reshape your own face and body within human range."
 focus = { Charisma = "One standard action, no hands needed." }
 # Core p. 168 (#812): what the sculpting is for is picked each use. The new face
@@ -1234,6 +1341,7 @@ active = { key = "Malleable Visage", name = "Malleable Visage: reshaped", kept =
 discipline = "Vicissitude"
 level = 2
 name = "Fleshcraft"
+page = 168
 note = "1 Blood: reshape a willing person over five actions, or in combat a Brawl attack that twists the victim's flesh."
 focus = { Manipulation = "Three actions on the willing; harder-hitting attacks." }
 # Core p. 168 (#820): 1 Blood and a standard action for a Brawl attack doing 1 normal
@@ -1258,6 +1366,7 @@ test = [
 discipline = "Vicissitude"
 level = 3
 name = "Bonecraft"
+page = 168
 note = "1 Blood, five standard actions: radically remake a body's bones and organs, such as bone spurs or armour."
 focus = { Manipulation = "Two modifications at once." }
 # Core pp. 168-169 (#813): each use picks one modification, two different ones with
@@ -1300,6 +1409,7 @@ use = [
 discipline = "Vicissitude"
 level = 4
 name = "Horrid Form"
+page = 169
 note = "1 Blood, standard action: become a monster: -3 Mental and Social, the Strength focus, +3 Physical for Brawl attacks."
 focus = { Charisma = "+5 to Brawl attacks instead, and terrifying to behold." }
 # Core p. 169.
@@ -1314,6 +1424,7 @@ damage = [{ attacks = ["Brawl"], type = "aggravated", when = "Horrid Form", note
 discipline = "Vicissitude"
 level = 5
 name = "Blood Form"
+page = 169
 note = "1 Blood, standard action: become a pool of blood, immune to Physical attacks but fire and sunlight; no Blood, speech or powers."
 focus = { Manipulation = "A walking, man-shaped mass of blood instead." }
 # Core pp. 169-170.
@@ -1328,6 +1439,7 @@ versus = "Mental + Willpower"
 discipline = "Visceratika"
 level = 1
 name = "Skin of the Chameleon"
+page = 170
 note = "1 Blood, simple action, unobserved: for an hour mortals take you for an expected part of the scene."
 focus = { Perception = "Works on vampires and other supernatural creatures too." }
 # Core p. 170 (#820): an hour of blending into the scene.
@@ -1337,6 +1449,7 @@ active = { key = "Skin of the Chameleon", page = 170, notes = ["An hour: mortals
 discipline = "Visceratika"
 level = 2
 name = "Scry the Hearthstone"
+page = 170
 note = "1 Blood, a turn's concentration: know a building's layout, hidden rooms and who's inside."
 focus = { Perception = "A simple action instead." }
 
@@ -1344,6 +1457,7 @@ focus = { Perception = "A simple action instead." }
 discipline = "Visceratika"
 level = 3
 name = "Bond With the Mountain"
+page = 171
 note = "1 Blood, standard action: mould stone, brick or concrete like clay."
 focus = { Wits = "Metal too." }
 
@@ -1351,6 +1465,7 @@ focus = { Wits = "Metal too." }
 discipline = "Visceratika"
 level = 4
 name = "Armor of Terra"
+page = 171
 note = "1 Blood, simple action: stone skin for an hour, Hardened and Ballistic armour."
 focus = { Wits = "Full Body armour as well, hidden under clothes." }
 # Core p. 171 (#820): an hour of stone skin, Hardened and Ballistic (and Full Body
@@ -1361,6 +1476,7 @@ active = { key = "Armor of Terra", page = 171, qualities = [{ kind = "protective
 discipline = "Visceratika"
 level = 5
 name = "Stone Strength"
+page = 171
 note = "1 Blood, simple action: become stone-hard: no fire damage beyond normal, and you can't be staked."
 focus = { Wits = "Half damage from sunlight." }
 # Core p. 171.
@@ -1378,6 +1494,8 @@ note = "Death and decay turned to the service of your own undead body."
 discipline = "Necromancy: Path of the Graveborn"
 level = 1
 name = "Lord of the Flies"
+page = 117
+book = "Vol. 2"
 note = "1 Blood, simple action: carrion insects swarm you until the end of next turn, so no Firearms, thrown attack or Gaze and Focus power can target you; when they go, heal 1 normal damage."
 focus = { Charisma = "The swarm covers zombies you control too, up to your Occult dots." }
 # Vol. 2 p. 117 (#820): until the end of next turn, a swarm of carrion insects.
@@ -1387,6 +1505,8 @@ active = { key = "Lord of the Flies", page = 117, book = "Vol. 2", notes = ["Unt
 discipline = "Necromancy: Path of the Graveborn"
 level = 2
 name = "Death's Scythe"
+page = 118
+book = "Vol. 2"
 note = "1 Blood, simple action: a ghostly scythe for an hour that can't be broken, disarmed or passed on; its Melee hits do 1 aggravated, Deadly and Brutal, with your Potence."
 focus = { Appearance = "It gains Reach, and zombies you control (up to your Occult dots) do aggravated Brawl damage." }
 # Vol. 2 p. 118.
@@ -1397,6 +1517,8 @@ damage = [{ attacks = ["Melee"], type = "aggravated", when = "Death's Scythe", n
 discipline = "Necromancy: Path of the Graveborn"
 level = 3
 name = "Reaper's Due"
+page = 118
+book = "Vol. 2"
 note = "Simple action, point at one target: for 10 minutes, +1 wild card to your attacks on them for each Willpower they spend or lose near you (up to +5), and they stay in your Gaze and Focus."
 focus = { Appearance = "Once a turn, when they spend Willpower to retest against you, regain 1 Willpower." }
 # Vol. 2 p. 118 (#826): a stack on the mark, counted in attacks on them.
@@ -1411,6 +1533,8 @@ use = [
 discipline = "Necromancy: Path of the Graveborn"
 level = 4
 name = "Corpulent Discharge"
+page = 118
+book = "Vol. 2"
 note = "1 Blood, simple action: bloat with gore for 15 minutes (a minor transformation); anyone within 2 steps who hits you with Brawl or Melee takes 2 normal damage, and zombies you control explode for 2 when destroyed."
 focus = { Charisma = "3 damage instead of 2, from you and your zombies." }
 # Vol. 2 p. 119.
@@ -1420,6 +1544,8 @@ active = { key = "Corpulent Discharge", page = 119, book = "Vol. 2", notes = ["B
 discipline = "Necromancy: Path of the Graveborn"
 level = 5
 name = "Death Perfected"
+page = 119
+book = "Vol. 2"
 note = "1 Blood, simple action: become a figure of perfect death (a major transformation): defend against Mental and Social challenges with Physical, and heal up to 3 health levels each time you spend Willpower to retest."
 focus = { Appearance = "+2 to the pool of each retest you spend Willpower on." }
 # Vol. 2 p. 119.
@@ -1435,6 +1561,7 @@ note = "The study of ghosts: see, summon and bind wraiths."
 discipline = "Necromancy: Sepulchre Path"
 level = 1
 name = "Witness of Death"
+page = 173
 note = "Always on: see, hear and talk with wraiths, whatever their language."
 focus = { Appearance = "Recognise wraith powers, Necromancy and necromantic items." }
 
@@ -1442,6 +1569,7 @@ focus = { Appearance = "Recognise wraith powers, Necromancy and necromantic item
 discipline = "Necromancy: Sepulchre Path"
 level = 2
 name = "Torment"
+page = 173
 note = "1 Blood, standard action, Necromancy test: 3 normal damage to a wraith (4 on an exceptional success)."
 focus = { Manipulation = "It also loses 1 Pathos." }
 # Core p. 173 (issue #600): a Necromancy test against a wraith, 3 (4 on an exceptional success).
@@ -1452,6 +1580,7 @@ test = { when = "Torment", pool = "discipline:Necromancy: Sepulchre Path", damag
 discipline = "Necromancy: Sepulchre Path"
 level = 3
 name = "Summon Soul"
+page = 173
 note = "1 Blood, standard action: summon a wraith you can name, or the nearest one."
 focus = { Appearance = "Your summoned wraiths are 3-point NPCs." }
 
@@ -1459,6 +1588,7 @@ focus = { Appearance = "Your summoned wraiths are 3-point NPCs." }
 discipline = "Necromancy: Sepulchre Path"
 level = 4
 name = "Bind Soul"
+page = 173
 note = "1 Blood, three turns' concentration: bind a wraith to a place as a 3-point Retainer, within 10 steps of it."
 focus = { Manipulation = "Bind as many wraiths as your Occult dots." }
 # Core p. 173 (#827): a 3-point Retainer; one at a time, or as many as your Occult
@@ -1473,6 +1603,7 @@ use = [{ label = "Bind a wraith", cost = { blood = 1 }, summon = "Bind Soul", pa
 discipline = "Necromancy: Sepulchre Path"
 level = 5
 name = "Soul Stealing"
+page = 174
 note = "1 Blood, standard action, Necromancy test: the target spends a Willpower or has their soul torn out of their body."
 focus = { Appearance = "It also does 1 normal damage." }
 
@@ -1486,6 +1617,7 @@ note = "Mastery of corpses: raise, read and possess the dead."
 discipline = "Necromancy: Bone Path"
 level = 1
 name = "Eyes of the Dead"
+page = 174
 note = "Simple action at a corpse in sight: learn how and when it died, and whether it's been moved."
 focus = { Appearance = "1 Blood: disguise how a corpse died." }
 
@@ -1493,6 +1625,7 @@ focus = { Appearance = "1 Blood: disguise how a corpse died." }
 discipline = "Necromancy: Bone Path"
 level = 2
 name = "Destroy Husk"
+page = 175
 note = "1 Blood, standard action: utterly destroy a corpse or zombie in sight."
 focus = { Charisma = "A simple action instead." }
 
@@ -1500,6 +1633,7 @@ focus = { Charisma = "A simple action instead." }
 discipline = "Necromancy: Bone Path"
 level = 3
 name = "Shambling Hordes"
+page = 175
 note = "1 Blood, standard action: raise a corpse you have as an obedient zombie; control as many as your dots of Occult."
 focus = { Charisma = "Your zombies are 3-point NPCs with Potence and Fortitude." }
 # Core p. 175 (#827): a 2-point Stock NPC (3-point with the Charisma focus), as many
@@ -1514,6 +1648,7 @@ use = [{ label = "Raise a zombie", cost = { blood = 1 }, summon = "Shambling Hor
 discipline = "Necromancy: Bone Path"
 level = 4
 name = "Morbidity"
+page = 175
 note = "1 Blood, standard action: heal or repair a zombie, or otherwise work on undead servants."
 focus = { Appearance = "Make a vampire look briefly more human." }
 
@@ -1521,6 +1656,7 @@ focus = { Appearance = "Make a vampire look briefly more human." }
 discipline = "Necromancy: Bone Path"
 level = 5
 name = "Death's Puppetry"
+page = 176
 note = "Standard action: move your mind into a corpse or zombie in sight; your body lies torpid."
 focus = { Charisma = "Possess any zombie you control within a mile, unseen." }
 # Core p. 176 (#820): your mind is in a corpse or zombie; your body lies torpid.
@@ -1536,6 +1672,7 @@ note = "Reaching into the Shadowlands, the world of the dead."
 discipline = "Necromancy: Ash Path"
 level = 1
 name = "Shroud Sight"
+page = 176
 note = "Always on: see the Shadowlands and the wraiths in them (but not talk to them)."
 focus = { Manipulation = "Standard action: judge whether a living person will become a wraith." }
 
@@ -1543,6 +1680,7 @@ focus = { Manipulation = "Standard action: judge whether a living person will be
 discipline = "Necromancy: Ash Path"
 level = 2
 name = "Shroud Mastery"
+page = 176
 note = "1 Blood, three turns: strengthen or thin the Shroud by one in a room-sized area for the night."
 focus = { Manipulation = "Lasts a lunar month, over a larger area." }
 
@@ -1550,6 +1688,7 @@ focus = { Manipulation = "Lasts a lunar month, over a larger area." }
 discipline = "Necromancy: Ash Path"
 level = 3
 name = "Dead Hand"
+page = 177
 note = "1 Blood, standard action: pull a small object out of the Shadowlands for an hour."
 focus = { Charisma = "It stays for the night." }
 
@@ -1557,6 +1696,7 @@ focus = { Charisma = "It stays for the night." }
 discipline = "Necromancy: Ash Path"
 level = 4
 name = "Stygian Lance"
+page = 177
 note = "1 Blood, standard action: a bolt of plasm, Social + Occult against Physical + Dodge, 3 normal damage; hits wraiths too."
 focus = { Charisma = "Its damage can't be reduced or negated." }
 # Core pp. 177-178 (issue #600): 3 (4 on an exceptional success); with the
@@ -1571,6 +1711,7 @@ test = [
 discipline = "Necromancy: Ash Path"
 level = 5
 name = "Ex Nihilo"
+page = 178
 note = "1 Blood, five turns chanting: travel through the Shadowlands to a familiar place, with up to three zombies."
 focus = { Manipulation = "1 Blood, standard action: flicker through the Shadowlands for a turn." }
 
@@ -1584,6 +1725,7 @@ note = "Power over death itself: decay, torpor and dying."
 discipline = "Necromancy: Mortis Path"
 level = 1
 name = "Masque of Death"
+page = 179
 note = "1 Blood, standard action: become, to every test, an ordinary corpse; no powers or movement."
 focus = { Appearance = "1 Blood a turn for a simple action while in it." }
 # Core p. 179.
@@ -1593,6 +1735,7 @@ active = { key = "Masque of Death", form = true, page = 179, notes = ["To every 
 discipline = "Necromancy: Mortis Path"
 level = 2
 name = "Resume the Coil"
+page = 179
 note = "1 Blood, standard action, touch: wake a vampire from torpor (yourself too)."
 focus = { Manipulation = "Raise someone who died in the last 24 hours." }
 
@@ -1600,6 +1743,7 @@ focus = { Manipulation = "Raise someone who died in the last 24 hours." }
 discipline = "Necromancy: Mortis Path"
 level = 3
 name = "Blight"
+page = 179
 note = "1 Blood, standard action, Necromancy test: a wasting sickness, 1 aggravated damage, and more each hour unless resisted."
 focus = { Manipulation = "Resisted every 10 minutes instead of every hour." }
 
@@ -1607,6 +1751,7 @@ focus = { Manipulation = "Resisted every 10 minutes instead of every hour." }
 discipline = "Necromancy: Mortis Path"
 level = 4
 name = "Reaper's Passing"
+page = 179
 note = "1 Blood, standard action, Necromancy test: a glimpse of death stuns the target, losing their next standard action."
 focus = { Manipulation = "They lose their next simple action too." }
 
@@ -1614,6 +1759,7 @@ focus = { Manipulation = "They lose their next simple action too." }
 discipline = "Necromancy: Mortis Path"
 level = 5
 name = "The Fourth Horseman"
+page = 180
 note = "1 Blood, simple action: become an avatar of death that feeds on life around you."
 focus = { Appearance = "Your Brawl and Melee attacks do aggravated damage." }
 # Core p. 180: you can use weapons in it.
@@ -1633,6 +1779,7 @@ note = "Thaumaturgy's primary path for most: mastery of vitae."
 discipline = "Thaumaturgy: Path of Blood"
 level = 1
 name = "A Taste for Blood"
+page = 187
 note = "Simple action, tasting a drop of someone's blood: learn their nature, generation and how much Blood they have."
 focus = { Perception = "Gauge their blood bonds too." }
 
@@ -1640,6 +1787,7 @@ focus = { Perception = "Gauge their blood bonds too." }
 discipline = "Thaumaturgy: Path of Blood"
 level = 2
 name = "Blood Rage"
+page = 188
 note = "1 Blood, standard action, Thaumaturgy test within a step: force the target to spend their Blood as you choose."
 focus = { Perception = "Within 10 steps instead of one." }
 
@@ -1647,6 +1795,7 @@ focus = { Perception = "Within 10 steps instead of one." }
 discipline = "Thaumaturgy: Path of Blood"
 level = 3
 name = "Blood of Potency"
+page = 188
 note = "1 Blood, simple action: for an hour your Blood pool grows by half, and you can spend 2 more a turn."
 # Core p. 188, as Vol. 2 Issue 1 p. 18 has it: Blood over your usual most goes when it ends.
 active = { key = "Blood of Potency", page = 188, blood = { per_turn = 2, most = "half" }, notes = ["Three generations lower for waking a vampire from torpor."] }
@@ -1656,6 +1805,7 @@ focus = { Intelligence = "Twice a night." }
 discipline = "Thaumaturgy: Path of Blood"
 level = 4
 name = "Theft of Vitae"
+page = 189
 note = "1 Blood, standard action, Thaumaturgy test within 25 steps: draw the target's Blood out to you."
 focus = { Intelligence = "Stolen vampire blood can't bind you." }
 # Core p. 189 (#825): the Blood drawn on a win, 4 on an exceptional success.
@@ -1668,6 +1818,7 @@ use = [
 discipline = "Thaumaturgy: Path of Blood"
 level = 5
 name = "Cauldron of Blood"
+page = 189
 note = "Grapple, then 1 Blood: boil 2 of the victim's Blood, 2 aggravated damage."
 focus = { Intelligence = "Boil 3 Blood, 3 aggravated damage." }
 
@@ -1681,6 +1832,7 @@ note = "Creating objects, and life, from nothing."
 discipline = "Thaumaturgy: Path of Conjuring"
 level = 1
 name = "Summon the Simple Form"
+page = 189
 note = "1 Blood, standard action: conjure a simple one-handed object with no moving parts."
 focus = { Intelligence = "A simple action instead." }
 # Core pp. 189-190 (#827): the object is held while this is on.
@@ -1690,6 +1842,7 @@ active = { key = "Summon the Simple Form", name = "Summon the Simple Form: objec
 discipline = "Thaumaturgy: Path of Conjuring"
 level = 2
 name = "Magic of the Smith"
+page = 190
 note = "1 Blood, five turns' concentration: conjure a complex object you know well."
 focus = { Intelligence = "Objects up to 10 cubic feet." }
 # Core p. 190 (#827): the object is held while this is on; it can be ordinary equipment.
@@ -1699,6 +1852,7 @@ active = { key = "Magic of the Smith", name = "Magic of the Smith: object", page
 discipline = "Thaumaturgy: Path of Conjuring"
 level = 3
 name = "Permanency"
+page = 190
 note = "1 Blood, simple action: make a conjured object last."
 focus = { Perception = "Make them permanent as you conjure, free." }
 
@@ -1706,6 +1860,7 @@ focus = { Perception = "Make them permanent as you conjure, free." }
 discipline = "Thaumaturgy: Path of Conjuring"
 level = 4
 name = "Reverse Conjuration"
+page = 190
 note = "1 Blood, standard action: banish a conjured object (another's needs a challenge)."
 focus = { Perception = "Simple action: tell conjured from natural." }
 
@@ -1713,6 +1868,7 @@ focus = { Perception = "Simple action: tell conjured from natural." }
 discipline = "Thaumaturgy: Path of Conjuring"
 level = 5
 name = "Power Over Life"
+page = 191
 note = "Five turns, 1 Blood a turn: conjure a living simulacrum that obeys your thoughts."
 focus = { Intelligence = "Duplicates of specific creatures." }
 # Core p. 191 (#827): one simulacrum at a time, until dawn; the book gives it no
@@ -1730,6 +1886,7 @@ note = "Twisting desires and morals."
 discipline = "Thaumaturgy: Path of Corruption"
 level = 1
 name = "Contradict"
+page = 191
 note = "1 Blood, standard action, Thaumaturgy test: the target's next decision becomes its darker opposite."
 focus = { Wits = "-5 to Awareness to notice you did it." }
 
@@ -1737,6 +1894,7 @@ focus = { Wits = "-5 to Awareness to notice you did it." }
 discipline = "Thaumaturgy: Path of Corruption"
 level = 2
 name = "Subvert"
+page = 192
 note = "1 Blood, standard action, when someone indulges or resists a desire: they must follow their darker urges."
 focus = { Wits = "-2 to resist your other Corruption powers." }
 
@@ -1744,6 +1902,7 @@ focus = { Wits = "-2 to resist your other Corruption powers." }
 discipline = "Thaumaturgy: Path of Corruption"
 level = 3
 name = "Dissociate"
+page = 192
 note = "1 Blood, standard action, Thaumaturgy test: for an hour the target is withdrawn and distrustful of everyone."
 focus = { Intelligence = "Their blood bonds count for nothing for the hour." }
 
@@ -1751,6 +1910,7 @@ focus = { Intelligence = "Their blood bonds count for nothing for the hour." }
 discipline = "Thaumaturgy: Path of Corruption"
 level = 4
 name = "Addiction"
+page = 192
 note = "1 Blood, standard action, opposed test: addict someone to a sensation, substance or act they've met."
 focus = { Intelligence = "They gain a derangement too." }
 
@@ -1758,6 +1918,7 @@ focus = { Intelligence = "They gain a derangement too." }
 discipline = "Thaumaturgy: Path of Corruption"
 level = 5
 name = "Dependence"
+page = 193
 note = "Talk a minute, then 1 Blood, standard action, opposed test: the target comes to rely on you utterly."
 focus = { Wits = "They can't try to harm you while it lasts." }
 
@@ -1771,6 +1932,7 @@ note = "Command of the spirits in objects and elements."
 discipline = "Thaumaturgy: Path of Elemental Mastery"
 level = 1
 name = "Elemental Strength"
+page = 193
 note = "1 Blood, simple action: the Strength or Stamina focus for five minutes."
 focus = { Intelligence = "+2 to grappling while it's on." }
 # Core p. 193 (#820): the Strength or the Stamina focus, for five minutes.
@@ -1783,6 +1945,7 @@ active = [
 discipline = "Thaumaturgy: Path of Elemental Mastery"
 level = 2
 name = "Wooden Tongues"
+page = 193
 note = "1 Blood, standard action: for five minutes, talk with the spirits of everyday objects."
 focus = { Perception = "Lasts an hour, and you overhear objects' chatter." }
 
@@ -1790,6 +1953,7 @@ focus = { Perception = "Lasts an hour, and you overhear objects' chatter." }
 discipline = "Thaumaturgy: Path of Elemental Mastery"
 level = 3
 name = "Animate the Unmoving"
+page = 194
 note = "1 Blood, standard action: an object in sight moves and obeys simple orders for an hour."
 focus = { Perception = "Lasts the night, and you sense what it's doing." }
 
@@ -1797,6 +1961,7 @@ focus = { Perception = "Lasts the night, and you sense what it's doing." }
 discipline = "Thaumaturgy: Path of Elemental Mastery"
 level = 4
 name = "Elemental Form"
+page = 194
 note = "1 Blood, standard action: become an object about your size, keeping your senses."
 focus = { Intelligence = "Anything from half to twice your size." }
 # Core p. 194.
@@ -1806,6 +1971,7 @@ active = { key = "Elemental Form", form = true, page = 194, notes = ["Can't move
 discipline = "Thaumaturgy: Path of Elemental Mastery"
 level = 5
 name = "Summon Elemental"
+page = 194
 note = "1 Blood, standard action: summon an elemental that obeys you for three turns."
 focus = { Intelligence = "It stays five minutes." }
 # Core pp. 194-195 (#827): a 6-point Stock NPC; the book sets no limit, but each
@@ -1826,6 +1992,7 @@ note = "Mystic fire. Fire bolts are dodged with Physical + Dodge."
 discipline = "Thaumaturgy: Lure of Flames"
 level = 1
 name = "Hand of Flame"
+page = 195
 note = "1 Blood, standard action: your hands burn; Brawl strikes do aggravated fire damage."
 focus = { Wits = "Call it up with no action, and +1 to Brawl attacks with it." }
 # Core p. 195.
@@ -1837,6 +2004,7 @@ damage = [{ attacks = ["Brawl"], type = "aggravated", when = "Hand of Flame", no
 discipline = "Thaumaturgy: Lure of Flames"
 level = 2
 name = "Flame Bolt"
+page = 195
 note = "1 Blood, standard action, opposed test within 20 steps: 2 aggravated fire damage."
 focus = { Wits = "No Blood needed." }
 cost = { blood = 1, unless_focus = "Wits" }
@@ -1848,6 +2016,7 @@ test = { when = "Flame Bolt", pool = "discipline:Thaumaturgy: Lure of Flames", d
 discipline = "Thaumaturgy: Lure of Flames"
 level = 3
 name = "Pillar of Fire"
+page = 196
 note = "1 Blood, standard action: a six-foot column of fire within 20 steps burns anyone in it."
 focus = { Intelligence = "3 aggravated damage a turn to those in it." }
 
@@ -1855,6 +2024,7 @@ focus = { Intelligence = "3 aggravated damage a turn to those in it." }
 discipline = "Thaumaturgy: Lure of Flames"
 level = 4
 name = "Engulf"
+page = 196
 note = "1 Blood, standard action, opposed test within 20 steps: the target bursts into flames, 2 aggravated and burning on."
 focus = { Wits = "Three actions to put the flames out." }
 # Core p. 196 (issue #600): 2 aggravated (3 on an exceptional success), then 2 a
@@ -1866,6 +2036,7 @@ test = { when = "Engulf", pool = "discipline:Thaumaturgy: Lure of Flames", damag
 discipline = "Thaumaturgy: Lure of Flames"
 level = 5
 name = "Firestorm"
+page = 196
 note = "1 Blood, standard action: fire across 20 steps, up to 40 steps away."
 focus = { Intelligence = "3 aggravated damage a turn." }
 
@@ -1879,6 +2050,7 @@ note = "Telekinesis."
 discipline = "Thaumaturgy: Movement of the Mind"
 level = 1
 name = "Force Bolt"
+page = 197
 note = "1 Blood, standard action, opposed test within 20 steps: knock the target back up to five steps."
 focus = { Wits = "2 normal damage, and six steps." }
 
@@ -1886,6 +2058,7 @@ focus = { Wits = "2 normal damage, and six steps." }
 discipline = "Thaumaturgy: Movement of the Mind"
 level = 2
 name = "Manipulate"
+page = 197
 note = "1 Blood, standard action: move an object up to 50 pounds at walking speed."
 focus = { Perception = "Up to 100 pounds, without the -3 for using it remotely." }
 
@@ -1893,6 +2066,7 @@ focus = { Perception = "Up to 100 pounds, without the -3 for using it remotely."
 discipline = "Thaumaturgy: Movement of the Mind"
 level = 3
 name = "Flight"
+page = 197
 note = "1 Blood, standard action: fly for five minutes."
 focus = { Perception = "Nine steps when you spend both actions moving." }
 # Core p. 197 (#820): fly for five minutes.
@@ -1902,6 +2076,7 @@ active = { key = "Flight", page = 197, notes = ["Five minutes: fly at your norma
 discipline = "Thaumaturgy: Movement of the Mind"
 level = 4
 name = "Repulse"
+page = 198
 note = "1 Blood, standard action: knock back everything within five steps whose Physical is below your Mental."
 focus = { Wits = "Six steps, whatever their Physical." }
 
@@ -1909,6 +2084,7 @@ focus = { Wits = "Six steps, whatever their Physical." }
 discipline = "Thaumaturgy: Movement of the Mind"
 level = 5
 name = "Control"
+page = 198
 note = "Manipulate up to a ton, and people too with a Thaumaturgy test."
 focus = { Perception = "Up to 10 tons." }
 
@@ -1922,6 +2098,7 @@ note = "Blood magic over machines; its pool uses Computer."
 discipline = "Thaumaturgy: Path of Technomancy"
 level = 1
 name = "Analyze"
+page = 199
 note = "1 Blood, standard action, touching a device: understand completely what it does and how."
 focus = { Intelligence = "Read its software and files." }
 
@@ -1929,6 +2106,7 @@ focus = { Intelligence = "Read its software and files." }
 discipline = "Thaumaturgy: Path of Technomancy"
 level = 2
 name = "Burnout"
+page = 199
 note = "1 Blood, standard action: destroy an electronic device in sight."
 focus = { Wits = "Wipe its data without a trace." }
 
@@ -1936,6 +2114,7 @@ focus = { Wits = "Wipe its data without a trace." }
 discipline = "Thaumaturgy: Path of Technomancy"
 level = 3
 name = "Encrypt/Decrypt"
+page = 199
 note = "A touch: lock a device or file so only you can use it, or unlock another's."
 focus = { Intelligence = "Only another technomancer can break yours." }
 
@@ -1943,6 +2122,7 @@ focus = { Intelligence = "Only another technomancer can break yours." }
 discipline = "Thaumaturgy: Path of Technomancy"
 level = 4
 name = "Remote Access"
+page = 199
 note = "1 Blood, standard action: use a device in sight from afar for an hour."
 focus = { Wits = "Bypass mundane security automatically." }
 
@@ -1950,6 +2130,7 @@ focus = { Wits = "Bypass mundane security automatically." }
 discipline = "Thaumaturgy: Path of Technomancy"
 level = 5
 name = "Telecommute"
+page = 200
 note = "1 Blood, simple action: for five minutes, sense nearby devices and use your Technomancy through networks."
 focus = { Intelligence = "Lasts an hour." }
 
@@ -1963,6 +2144,7 @@ note = "Command of the weather."
 discipline = "Thaumaturgy: Path of Weather Mastery"
 level = 1
 name = "Fog"
+page = 200
 note = "1 Blood, standard action: fog over a mile per Occult dot within the hour."
 focus = { Perception = "Fill a ballroom-sized space with fog at once." }
 
@@ -1970,6 +2152,7 @@ focus = { Perception = "Fill a ballroom-sized space with fog at once." }
 discipline = "Thaumaturgy: Path of Weather Mastery"
 level = 2
 name = "Fluctuation"
+page = 200
 note = "1 Blood, standard action: shift the temperature 5°F per Occult dot over a mile."
 focus = { Intelligence = "Change a room's temperature at once." }
 
@@ -1977,6 +2160,7 @@ focus = { Intelligence = "Change a room's temperature at once." }
 discipline = "Thaumaturgy: Path of Weather Mastery"
 level = 3
 name = "Gale"
+page = 201
 note = "1 Blood, standard action: high winds over a mile per Occult dot."
 focus = { Intelligence = "A Thaumaturgy test to blast someone with air." }
 
@@ -1984,6 +2168,7 @@ focus = { Intelligence = "A Thaumaturgy test to blast someone with air." }
 discipline = "Thaumaturgy: Path of Weather Mastery"
 level = 4
 name = "Storm"
+page = 201
 note = "1 Blood, standard action: a storm of wind and rain or snow."
 focus = { Perception = "Wrap yourself in a small storm for a turn." }
 
@@ -1991,6 +2176,7 @@ focus = { Perception = "Wrap yourself in a small storm for a turn." }
 discipline = "Thaumaturgy: Path of Weather Mastery"
 level = 5
 name = "Lightning"
+page = 201
 note = "1 Blood, standard action, opposed test: a lightning bolt, 4 normal damage."
 focus = { Perception = "Also blind them a turn, or take their next simple action." }
 # Core p. 201 (issue #600): 4 normal damage (5 on an exceptional success).
@@ -2007,6 +2193,8 @@ note = "Storing kinetic energy as charges and releasing it."
 discipline = "Kineticism"
 level = 1
 name = "Accumulate"
+page = 73
+book = "Vol. 2"
 note = "Simple action: store 1 charge. Spend a charge when moving for 3 extra steps."
 focus = { Wits = "Run up and along walls with a charge, ending on level ground." }
 # Vol. 2 p. 73 (#826).
@@ -2019,6 +2207,8 @@ use = [
 discipline = "Kineticism"
 level = 2
 name = "Kinetic Discharge"
+page = 73
+book = "Vol. 2"
 note = "On a touch or a Brawl or Melee hit, spend a charge to throw the target up to 4 steps; a collision does 1 damage."
 focus = { Intelligence = "Up to 6 steps, 2 damage on collision, and knock them down." }
 # Vol. 2 p. 73 (#826).
@@ -2028,6 +2218,8 @@ use = [{ label = "Throw them", charges = { counter = "Kineticism", spend = 1 }, 
 discipline = "Kineticism"
 level = 3
 name = "Kinetic Dampening"
+page = 74
+book = "Vol. 2"
 note = "Spend 2 charges to turn a physical attack's exceptional success against you into a normal success; gain a charge when a physical attack would do you 2 or more damage, counted before Fortitude."
 focus = { Intelligence = "Any harm counts, not just physical: gain a charge from anything that would do you 2 or more damage, and spend 2 to blunt a damaging power's exceptional success." }
 # Vol. 2 p. 74 (#826).
@@ -2040,6 +2232,8 @@ use = [
 discipline = "Kineticism"
 level = 4
 name = "Redirection"
+page = 74
+book = "Vol. 2"
 note = "After defending against a gun, thrown weapon or projectile power, spend 2 charges to redirect it at a new target."
 focus = { Wits = "Redirect projectiles that miss other people too." }
 # Vol. 2 p. 74 (#826).
@@ -2049,6 +2243,8 @@ use = [{ label = "Redirect it", charges = { counter = "Kineticism", spend = 2 },
 discipline = "Kineticism"
 level = 5
 name = "Vengeful Strike"
+page = 75
+book = "Vol. 2"
 note = "When a Brawl or Melee attack hits, spend charges to make that many points of its damage unsoakable."
 focus = { Intelligence = "Gain 2 charges on an unarmed or melee exceptional success." }
 # Vol. 2 p. 75 (#826).
@@ -2068,6 +2264,8 @@ note = "Ahrimane spirit magic: the Umbra and Beast Spirits."
 discipline = "Spiritus"
 level = 1
 name = "Wyld Eyes"
+page = 80
+book = "Vol. 2"
 note = "1 Blood, simple action: see and talk with spirits near you in the Penumbra."
 focus = { Manipulation = "Simple action and an opposed test: learn a spirit's name, rating and home." }
 
@@ -2075,6 +2273,8 @@ focus = { Manipulation = "Simple action and an opposed test: learn a spirit's na
 discipline = "Spiritus"
 level = 2
 name = "Tame Spirit"
+page = 80
+book = "Vol. 2"
 note = "A downtime action: bond a Beast Spirit as your companion."
 focus = { Charisma = "A destroyed Beast Spirit reforms in an hour, not a month." }
 # Vol. 2 p. 80 (#827): your one Beast Spirit companion, an Animal Retainer at a level
@@ -2090,6 +2290,8 @@ use = [{ label = "Call your Beast Spirit", summon = "Tame Spirit", page = 80, bo
 discipline = "Spiritus"
 level = 3
 name = "Umbral Huntress"
+page = 81
+book = "Vol. 2"
 note = "Always on: your Brawl and Melee can hurt unmanifested spirits you can see, and you can feed on their Gnosis for Blood. 1 Blood, simple action: claws of moonlight, aggravated, for an hour."
 focus = { Manipulation = "Thrown, Firearms and Melee attacks do aggravated damage while it's active, more to spirits." }
 # Vol. 2 p. 81.
@@ -2107,6 +2309,8 @@ use = [
 discipline = "Spiritus"
 level = 4
 name = "Mantle of Atira"
+page = 82
+book = "Vol. 2"
 note = "1 Blood, simple action: take two Beast Spirit qualities, such as Bear Strength (+1 Brawl attacks) or Stride of the Gazelle."
 focus = { Manipulation = "Double the qualities' bonuses." }
 # Vol. 2 p. 82: a major transformation that goes with Spiritwalker. Two of six
@@ -2138,6 +2342,8 @@ pools = [
 discipline = "Spiritus"
 level = 5
 name = "Spiritwalker"
+page = 82
+book = "Vol. 2"
 note = "1 Blood, standard action: merge with your Beast Spirit and cross into the Umbra for a time."
 focus = { Charisma = "Spend its Gnosis instead of Blood on your disciplines." }
 # Vol. 2 p. 82: a major transformation that goes with Mantle of Atira, for an hour.
@@ -2153,6 +2359,8 @@ note = "The five stages of grief, turned on others."
 discipline = "Necromancy: Path of Grief"
 level = 1
 name = "Deny Death's Imminence"
+page = 121
+book = "Vol. 2"
 note = "1 Blood, simple action: for 15 steps around you, ordinary mortals (rating 3 or lower) ignore threats to themselves."
 focus = { Manipulation = "Works on NPCs up to rating 5." }
 
@@ -2160,6 +2368,8 @@ focus = { Manipulation = "Works on NPCs up to rating 5." }
 discipline = "Necromancy: Path of Grief"
 level = 2
 name = "Lash Out"
+page = 121
+book = "Vol. 2"
 note = "1 Blood, standard action, opposed test on someone focused on you: for an hour they frenzy as if they had 3 more Beast traits."
 focus = { Charisma = "Up to three targets at once." }
 
@@ -2167,6 +2377,8 @@ focus = { Charisma = "Up to three targets at once." }
 discipline = "Necromancy: Path of Grief"
 level = 3
 name = "Compelling Offer"
+page = 122
+book = "Vol. 2"
 note = "1 Blood, three standard actions: an offer that nags at the target's mind until they decide."
 focus = { Charisma = "Keep more offers open, and make one to several people." }
 
@@ -2174,6 +2386,8 @@ focus = { Charisma = "Keep more offers open, and make one to several people." }
 discipline = "Necromancy: Path of Grief"
 level = 4
 name = "Harvest Despair"
+page = 124
+book = "Vol. 2"
 note = "1 Blood, simple action: for 10 minutes, take a penalty in a challenge to drain Blood from a visible opponent."
 focus = { Manipulation = "-3 instead of -5." }
 # Vol. 2 p. 124 (#825): a win despite the penalty drains the target, and you may
@@ -2186,6 +2400,8 @@ use = [
 discipline = "Necromancy: Path of Grief"
 level = 5
 name = "Accept Death's Embrace"
+page = 124
+book = "Vol. 2"
 note = "1 Blood, standard action, opposed test: for 10 minutes the target believes they're about to die and must choose how."
 focus = { Manipulation = "The Storyteller tells you what they chose." }
 
@@ -2199,6 +2415,8 @@ note = "Binding wraiths into objects."
 discipline = "Necromancy: Path of Soul Bonding"
 level = 1
 name = "Dark Vessel"
+page = 128
+book = "Vol. 2"
 note = "1 Blood, standard action, opposed test: bind a wraith (rating 4 or lower) into a fist-sized trinket."
 focus = { Manipulation = "Keep up to twice your dots in vessels." }
 # Vol. 2 p. 128 (#827): breaking a vessel you hold, a simple action, for one of its effects.
@@ -2211,6 +2429,8 @@ use = [
 discipline = "Necromancy: Path of Soul Bonding"
 level = 2
 name = "Deathly Device"
+page = 129
+book = "Vol. 2"
 note = "1 Blood, standard action: bind a wraith into a piece of equipment to make it work for you."
 focus = { Charisma = "Keep up to twice your dots in devices." }
 
@@ -2218,6 +2438,8 @@ focus = { Charisma = "Keep up to twice your dots in devices." }
 discipline = "Necromancy: Path of Soul Bonding"
 level = 3
 name = "Twisted Metal"
+page = 130
+book = "Vol. 2"
 note = "1 more Blood, simple action: give a Deathly Device an extra item quality."
 focus = { Charisma = "Any quality, even one the item couldn't normally have." }
 # Vol. 2 p. 130 (#827): one extra quality on a Deathly Device, one application at a
@@ -2228,6 +2450,8 @@ active = { key = "Twisted Metal", kept = true, page = 130, book = "Vol. 2", pick
 discipline = "Necromancy: Path of Soul Bonding"
 level = 4
 name = "Soul Detonation"
+page = 130
+book = "Vol. 2"
 note = "Standard action: throw a Dark Vessel, Physical + Athletics against Physical + Dodge: 3 normal damage and 1 Willpower lost."
 focus = { Manipulation = "A near miss still costs them 1 Willpower." }
 
@@ -2235,6 +2459,8 @@ focus = { Manipulation = "A near miss still costs them 1 Willpower." }
 discipline = "Necromancy: Path of Soul Bonding"
 level = 5
 name = "Assimilate"
+page = 131
+book = "Vol. 2"
 note = "1 Blood, standard action: let a wraith possess you and use one of its disciplines for an hour."
 focus = { Manipulation = "Twice a night, one at a time." }
 # Vol. 2 p. 131 (issue #821): the discipline is the wraith's own, so it's a note.
@@ -2250,6 +2476,8 @@ note = "Mastery of plants."
 discipline = "Thaumaturgy: Green Path"
 level = 1
 name = "Sanguine Harvest"
+page = 149
+book = "Vol. 2"
 note = "1 Blood, standard action: ghoul a plant, healthy and strong, and harvest from it."
 focus = { Intelligence = "2 more items per harvest." }
 
@@ -2257,6 +2485,8 @@ focus = { Intelligence = "2 more items per harvest." }
 discipline = "Thaumaturgy: Green Path"
 level = 2
 name = "Boughs Below"
+page = 150
+book = "Vol. 2"
 note = "1 Blood, simple action: for 30 minutes, a standard action and opposed test has roots grapple a foe."
 focus = { Wits = "They're disarmed too, and the vines can hand you the item." }
 # Vol. 2 p. 150 (#820): 30 minutes in which roots can grapple a foe.
@@ -2266,6 +2496,8 @@ active = { key = "Boughs Below", page = 150, book = "Vol. 2", notes = ["30 minut
 discipline = "Thaumaturgy: Green Path"
 level = 3
 name = "Nightshade's Repose"
+page = 151
+book = "Vol. 2"
 note = "1 Blood, simple action: a plume around you for 5 steps leaves everyone in it more vulnerable to blood magic."
 focus = { Wits = "Spare as many allies as your Occult dots." }
 
@@ -2273,6 +2505,8 @@ focus = { Wits = "Spare as many allies as your Occult dots." }
 discipline = "Thaumaturgy: Green Path"
 level = 4
 name = "Chlorokinesis"
+page = 151
+book = "Vol. 2"
 note = "1 Blood, standard action: shape and grow plants, or another of the power's effects."
 focus = { Intelligence = "Works indoors and in the city as if outdoors." }
 
@@ -2280,6 +2514,8 @@ focus = { Intelligence = "Works indoors and in the city as if outdoors." }
 discipline = "Thaumaturgy: Green Path"
 level = 5
 name = "Carnivorous Roots"
+page = 152
+book = "Vol. 2"
 note = "Always on: Boughs Below takes up to three targets, and drains 1 Blood from one it holds each turn."
 focus = { Intelligence = "Those it holds count as grappled for Cauldron of Blood, Withering and the like." }
 
@@ -2293,6 +2529,8 @@ note = "The power of the heavens and fate."
 discipline = "Thaumaturgy: Path of Caelestikinesis"
 level = 1
 name = "Perfect Center"
+page = 154
+book = "Vol. 2"
 note = "Always on: you can't get lost, and +3 to challenges about finding or tracking."
 # Vol. 2 p. 154 (#1265): +3 to tracking (Mental + Survival, Vol. 2 Issue 1 p. 110)
 # and against powers that confuse your bearings, such as Mental Maze.
@@ -2306,6 +2544,8 @@ focus = { Perception = "A free retest when you lose such a test." }
 discipline = "Thaumaturgy: Path of Caelestikinesis"
 level = 2
 name = "Gravity Well"
+page = 154
+book = "Vol. 2"
 note = "1 Blood, simple action: each round, everyone within 10 steps is pulled a step towards you."
 focus = { Wits = "5 more steps, and you can fix it on a place." }
 # Vol. 2 p. 154 (#820): ten minutes of pulling everyone near you closer.
@@ -2315,6 +2555,8 @@ active = { key = "Gravity Well", page = 154, book = "Vol. 2", notes = ["Ten minu
 discipline = "Thaumaturgy: Path of Caelestikinesis"
 level = 3
 name = "Circadian Disruption"
+page = 155
+book = "Vol. 2"
 note = "1 Blood, simple action: for 10 minutes, those you beat with Mental or Social are Disrupted, their skills capped at 3."
 focus = { Wits = "Disrupted until the end of the next turn." }
 
@@ -2322,6 +2564,8 @@ focus = { Wits = "Disrupted until the end of the next turn." }
 discipline = "Thaumaturgy: Path of Caelestikinesis"
 level = 4
 name = "Syzygy"
+page = 155
+book = "Vol. 2"
 note = "1 Blood, standard action, opposed test: bind fates; your harmful supernatural effects affect them too."
 focus = { Perception = "Borrow one helpful power they have." }
 
@@ -2329,6 +2573,8 @@ focus = { Perception = "Borrow one helpful power they have." }
 discipline = "Thaumaturgy: Path of Caelestikinesis"
 level = 5
 name = "Echoes of Anthelios"
+page = 156
+book = "Vol. 2"
 note = "1 Blood, standard action, opposed test: the target can't spend Willpower to retest or score exceptional successes."
 focus = { Wits = "They can't retest at all." }
 
@@ -2342,6 +2588,8 @@ note = "Command of water."
 discipline = "Thaumaturgy: Path of Neptune's Might"
 level = 1
 name = "Water Mastery"
+page = 158
+book = "Vol. 2"
 note = "1 Blood, standard action: a pool of water obeys you, more with each use in turn."
 focus = { Perception = "Use any of its three effects, in any order." }
 # Vol. 2 p. 158 (#826): each use on the same water is the next application.
@@ -2351,6 +2599,8 @@ use = [{ label = "Next application", cost = { blood = 1 }, charges = { counter =
 discipline = "Thaumaturgy: Path of Neptune's Might"
 level = 2
 name = "Prison of Water"
+page = 159
+book = "Vol. 2"
 note = "1 Blood, standard action, Mental + Occult against Physical + Dodge: watery chains slow the target, freezing solid if repeated."
 focus = { Perception = "+3 wild card with three gallons of open water nearby." }
 # Vol. 2 p. 159 (#826): each success on the same target is the next application.
@@ -2360,6 +2610,8 @@ use = [{ label = "Next application", cost = { blood = 1 }, charges = { counter =
 discipline = "Thaumaturgy: Path of Neptune's Might"
 level = 3
 name = "Moment of Reflection"
+page = 160
+book = "Vol. 2"
 note = "1 Blood, simple action: a moment's calm that heals you quickly."
 focus = { Intelligence = "The third use also recovers 2 Willpower." }
 # Vol. 2 p. 160 (#825): yourself only. The third use of a night may heal aggravated
@@ -2374,6 +2626,8 @@ use = [
 discipline = "Thaumaturgy: Path of Neptune's Might"
 level = 4
 name = "Flowing Wall"
+page = 160
+book = "Vol. 2"
 note = "1 Blood, simple action: a vortex of water around you deflects blows, then freezes into a shell."
 focus = { Intelligence = "Shield up to two more people." }
 # Vol. 2 p. 160: +2 to Dodge in the vortex, +4 after a second application; the third freezes it.
@@ -2384,6 +2638,8 @@ pools = [{ pool = "dodge", amount = 2, when = "Flowing Wall" }]
 discipline = "Thaumaturgy: Path of Neptune's Might"
 level = 5
 name = "Dehydrate"
+page = 161
+book = "Vol. 2"
 note = "1 Blood, standard action, Mental + Occult against Physical + Dodge: the target loses 4 Blood, more if repeated."
 focus = { Perception = "Choose to make them defend with Physical + Willpower." }
 

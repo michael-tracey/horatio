@@ -44,6 +44,9 @@ const OldCycleLink = lazy(() => import("./pages/troupe/CyclePage").then((m) => (
 const PlayPage = lazy(() => import("./pages/play/PlayPage").then((m) => ({ default: m.PlayPage })));
 const HarpyLedgerPage = lazy(() => import("./pages/play/HarpyLedgerPage").then((m) => ({ default: m.HarpyLedgerPage })));
 const ScenePage = lazy(() => import("./pages/play/ScenePage").then((m) => ({ default: m.ScenePage })));
+const EncounterSheetPage = lazy(() => import("./pages/statBlocks/EncounterSheetPage").then((m) => ({ default: m.EncounterSheetPage })));
+const EncounterSheetPrintPage = lazy(() => import("./pages/statBlocks/StatBlocksPrintPage").then((m) => ({ default: m.EncounterSheetPrintPage })));
+const StatBlocksPrintPage = lazy(() => import("./pages/statBlocks/StatBlocksPrintPage").then((m) => ({ default: m.StatBlocksPrintPage })));
 const ScenesPage = lazy(() => import("./pages/play/ScenesPage").then((m) => ({ default: m.ScenesPage })));
 const PlayerPage = lazy(() => import("./pages/PlayerPage").then((m) => ({ default: m.PlayerPage })));
 const RulesPage = lazy(() => import("./pages/rules/RulesPage").then((m) => ({ default: m.RulesPage })));
@@ -117,6 +120,8 @@ export const routes = createRoutesFromElements(
       <Route path="/print/troupes/:troupeId/builds/:characterId" element={<ForTroupe><BuildPrintPage /></ForTroupe>} />
       <Route path="/print/troupes/:troupeId/badges" element={<ForTroupe><TroupeBadgesPage /></ForTroupe>} />
       <Route path="/print/troupes/:troupeId/staff-badges" element={<StaffBadgesPage />} />
+      <Route path="/print/troupes/:troupeId/encounter-sheets/:sceneId" element={<ForTroupe><EncounterSheetPrintPage /></ForTroupe>} />
+      <Route path="/print/troupes/:troupeId/stat-blocks" element={<ForTroupe><StatBlocksPrintPage /></ForTroupe>} />
       <Route path="/print/troupes/:troupeId/item-cards" element={<ForTroupe><TroupeItemCardsPage /></ForTroupe>} />
       <Route path="/print/troupes/:troupeId/whos-who" element={<ForTroupe><WhosWhoPrintPage /></ForTroupe>} />
       <Route path="/print/boon-audits/:auditId" element={<BoonAuditPrintPage />} />
@@ -134,6 +139,7 @@ export const routes = createRoutesFromElements(
       <Route path="/play/characters/:characterId/ledger/*" element={<ForCharacter><Afresh by="characterId"><HarpyLedgerPage /></Afresh></ForCharacter>} />
       <Route path="/play/troupes/:troupeId/scenes" element={<ForTroupe><Afresh by="troupeId"><ScenesPage /></Afresh></ForTroupe>} />
       <Route path="/play/troupes/:troupeId/scenes/:sceneId" element={<ForTroupe><Afresh by="sceneId"><ScenePage /></Afresh></ForTroupe>} />
+      <Route path="/play/troupes/:troupeId/scenes/:sceneId/encounter-sheet" element={<ForTroupe><Afresh by="sceneId"><EncounterSheetPage /></Afresh></ForTroupe>} />
       {/* The one scene per troupe from before scenes were named (issue #231). */}
       <Route path="/play/troupes/:troupeId/scene" element={<ToScenes />} />
     </Route>

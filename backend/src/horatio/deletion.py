@@ -118,6 +118,7 @@ from horatio.models import (
     SceneFightCard,
     SharedBackgroundEntry,
     SheetVersion,
+    StatBlockLine,
     StatusBanMark,
     StatusSuppression,
     StockNpc,
@@ -497,6 +498,7 @@ LINKS: tuple[Link, ...] = (
     ),
     Link(SceneFightCard.character_id, "removed", "its cards in fights"),
     Link(SceneFight.started_by_id, "unlinked", "fights it started"),
+    Link(StatBlockLine.character_id, "removed", "staff's changes to its stat block"),
     # --- its equipment, sheet and backstory ---
     Link(
         EquipmentItem.character_id,

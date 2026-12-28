@@ -983,6 +983,139 @@ test("a group of four Stock NPCs made from New NPC is one Scene card: two damage
   await expect(card).toContainText("4 of 4 standing");
 });
 
+test("staff write a scene's encounter sheet: its turn order, an NPC's line changed for the scene and another for good, copied formatted and plain, and printed (#1692)", async ({ browser }) => {
+  const custodian = await person(browser, "encounter-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "encounter-lead", { permissions: ["clipboard-read", "clipboard-write"] });
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Low Tide ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  const p = lead.page;
+
+  // A sheeted vampire with Celerity, two Stock vampires, and a scene with a Quick NPC.
+  const npc = async (data: object) => {
+    const response = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data });
+    expect(response.status(), await response.text()).toBe(201);
+    return (await response.json()).id as string;
+  };
+  const odile = await npc({ name: "Odile Marchetti", wizard: false });
+  for (const [category, name, rating] of [
+    ["clan", "Toreador", null],
+    ["attributes", "Physical", 7],
+    ["attributes", "Mental", 4],
+    ["focus_physicals", "Dexterity", 1],
+    ["skills", "Brawl", 4],
+    ["skills", "Dodge", 3],
+    ["disciplines", "Celerity", 3],
+    ["disciplines", "Potence", 2],
+  ] as const) {
+    const rated = await p.request.put(`/api/characters/${odile}/npc/ratings`, { headers, data: { category, name, rating, detail: "" } });
+    expect(rated.status(), await rated.text()).toBe(200);
+  }
+  const rats = await npc({
+    name: "Pier Rats",
+    npc_form: "stock",
+    stock: { rating: 4, count: 2, notes: "Paid by the harbourmaster.", specializations: [{ type: "power", name: "Potence" }, { type: "skill", name: "Brawl" }, { type: "skill", name: "Dodge" }] },
+  });
+  const sceneId = await openScene(p, troupeId, "Pier Nine");
+  for (const id of [odile, rats]) expect((await p.request.put(`/api/troupes/${troupeId}/scenes/${sceneId}/characters/${id}`, { headers })).status()).toBe(200);
+  const quick = await p.request.post(`/api/troupes/${troupeId}/scenes/${sceneId}/quick-npcs`, { headers, data: { name: "Night watchman", rating: 1 } });
+  expect(quick.status(), await quick.text()).toBe(201);
+  await p.reload();
+  await p.getByRole("link", { name: /^Encounter sheet/ }).click();
+  await expect(p.getByRole("heading", { name: "Encounter sheet: Pier Nine" })).toBeVisible();
+
+  // Highest first, with Celerity beside it.
+  const order = p.getByRole("region", { name: "Turn order" }).getByRole("listitem");
+  await expect(order).toHaveCount(3);
+  await expect(order.nth(0)).toContainText("Pier Rats × 2Initiative 8Brawl 13. Dodge 13");
+  await expect(order.nth(1)).toContainText("Odile MarchettiInitiative 7 (10 with Celerity, 1 Celerity round)Brawl 11.");
+  await expect(order.nth(2)).toContainText("Night watchmanInitiative 2");
+
+  await p.getByLabel("Tactics").fill("Hit the lights first.\nOdile runs if she is hurt.");
+  await p.getByRole("button", { name: "Save tactics" }).click();
+  await expect(p.getByRole("button", { name: "Save tactics" })).toBeDisabled();
+
+  // A member's name for good, the damage Horatio can't work out for this scene only.
+  const block = p.getByRole("article", { name: "Pier Rats × 2" });
+  await block.getByRole("button", { name: "Change Member 1 for Pier Rats × 2" }).click();
+  let form = block.getByRole("form", { name: "Member 1 for Pier Rats × 2" });
+  await form.getByLabel("Heading").fill("Rusty");
+  await form.getByRole("radio", { name: "For good, with the NPC" }).click();
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(block.getByText("Changed for good")).toBeVisible();
+  await block.getByRole("button", { name: /^Damage, which Horatio/ }).click();
+  form = block.getByRole("form", { name: /^Damage/ });
+  await form.getByLabel("Words", { exact: true }).fill("2 (3 exceptional), <b>claws</b>");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(block.getByText("Changed for this scene")).toBeVisible();
+  // What Might does, in Horatio's words with its page.
+  await block.getByText(/^Explain or note its powers/).click();
+  await block.getByRole("checkbox", { name: "Might" }).click();
+  await expect(block.getByRole("checkbox", { name: "Might" })).toBeChecked();
+  await p.screenshot(shots("encounter-sheet"));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing wider than the screen").toBe(true);
+
+  // Both copies are on the clipboard, saying the same.
+  await p.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(p.getByText("Copied. Paste it into a document, or anywhere as plain text.")).toBeVisible();
+  const read = (type: string) => p.evaluate(async (t) => (await (await navigator.clipboard.read())[0]!.getType(t)).text(), type);
+  const plain = await read("text/plain");
+  expect(plain).toContain("Pier Nine\n\nTactics\nHit the lights first.\nOdile runs if she is hurt.\n\nTurn order\n1. Pier Rats × 2: Initiative 8. Brawl 13. Dodge 13\n");
+  expect(plain).toContain(
+    [
+      "Pier Rats × 2 (Stock 4 Vampire)",
+      "Rusty   Health 🟥🟥🟥🟥   Blood (1/round) 🔴🔴🔴🔴🔴/🔴🔴🔴🔴🔴",
+      "Member 2   Health 🟥🟥🟥🟥   Blood (1/round) 🔴🔴🔴🔴🔴/🔴🔴🔴🔴🔴",
+      "Specialisations: Potence, Brawl, Dodge",
+      "Powers: Potence 4",
+      "Pools: 8, specialised 13",
+      "Initiative 8. Brawl 13. Dodge 13.",
+      "Damage: 2 (3 exceptional), <b>claws</b>",
+      "Might: Brawl and Melee hits do 2 damage (3 on an exceptional success). (p. 150)",
+    ].join("\n"),
+  );
+  expect(plain).toContain("Odile Marchetti (Toreador)\nHealth   Healthy 🟩");
+  expect(plain).toContain("Night watchman (Stock 1 Mortal)");
+  expect(plain).not.toContain("harbourmaster");
+  const formatted = await read("text/html");
+  expect(formatted).toContain("Rusty");
+  expect(formatted).toContain("&lt;b&gt;claws&lt;/b&gt;");
+
+  // Printed as the page shows it, two blocks across.
+  const [printed] = await Promise.all([lead.page.context().waitForEvent("page"), p.getByRole("link", { name: "Print", exact: true }).click()]);
+  const paper = printed.getByRole("region", { name: "Pier Rats × 2" });
+  await expect(paper).toContainText("Rusty");
+  await expect(paper.getByRole("img", { name: "Health: 4 boxes" })).toHaveCount(2);
+  await expect(printed.getByRole("table", { name: "Turn order" }).getByRole("row")).toHaveCount(4);
+  await expect(printed.getByRole("region", { name: "Odile Marchetti" }).getByRole("img", { name: /^Healthy: / })).toBeVisible();
+  await printed.screenshot(shots("encounter-sheet-print"));
+  await printed.close();
+
+  // From the Roster, those ticked: the name kept for good, and not the scene's damage.
+  await p.goto(`/troupes/${troupeId}/npcs`);
+  await p.getByLabel("Select Pier Rats").check();
+  await p.getByLabel("Select Odile Marchetti").check();
+  await p.getByRole("button", { name: /^Print…/ }).click();
+  const [several] = await Promise.all([p.context().waitForEvent("page"), p.getByRole("button", { name: "Stat blocks for selected NPCs (2)" }).click()]);
+  await expect(several.getByRole("region", { name: "Pier Rats × 2" })).toContainText("Rusty");
+  await expect(several.getByRole("region", { name: "Odile Marchetti" })).toBeVisible();
+  await expect(several.getByText("claws")).toHaveCount(0);
+  await several.close();
+
+  // On its own page too; put back there, it is Horatio's again.
+  await p.goto(`/characters/${rats}`);
+  await p.getByRole("button", { name: "Copy stat block…" }).click();
+  const dialog = p.getByRole("dialog", { name: "Pier Rats's stat block" });
+  await dialog.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(dialog.getByText(/^Copied\./)).toBeVisible();
+  expect(await read("text/plain")).toMatch(/^Pier Rats × 2 \(Stock 4 Vampire\)\nRusty {3}Health/);
+  await dialog.getByRole("button", { name: "Put back Member 1 for Pier Rats × 2" }).click();
+  await expect(dialog.getByText("Changed for good")).toHaveCount(0);
+  await expect(dialog.getByRole("list", { name: "Pier Rats × 2's stat block" })).toContainText("Member 1");
+});
+
 test("a group of Stock NPCs with Celerity shows its initiative, pools, powers and a member's weapon with its attack, its members apart on a phone, and Sort by initiative places it among sheeted NPCs (#1326)", async ({ browser }) => {
   const custodian = await person(browser, "stockturn-cust");
   makeCustodian(custodian.email);

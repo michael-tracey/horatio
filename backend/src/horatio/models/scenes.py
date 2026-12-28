@@ -19,6 +19,8 @@ class Scene(Record):
 
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
     name: Mapped[str]
+    # Staff's note on how its NPCs fight, at the top of its encounter sheet (#1692).
+    tactics: Mapped[str] = mapped_column(default="", server_default="")
     created_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     # When someone last opened it or changed it.
     last_used_at: Mapped[datetime] = mapped_column(

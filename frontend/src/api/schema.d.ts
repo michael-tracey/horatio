@@ -17262,6 +17262,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/encounter-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Encounter Sheet
+         * @description The scene's tactics, what its turn order is worked out from, and its NPCs' stat
+         *     blocks. Anyone gone from the troupe since they were pinned is left out.
+         */
+        get: operations["encounter_sheet_api_troupes__troupe_id__scenes__scene_id__encounter_sheet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/scenes/{scene_id}/fight": {
         parameters: {
             query?: never;
@@ -17346,6 +17367,27 @@ export interface paths {
          *     go (horatio.quick_npcs). Only staff who may manage the troupe's NPCs.
          */
         post: operations["make_quick_npc_api_troupes__troupe_id__scenes__scene_id__quick_npcs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/tactics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write Tactics
+         * @description Staff's note on how the scene's NPCs fight. Any of the staff running it writes it,
+         *     as any of them pins in it.
+         */
+        put: operations["write_tactics_api_troupes__troupe_id__scenes__scene_id__tactics_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -17861,6 +17903,53 @@ export interface paths {
         put: operations["set_starting_blood_api_troupes__troupe_id__starting_blood_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/stat-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Stat Blocks
+         * @description The stat blocks of the troupe's NPCs named, in that order, with the changes kept
+         *     for good.
+         */
+        get: operations["read_stat_blocks_api_troupes__troupe_id__stat_blocks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/stat-blocks/{character_id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Line
+         * @description Write a line of an NPC's stat block in staff's own words, or say what is shown of
+         *     a power: for good, or for one scene.
+         */
+        put: operations["change_line_api_troupes__troupe_id__stat_blocks__character_id__lines_put"];
+        post?: never;
+        /**
+         * Put Line Back
+         * @description Put a changed line back: the change that shows is taken off, so one made for a
+         *     scene gives way to one for good, and that to Horatio's own line.
+         */
+        delete: operations["put_line_back_api_troupes__troupe_id__stat_blocks__character_id__lines_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -21930,6 +22019,19 @@ export interface components {
              */
             id: string;
         };
+        /** BlockPowerOut */
+        BlockPowerOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Of */
+            of: string;
+            /** Page */
+            page: string | null;
+        };
         /** BlockProblemOut */
         BlockProblemOut: {
             /** Index */
@@ -24847,6 +24949,24 @@ export interface components {
          * @enum {string}
          */
         ChangeKind: "xp" | "sheet" | "approvals" | "equipment" | "status" | "influence" | "boons" | "bonds" | "backstory" | "troupes" | "downtimes" | "games" | "other";
+        /**
+         * ChangedLineOut
+         * @description A line of a stat block in staff's own words.
+         */
+        ChangedLineOut: {
+            /** Explained */
+            explained: boolean;
+            /** For Good */
+            for_good: boolean;
+            /** Label */
+            label: string;
+            /** Line */
+            line: string;
+            /** Replaced */
+            replaced: string;
+            /** Text */
+            text: string;
+        };
         /** ChannelIn */
         ChannelIn: {
             /** Channel */
@@ -29501,6 +29621,22 @@ export interface components {
             state: ("waiting" | "arrived" | "stayed" | "taken" | "gone" | "refused") | null;
             /** Where */
             where: string | null;
+        };
+        /** EncounterSheetOut */
+        EncounterSheetOut: {
+            /** Blocks */
+            blocks: components["schemas"]["StatBlockSourceOut"][];
+            /**
+             * Scene Id
+             * Format: uuid
+             */
+            scene_id: string;
+            /** Scene Name */
+            scene_name: string;
+            /** Tactics */
+            tactics: string;
+            /** Turns */
+            turns: components["schemas"]["TurnOut"][];
         };
         /** EndingOut */
         EndingOut: {
@@ -35365,6 +35501,38 @@ export interface components {
             name: string;
             /** Used */
             used: number;
+        };
+        /** LineIn */
+        LineIn: {
+            /**
+             * Explained
+             * @default false
+             */
+            explained: boolean;
+            /**
+             * For Good
+             * @default true
+             */
+            for_good: boolean;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Line */
+            line: string;
+            /**
+             * Replaced
+             * @default
+             */
+            replaced: string;
+            /** Scene Id */
+            scene_id?: string | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
         };
         /** LinesVeils */
         LinesVeils: {
@@ -41704,6 +41872,8 @@ export interface components {
             name: string;
             /** Note */
             note: string;
+            /** Page */
+            page?: string | null;
             /**
              * Switches
              * @default []
@@ -47238,6 +47408,42 @@ export interface components {
             willpower: number;
         };
         /**
+         * StatBlockSourceOut
+         * @description What an NPC's stat block is built from: a Stock NPC's stats or a sheet, its
+         *     powers' summaries, and the lines staff changed.
+         */
+        StatBlockSourceOut: {
+            /**
+             * Celerity Rounds
+             * @default 0
+             */
+            celerity_rounds: number;
+            /** Changes */
+            changes: components["schemas"]["ChangedLineOut"][];
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Generation */
+            generation?: number | null;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["EquipmentItemOut"][];
+            /** Name */
+            name: string;
+            /** Npc Kind Name */
+            npc_kind_name: string | null;
+            /** Powers */
+            powers: components["schemas"]["BlockPowerOut"][];
+            /** Quick */
+            quick: boolean;
+            sheet?: components["schemas"]["PrintedSheet"] | null;
+            stock?: components["schemas"]["StockNpcOut"] | null;
+        };
+        /**
          * StatusAbout
          * @description What a status does, as the rules say (horatio.rules.status).
          */
@@ -48237,6 +48443,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** TacticsIn */
+        TacticsIn: {
+            /** Tactics */
+            tactics: string;
         };
         /** TaggedQuestOut */
         TaggedQuestOut: {
@@ -50613,6 +50824,71 @@ export interface components {
             ties: components["schemas"]["VinculumTieOut"][];
             /** Vaulderies */
             vaulderies: components["schemas"]["VaulderieOut"][];
+        };
+        /**
+         * TurnItemOut
+         * @description An item equipped now, and nothing of it but what it does to the pools.
+         */
+        TurnItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Modifiers */
+            modifiers: components["schemas"]["EquipmentModifierOut"][];
+        };
+        /**
+         * TurnOut
+         * @description What someone's line in the turn order is worked out from.
+         */
+        TurnOut: {
+            /**
+             * Attributes
+             * @default {}
+             */
+            attributes: {
+                [key: string]: number;
+            };
+            /**
+             * Celerity Rounds
+             * @default 0
+             */
+            celerity_rounds: number;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /**
+             * Equipped
+             * @default []
+             */
+            equipped: components["schemas"]["TurnItemOut"][];
+            /**
+             * Focused
+             * @default []
+             */
+            focused: string[];
+            /** Kind */
+            kind: string;
+            /**
+             * Modifiers
+             * @default []
+             */
+            modifiers: components["schemas"]["ModifierOut"][];
+            /** Name */
+            name: string;
+            /**
+             * Pools
+             * @default []
+             */
+            pools: components["schemas"]["TestPool"][];
+            /**
+             * Stock
+             * @default false
+             */
+            stock: boolean;
         };
         /** TwoStepOut */
         TwoStepOut: {
@@ -85294,6 +85570,38 @@ export interface operations {
             };
         };
     };
+    encounter_sheet_api_troupes__troupe_id__scenes__scene_id__encounter_sheet_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EncounterSheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_fight_api_troupes__troupe_id__scenes__scene_id__fight_post: {
         parameters: {
             query?: never;
@@ -85459,6 +85767,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SceneOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_tactics_api_troupes__troupe_id__scenes__scene_id__tactics_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TacticsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -86486,6 +86828,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TroupeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_stat_blocks_api_troupes__troupe_id__stat_blocks_get: {
+        parameters: {
+            query: {
+                characters: string[];
+            };
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatBlockSourceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_line_api_troupes__troupe_id__stat_blocks__character_id__lines_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatBlockSourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_line_back_api_troupes__troupe_id__stat_blocks__character_id__lines_delete: {
+        parameters: {
+            query?: {
+                line?: string;
+                scene_id?: string | null;
+            };
+            header?: never;
+            path: {
+                troupe_id: string;
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatBlockSourceOut"];
                 };
             };
             /** @description Validation Error */
