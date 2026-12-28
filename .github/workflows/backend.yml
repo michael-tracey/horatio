@@ -25,7 +25,7 @@ jobs:
       # where from, with a few tries; the tests then find them already on the runner.
       - name: Pull the tests' images from mirror.gcr.io
         run: |
-          for image in "$HORATIO_TEST_POSTGRES_IMAGE" "$RYUK_CONTAINER_IMAGE"; do
+          for image in "$HORATIO_TEST_POSTGRES_IMAGE" "$HORATIO_TEST_NGINX_IMAGE" "$RYUK_CONTAINER_IMAGE"; do
             for try in 1 2 3; do
               docker pull "$image" && break
               [ "$try" = 3 ] && exit 1
@@ -35,5 +35,7 @@ jobs:
       - run: uv run pytest
     env:
       HORATIO_TEST_POSTGRES_IMAGE: mirror.gcr.io/library/postgres:18
+      # The live server's version (tests/test_nginx_limits.py).
+      HORATIO_TEST_NGINX_IMAGE: mirror.gcr.io/library/nginx:1.18
       # testcontainers' default, on the mirror; check it when testcontainers is upgraded.
       RYUK_CONTAINER_IMAGE: mirror.gcr.io/testcontainers/ryuk:0.8.1

@@ -31,6 +31,41 @@ map $upstream_http_content_security_policy $horatio_content_security_policy {
     "" "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://cdn.discordapp.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 }
 
+# How many requests one person may send in a short time (issue #1601): why these numbers,
+# and what was measured, is in deploy/README.md, "Limits on requests". Only the API is
+# counted, and not its files: pictures, map tiles, fonts and logos, which a page may ask
+# for by the hundred. tests/test_nginx_limits.py checks these are all of them.
+map "$request_method $uri" $horatio_counted {
+    default "";
+    "~^(?:GET|HEAD) /api/(?:.+/)?(?:pictures|portraits|banners|images|throw-images|post-pictures|body-pictures|author-pictures|public-pictures|clan-logos|header|dark-pack|vtes-symbols|map-files)/.+" "";
+    "~^\S+ /api/" 1;
+}
+
+# Whom a request counts for: its session, and always its address too, so sending a new
+# made-up session each time gets no further. Only what could be a session's token (43
+# characters) counts as one, so nobody can fill the zone with long ones. A request with
+# an empty key isn't counted.
+map "$horatio_counted $cookie_horatio_session" $horatio_session_key {
+    default "";
+    "~^1 (?<horatio_token>[A-Za-z0-9_-]{43})$" $horatio_token;
+}
+map $horatio_counted $horatio_address_key {
+    default "";
+    1 $binary_remote_addr;
+}
+
+# A zone keeps the key it was made with until nginx restarts, and a reload that changes
+# it fails: if a key above changes, give its zone a new name.
+limit_req_zone $horatio_session_key zone=horatio_session:10m rate=20r/s;
+limit_req_zone $horatio_address_key zone=horatio_address:10m rate=100r/s;
+
+# What a 429 of nginx's own carries, and no other answer: that the request never reached
+# the app, so the frontend may safely send it again (frontend/src/api/tooMany.ts).
+map $limit_req_status $horatio_too_many {
+    default "";
+    REJECTED 1;
+}
+
 {% if maps_bucket %}
 # Pieces of world maps' tiles, which the app reads from the maps bucket (issue #1607), as
 # few of them are asked for only once. At most this much disk; the least used go first.
@@ -84,6 +119,24 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "no-referrer" always;
+    # Neither is sent while empty.
+    add_header X-Horatio-Too-Many $horatio_too_many always;
+    add_header Retry-After $horatio_too_many always;
+
+    # Limits on requests (issue #1601), for every location below. A session's first 150 go
+    # straight on; more wait their turn in nginx, not in the app's queue, and past 600 are
+    # turned away. An address's are never held up, only turned away past 3000.
+    limit_req zone=horatio_session burst=600 delay=150;
+    limit_req zone=horatio_address burst=3000 nodelay;
+    limit_req_status 429;
+    # Not in the error log, which would name the request with any secret in it (issue
+    # #1060); the access log has each 429.
+    limit_req_log_level info;
+    error_page 429 @horatio_too_many;
+    location @horatio_too_many {
+        default_type application/json;
+        return 429 '{"detail": "Too many requests at once from this device or connection. Wait a few seconds, then try again."}';
+    }
 
     # Compress text: the rules catalogue is over half a megabyte of JSON. The app
     # never compresses, so nginx does, for the API and the built frontend alike.

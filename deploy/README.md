@@ -23,6 +23,7 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
 | `deploy.sh` | Builds, then runs `playbook.yml` against the host |
 | `playbook.yml` | Postgres, migrations, the app, nginx and TLS, nightly backups |
 | `production.env.example` | The settings to copy to `production.env` (gitignored) |
+| `check-nginx.sh` | Checks a new nginx config on the host before it replaces the one in use (the playbook runs it) |
 | `map-files.sh` | Fetches world maps' fonts, icons and `pmtiles` program (the image runs it) |
 | `check-host.sh` | Says how the host is, what fills its disk, and whether there is room to deploy; changes nothing |
 | `ssh-host.sh` | Opens a shell on the host, or runs one command there |
@@ -130,8 +131,11 @@ A deploy:
 4. migrates the database and reloads the rules in a one-off container. If this
    fails, the deploy stops and the running app is untouched;
 5. replaces the app container and waits for `/api/health`;
-6. on the first deploy, gets the TLS certificate; after that, certbot renews it;
-7. installs the nightly backup, and keeps the newest 5 images in Artifact
+6. checks the new nginx config with the rest of the host's (`check-nginx.sh`), and only
+   then puts it in place and reloads nginx. If the check fails, the deploy stops and
+   nginx keeps the config it had;
+7. on the first deploy, gets the TLS certificate; after that, certbot renews it;
+8. installs the nightly backup, and keeps the newest 5 images in Artifact
    Registry.
 
 The first time, sign up on the site, then make yourself the custodian:
@@ -261,6 +265,71 @@ address for everyone). If sign-ins are being turned away for everyone, check it
 with `docker exec horatio-api printenv FORWARDED_ALLOW_IPS`.
 The e2e suite runs with `HORATIO_AUTH_LIMITS=false`, as it signs everyone up from
 one address; nothing else should.
+
+## Limits on requests
+
+nginx limits how many requests one person may send in a short time (#1601), so that one
+busy or misbehaving browser doesn't slow the site for everyone else. The limits are in
+`nginx-horatio.conf.j2`:
+
+| Counted by | At once | A second, after that | Past it |
+|---|---|---|---|
+| Session (`horatio_session`) | 150 straight on, 600 in all | 20 | the 151st to 600th wait their turn in nginx; more are turned away |
+| Address | 3,000 | 100 | turned away |
+
+A session's allowance fills up again at its rate: 30 seconds after sending 600, it can
+send 600 more. Every request counts for its address too, signed in or not, so making up a
+new session for each gets no further than the address's limit. A cookie that couldn't be a
+session's token isn't counted as a session.
+
+**What isn't counted:** anything but the API, so the app's own pages and files; and the
+API's pictures, map tiles, fonts and logos. `tests/test_nginx_limits.py` finds every such
+route and fails until the config leaves it out, and no other.
+
+**Where the numbers come from.** Measured on 27 December 2026 in Chromium, with the built
+app on a developer's computer, in a troupe with the optional features on, 15 NPCs and a
+scene of 16 characters. Only requests the limits count are here:
+
+| What | Requests |
+|---|---|
+| A page, on average (the median of 96) | 13 |
+| The heaviest: a scene with 16 characters | 55 |
+| A character's page | 36 for staff, 33 for its player |
+| A player's Play View | 16 |
+| The 5 heaviest staff pages, each in a tab, reloaded at once | 150 |
+| The 10 heaviest | 242 |
+| The 20 heaviest | 564 over 32 seconds, never more than 113 in one |
+| The 20 heaviest, left open | 99 a minute |
+| Clicking through 30 of a troupe's tabs | 52 in 19 seconds |
+| A phone back online in that scene, with taps waiting on 11 cards | 47, of which 11 send the taps |
+
+- **One person:** a page, or five tabs, goes straight on. Twenty tabs at once fit, and those
+  past the first 150 come through as fast as the app was answering them anyway. The
+  most any page sends after it has opened is a small part of 20 a second.
+- **A game of 40 on one Wi-Fi:** all 40 opening their Play View at once send 640. All 40
+  opening the heaviest page there is send 2,200, still under 3,000. With 20 tabs open each,
+  they would send 66 a second.
+
+A new page that sends far more than these needs them measured again.
+
+**What is turned away** gets a 429 with the usual security headers, a plain message, and
+`X-Horatio-Too-Many: 1`, which nginx alone sends. That says the request never reached the
+app, so it is safe to send again, a change too: the app does so three times over about
+seven seconds before it shows the message (`frontend/src/api/tooMany.ts`). Taps waiting on
+the Play View and in a scene's fight are kept until they are saved, however long that
+takes. The app's own 429s (too many sign-ins, say) don't have the header and are never
+sent again.
+
+To see who has been turned away, on the host:
+
+```bash
+sudo awk '$9 == 429 {print $1}' /var/log/nginx/access.log | sort | uniq -c | sort -rn
+```
+
+It counts the app's own 429s too. The log never has a session in it.
+
+If the app is ever served over IPv6, change the address's limit first: one person there
+has many addresses. nginx listens on IPv4 alone now.
 
 ## Security headers
 
