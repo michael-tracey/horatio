@@ -62,6 +62,65 @@ html[data-theme="goblet"] .splash {
 html[data-theme="goblet"] .splash .splash-name {
   color: #f6ead3;
 }
+/* The app's first scripts didn't load (#1679, loaders/failed.ts): the screen says so and
+   offers to try again, in place of the animation. The button is as ui.tsx's primary
+   one, in each theme's blood and parchment, as the app's own CSS may not be here. */
+.splash[data-failed][data-motif] > .loader,
+.splash[data-failed] .splash-loading,
+.splash-failed[hidden] {
+  display: none;
+}
+.splash[data-failed][data-motif] .splash-logo {
+  animation: none;
+}
+.splash-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+.splash .splash-failed p {
+  color: #ede4d3;
+  letter-spacing: normal;
+}
+.splash-failed button {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: #c02c44;
+  color: #ede4d3;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.splash-failed button:focus-visible {
+  outline: 2px solid #c9a24a;
+  outline-offset: 2px;
+}
+html[data-theme="ultragoth"] .splash .splash-failed :is(p, button) {
+  color: #efe6dc;
+}
+html[data-theme="ultragoth"] .splash-failed button {
+  background: #bf172e;
+  outline-color: #f95a63;
+}
+html[data-theme="raven"] .splash .splash-failed :is(p, button) {
+  color: #f8efe0;
+}
+html[data-theme="raven"] .splash-failed button {
+  background: #cc2b3f;
+  outline-color: #f7838d;
+}
+html[data-theme="goblet"] .splash .splash-failed p {
+  color: #f6ead3;
+}
+html[data-theme="goblet"] .splash-failed button {
+  background: #c8361f;
+  color: #fbf2e0;
+  outline-color: #eaa652;
+}
 @keyframes splash-breathe {
   0%,
   100% {

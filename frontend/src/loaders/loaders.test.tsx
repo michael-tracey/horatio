@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactNode } from "react";
@@ -8,6 +8,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Loaded, Loading, LOADING_DELAY_MS } from "../components/ui";
 import { loaders } from "./art";
+import { sayIfScriptsFail } from "./failed";
 import { withLoadingScreen } from "./indexHtml";
 import { cachedMotif, chooseOnLoad, DEFAULT_MOTIF, MOTIF_KEY, motifFor, MOTIFS, rememberMotif } from "./motifs";
 
@@ -152,5 +153,74 @@ describe("index.html's loading screen", () => {
     expect(run()).toBe("heartbeat");
     localStorage.setItem(MOTIF_KEY, "<script>");
     expect(run()).toBe("drip");
+  });
+});
+
+describe("index.html when the app's first scripts don't load (#1679)", () => {
+  const page = withLoadingScreen('<head><!-- theme --><script type="module" src="/assets/index-1.js"></script></head><body><div id="root"><!-- loading screen --></div></body>', "");
+  const css = readFileSync(join(process.cwd(), "src/loaders/loaders.css"), "utf8");
+
+  /** The page as it is once read, with its script listening. */
+  function open() {
+    const at = new DOMParser().parseFromString(page, "text/html");
+    document.head.innerHTML = '<script type="module" src="/assets/index-1.js"></script><link rel="modulepreload" href="/assets/ui-1.js"><script src="/theirs.js"></script>';
+    document.body.innerHTML = at.body.innerHTML;
+    const listen = vi.spyOn(window, "addEventListener");
+    new Function(sayIfScriptsFail())();
+    heard = listen.mock.calls.map(([what, hear]) => () => window.removeEventListener(what, hear as EventListener, true));
+    listen.mockRestore();
+  }
+  let heard: (() => void)[] = [];
+  afterEach(() => {
+    for (const stop of heard) stop();
+    vi.unstubAllGlobals();
+    document.head.innerHTML = "";
+    document.body.innerHTML = "";
+  });
+  const fails = (what: string) => fireEvent(document.querySelector(what)!, new Event("error"));
+
+  it("listens before the app's script is asked for", () => {
+    expect(page).toContain(`<script>${sayIfScriptsFail()}</script>`);
+    expect(page.indexOf(sayIfScriptsFail())).toBeLessThan(page.indexOf("/assets/index-1.js"));
+  });
+
+  it("is loading until a script of the app's fails, however long that is, and whatever else does", () => {
+    open();
+    wait(10 * 60_000);
+    fails("link");
+    fails("script[src='/theirs.js']");
+    expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says it couldn't load, and keeps saying so while the site can't be reached", async () => {
+    const asked = vi.fn(() => Promise.reject(new TypeError("Failed to fetch")));
+    vi.stubGlobal("fetch", asked);
+    open();
+    fails("script[type=module]");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("Horatio couldn't load. Check your connection, then try again.");
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(alert.textContent).toContain("Trying again…");
+    await act(async () => {});
+    await act(async () => {});
+    expect(alert.textContent).toContain("Horatio still couldn't load. Check your connection, then try again.");
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("is in each theme's own colours", () => {
+    const tokens = readFileSync(join(process.cwd(), "src/index.css"), "utf8");
+    const theirs = css.slice(css.indexOf("/* The app's first scripts didn't load"), css.indexOf("@keyframes splash-breathe"));
+    for (const [theme, block] of [
+      ["", /@theme \{([^}]*)\}/],
+      ["ultragoth", /html\[data-theme="ultragoth"\] \{([^}]*)\}/],
+      ["raven", /html\[data-theme="raven"\] \{([^}]*)\}/],
+      ["goblet", /html\[data-theme="goblet"\] \{([^}]*)\}/],
+    ] as const) {
+      const colours = block.exec(tokens)![1]!;
+      const rules = theirs.split("}").filter((rule) => (theme ? rule.includes(`"${theme}"`) : !rule.includes("data-theme"))).join("}");
+      for (const name of ["blood", "gold", "parchment"]) expect(rules, `${theme} ${name}`).toContain(new RegExp(`--color-${name}: (#\\w+)`).exec(colours)![1]);
+    }
   });
 });

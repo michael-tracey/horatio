@@ -8,4 +8,7 @@ export const page = {
   load(url: string) {
     window.location.assign(url);
   },
+  reload() {
+    window.location.reload();
+  },
 };

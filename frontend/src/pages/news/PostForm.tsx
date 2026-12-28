@@ -1,16 +1,17 @@
-import { lazy, Suspense, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { AgencyOut, PostOut, StoryPlaceIn } from "../../api/types";
 import { DateInput } from "../../components/DateInput";
 import { SectionLabel } from "../../components/Headings";
 import { Segmented } from "../../components/Segmented";
 import { Button, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { lazyPart } from "../../staleBuild";
 import { KINDS, scheduleProblem, suggestedTime, type Kind } from "./posts";
 import { DiscordPreview, StoryView } from "./Story";
 
 // It draws maps, so it loads only when someone writes a story.
-const StoryPlace = lazy(() => import("./StoryPlace").then((m) => ({ default: m.StoryPlace })));
-const RichEditor = lazy(() => import("../character/RichEditor"));
+const StoryPlace = lazyPart(() => import("./StoryPlace").then((m) => ({ default: m.StoryPlace })), <Loading compact />);
+const RichEditor = lazyPart(() => import("../character/RichEditor"));
 
 export const MAX_BYTES = 10 * 1024 * 1024;
 export const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
@@ -142,9 +143,7 @@ export function PostForm({
             <span className="text-mist" aria-hidden>
               The {words.noun}
             </span>
-            <Suspense fallback={<Loading />}>
-              <RichEditor initial={fields.body} label={`The ${words.noun}`} describedBy={bodyHint} placeholder={`Write the ${words.noun} here…`} onChange={(body) => set({ body })} />
-            </Suspense>
+            <RichEditor initial={fields.body} label={`The ${words.noun}`} describedBy={bodyHint} placeholder={`Write the ${words.noun} here…`} onChange={(body) => set({ body })} />
             <span id={bodyHint} className="text-xs text-mist">
               Headings, bold, italics, lists, quotes and links show in Horatio and on Discord.
             </span>
@@ -180,9 +179,7 @@ export function PostForm({
             {tooBig && <ErrorText error="That picture is over 10 MB. Try a smaller one." />}
           </div>
           {kind === "news" && (
-            <Suspense fallback={<Loading compact />}>
-              <StoryPlace troupeId={troupeId} value={fields.place === undefined ? (post?.place ?? null) : fields.place} title={fields.title} agency={agency} writes={writes} onChange={(place) => set({ place })} />
-            </Suspense>
+            <StoryPlace troupeId={troupeId} value={fields.place === undefined ? (post?.place ?? null) : fields.place} title={fields.title} agency={agency} writes={writes} onChange={(place) => set({ place })} />
           )}
           {kind === "announcement" && (
             <>
