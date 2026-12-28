@@ -418,6 +418,8 @@ function MakeSheeted({
   const convert = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/npc/sheeted", path));
     await refresh();
+    // This page stays until the sheet's has loaded: not with the question still up.
+    setOpen(false);
     navigate(`/characters/${character.id}`);
   });
   const s = stock.stats;
