@@ -94,7 +94,7 @@ A player character: built by its player through character creation, and accepted
 _Avoid_: Primary, player character (in names)
 
 **NPC**:
-A character a troupe's storytellers or assistant storytellers make and keep for that troupe. It belongs to the troupe, needs no approval, takes no part in downtimes unless it is an **Assigned NPC**, and can be built quickly by setting ratings directly. Its storytellers can give a sheeted vampire or ghoul NPC to a player, directly or by a **claim link**, and it becomes that player's PC, at home in the troupe and accepted.
+A character a troupe's storytellers or assistant storytellers make and keep for that troupe. It belongs to the troupe, needs no approval, takes no part in downtimes unless it is an **Assigned NPC**, and can be built quickly by setting ratings directly. Its storytellers can give a sheeted vampire or ghoul NPC to a player, directly or by a **claim link**, and it becomes that player's PC, at home in the troupe and accepted. The custodian can move a PC to its home troupe as an NPC: the same character, with everything on it and in its history, of which its player keeps nothing. Its XP history is kept, but not shown while it is an NPC, and it goes on from it if it is given to a player again.
 _Avoid_: Secondary, antecedence
 
 **Assigned NPC**:

@@ -335,7 +335,8 @@ def finish_request(
     request.answered_at = now()
     db.flush()
     character = db.get_one(Character, request.character_id)
-    if outcome != "quest":
+    # One whose character has become an NPC since has no player to tell (#1711).
+    if outcome != "quest" and character.kind == "pc":
         said = {"not_needed": "isn't needed", "done": "is answered"}.get(outcome, "was refused")
         notify(
             db,

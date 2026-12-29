@@ -759,6 +759,8 @@ def participant_out(
             downtimes.submission_for(db, p),
         )
     character, players, submission = found
+    if p.played_by_id is not None:
+        players = [db.get_one(User, p.played_by_id)]
     if upkeeps is None:
         cycle = db.get_one(DowntimeCycle, p.cycle_id)
         upkeeps = flaw_upkeep.held(db, character, cycle.troupe_id)

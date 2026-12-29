@@ -160,13 +160,17 @@ def held(db: Session, character: Character) -> dict[Key, Held]:
     }
 
 
-def due(db: Session, character: Character, *, reprice: bool = True) -> list[Line]:
+def due(
+    db: Session, character: Character, *, reprice: bool = True, kept: bool = False
+) -> list[Line]:
     """The lines that bring the character's creation lines into line with its merit
-    and flaw picks. With `reprice` false, only the picks that changed are priced."""
+    and flaw picks. With `reprice` false, only the picks that changed are priced. An
+    NPC's are worked out as if it had none: one that was a player's character still has
+    its lines, unseen (horatio.npc_moves), and they count only if `kept`."""
     rules = rules_for(db, character)
     rows = sheet_rows(db, character)
     sheet = [r.as_rules_trait() for r in rows]
-    recorded = held(db, character)
+    recorded = held(db, character) if character.kind == "pc" or kept else {}
     budget = flaw_budget(rules, rows)
 
     def key(row: SheetRow) -> Key:

@@ -44,7 +44,7 @@ def may_read(db: Session, user: User, conversation: Conversation) -> bool:
     """Its history's readers: the people of every character ever in it (the players
     of its player characters, and those its NPCs are assigned to), those who left it
     too, its asker, and the troupe's running staff."""
-    if conversation.asked_by_id == user.id:
+    if conversations.is_asker(db, user, conversation):
         return True
     ids = [
         m.character_id for m in conversations.members(db, conversation, left=True) if m.character_id

@@ -49,6 +49,7 @@ USES = {
     "horatio.sheet_edits": "whether someone changed a character in the last half hour",
     "horatio.play_influence": "reads by action",
     "horatio.retainers": "reads by action",
+    "horatio.npc_moves": "reads by action",
     "horatio.import_boons": "reads by action",
     "horatio.import_influence_log": "reads by action",
     "horatio.import_yorick_bundle": "reads by action",

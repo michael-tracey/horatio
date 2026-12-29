@@ -16,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from horatio import conversations, discord_channels, renames
+from horatio import conversations, discord_channels, npc_moves, renames
 from horatio.config import get_settings
 from horatio.connectors import discord
 from horatio.models import Character, Conversation, User
@@ -785,6 +785,28 @@ def test_a_character_moved_to_another_player_lets_them_in_instead(
     talk.work()
 
     assert allowed(talk.made("agnes-wren-marcus-vale")) == {BOT, STS, PLAYER, THIRD_PLAYER}
+
+
+def test_a_character_made_an_npc_stays_in_and_lets_its_player_out(
+    talk: Talk, fake: FakeTalk
+) -> None:
+    conversation = talk.asked()["conversation"]
+    talk.work()
+    asker = talk.troupe.player.client
+    assert asker.get(f"/conversations/{conversation['id']}").status_code == 200
+    agnes = talk.character(talk.agnes)
+
+    npc_moves.move(talk.session, talk.user(talk.troupe.custodian), agnes, "Moved abroad")
+    talk.session.flush()
+    talk.work()
+
+    # Though they asked for it, they are let out of the channel, and read it no more.
+    assert allowed(talk.made("agnes-wren-marcus-vale")) == {BOT, STS, OTHER}
+    assert asker.get(f"/conversations/{conversation['id']}").status_code == 404
+    assert asker.get(f"/conversations/{conversation['id']}/history").status_code == 404
+    kept = talk.bram.client.get(f"/conversations/{conversation['id']}")
+    assert kept.status_code == 200, kept.text
+    assert {m["name"] for m in kept.json()["members"]} == {"Agnès Wren", "Marcus Vale"}
 
 
 def test_staff_roles_changing_reach_every_conversation(talk: Talk, fake: FakeTalk) -> None:

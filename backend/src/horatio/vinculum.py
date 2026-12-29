@@ -722,8 +722,15 @@ def decide(
 def withdraw(db: Session, user: User, troupe: Troupe, vaulderie: Vaulderie) -> None:
     if vaulderie.status != "pending" or vaulderie.recorded_by != user.id:
         raise conflict("Only a Vaulderie you reported, still waiting, can be withdrawn.")
+    end_withdrawn(db, user, vaulderie)
+
+
+def end_withdrawn(db: Session, user: User, vaulderie: Vaulderie) -> None:
+    """End a waiting Vaulderie as withdrawn: by whoever reported it, or by the custodian
+    as their character leaves them (horatio.npc_moves)."""
     vaulderie.status = "withdrawn"
     db.flush()
+    troupe = db.get_one(Troupe, vaulderie.troupe_id)
     log(db, user, "bond.vaulderie_withdrawn", troupe, night=bonds.when(vaulderie.night))
 
 

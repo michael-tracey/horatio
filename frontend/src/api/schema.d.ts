@@ -4025,6 +4025,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/move-to-troupe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Move To Troupe
+         * @description What making the character an NPC of its home troupe would do, for the custodian to
+         *     confirm.
+         */
+        get: operations["preview_move_to_troupe_api_characters__character_id__move_to_troupe_get"];
+        put?: never;
+        /**
+         * Move To Troupe
+         * @description Make the character an NPC of its home troupe, with everything it has: its player
+         *     keeps nothing. Only the custodian can, and only with a reason.
+         */
+        post: operations["move_to_troupe_api_characters__character_id__move_to_troupe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/next": {
         parameters: {
             query?: never;
@@ -4350,7 +4376,8 @@ export interface paths {
         post: operations["upload_picture_api_characters__character_id__picture_post"];
         /**
          * Remove Picture
-         * @description Take the picture away. Whoever uploaded it is told, unless it was them.
+         * @description Take the picture away. Whoever uploaded it is told, unless it was them, or they
+         *     don't see the character any more.
          */
         delete: operations["remove_picture_api_characters__character_id__picture_delete"];
         options?: never;
@@ -6249,7 +6276,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Xp History */
+        /**
+         * Xp History
+         * @description The character's XP history. An NPC that was a player's character keeps what it had
+         *     then for when it is given to a player again, and doesn't show it (horatio.npc_moves).
+         */
         get: operations["xp_history_api_characters__character_id__xp_get"];
         put?: never;
         /**
@@ -29774,6 +29805,12 @@ export interface components {
             /** While Held */
             while_held: string | null;
         };
+        /** EndingVisit */
+        EndingVisit: {
+            /** Titles */
+            titles: string[];
+            troupe: components["schemas"]["MoveTroupe"];
+        };
         /** EnterIn */
         EnterIn: {
             /** Level */
@@ -32029,6 +32066,8 @@ export interface components {
              * @default []
              */
             numbers: string[];
+            /** Own Xp */
+            own_xp?: number | null;
             /** Refusal */
             refusal: string | null;
             /** Retainers */
@@ -38035,6 +38074,13 @@ export interface components {
             /** Scenes */
             scenes: components["schemas"]["TaggedSceneOut"][];
         };
+        /** MoveDowntime */
+        MoveDowntime: {
+            /** Cycle */
+            cycle: string;
+            /** Sent */
+            sent: boolean;
+        };
         /** MoveIn */
         MoveIn: {
             /** Handle */
@@ -39180,6 +39226,37 @@ export interface components {
             /** To Page */
             to_page: number | null;
             vol2?: components["schemas"]["VariantOut"] | null;
+        };
+        /** NpcMoveIn */
+        NpcMoveIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** NpcMovePreview */
+        NpcMovePreview: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Conversations */
+            conversations: number;
+            /** Downtimes */
+            downtimes: components["schemas"]["MoveDowntime"][];
+            /** Free Changes Open */
+            free_changes_open: boolean;
+            from_player: components["schemas"]["Someone"];
+            home_troupe: components["schemas"]["MoveTroupe"] | null;
+            /** Refusal */
+            refusal: string | null;
+            /** Retired */
+            retired: boolean;
+            /** Visits */
+            visits: components["schemas"]["EndingVisit"][];
+            /** Withdrawn */
+            withdrawn: string[];
         };
         /**
          * NpcNumbersIn
@@ -60656,6 +60733,70 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_move_to_troupe_api_characters__character_id__move_to_troupe_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NpcMovePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_to_troupe_api_characters__character_id__move_to_troupe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NpcMoveIn"];
             };
         };
         responses: {
