@@ -117,6 +117,7 @@ function PasteNpcs({ troupeId, sceneId, back }: { troupeId: string; sceneId?: st
       skills: names("skills"),
       disciplines: names("disciplines"),
       clans: names("clan").flatMap((n) => [...new Set([n, named(n)])]),
+      elders: names("elder_disciplines"),
       traits: catalogue.data.traits.map((t) => ({ category: t.category, name: t.name, shown: named(t.name), rated: !!rated.get(t.category), fixed: t.fixed_rating ?? null })),
       categories: catalogue.data.categories.map((c) => ({ key: c.key, name: c.name, specializes: c.specializes ? { category: c.specializes.category ?? "", name: c.specializes.name ?? "" } : null })),
     };

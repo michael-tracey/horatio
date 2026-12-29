@@ -65,6 +65,7 @@ export const BOOK: Book = {
   ],
   disciplines: ["Animalism", "Auspex", "Celerity", "Chimerstry", "Dementation", "Dominate", "Fortitude", "Obfuscate", "Potence", "Presence", "Protean", "Thaumaturgy: Lure of Flames", "Thaumaturgy: Path of Blood"],
   clans: ["Brujah", "Gangrel", "Nosferatu", "Toreador", "Ventrue"],
+  elders: ["Auspex: Clairvoyance", "Potence: Earth Shock"],
 };
 
 type Sent = components["schemas"]["PastedNpcIn"];
