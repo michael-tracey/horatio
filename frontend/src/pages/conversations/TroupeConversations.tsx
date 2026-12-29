@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { StaffConversationsOut } from "../../api/types";
-import { Button, Card, Empty, ErrorText, Loading, Notice } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { listed } from "./conversations";
 import { Refuse } from "./ConversationPage";
 import { RequestsLog } from "./ConversationRequests";
@@ -29,9 +30,9 @@ function useStaffConversations(troupeId: string) {
 export function TroupeConversations({ troupeId }: { troupeId: string }) {
   const found = useStaffConversations(troupeId);
   const dates = useDates();
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const data = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const data = loaded.data;
   return (
     <div className="flex flex-col gap-4">
       <Card title="Private conversations">

@@ -4,7 +4,8 @@ import type { StatusRuleOut } from "../../api/types";
 import { useClanName } from "../../components/ClanNames";
 import { Explainer } from "../../components/Explainer";
 import { pageLabel } from "../../components/TraitInfo";
-import { Badge, ErrorText, Loading } from "../../components/ui";
+import { Badge } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { NO_RULES_YET } from "../character/status";
 import { givenByText, STATUS_TYPES } from "../troupe/statusRules";
 
@@ -20,9 +21,9 @@ export function StatusReference({ troupeId, troupeName }: { troupeId: string; tr
     queryKey: ["status-rules", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/status-rules", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (rules.isPending) return <Loading />;
-  if (rules.error) return <ErrorText error={rules.error} />;
-  const { caps, sects } = rules.data;
+  const loaded = useLoaded(rules);
+  if (loaded.instead) return loaded.instead;
+  const { caps, sects } = loaded.data;
   const capsPage = pageLabel(caps.page);
   return (
     <div className="flex flex-col gap-6">

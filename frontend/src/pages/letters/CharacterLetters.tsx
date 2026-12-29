@@ -3,9 +3,9 @@ import { Link, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LetterSummaryOut } from "../../api/types";
 import { LinkButton } from "../../components/LinkButton";
-import { Badge, Empty, ErrorText, Loading } from "../../components/ui";
+import { Badge, Empty, Loading } from "../../components/ui";
 import { useDates } from "../../dates";
-import { goneOf, NeverLoaded } from "../../loaded";
+import { goneOf, NeverLoaded, useLoaded } from "../../loaded";
 import { quoted, replySubject, stateLabel, toLine, writingTroupes } from "./letters";
 import { SignetEditor } from "./SignetEditor";
 import { UnsentLetter } from "./unsent";
@@ -78,9 +78,9 @@ function LetterList({ label, letters, received = false, state = true, empty }: {
  */
 export function CharacterLetters({ characterId, characterName }: { characterId: string; characterName: string }) {
   const found = useCharacterLetters(characterId);
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const data = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const data = loaded.data;
   const { can, why } = writingTroupes(data.troupes);
   return (
     <section aria-label="Letters" className="flex flex-col gap-4 rounded-lg border border-ash bg-dusk p-4 sm:p-5">

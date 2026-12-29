@@ -4,6 +4,7 @@ import { api, ApiError, unwrap } from "../../api/client";
 import { AuthorCard } from "../../components/AuthorCard";
 import { BackLink } from "../../components/BackLink";
 import { ErrorText, Loading, PageTitle } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { useTitle } from "../../title";
 import { BlogArticleView } from "./BlogArticleView";
 
@@ -24,8 +25,9 @@ export function ArticlePage() {
   useTitle(article.data ? `${article.data.title} · Blog` : "Blog");
 
   const back = <BackLink to="/blog" label="Blog" className="self-start" />;
+  const loaded = useLoaded(article);
   if (article.isPending) return <Loading />;
-  if (article.error) {
+  if (loaded.instead) {
     const missing = article.error instanceof ApiError && article.error.status === 404;
     return (
       <div className="flex flex-col gap-2">
@@ -35,7 +37,7 @@ export function ArticlePage() {
       </div>
     );
   }
-  const a = article.data;
+  const a = loaded.data;
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4">

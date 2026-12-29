@@ -7,9 +7,10 @@ import type { TrendCycleOut } from "../../api/types";
 import { AxisBottom, AxisLeft, ChartFrame, formatValue, Legend, plotArea, series, useMarks, type ChartTable } from "../../charts";
 import { EmptyState } from "../../components/EmptyState";
 import { Segmented } from "../../components/Segmented";
-import { Badge, Button, ErrorText, Loading, Notice } from "../../components/ui";
+import { Badge, Button, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
 import { TYPE_NAMES, type InfluenceType } from "../../influence";
+import { useLoaded } from "../../loaded";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { cycleStatus } from "./cycles";
 import { outOf } from "./downtimeDashboard";
@@ -75,9 +76,9 @@ export function DowntimeTrends({ troupeId }: { troupeId: string }) {
       <p className="text-sm text-mist">How the troupe's downtimes are changing from one cycle to the next.</p>
     </div>
   );
-  if (trends.isPending) return <Loading />;
-  if (trends.error) return <ErrorText error={trends.error} />;
-  const cycles = trends.data.cycles;
+  const loaded = useLoaded(trends);
+  if (loaded.instead) return loaded.instead;
+  const cycles = loaded.data.cycles;
   if (cycles.length === 0) {
     return (
       <section aria-labelledby={heading} className="flex flex-col gap-3">
