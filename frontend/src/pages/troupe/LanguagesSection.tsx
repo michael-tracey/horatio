@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LanguagesOut } from "../../api/types";
@@ -7,6 +6,7 @@ import { useToast } from "../../components/Toast";
 import { RadioList } from "../../components/RadioList";
 import { Checkbox } from "../../components/Checkbox";
 import { Button, Card, ErrorText, Input, Loading } from "../../components/ui";
+import { useDraft } from "../../draft";
 import { useRulesAction } from "../../hooks";
 import { chartFor, LANGUAGE_MODES, type LanguageMode, ratingsOf, readFigures, startingFigures } from "./languages";
 
@@ -22,17 +22,19 @@ export function LanguagesSection({ troupeId, canEdit }: { troupeId: string; canE
   const path = { params: { path: { troupe_id: troupeId } } };
   const toast = useToast();
   const languages = useQuery({ queryKey: ["languages", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/languages", path)) });
-  const save = useRulesAction((body: Choice) => unwrap(api.PUT("/api/troupes/{troupe_id}/languages", { ...path, body })));
+  const save = useRulesAction(async ({ choice, answered }: { choice: Choice; answered: () => void }) => {
+    await unwrap(api.PUT("/api/troupes/{troupe_id}/languages", { ...path, body: choice }));
+    answered();
+  });
   if (languages.isPending) return <Loading />;
   if (languages.error) return <ErrorText error={languages.error} />;
   return (
     <LanguagesForm
-      key={`${languages.data.mode}/${languages.data.custom.join(",")}/${languages.data.natural_doubles}`}
       data={languages.data}
       canEdit={canEdit}
       saving={save.isPending}
       error={save.error}
-      onSave={(choice) => save.mutate(choice, { onSuccess: () => toast({ message: "Saved: how many languages Linguistics gives" }) })}
+      onSave={(choice, answered) => save.mutate({ choice, answered }, { onSuccess: () => toast({ message: "Saved: how many languages Linguistics gives" }) })}
     />
   );
 }
@@ -49,11 +51,16 @@ export function LanguagesForm({
   canEdit: boolean;
   saving?: boolean;
   error?: unknown;
-  onSave: (choice: Choice) => void;
+  /** `answered` is to be called once the server has it, before the page is read again. */
+  onSave: (choice: Choice, answered: () => void) => void;
 }) {
-  const [mode, setMode] = useState<LanguageMode>(data.mode);
-  const [figures, setFigures] = useState<string[]>(() => startingFigures(data));
-  const [doubles, setDoubles] = useState(data.natural_doubles);
+  const [draft, setDraft, settle] = useDraft<{ mode: LanguageMode; figures: string[]; doubles: boolean }>({
+    mode: data.mode,
+    figures: startingFigures(data),
+    doubles: data.natural_doubles,
+  });
+  const { mode, figures, doubles } = draft;
+  const set = (change: Partial<typeof draft>) => setDraft((now) => ({ ...now, ...change }));
   const read = readFigures(figures);
   const chart = chartFor(mode, data.accelerated, read.table);
   const ratings = ratingsOf(chart, data.max_rating);
@@ -79,7 +86,7 @@ export function LanguagesForm({
             onSubmit={(e) => {
               e.preventDefault();
               if (blocked) return;
-              onSave({ mode, custom: mode === "custom" ? read.table : null, natural_doubles: doubles });
+              onSave({ mode, custom: mode === "custom" ? read.table : null, natural_doubles: doubles }, () => settle(draft));
             }}
           >
             <RadioList
@@ -87,7 +94,7 @@ export function LanguagesForm({
               labelClassName="mb-2 text-sm text-mist"
               value={mode}
               options={LANGUAGE_MODES.map((m) => ({ value: m.value, label: m.label, hint: m.meaning }))}
-              onChange={setMode}
+              onChange={(mode) => set({ mode })}
             />
             {mode === "custom" && (
               <fieldset className="flex flex-col gap-2">
@@ -102,7 +109,7 @@ export function LanguagesForm({
                         aria-label={`Languages at Linguistics ${i + 1}`}
                         inputMode="numeric"
                         value={f}
-                        onChange={(e) => setFigures(figures.map((g, j) => (j === i ? e.target.value : g)))}
+                        onChange={(e) => set({ figures: figures.map((g, j) => (j === i ? e.target.value : g)) })}
                         className="min-h-8 px-2 py-1 text-sm"
                       />
                     </label>
@@ -115,7 +122,7 @@ export function LanguagesForm({
               label="Natural Linguist doubles it"
               hint="As the book has it: a character with Natural Linguist holds twice as many languages (p. 252)."
               checked={doubles}
-              onChange={setDoubles}
+              onChange={(doubles) => set({ doubles })}
             />
             {!blocked && <Chart ratings={ratings} doubled={doubles} />}
             <div className="flex gap-2">

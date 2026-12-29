@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import { Button, Card, ErrorText, Field, Input, Loading } from "../../components/ui";
+import { useDraft } from "../../draft";
 import { useAction } from "../../hooks";
 import { bodyOf, bookHint, formOf, newTrack, takeIn, type NpcNumbers, type Source } from "./npcNumbers";
 
@@ -41,21 +41,12 @@ export function NpcNumbersCard({ characterId, source, members = 1 }: { character
 
 function NumbersForm({ characterId, numbers, source, members }: { characterId: string; numbers: NpcNumbers; source: Source; members: number }) {
   const saved = formOf(numbers);
-  const [form, setForm] = useState(saved);
-  // Read again, after a save or behind it, the form takes in what the server has, but for what
-  // was typed since: it is never made afresh, which lost that (#1704).
-  const [was, setWas] = useState(saved);
-  const [seen, setSeen] = useState(numbers);
-  if (numbers !== seen) {
-    setSeen(numbers);
-    setWas(saved);
-    setForm(takeIn(form, was, saved));
-  }
+  const [form, setForm, settle] = useDraft(saved, takeIn);
   const change = (part: Partial<typeof form>) => setForm((now) => ({ ...now, ...part }));
   const save = useAction(async () => {
     const sent = form;
     await unwrap(api.PUT("/api/characters/{character_id}/npc/numbers", { params: { path: { character_id: characterId } }, body: bodyOf(sent) }));
-    setWas(sent);
+    settle(sent);
   });
   const box = (label: string, n: NpcNumbers["willpower"], value: string, set: (text: string) => void) => (
     <Field label={label} hint={bookHint(n, source)}>

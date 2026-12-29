@@ -1344,6 +1344,26 @@ test("maps: a location fades up to its end date, then leaves the players' maps, 
   await expect(dates.getByLabel("Ends on")).toHaveValue("");
   await set();
 
+  // What is typed while the map is read again after the save stays, and saves in its turn (#1706).
+  let answer = () => {};
+  const held = new Promise<void>((go) => (answer = go));
+  await l.route(`**/api/maps/${pictured.id}`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const fade = dates.getByLabel("Days it fades over");
+  const saveDates = dates.getByRole("button", { name: "Save the dates" });
+  await fade.fill("50");
+  const reading = l.waitForRequest((r) => r.url().endsWith(`/api/maps/${pictured.id}`));
+  await tap(saveDates);
+  await reading;
+  await fade.fill("60");
+  answer();
+  await expect(saveDates).toBeEnabled();
+  await expect(fade).toHaveValue("60");
+  await tap(saveDates);
+  await expect.poll(async () => (await send(l, "GET", `/api/locations/${bar.id}`)).fade_days).toBe(60);
+
   // The player sees it fainter, taps it as ever, and is told in words when it ends.
   await p.goto(`/troupes/${troupe.id}/map?map=${pictured.id}`);
   const faint = p.getByRole("group", { name: "Map: Painted Row" }).getByRole("button", { name: "Ruby's Bar, Elysium, fading" });

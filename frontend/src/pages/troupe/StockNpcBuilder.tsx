@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { Dialog } from "../../components/Dialog";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTitle, Select, Textarea } from "../../components/ui";
 import { Breadcrumb } from "../../components/Breadcrumb";
+import { useDraft } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { EquipmentTab, useCharacterEquipment } from "../character/EquipmentTab";
@@ -109,9 +110,8 @@ function Builder({
 }) {
   const kind = stock.kind;
   const [name, setName] = useState(character.name);
-  const [notes, setNotes] = useState(stock.notes);
+  const [notes, setNotes, settleNotes, heldNotes] = useDraft(stock.notes);
   const [pick, setPick] = useState("");
-  useEffect(() => setNotes(stock.notes), [stock.notes]);
 
   // Each change goes to the server with the rest as it is saved.
   const save = useAction(async (changes: Partial<{ npc_kind: string; rating: number; count: number; specializations: Specialization[]; notes: string; size: StockSize }>) => {
@@ -139,6 +139,12 @@ function Builder({
     await unwrap(api.PATCH("/api/characters/{character_id}", { ...path, body: { name } }));
     await refresh();
   });
+  // Saved as the box is left. What was sent counts as held from then, so that notes put back meanwhile save too.
+  const saveNotes = () => {
+    if (notes === heldNotes) return;
+    settleNotes(notes);
+    save.mutate({ notes }, { onError: () => settleNotes(stock.notes) });
+  };
   const allowed = allowedPowers(kind, disciplines);
   const others = disciplines.filter((d) => !allowed.includes(d));
   const add = () => {
@@ -317,7 +323,7 @@ function Builder({
           <NpcNumbersCard characterId={character.id} source="book" members={stock.count} />
           <StockEquipment character={character} stock={stock} refresh={refresh} />
           <Card title="Notes">
-            <Textarea aria-label="Notes" rows={4} maxLength={10000} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== stock.notes && save.mutate({ notes })} />
+            <Textarea aria-label="Notes" rows={4} maxLength={10000} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} />
           </Card>
         </div>
         <div className="flex flex-col gap-6">

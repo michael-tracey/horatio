@@ -41,7 +41,7 @@ describe("LanguagesForm", () => {
     expect(languagesRow()).toEqual(["1", "2", "4", "8", "16", "24", "32", "32", "32", "32"]);
     expect(within(screen.getByRole("row", { name: /With Natural Linguist/ })).getAllByRole("cell")[4]!.textContent).toBe("32");
     fireEvent.click(save);
-    expect(onSave).toHaveBeenCalledWith({ mode: "accelerated", custom: null, natural_doubles: true });
+    expect(onSave).toHaveBeenCalledWith({ mode: "accelerated", custom: null, natural_doubles: true }, expect.any(Function));
   });
 
   it("edits the troupe's own chart, one figure per rating, and refuses one that goes down", () => {
@@ -62,7 +62,7 @@ describe("LanguagesForm", () => {
     expect(screen.queryByRole("row", { name: /With Natural Linguist/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(onSave).toHaveBeenCalledWith({ mode: "custom", custom: [1, 3, 4, 4, 5, 6, 7, 8, 9, 10], natural_doubles: false });
+    expect(onSave).toHaveBeenCalledWith({ mode: "custom", custom: [1, 3, 4, 4, 5, 6, 7, 8, 9, 10], natural_doubles: false }, expect.any(Function));
   });
 
   it("shows staff who cannot change it the chart in use, and who holds more than it allows", () => {

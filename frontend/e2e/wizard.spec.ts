@@ -605,6 +605,32 @@ test("a derangement saved just before its page goes is kept, however slow the co
     .toEqual(["Phobia: deep water"]);
 });
 
+test("what is typed of a derangement just after it is saved stays, and saves in its turn (#1706)", async ({ browser }) => {
+  const { page: p } = await person(browser, "typedsince-play");
+  const id = await creatingVampire(p, "Halvard Brisk", "Malkavian", [], {}, "");
+  await p.goto(`/characters/${id}/create/concept`);
+  const named = p.getByLabel("Your derangement");
+  await named.fill("Phobia: bells");
+  // The sheet read again after the save is kept back while more is typed.
+  let answer = () => {};
+  const held = new Promise<void>((go) => (answer = go));
+  await p.route(`**/api/characters/${id}/sheet`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const reading = p.waitForRequest((r) => r.url().endsWith(`/api/characters/${id}/sheet`));
+  await p.getByRole("button", { name: "Save derangement" }).click();
+  await reading;
+  await named.fill("Phobia: bells at night");
+  answer();
+  await expect(p.getByRole("button", { name: "Save derangement" })).toBeEnabled();
+  await expect(named).toHaveValue("Phobia: bells at night");
+  await p.getByRole("button", { name: "Save derangement" }).click();
+  await expect
+    .poll(async () => (await (await p.request.get(`/api/characters/${id}/sheet`)).json()).weakness_details.map((d: { asked: { answer: string } }) => d.asked.answer))
+    .toEqual(["Phobia: bells at night"]);
+});
+
 test("a Cappadocian takes Chosen of Cappadocius in the wizard and chooses its specialisations on Skills", async ({ browser }) => {
   const { page: p } = await person(browser, "wf-cappa");
   const id = await creatingVampire(p, "Grave Scholar", "Cappadocians", [], {
