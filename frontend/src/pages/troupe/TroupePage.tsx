@@ -66,6 +66,8 @@ const CyclePage = lazy(() => import("./CyclePage").then((m) => ({ default: m.Cyc
 const ObligationWeb = lazy(() => import("./ObligationWeb").then((m) => ({ default: m.ObligationWeb })));
 // The domain's maps (#1521), apart: a world map brings MapLibre with it.
 const MapPage = lazy(() => import("../maps/MapPage").then((m) => ({ default: m.MapPage })));
+// Reading pasted stat blocks (#1693), which few open.
+const PasteNpcsPage = lazy(() => import("../pasteNpcs/PasteNpcsPage").then((m) => ({ default: m.PasteNpcsPage })));
 
 export function TroupePage() {
   const { troupeId = "" } = useParams();
@@ -217,6 +219,7 @@ export function TroupePage() {
         {can.running && <Route path="npcs" element={<RosterPage troupeId={t.id} list="npcs" canEmail={can.storyteller} />} />}
         {/* A narrator or player with NPCs assigned to them sees those alone (#1341). */}
         {!can.running && !t.archived && seesRoster(false, t.my_npcs) && <Route path="npcs" element={<RosterPage troupeId={t.id} list="npcs" assigned />} />}
+        {can.running && !t.archived && <Route path="npcs/paste" element={<PasteNpcsPage troupeId={t.id} />} />}
         {can.running && !t.archived && <Route path="roster/import" element={<TroupeImportPage troupeId={t.id} />} />}
         {can.running && <Route path="players" element={<PlayersTab troupeId={t.id} />} />}
         {can.staff && <Route path="lines-and-veils" element={<LinesVeilsTab troupeId={t.id} />} />}

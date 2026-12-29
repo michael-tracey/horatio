@@ -1204,6 +1204,93 @@ test("staff write a scene's encounter sheet: its turn order, an NPC's line chang
   await expect(dialog.getByRole("list", { name: "Pier Rats × 2's stat block" })).not.toContainText("limps");
 });
 
+test("staff paste two stat blocks, put one right and make both; a copy reads back as the same NPC, and in a scene they are Quick NPCs (#1693)", async ({ browser }) => {
+  const custodian = await person(browser, "pasteblock-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "pasteblock-lead", { permissions: ["clipboard-read", "clipboard-write"] });
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Tideline Court ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  const p = lead.page;
+
+  // One as Horatio copies it, and one typed by hand, with a slip in it.
+  await p.goto(`/troupes/${troupeId}/npcs`);
+  await p.getByRole("link", { name: "Paste stat blocks" }).click();
+  await expect(p.getByRole("heading", { name: "Paste stat blocks", level: 1 })).toBeVisible();
+  const rats = [
+    "Pier Rats × 2 (Stock 4 Vampire)",
+    "Rusty   Health 🟥🟥🟥🟥🟥/🟥   Blood (1/round) 🔴🔴🔴🔴🔴/🔴🔴🔴🔴🔴   Tarred coat ⬜⬜⬜   limps",
+    "Member 2   Health 🟥🟥🟥🟥🟥/🟥   Blood (1/round) 🔴🔴🔴🔴🔴/🔴🔴🔴🔴🔴   Tarred coat ⬜⬜⬜",
+    "Heals: 1 normal a round",
+    "Specialisations: Potence, Brawl, Dodge",
+    "Powers: Potence 4",
+    "Pools: 8, specialised 13",
+    "Initiative 8. Brawl 13. Dodge 13.",
+    "Damage: 2 (3 exceptional)",
+  ].join("\n");
+  await p.getByLabel("Stat blocks").fill(`${rats}\n\nMarlow the Lampman, Stock 2 mortal\n☐☐☐ health\nSkills: Stelth\nKeeps the keys to the lighthouse.`);
+  await p.getByRole("button", { name: "Read it" }).click();
+  const list = p.getByRole("list", { name: "NPCs to make" });
+  const group = list.getByRole("listitem", { name: "Pier Rats" });
+  await expect(group.getByText("Ready", { exact: true })).toBeVisible();
+  await expect(group.getByLabel("How many")).toHaveValue("2");
+  await expect(group.getByLabel("Health, each")).toHaveValue("6");
+  await expect(group.getByText("4 by the book")).toBeVisible();
+  const marlow = list.getByRole("listitem", { name: "Marlow the Lampman" });
+  await expect(marlow.getByText("“Stelth” read as Stealth")).toBeVisible();
+  await expect(marlow.getByLabel("Health", { exact: true })).toHaveValue("3");
+  await expect(marlow.getByRole("list", { name: "What else it says" })).toContainText("Keeps the keys to the lighthouse.");
+  await p.screenshot(shots("paste-stat-blocks"));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing wider than the screen").toBe(true);
+
+  // Put right: his name and rating, and the book's health.
+  await marlow.getByLabel("Name", { exact: true }).fill("Marlow");
+  const put = list.getByRole("listitem", { name: "Marlow", exact: true });
+  await put.getByLabel("Rating").selectOption("3");
+  await put.getByRole("button", { name: "Leave this one out" }).click();
+  await expect(p.getByRole("button", { name: "Make 1 NPC", exact: true })).toBeEnabled();
+  await put.getByRole("button", { name: "Put it back" }).click();
+  await p.getByRole("button", { name: "Make 2 NPCs" }).click();
+  await expect(p.getByText("Made 2 NPCs.")).toBeVisible();
+  await p.screenshot(shots("paste-stat-blocks-made"));
+  await p.getByRole("link", { name: "Marlow" }).click();
+  await expect(p.getByRole("heading", { name: "Marlow", level: 1 })).toBeVisible();
+  await expect(p.getByLabel("Rating")).toHaveValue("3");
+  await expect(p.getByLabel("Notes", { exact: true })).toHaveValue("Keeps the keys to the lighthouse.");
+
+  // The rats' own copy is what was pasted, and pasted again it is the same NPC, already here.
+  await p.goto(`/troupes/${troupeId}/npcs`);
+  const there = await p.locator("main").getByRole("link", { name: "Pier Rats" }).getAttribute("href");
+  await p.goto(`/characters/${there!.split("/").pop()}`);
+  await p.getByRole("button", { name: "Copy stat block…" }).click();
+  const dialog = p.getByRole("dialog", { name: "Pier Rats's stat block" });
+  await dialog.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(dialog.getByText(/^Copied\./)).toBeVisible();
+  const copy = () => p.evaluate(async () => (await (await navigator.clipboard.read())[0]!.getType("text/plain")).text());
+  expect((await copy()).trim()).toBe(rats);
+
+  // In a scene, it asks about the name, then puts another there as a Quick NPC.
+  const sceneId = await openScene(p, troupeId, "Lamp room");
+  await p.getByRole("link", { name: "Paste stat blocks to make Quick NPCs" }).click();
+  await p.getByLabel("Stat blocks").fill(await copy());
+  await p.getByRole("button", { name: "Read it" }).click();
+  await expect(group.getByText(/^The troupe has Pier Rats already/)).toBeVisible();
+  await expect(p.getByRole("button", { name: "Make 1 Quick NPC", exact: true })).toBeDisabled();
+  await group.getByRole("radio", { name: "Make another with the same name" }).click();
+  await p.screenshot(shots("paste-stat-block-scene"));
+  await p.getByRole("button", { name: "Make 1 Quick NPC", exact: true }).click();
+  await expect(p.getByText("Made 1 NPC.")).toBeVisible();
+  await p.getByRole("link", { name: "Back to the scene" }).click();
+  const card = p.getByRole("article", { name: "Pier Rats" });
+  await expect(card).toContainText("Quick NPC · Vampire · rating 4 · a group of 2");
+  await expect(card.getByRole("listitem", { name: "Rusty", exact: true })).toBeVisible();
+  await p.goto(`/play/troupes/${troupeId}/scenes/${sceneId}/encounter-sheet`);
+  await p.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(p.getByText("Copied. Paste it into a document, or anywhere as plain text.")).toBeVisible();
+  expect(await copy()).toContain(rats);
+});
+
 test("a group of Stock NPCs with Celerity shows its initiative, pools, powers and a member's weapon with its attack, its members apart on a phone, and Sort by initiative places it among sheeted NPCs (#1326)", async ({ browser }) => {
   const custodian = await person(browser, "stockturn-cust");
   makeCustodian(custodian.email);

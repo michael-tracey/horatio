@@ -8,6 +8,7 @@ import { Avatar } from "../../components/Avatar";
 import { useClanName } from "../../components/ClanNames";
 import { DataTable, type Column } from "../../components/DataTable";
 import { Dialog } from "../../components/Dialog";
+import { LinkButton } from "../../components/LinkButton";
 import { LinesVeilsNote } from "../../components/LinesVeils";
 import { Checkbox } from "../../components/Checkbox";
 import { AtHandle } from "../../components/PersonPicker";
@@ -254,6 +255,11 @@ export function RosterTab({
             <Button variant={making ? "primary" : "secondary"} aria-expanded={making} onClick={() => setMaking(!making)}>
               New NPC
             </Button>
+          )}
+          {withNpcs && staffing.running && !staffing.archived && (
+            <LinkButton to={`/troupes/${troupeId}/npcs/paste`} variant="secondary">
+              Paste stat blocks
+            </LinkButton>
           )}
           <Button variant="secondary" aria-expanded={printing} onClick={() => setPrinting(!printing)}>
             Print…{ticked.length > 0 && ` (${ticked.length} selected)`}

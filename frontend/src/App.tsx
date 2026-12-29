@@ -44,6 +44,7 @@ const OldCycleLink = lazy(() => import("./pages/troupe/CyclePage").then((m) => (
 const PlayPage = lazy(() => import("./pages/play/PlayPage").then((m) => ({ default: m.PlayPage })));
 const HarpyLedgerPage = lazy(() => import("./pages/play/HarpyLedgerPage").then((m) => ({ default: m.HarpyLedgerPage })));
 const ScenePage = lazy(() => import("./pages/play/ScenePage").then((m) => ({ default: m.ScenePage })));
+const PasteQuickNpcsPage = lazy(() => import("./pages/pasteNpcs/PasteNpcsPage").then((m) => ({ default: m.PasteQuickNpcsPage })));
 const EncounterSheetPage = lazy(() => import("./pages/statBlocks/EncounterSheetPage").then((m) => ({ default: m.EncounterSheetPage })));
 const EncounterSheetPrintPage = lazy(() => import("./pages/statBlocks/StatBlocksPrintPage").then((m) => ({ default: m.EncounterSheetPrintPage })));
 const StatBlocksPrintPage = lazy(() => import("./pages/statBlocks/StatBlocksPrintPage").then((m) => ({ default: m.StatBlocksPrintPage })));
@@ -140,6 +141,7 @@ export const routes = createRoutesFromElements(
       <Route path="/play/troupes/:troupeId/scenes" element={<ForTroupe><Afresh by="troupeId"><ScenesPage /></Afresh></ForTroupe>} />
       <Route path="/play/troupes/:troupeId/scenes/:sceneId" element={<ForTroupe><Afresh by="sceneId"><ScenePage /></Afresh></ForTroupe>} />
       <Route path="/play/troupes/:troupeId/scenes/:sceneId/encounter-sheet" element={<ForTroupe><Afresh by="sceneId"><EncounterSheetPage /></Afresh></ForTroupe>} />
+      <Route path="/play/troupes/:troupeId/scenes/:sceneId/paste" element={<ForTroupe><Afresh by="sceneId"><PasteQuickNpcsPage /></Afresh></ForTroupe>} />
       {/* The one scene per troupe from before scenes were named (issue #231). */}
       <Route path="/play/troupes/:troupeId/scene" element={<ToScenes />} />
     </Route>
