@@ -9,6 +9,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading } from "..
 import { useAction, usePreferences, useUnavailable } from "../../hooks";
 import { PrintAndBadge } from "./Badge";
 import { NpcPicks } from "./NpcPicks";
+import { NpcNumbersCard } from "../troupe/NpcNumbers";
 import { ConditionsCard } from "../../components/Conditions";
 import { DomitorCard } from "./Domitor";
 import { FreeChoicesRow } from "./FreeChoices";
@@ -144,6 +145,9 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
             busy={set.isPending || rename.isPending}
           />
         ))}
+        <div className={WIDE}>
+          <NpcNumbersCard characterId={character.id} source="sheet" />
+        </div>
         {(set.error ?? rename.error) && (
           <div className={WIDE}>
             <ErrorText error={set.error ?? rename.error} />

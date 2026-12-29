@@ -4,13 +4,13 @@ Each has a kind and a form: sheeted, or a Stock NPC (horatio.rules.stock)."""
 import uuid
 from dataclasses import asdict
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from horatio import npc_copies, npc_picks, npcs, quick_npcs, sheets
+from horatio import npc_copies, npc_numbers, npc_picks, npcs, play, quick_npcs, sheets
 from horatio.api.characters import CharacterOut, character_out, characters_out
 from horatio.api.downtimes import staff_troupe
 from horatio.api.routing import APIRouter
@@ -18,6 +18,7 @@ from horatio.api.sheets import players_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, NpcClaim, RuleSet, Scene, StockNpc, Troupe
 from horatio.permissions import TroupeAction, assigned_only, playable_character, visible_character
+from horatio.rules import npc_numbers as npc_numbers_rules
 from horatio.rules import stock
 from horatio.rules.npc_kinds import (
     Amount,
@@ -279,6 +280,76 @@ class StatBlockOut(BaseModel):
     attacks: int | None = stock.HUMAN_ATTACKS
 
 
+class NumberOut(BaseModel):
+    """One of an NPC's numbers (#1691)."""
+
+    # What it has: what staff set, or else Horatio's.
+    now: int
+    # What Horatio works out.
+    book: int
+    # What staff set in its place; None for nothing.
+    own: int | None
+
+
+class HealthNumberOut(NumberOut):
+    # "Health levels" for a Stock NPC; "Healthy", "Injured" and "Incapacitated" for a
+    # sheeted one.
+    name: str
+
+
+class TrackOut(BaseModel):
+    """An extra track staff gave an NPC: armour, an animal companion's health."""
+
+    # Tapped as "track:<id>", or in a group as "member:<n>/track:<id>".
+    id: str
+    name: str
+    boxes: int
+
+
+class NpcNumbersOut(BaseModel):
+    """What an NPC has, with Horatio's own numbers beside those its staff set (#1691).
+    A group of Stock NPCs' are each member's."""
+
+    health: list[HealthNumberOut]
+    willpower: NumberOut
+    # Its resource: Blood, Rage; "" for a kind with nothing to spend.
+    resource_name: str
+    resource_size: NumberOut
+    resource_per_turn: NumberOut
+    tracks: list[TrackOut]
+    # Beside its health: "1 normal a round", "ignores 2 damage".
+    heals: str
+    resists: str
+    # In a group, the members with a name of their own, by number.
+    members: dict[int, str]
+
+
+class TrackIn(BaseModel):
+    # The track's id, to keep what is marked on it; left out for a new one.
+    id: str = Field(default="", max_length=40)
+    name: str = Field(min_length=1, max_length=npc_numbers_rules.NAME_MAX)
+    boxes: int = Field(ge=1, le=npc_numbers_rules.BOXES_MAX)
+
+
+Boxes = Annotated[int, Field(ge=0, le=npc_numbers_rules.BOXES_MAX)]
+
+
+class NpcNumbersIn(BaseModel):
+    """An NPC's own numbers, all of them: one left out goes back to Horatio's."""
+
+    # By the names in `NpcNumbersOut.health`; a part left out is Horatio's.
+    health: dict[str, Boxes] = Field(default={}, max_length=3)
+    willpower: Boxes | None = None
+    resource_size: Boxes | None = None
+    resource_per_turn: Boxes | None = None
+    tracks: list[TrackIn] = Field(default=[], max_length=npc_numbers_rules.TRACKS_MAX)
+    heals: str = Field(default="", max_length=npc_numbers_rules.NOTE_MAX)
+    resists: str = Field(default="", max_length=npc_numbers_rules.NOTE_MAX)
+    members: dict[int, Annotated[str, Field(max_length=npc_numbers_rules.NAME_MAX)]] = Field(
+        default={}, max_length=stock.GROUP_MAX
+    )
+
+
 class StockNpcOut(BaseModel):
     character_id: uuid.UUID
     # The troupe it belongs to, whose NPCs tab has its builder.
@@ -289,7 +360,9 @@ class StockNpcOut(BaseModel):
     rating: int
     specializations: list[Specialization]
     notes: str
+    # With the numbers its staff set in place of the book's, which `numbers` has beside them.
     stats: StatBlockOut
+    numbers: NpcNumbersOut
     # How many it stands for (issue #1056): 1 for a single Stock NPC.
     count: int = 1
     # In a group, the member who carries each of its items, by the item's id; an item
@@ -297,6 +370,30 @@ class StockNpcOut(BaseModel):
     item_members: dict[str, int] = {}
     # Its sect, the one trait it holds (#1243): a title of a sect goes only to one of it.
     sect: str | None = None
+
+
+def numbers_out(found: npc_numbers_rules.Numbers) -> NpcNumbersOut:
+    own = found.own
+    return NpcNumbersOut(
+        health=[
+            HealthNumberOut(name=x.name, now=x.boxes, book=x.book, own=own.health.get(x.name))
+            for x in found.health
+        ],
+        willpower=NumberOut(now=found.willpower, book=found.willpower_book, own=own.willpower),
+        resource_name=found.resource_name,
+        resource_size=NumberOut(
+            now=found.resource_size, book=found.resource_size_book, own=own.resource_size
+        ),
+        resource_per_turn=NumberOut(
+            now=found.resource_per_turn,
+            book=found.resource_per_turn_book,
+            own=own.resource_per_turn,
+        ),
+        tracks=[TrackOut(id=t.id, name=t.name, boxes=t.boxes) for t in found.tracks],
+        heals=found.heals,
+        resists=found.resists,
+        members=dict(own.members),
+    )
 
 
 def resource_out(resource: Resource) -> ResourceOut:
@@ -393,7 +490,9 @@ def kind_out(kind: NpcKind, epic: bool = False) -> NpcKindOut:
 
 
 def stock_out(db: DbSession, npc: Character) -> StockNpcOut:
-    row, stats = npcs.stat_block(db, npc)
+    row, book = npcs.book_block(db, npc)
+    own = npcs.own_numbers(npc)
+    stats = npc_numbers_rules.with_own(book, own)
     assert npc.npc_kind is not None
     troupe = npcs.troupe_of(db, npc)
     return StockNpcOut(
@@ -405,6 +504,7 @@ def stock_out(db: DbSession, npc: Character) -> StockNpcOut:
         rating=row.rating,
         specializations=[Specialization.model_validate(s) for s in row.specializations],
         notes=row.notes,
+        numbers=numbers_out(npc_numbers_rules.stock_numbers(own, book)),
         count=row.count,
         item_members=npcs.item_members(db, npc, row),
         sect=sheets.chosen(db, npc, "sect"),
@@ -639,6 +739,35 @@ def set_stock(
     set_stock_fields(db, user, npc, body.npc_kind, custom_dict(body.custom_kind), body, count, size)
     db.commit()
     return stock_out(db, npc)
+
+
+@router.get("/characters/{character_id}/npc/numbers")
+def read_numbers(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> NpcNumbersOut:
+    """An NPC's health levels, Willpower, resource and extra tracks (#1691), for its
+    staff and the person it is assigned to."""
+    return numbers_out(play.numbers(db, playable_character(db, user, character_id)))
+
+
+@router.put("/characters/{character_id}/npc/numbers")
+def set_numbers(
+    character_id: uuid.UUID, body: NpcNumbersIn, db: DbSession, user: CurrentUser
+) -> NpcNumbersOut:
+    """Set an NPC's own numbers in place of what Horatio works out (#1691), all at once:
+    one left out goes back to Horatio's. Never for a player's character."""
+    npc = players_character(db, user, character_id)
+    own = npc_numbers_rules.Own(
+        health=body.health,
+        willpower=body.willpower,
+        resource_size=body.resource_size,
+        resource_per_turn=body.resource_per_turn,
+        tracks=tuple(npc_numbers_rules.Track(t.id, t.name, t.boxes) for t in body.tracks),
+        heals=body.heals,
+        resists=body.resists,
+        members=body.members,
+    )
+    npc_numbers.set_numbers(db, user, npc, own)
+    db.commit()
+    return numbers_out(play.numbers(db, npc))
 
 
 class ItemMemberIn(BaseModel):

@@ -28,6 +28,8 @@ than it may unpack to, refuses the lot.
   file has them, the NPC itself kept), or add a copy.
 - Its XP history isn't written: an NPC has none to keep, and giving one to its player
   writes its own (the "Imported" award, and what staff carry over).
+- The numbers staff set on an NPC (issue #1691) come in with it, in place of any set
+  on the one here that it replaces.
 - An NPC's equipment comes in with it (issues #1075, #1100), given from this troupe,
   each item with the member of a group who carries it. One that replaces an NPC here
   keeps what that NPC holds already, of the same name and kind, changed to the
@@ -65,6 +67,7 @@ from horatio import (
     equipment,
     handles,
     npc_gifts,
+    npc_numbers,
     npc_picks,
     npcs,
     quick_npcs,
@@ -84,6 +87,7 @@ from horatio.models import (
 from horatio.nul_text import cannot_store, holds_nul
 from horatio.rules import stock
 from horatio.rules.equipment import item_qualities
+from horatio.rules.npc_numbers import Own, told
 from horatio.rules.store import read_troupe_rules
 from horatio.sheets import sync_fixed_ratings, unprocessable
 
@@ -91,6 +95,8 @@ from horatio.sheets import sync_fixed_ratings, unprocessable
 MAX_UPLOAD = 50 * 1024 * 1024
 MAX_UNPACKED = 200 * 1024 * 1024
 MAX_ENTRIES = 5000
+# What an import calls the numbers staff set on an NPC (#1691).
+OWN_NUMBERS = "Its own numbers"
 PICTURE_SUFFIXES = (".webp", ".jpg", ".jpeg", ".png", ".gif")
 
 
@@ -327,6 +333,41 @@ def set_stock(
     row.specializations = [{"type": s.type, "name": s.name} for s in chosen]
     row.count = found.count
     row.size = found.size
+
+
+def bring_numbers(db: Session, found: backup.Imported, document: backup.CharacterDocument) -> None:
+    """The numbers staff set on the NPC where it came from (#1691), in place of any set
+    on the one here that it replaces."""
+    npc, file = found.character, document.npc_numbers
+    before = told(npcs.own_numbers(npc))
+    if file is None and not before:
+        return
+    file = file or backup.BackupNumbers()
+    with backup.tried(db, found, "character", OWN_NUMBERS):
+        own = npc_numbers.put(
+            db,
+            npc,
+            Own(
+                health=file.health,
+                willpower=file.willpower,
+                resource_size=file.resource_size,
+                resource_per_turn=file.resource_per_turn,
+                tracks=npc_numbers.with_ids(npc, [(t.name, t.boxes) for t in file.tracks]),
+                heals=file.heals,
+                resists=file.resists,
+                members=file.members,
+            ),
+        )
+        after = told(own)
+        found.items.append(
+            backup.Reviewed(
+                "character",
+                OWN_NUMBERS,
+                "new" if not before else "kept" if after == before else "differs",
+                before="; ".join(before) or None,
+                after="; ".join(after) or "As Horatio works them out",
+            )
+        )
 
 
 def fields_of(item: backup.BackupEquipment) -> equipment.ItemFields:
@@ -600,6 +641,8 @@ def fill_npc(
     npc_picks.fit(db, npc)
     cannot = [i for i in found.items[1:] if i.status == "cannot"]
     found.items = [found.items[0], *backup.compare_sheet(db, npc, document), *cannot]
+
+    bring_numbers(db, found, document)
 
     earned, spent, lost = backup.history_totals(document.xp)
     here, unpriced = backup.priced_here(db, npc)

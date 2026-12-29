@@ -200,9 +200,12 @@ export function retainerTracker(view: PlayView, tracker: string) {
 /** A member of a group of Stock NPCs (#1056): "member:2/health", marked as health is, "member:2/blood", and "member:2/struck", struck off by hand (#1075). */
 export const MEMBER = "member:";
 
-/** "Member 2", as the server names a member. */
-export function memberName(number: number | string): string {
-  return `Member ${number}`;
+/** An extra track staff gave an NPC (#1691), such as armour: "track:<id>", or "member:2/track:<id>" in a group. */
+export const TRACK = "track:";
+
+/** A member as the server names it: "Member 2", or its own name (#1691). */
+export function memberName(number: number | string, view?: Pick<PlayView, "stock_members">): string {
+  return view?.stock_members?.find((m) => String(m.number) === String(number))?.name ?? `Member ${number}`;
 }
 
 /** The member of a group a tap names, and which of its trackers; undefined for another tracker, or a member it hasn't. */
@@ -210,7 +213,20 @@ export function memberTracker(view: Pick<PlayView, "stock_members">, tracker: st
   if (!tracker.startsWith(MEMBER)) return undefined;
   const [number, what] = tracker.slice(MEMBER.length).split("/");
   const member = (view.stock_members ?? []).find((m) => String(m.number) === number);
-  return member && (what === "health" || what === "blood" || what === "struck") ? { member, what } : undefined;
+  if (!member || !what) return undefined;
+  if (what === "health" || what === "struck") return { member, what, track: undefined };
+  // Its resource, and the Willpower and extra tracks staff gave the group (#1691).
+  const track = what === "blood" ? member.blood : what === "willpower" ? member.willpower : member.tracks?.find((t) => t.key === what);
+  return track ? { member, what, track } : undefined;
+}
+
+/** What a member's tracker is called: "Rage", "Willpower", "Armour". */
+function memberTrackName(view: Pick<PlayView, "blood_name" | "numbers">, what: string | undefined): string {
+  if (what === "blood") return view.blood_name;
+  if (what === "willpower") return "Willpower";
+  if (what === "struck") return "struck off";
+  if (what?.startsWith(TRACK)) return view.numbers?.tracks.find((t) => TRACK + t.id === what)?.name ?? "An extra track";
+  return "health";
 }
 
 /** A tracker of health levels, marked with damage: the character's own, or a member's of a group. */
@@ -262,7 +278,7 @@ export function trackerName(view: PlayView, tracker: string): string {
   if (ally) return ally.what ? `${ally.ally.name}: ${ally.what === "blood" ? "Blood" : "health"}` : ally.ally.name;
   if (tracker.startsWith(MEMBER)) {
     const [number, what] = tracker.slice(MEMBER.length).split("/");
-    return `${/^\d+$/.test(number ?? "") ? memberName(number!) : "A member"}: ${what === "blood" ? view.blood_name : what === "struck" ? "struck off" : "health"}`;
+    return `${/^\d+$/.test(number ?? "") ? memberName(number!, view) : "A member"}: ${memberTrackName(view, what)}`;
   }
   const charge = chargeOf(view, tracker);
   if (charge) return charge.name;
@@ -300,7 +316,7 @@ function most(view: PlayView, tracker: string): number | undefined {
   }
   if (tracker.startsWith(MEMBER)) {
     const found = memberTracker(view, tracker);
-    return found && (found.what === "health" ? memberHealth(view) : found.what === "struck" ? 1 : found.member.blood.most);
+    return found && (found.what === "health" ? memberHealth(view) : found.what === "struck" ? 1 : found.track?.most);
   }
   if (tracker.startsWith(CHARGE)) return chargeOf(view, tracker)?.most;
   if (isStatus(tracker)) return statusEntry(view, tracker) ? 1 : undefined;
@@ -408,7 +424,7 @@ export function applyChange(view: PlayView, tracker: string, amount: number, dam
     member.member.struck = clamp(before + amount, top) > 0;
     return [before, member.member.struck ? 1 : 0];
   }
-  const kept = retainerTracker(view, tracker)?.track ?? member?.member.blood;
+  const kept = retainerTracker(view, tracker)?.track ?? member?.track;
   if (kept) {
     const before = kept.value;
     kept.value = clamp(before + amount, top);
@@ -473,7 +489,7 @@ function copy(view: PlayView): Shown {
     expendables: view.expendables.map((e) => ({ ...e })),
     retainers: (view.retainers ?? []).map((r) => ({ ...r, health: { ...r.health }, blood: r.blood ? { ...r.blood } : null })),
     summons: (view.summons ?? []).map((s) => ({ ...s, allies: s.allies.map((a) => ({ ...a, health: a.health ? { ...a.health } : null, blood: a.blood ? { ...a.blood } : null })) })),
-    stock_members: (view.stock_members ?? []).map((m) => ({ ...m, marks: [...m.marks], blood: { ...m.blood } })),
+    stock_members: (view.stock_members ?? []).map((m) => ({ ...m, marks: [...m.marks], blood: { ...m.blood }, willpower: m.willpower ? { ...m.willpower } : null, tracks: (m.tracks ?? []).map((t) => ({ ...t })) })),
     charges: (view.charges ?? []).map((c) => ({ ...c })),
     powers: view.powers.map((p) => ({ ...p })),
     equipment: [...view.equipment],
@@ -560,7 +576,7 @@ function level(view: PlayView, tracker: string): string | null {
   if (tracker === "health") return `${view.health.marks.length}/${healthMost(view)} marked`;
   const member = memberTracker(view, tracker);
   if (member?.what === "struck") return null;
-  if (member) return member.what === "health" ? `${member.member.marks.length}/${memberHealth(view)} marked` : `${member.member.blood.value}/${member.member.blood.most}`;
+  if (member) return member.what === "health" ? `${member.member.marks.length}/${memberHealth(view)} marked` : `${member.track!.value}/${member.track!.most}`;
   if (tracker === DRANK) return view.vitae ? `${view.blood.value}/${view.blood.most}` : null;
   if (isFixed(tracker)) {
     const t = tracker === "morality" ? view.morality : view[tracker];
@@ -599,7 +615,10 @@ export function tapToast(view: Shown, tap: Tap): string {
   const member = memberTracker(view, tracker);
   if (member?.what === "health") return `${member.member.name} ${amount > 0 ? "took" : "healed"} ${n} ${tap.damage ?? "normal"}${tail}`;
   if (member?.what === "struck") return `${member.member.name} ${amount > 0 ? "struck off" : "back in the fight"}`;
-  if (member) return `${member.member.name} ${amount < 0 ? "spent" : "restored"} ${n} ${view.blood_name}${tail}`;
+  // "Rook: Armour −1 · 2/3" (#1691).
+  if (member?.what.startsWith(TRACK)) return `${name} ${amount < 0 ? "−" : "+"}${n}${tail}`;
+  if (member) return `${member.member.name} ${amount < 0 ? "spent" : "restored"} ${n} ${memberTrackName(view, member.what)}${tail}`;
+  if (tracker.startsWith(TRACK)) return `${name} ${amount < 0 ? "−" : "+"}${n}${tail}`;
   if (tracker === DRANK) return `Drank ${n} vitae${tail}`;
   // A power's Use button names the power the spend was for, as its note.
   if (tracker === "blood" || tracker === "willpower") return `${amount < 0 ? "Spent" : "Restored"} ${n} ${name}${amount < 0 && tap.note ? ` on ${tap.note}` : ""}${tail}`;

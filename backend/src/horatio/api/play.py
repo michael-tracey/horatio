@@ -49,7 +49,7 @@ from horatio.api.downtimes import staff_troupe
 from horatio.api.equipment import EquipmentModifierOut, modifier_out
 from horatio.api.influence import InfluenceStandingOut, standing_out
 from horatio.api.lines_veils import LinesVeils, lines_veils_of
-from horatio.api.npcs import PanelsOut, StockNpcOut, stock_out
+from horatio.api.npcs import NpcNumbersOut, PanelsOut, StockNpcOut, numbers_out, stock_out
 from horatio.api.play_status import PlayStatusOut, StatusChoiceIn, play_status_out
 from horatio.api.retainers import IdentityOut, RetainerOut, identities_out, listed
 from horatio.api.roster import roster
@@ -242,6 +242,12 @@ class RetainerTrackOut(BaseModel):
     was: list[str] = []
 
 
+class MemberTrackOut(Tracker):
+    # "track:<id>".
+    key: str
+    name: str
+
+
 class StockMemberOut(BaseModel):
     """One member of a group of Stock NPCs at this game (issue #1056), tapped as
     "member:<n>/health", "member:<n>/blood" and "member:<n>/struck". Its health
@@ -257,6 +263,10 @@ class StockMemberOut(BaseModel):
     blood: Tracker
     # Struck off by hand (issue #1075): fled, surrendered or gone, with levels left.
     struck: bool = False
+    # Its Willpower, where staff gave the group some (#1691).
+    willpower: Tracker | None = None
+    # The extra tracks staff gave the group, tapped as "member:<n>/<key>".
+    tracks: list[MemberTrackOut] = []
 
 
 class AllyOut(BaseModel):
@@ -574,6 +584,10 @@ class PlayView(BaseModel):
     # resource, which its `health` and `blood` are not; empty for anyone else, and
     # for a single Stock NPC. Which member carries what is in `stock`.
     stock_members: list[StockMemberOut] = []
+    # An NPC's numbers, with Horatio's beside those staff set, and its notes beside
+    # health (#1691); None for a PC. The trackers here have them counted already; its
+    # extra tracks are in `expendables`, or on each member of a group.
+    numbers: NpcNumbersOut | None = None
     # A sheeted NPC's kind and its name (a custom kind's own), for the badge and
     # rules card; None for a PC.
     npc_kind: str | None = None
@@ -1178,10 +1192,30 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         stock=stock,
         assigned_to_you=assigned,
         stock_items=stock_items(db, character),
+        numbers=numbers_out(limits.numbers) if limits.numbers else None,
         stock_members=[
             StockMemberOut(
                 number=n,
-                name=npcs.member_name(n),
+                name=limits.own.member_name(n),
+                willpower=Tracker(
+                    value=state["uses"].get(
+                        play.member_key(n, "willpower"), limits.member_willpower
+                    ),
+                    most=limits.member_willpower,
+                    start=limits.member_willpower,
+                )
+                if limits.member_willpower
+                else None,
+                tracks=[
+                    MemberTrackOut(
+                        key=npcs.track_key(t.id),
+                        name=t.name,
+                        value=state["uses"].get(play.member_key(n, npcs.track_key(t.id)), t.boxes),
+                        most=t.boxes,
+                        start=t.boxes,
+                    )
+                    for t in limits.tracks
+                ],
                 marks=state["members"].get(str(n), []),
                 blood=Tracker(
                     value=state["uses"].get(play.member_key(n, "blood"), limits.starting_blood),

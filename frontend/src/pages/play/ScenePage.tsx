@@ -33,6 +33,7 @@ import { RenameScene, SCENE_REFRESH, useSceneChanges } from "./ScenesPage";
 import { StockMembers } from "./StockMembers";
 import { hasStockPowers, StockPowers } from "./StockPowers";
 import { kindPools } from "./kindPools";
+import { OwnNumbersNote, ownTracks } from "./ownNumbers";
 import { attacksText } from "../troupe/stockNpcs";
 import { incapacitated, latestUndoable, type Damage, type Shown } from "./tracker";
 import { useModifiers } from "./useModifiers";
@@ -552,6 +553,11 @@ function Counter({
   );
 }
 
+/** An NPC's extra tracks, such as armour (#1691), a counter each. */
+function OwnTracks({ view, change }: { view: Shown; change: (tracker: string, amount: number) => void }) {
+  return ownTracks(view).map((t) => <Counter key={t.key} title={t.name} value={t.left} most={t.uses} fill="border-ash bg-parchment/70" onChange={(n) => change(t.key, n)} />);
+}
+
 function HealthRow({ view, damage }: { view: Shown; damage: (kind: Damage, amount: number) => void }) {
   const marks = view.health.marks;
   const total = healthMost(view);
@@ -750,6 +756,8 @@ function StockCard({
             <Counter key={pool.key} title={pool.name} value={left} most={pool.most} fill="border-ash bg-parchment/70" onChange={(n) => change(pool.key, n)} />
           ))}
           <HealthRow view={shown} damage={(kind, amount) => change("health", amount, kind)} />
+          <OwnNumbersNote view={shown} />
+          <OwnTracks view={shown} change={change} />
         </>
       )}
       {!group && <CarriedItems items={shown.stock_items} uses={uses} />}
@@ -950,6 +958,8 @@ function SceneCard({
       <FlawNotes className="-mt-2" flaws={remindersAt(shown, "willpower")} />
       <HealthRow view={shown} damage={(kind, amount) => change("health", amount, kind)} />
       <FlawNotes className="-mt-2" flaws={remindersAt(shown, "health")} />
+      <OwnNumbersNote view={shown} />
+      <OwnTracks view={shown} change={change} />
       {reference && <PoolsGlance pools={reference.pools} willpower={willpower} modifiers={counting} on={on} />}
       {/* What an NPC carries, each with the pool to use it (#1326); a PC's is on its Equipment tab. */}
       {reference && (

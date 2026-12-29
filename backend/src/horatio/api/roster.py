@@ -822,6 +822,7 @@ MESSAGES: dict[str, str] = {
     "character.copied_as_npc": "{actor} made the NPC {npc} from a copy of {character}, which"
     " stays as it was.",
     "npc.stock_changed": "{actor} changed the Stock NPC {character}.",
+    "npc.numbers_changed": "{actor} set the NPC {character}'s own numbers: {what}.",
     "npc.stock_item_member": "{actor} set who carries {item} in the Stock NPC group"
     " {character}: {member}.",
     "npc.pick_placed": "{actor} placed a creation pick of {pick} on {name} for the NPC"

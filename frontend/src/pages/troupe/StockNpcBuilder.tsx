@@ -15,6 +15,8 @@ import { ConditionsCard } from "../../components/Conditions";
 import { type NpcKind, amountText, groupedKinds, kindPages, resourceText } from "./npcKinds";
 import { NpcAssignmentsCard } from "./NpcAssignments";
 import { npcCrumbs } from "./roster";
+import { NpcNumbersCard } from "./NpcNumbers";
+import { besideBook, hasOwn } from "./npcNumbers";
 import { useStaffing } from "./StaffActions";
 import { allowedPowers, attacksText, ELDER, expandPower, GROUP_MAX, INFERNAL_INVESTMENT, SIZES } from "./stockNpcs";
 import { useCatalogue } from "../../catalogue";
@@ -308,6 +310,7 @@ function Builder({
               </form>
             </div>
           </Card>
+          <NpcNumbersCard characterId={character.id} source="book" members={stock.count} />
           <StockEquipment character={character} stock={stock} refresh={refresh} />
           <Card title="Notes">
             <Textarea aria-label="Notes" rows={4} maxLength={10000} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== stock.notes && save.mutate({ notes })} />
@@ -382,7 +385,7 @@ function WhoCarries({ stock, refresh }: { stock: StockNpc; refresh: () => Promis
               <option value="">The whole group</option>
               {Array.from({ length: stock.count }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
-                  Member {n}
+                  {stock.numbers.members[n] ?? `Member ${n}`}
                 </option>
               ))}
             </Select>
@@ -437,6 +440,7 @@ function MakeSheeted({
             </li>
             <li>Each skill specialization becomes that skill at its rating, {Math.min(s.rating, 5)} (5 at most).</li>
             <li>Each discipline specialization becomes that discipline at its rating (5 at most).</li>
+            {hasOwn(stock.numbers) && <li>The numbers you set on it stay, its health levels shared out over Healthy, Injured and Incapacitated.</li>}
             <li>Powers the Vampire rules have no trait for stay on the {stock.kind.name} rules card.</li>
           </ul>
           <p className="text-mist">It becomes a sheeted NPC with the {stock.kind.name} rules card, and uses {stock.kind.resource.name} in place of Blood.{fate}</p>
@@ -458,6 +462,8 @@ function MakeSheeted({
 /** The block the book prints (pp. 490–505), as the server works it out. */
 export function StatBlock({ stock }: { stock: StockNpc }) {
   const s = stock.stats;
+  // None on a Play View kept on a phone from before staff could set them (#1691).
+  const own: StockNpc["numbers"] | undefined = stock.numbers;
   return (
     <Card title="Stat block">
       <ul className="flex flex-col gap-1.5 text-sm" aria-label="Stat block">
@@ -479,15 +485,32 @@ export function StatBlock({ stock }: { stock: StockNpc }) {
             {p.note && <span className="text-mist"> ({p.note})</span>}
           </li>
         ))}
-        <li>{resourceText(s.resource)}</li>
+        <li>
+          {resourceText(s.resource)}
+          {own && (besideBook(own.resource_size) || besideBook(own.resource_per_turn)) ? ` (${resourceText({ ...s.resource, size: own.resource_size.book, per_turn: own.resource_per_turn.book })} by the book)` : ""}
+        </li>
         {s.pools.map((p) => (
           <li key={p.key}>
             {p.name} {p.most}
             {p.regains && `, back ${p.regains}`}
           </li>
         ))}
-        <li>{s.health} health</li>
-        {s.willpower > 0 ? <li>Willpower {s.willpower}, to retest with (Epic, Vol. 2 p. 315)</li> : <li className="text-mist">No Willpower: no retests unless it overbids</li>}
+        <li>
+          {s.health} health{besideBook(own?.health[0])}
+        </li>
+        {(own?.tracks ?? []).map((t) => (
+          <li key={t.id}>
+            {t.name} {t.boxes}
+          </li>
+        ))}
+        {own?.heals && <li>Heals: {own.heals}</li>}
+        {own?.resists && <li>Resists: {own.resists}</li>}
+        {s.willpower > 0 ? (
+          <li>
+            Willpower {s.willpower}
+            {besideBook(own?.willpower)}, to retest with{(own?.willpower.book ?? 1) > 0 && " (Epic, Vol. 2 p. 315)"}
+          </li>
+        ) : <li className="text-mist">No Willpower: no retests unless it overbids</li>}
         <li className={s.size ? "" : "text-mist"}>
           {s.size && `${s.size.name}, the size of ${s.size.like}: `}
           {attacksText(s.attacks)}
