@@ -957,6 +957,65 @@ test("the custodian moves a character to another player, not while its game is u
   await expect(b.getByRole("heading", { name: "Ottilie Marsh", level: 1 })).toBeVisible();
 });
 
+test("the custodian moves a character to its troupe as an NPC, and staff give it back", async ({ browser }) => {
+  const custodian = await person(browser, "mtn-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mtn-lead");
+  const player = await person(browser, "mtn-player");
+  const troupeName = `Court of Empty Chairs ${run}`;
+  const send = async (p: Page, url: string, data: object = {}) => {
+    const response = await p.request.fetch(url, { method: "POST", headers: { "X-Horatio": "1" }, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  const c = custodian.page;
+  await c.reload();
+  const troupe = await send(c, "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  await backstoryOptional(c, troupe.id);
+  const id = await builtVampire(player.page, "Isolde Farrow", "Brujah", { ...ATTRIBUTES_AND_FOCUSES, backgrounds: [["Herd", 3], ["Fame", 2], ["Generation", 1]], disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]] });
+  const approval = await send(player.page, `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });
+  await send(lead.page, `/api/approvals/${approval.id}/approve`);
+
+  // The dialog says what will happen, and nothing is done until it's confirmed.
+  await c.goto(`/characters/${id}`);
+  await c.getByRole("button", { name: "More for Isolde Farrow" }).click();
+  await c.getByRole("menuitem", { name: "Move to the troupe as an NPC…" }).click();
+  const dialog = c.getByRole("dialog", { name: "Move Isolde Farrow to its troupe" });
+  await expect(dialog.getByText(`@${player.handle} keeps nothing, and can no longer open it.`, { exact: false })).toBeVisible();
+  const confirm = dialog.getByRole("button", { name: `Move Isolde Farrow to ${troupeName}` });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel("Reason").fill("Moved to another city");
+  await expect(confirm).toBeEnabled();
+  expect(await c.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await c.screenshot(shots("move-to-troupe"));
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(c.locator("main").getByText("NPC", { exact: true }).first()).toBeVisible();
+
+  // Its player can no longer open it, and is told.
+  const p = player.page;
+  await p.goto(`/characters/${id}`);
+  await expect(p.getByText("No such character.")).toBeVisible();
+  await p.getByRole("button", { name: "Notifications, 1 waiting" }).click();
+  await expect(p.getByText(`The custodian moved Isolde Farrow to ${troupeName}, as an NPC of the troupe: Moved to another city`)).toBeVisible();
+
+  // The lead has it as an NPC, and giving it back goes on from its own XP history.
+  const l = lead.page;
+  await l.goto(`/characters/${id}`);
+  await expect(l.getByRole("heading", { name: "Isolde Farrow", level: 1 })).toBeVisible();
+  await l.getByRole("button", { name: "More for Isolde Farrow" }).click();
+  await l.getByRole("menuitem", { name: "Give to a player…" }).click();
+  const give = l.getByRole("dialog", { name: "Give Isolde Farrow to a player" });
+  await give.getByLabel("Player").fill(player.handle);
+  await give.getByRole("listbox", { name: "People" }).getByRole("option", { name: `@${player.handle}` }).click();
+  await give.getByRole("button", { name: "Continue" }).click();
+  await expect(give.getByText("It was a player's character, so it goes on from its own XP history", { exact: false })).toBeVisible();
+  await give.getByRole("button", { name: `Give Isolde Farrow to @${player.handle}` }).click();
+  await expect(give).toBeHidden();
+  await p.goto(`/characters/${id}`);
+  await expect(p.getByRole("heading", { name: "Isolde Farrow", level: 1 })).toBeVisible();
+});
+
 test("the custodian merges two accounts of one person: the characters and staff role move, and the other account is closed", async ({ browser }) => {
   const custodian = await person(browser, "mga-custodian");
   makeCustodian(custodian.email);

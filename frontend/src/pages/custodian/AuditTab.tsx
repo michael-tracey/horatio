@@ -4,12 +4,13 @@ import { Link, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { DateInput } from "../../components/DateInput";
 import { PersonPicker } from "../../components/PersonPicker";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useDates } from "../../dates";
 import { AuditLogCard } from "./AuditLogCard";
 import { ThrottledCard } from "./ThrottledCard";
 import { auditQuery, exportHref, filtersFrom, NO_FILTERS, toParams, type AuditCharacter, type AuditEntry, type AuditFilters } from "./audit";
+import { useLoaded } from "../../loaded";
 
 /**
  * The whole audit log, for the custodian: every change in every troupe and outside
@@ -31,7 +32,8 @@ export function AuditTab() {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.next ?? undefined,
   });
-  const entries = log.data?.pages.flatMap((page) => page.entries) ?? [];
+  const loaded = useLoaded(log);
+  const entries = loaded.data?.pages.flatMap((page) => page.entries) ?? [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -49,10 +51,8 @@ export function AuditTab() {
           )
         }
       >
-        {log.isPending ? (
-          <Loading />
-        ) : log.error ? (
-          <ErrorText error={log.error} />
+        {loaded.instead ? (
+          loaded.instead
         ) : entries.length ? (
           <>
             <ol className="divide-y divide-ash/50 text-sm" aria-label="Audit log">
@@ -65,6 +65,7 @@ export function AuditTab() {
                 {log.isFetchingNextPage ? "Loading…" : "Show older"}
               </Button>
             )}
+            {log.isFetchNextPageError && <ErrorText error={log.error} />}
           </>
         ) : (
           <Empty>Nothing in the log matches.</Empty>

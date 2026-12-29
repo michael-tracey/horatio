@@ -2,10 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
-import { ErrorText, Field, Input } from "../../components/ui";
+import { Field, Input } from "../../components/ui";
 import { makeUp } from "./xpRange";
 import { SectionLabel } from "../../components/Headings";
 import { SETTINGS } from "./setupRegistry";
+import { useLoaded } from "../../loaded";
 
 const KINDS: Record<string, string> = { game: "Game", downtime: "Downtime", set: "Set by hand" };
 
@@ -18,6 +19,7 @@ const KINDS: Record<string, string> = { game: "Game", downtime: "Downtime", set:
 export function XpRangeCard({ troupeId, canEdit, link }: { troupeId: string; canEdit: boolean; link?: ReactNode }) {
   const path = { params: { path: { troupe_id: troupeId } } };
   const range = useQuery({ queryKey: ["xp-range", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/xp-range", path)) });
+  const loaded = useLoaded(range);
   // Why is asked each time they are set, and not kept on the form.
   const [reason, setReason] = useState("");
   const form = useSettingForm({ floor: range.data?.floor ?? 0, ceiling: range.data?.ceiling ?? 0 }, async (value) => {
@@ -25,8 +27,8 @@ export function XpRangeCard({ troupeId, canEdit, link }: { troupeId: string; can
     setReason("");
   });
   const [showAll, setShowAll] = useState(false);
-  if (!range.data) return <ErrorText error={range.error} />;
-  const r = range.data;
+  if (loaded.instead) return range.isPending ? null : loaded.instead;
+  const r = loaded.data;
   const words = makeUp(r);
   const entries = showAll ? r.entries : r.entries.slice(0, 5);
 

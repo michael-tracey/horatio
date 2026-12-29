@@ -5,6 +5,13 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** What was typed since `was`, or with nothing typed, what the server has `now`. */
 export const kept = <T>(mine: T, was: T, now: T): T => (same(mine, was) ? now : mine);
 
+/**
+ * What a box of words says once `sent` has gone from it: what was typed on after it, or in its
+ * place. Set it inside the action, as soon as the server has answered: `mutate`'s own `onSuccess`
+ * waits for the page to be read again, and takes the start of the next entry with it (#1718).
+ */
+export const sinceSent = (now: string, sent: string): string => (now.startsWith(sent) ? now.slice(sent.length).trimStart() : now);
+
 /** `kept`, for each field of a form on its own; a list, or a form of one field, is kept or not as a whole. */
 export function keepTyped<T>(draft: T, was: T, now: T): T {
   if (typeof now !== "object" || now === null || Array.isArray(now)) return kept(draft, was, now);

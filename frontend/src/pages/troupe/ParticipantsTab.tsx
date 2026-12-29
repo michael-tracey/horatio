@@ -7,7 +7,7 @@ import { Avatar } from "../../components/Avatar";
 import { EmptyState } from "../../components/EmptyState";
 import { Segmented } from "../../components/Segmented";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
@@ -323,11 +323,12 @@ function AddPanel({ cycle, onDone }: { cycle: CycleOut; onDone: () => void }) {
     queryKey: ["participant-choices", cycle.id],
     queryFn: () => unwrap(api.GET("/api/cycles/{cycle_id}/participant-choices", { params: { path: { cycle_id: cycle.id } } })),
   });
+  const loaded = useLoaded(choices);
   const toast = useToast();
   const [picked, setPicked] = useState("");
   const add = useAction(async () => {
     await unwrap(api.POST("/api/cycles/{cycle_id}/participants", { params: { path: { cycle_id: cycle.id } }, body: { character_id: picked } }));
-    const name = choices.data?.find((c) => c.character_id === picked)?.name ?? "The character";
+    const name = loaded.data?.find((c) => c.character_id === picked)?.name ?? "The character";
     toast({ message: `Added ${name} to ${cycle.name}.` });
     onDone();
   });
@@ -338,11 +339,9 @@ function AddPanel({ cycle, onDone }: { cycle: CycleOut; onDone: () => void }) {
       <p className="mt-1 text-xs text-mist">
         Active characters whose home is this troupe can take part, and its sheeted NPCs while they're assigned to someone. Their actions are worked out from the sheet as it is now.
       </p>
-      {choices.isPending ? (
-        <Loading />
-      ) : choices.error ? (
-        <ErrorText error={choices.error} />
-      ) : choices.data.length === 0 ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length === 0 ? (
         <p className="mt-3 text-sm">Every active character whose home is this troupe is taking part already.</p>
       ) : (
         <form
@@ -355,7 +354,7 @@ function AddPanel({ cycle, onDone }: { cycle: CycleOut; onDone: () => void }) {
           <Field label="Character">
             <Select value={picked} onChange={(e) => setPicked(e.target.value)}>
               <option value="">Choose a character</option>
-              {choices.data.map((c) => (
+              {loaded.data.map((c) => (
                 <option key={c.character_id} value={c.character_id}>
                   {c.name}
                   {c.npc ? ", NPC" : ""} ({c.player_handles.map((h) => `@${h}`).join(", ")}){c.removed ? ", removed earlier" : ""}

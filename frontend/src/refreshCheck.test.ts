@@ -22,6 +22,23 @@ const ALLOWED: Record<string, number> = {
   "pages/troupe/PlayHere.tsx": 1, // it only sends them on
 };
 
+// The same inside a page (#1717): `query.error ? <ErrorText … /> : …` puts the error in place
+// of what had loaded. These choose on an error for a reason, each with how many times.
+const CHOSEN: Record<string, number> = {
+  "components/PersonPicker.tsx": 1, // a line under the people found, which stay
+  "pages/ClaimPage.tsx": 1, // only once there is no `me.data`
+  "pages/ConfirmEmailPage.tsx": 1, // a mutation, sent once
+  "pages/CycleArchivePrintPage.tsx": 1, // a print page: nothing on it to lose
+  "pages/character/BackstoryWizard.tsx": 1, // saving the answers, beside them
+  "pages/character/CartPanel.tsx": 1, // a price not known yet, beside its trait
+  "pages/character/LeaveHome.tsx": 1, // only once there is no `found.data`
+  "pages/character/creation/InClanPicker.tsx": 2, // a line under the choice, which stays
+  "pages/custodian/AuditTab.tsx": 1, // a line under the characters found, which stay
+  "pages/maps/MapTools.tsx": 1, // an Undo refused: a mutation
+  "pages/pasteNpcs/PasteNpcsPage.tsx": 1, // beside the pasted NPCs, which stay
+  "pages/troupe/ShareSettingsTab.tsx": 1, // a mutation, sent once
+};
+
 const src = new URL(".", import.meta.url).pathname;
 
 function files(dir: string): string[] {
@@ -34,7 +51,15 @@ function files(dir: string): string[] {
 
 /** An `if` on a query's error that returns, on its line, the next, or in a block. */
 const CHECK = /\bif \((?:(?!\) return)[^\n{}])*?\b(?<!this\.)\w+\??\.(?:error|isError)\b[^\n{}]*?\)(?: return\b|\n\s*return\b| \{\n(?:\s*(?:const|\/\/) .*\n)*\s*return\b)/g;
-const count = (text: string) => text.match(CHECK)?.length ?? 0;
+/** Something drawn when a query has an error, chosen with `?`. */
+const CHOICE = /\b\w+\??\.(?:error|isError)\b(?: (?:&&|\|\|) [^?\n{}]*?)? \?(?![?.]) ?(?:\(\s*)?(?:\/\/.*\s*)?</g;
+const count = (text: string, shape = CHECK) => text.match(shape)?.length ?? 0;
+const inSource = (shape: RegExp) =>
+  Object.fromEntries(
+    files(src)
+      .map((path) => [relative(src, path), count(readFileSync(path, "utf8"), shape)] as const)
+      .filter(([, times]) => times > 0),
+  );
 
 describe("a page that has loaded", () => {
   it.each([
@@ -47,12 +72,16 @@ describe("a page that has loaded", () => {
     ["if (loaded.instead) return loaded.instead;", 0],
   ])("is known to be put aside by: %s", (text, times) => expect(count(text)).toBe(times));
 
-  it("isn't put aside for the error of a refresh", () => {
-    const found = Object.fromEntries(
-      files(src)
-        .map((path) => [relative(src, path), count(readFileSync(path, "utf8"))] as const)
-        .filter(([, times]) => times > 0),
-    );
-    expect(found).toEqual(ALLOWED);
-  });
+  it("isn't put aside for the error of a refresh", () => expect(inSource(CHECK)).toEqual(ALLOWED));
+
+  it.each([
+    [") : query.error ? (\n  <ErrorText error={query.error} />\n) : (", 1],
+    ["{one.error || two.error ? <ErrorText error={one.error ?? two.error} /> : <List />}", 1],
+    [") : me.isError ? (\n  // Not known.\n  <SessionCheckFailed />\n) : (", 1],
+    ["{query.error && <ErrorText error={query.error} />}", 0],
+    ["<ErrorText error={save.error ?? query.error} />", 0],
+    ["{loaded.instead ? loaded.instead : <List />}", 0],
+  ])("is known to have a part of it put aside by: %s", (text, times) => expect(count(text, CHOICE)).toBe(times));
+
+  it("has no part of it put aside for the error of a refresh", () => expect(inSource(CHOICE)).toEqual(CHOSEN));
 });

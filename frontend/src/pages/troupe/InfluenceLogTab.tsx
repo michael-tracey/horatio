@@ -81,6 +81,7 @@ function Log({ troupeId }: { troupeId: string }) {
     queryKey: ["influence-log", troupeId, query],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/influence-log", { params: { path, query } })),
   });
+  const entriesLoaded = useLoaded(log);
   const merge = useAction(async (ids: string[]) => {
     const [keep, ...others] = ids;
     await unwrap(api.POST("/api/influence-entries/{entry_id}/merge", { params: { path: { entry_id: keep! } }, body: { entry_ids: others } }));
@@ -99,9 +100,9 @@ function Log({ troupeId }: { troupeId: string }) {
   const actions = [...new Map(types.flatMap((t) => t.actions).map((a) => [a.key, a])).values()];
   const specializations = [...new Set(types.flatMap((t) => t.specializations))].sort();
   const filtering = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
-  const none = !filtering && log.data?.total === 0;
+  const none = !filtering && entriesLoaded.data?.total === 0;
   // Merge into the oldest selected: the list is newest first.
-  const toMerge = (log.data?.entries ?? []).filter((e) => selected.includes(e.id)).reverse();
+  const toMerge = (entriesLoaded.data?.entries ?? []).filter((e) => selected.includes(e.id)).reverse();
 
   return (
     <div className="flex flex-col gap-4">
@@ -124,7 +125,7 @@ function Log({ troupeId }: { troupeId: string }) {
           <p className="mb-3 text-sm text-mist">Every influence action taken in this troupe.</p>
         )}
         {adding && <EntryForm troupeId={troupeId} choices={loaded.data} onDone={() => setAdding(false)} />}
-        <FilterBar count={log.data?.total} filtering={filtering}>
+        <FilterBar count={entriesLoaded.data?.total} filtering={filtering}>
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-7">
             <Field label="Type">
               <Select value={filters.type} onChange={(e) => set({ type: e.target.value as LogFilters["type"], action: "" })}>
@@ -202,19 +203,17 @@ function Log({ troupeId }: { troupeId: string }) {
       )}
       <ErrorText error={merge.error ?? remove.error} />
       {confirming}
-      {log.isPending ? (
-        <Loading />
-      ) : log.error ? (
-        <ErrorText error={log.error} />
-      ) : none ? null : log.data.entries.length === 0 ? (
+      {entriesLoaded.instead ? (
+        entriesLoaded.instead
+      ) : none ? null : entriesLoaded.data.entries.length === 0 ? (
         <Empty>No influence actions match these filters.</Empty>
       ) : (
         <>
           <p className="text-sm text-mist">
-            {log.data.total} {log.data.total === 1 ? "entry" : "entries"}, newest first.
+            {entriesLoaded.data.total} {entriesLoaded.data.total === 1 ? "entry" : "entries"}, newest first.
           </p>
           <ul className="flex flex-col gap-3">
-            {log.data.entries.map((entry) =>
+            {entriesLoaded.data.entries.map((entry) =>
               editing === entry.id ? (
                 <li key={entry.id}>
                   <Card title={`Edit ${entry.short_id}`}>
@@ -237,7 +236,7 @@ function Log({ troupeId }: { troupeId: string }) {
               ),
             )}
           </ul>
-          {log.data.total > log.data.entries.length && (
+          {entriesLoaded.data.total > entriesLoaded.data.entries.length && (
             <Button variant="secondary" className="self-start" onClick={() => setLimit(limit + PAGE)}>
               Show more
             </Button>

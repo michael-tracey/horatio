@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { api, unwrap } from "../api/client";
-import { Button, Card, ErrorText, Loading } from "../components/ui";
+import { Button, Card, ErrorText } from "../components/ui";
+import { useLoaded } from "../loaded";
 
 /**
  * Where the link in a notification email leads: stop that kind of email (or,
@@ -15,18 +16,17 @@ export function UnsubscribePage() {
     queryFn: () => unwrap(api.GET("/api/unsubscribe/{token}", { params: { path: { token } } })),
     retry: false,
   });
+  const loaded = useLoaded(link);
   const stop = useMutation({
     mutationFn: () => unwrap(api.POST("/api/unsubscribe/{token}", { params: { path: { token } } })),
   });
-  const shown = stop.data ?? link.data;
+  const shown = stop.data ?? loaded.data;
 
   return (
     <div className="mx-auto mt-2 max-w-sm sm:mt-8">
       <Card title="Notification emails">
-        {link.isPending ? (
-          <Loading />
-        ) : link.error || !shown ? (
-          <ErrorText error={link.error} />
+        {loaded.instead || !shown ? (
+          loaded.instead
         ) : (
           <div className="flex flex-col gap-4 text-sm">
             {shown.subscribed ? (

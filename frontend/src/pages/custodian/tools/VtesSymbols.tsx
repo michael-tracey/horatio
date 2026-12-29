@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../../api/client";
 import type { components } from "../../../api/schema";
-import { Button, Card, ErrorText, Loading } from "../../../components/ui";
+import { Button, Card, ErrorText } from "../../../components/ui";
 import { useDates } from "../../../dates";
 import { useAction } from "../../../hooks";
+import { useLoaded } from "../../../loaded";
 import { manualLink } from "../../../manualLink";
 import { FetchFailed, FetchForm, FetchProgress, NotSetUp, POLL, RemoveDialog, size, useRefreshWhenDone } from "./fetchParts";
 
@@ -25,10 +26,11 @@ export function VtesSymbols() {
     queryFn: () => unwrap(api.GET("/api/tools/vtes-symbols")),
     refetchInterval: (q) => (q.state.data?.job ? POLL : false),
   });
+  const loaded = useLoaded(state);
   const fetch = useAction((address: string) => unwrap(api.POST("/api/tools/vtes-symbols/fetch", { body: { address, accept_licence: true } })));
   const remove = useAction(() => unwrap(api.DELETE("/api/tools/vtes-symbols")));
   const [removing, setRemoving] = useState(false);
-  const s = state.data;
+  const s = loaded.data;
   useRefreshWhenDone(!!s?.job);
 
   return (
@@ -54,10 +56,8 @@ export function VtesSymbols() {
           How it works
         </Link>
       </p>
-      {state.isPending ? (
-        <Loading />
-      ) : state.error ? (
-        <ErrorText error={state.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : (
         <>
           <NotSetUp configured={s!.configured} writable={s!.writable} />

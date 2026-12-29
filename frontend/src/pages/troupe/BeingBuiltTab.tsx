@@ -5,8 +5,9 @@ import type { BuildEntry } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
 import { useClanName } from "../../components/ClanNames";
 import { EmptyState } from "../../components/EmptyState";
-import { Badge, Card, ErrorText, Loading } from "../../components/ui";
+import { Badge, Card } from "../../components/ui";
 import { useDates } from "../../dates";
+import { useLoaded } from "../../loaded";
 
 /** The characters built to this troupe's rules whose players haven't yet asked to make
  * it home (#774): who is coming, who may be stuck, and what won't pass as it stands. */
@@ -15,29 +16,27 @@ export function BeingBuiltTab({ troupeId }: { troupeId: string }) {
     queryKey: ["builds", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/builds", { params: { path: { troupe_id: troupeId } } })),
   });
+  const loaded = useLoaded(builds);
 
   const about = "Characters built to this troupe's rules whose players haven't asked to make it home yet. You can change their sheets to help until they ask; then they move to To decide.";
   return (
     <>
-      {builds.isPending ? (
-        <Loading />
-      ) : builds.data?.length ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length ? (
         <>
           <p className="mb-4 text-sm text-mist">{about}</p>
           <div className="flex flex-col gap-4">
-            {builds.data.map((b) => (
+            {loaded.data.map((b) => (
               <BuildCard key={b.character_id} troupeId={troupeId} build={b} />
             ))}
           </div>
         </>
       ) : (
-        !builds.error && (
-          <Card>
-            <EmptyState title="No one is building a character to this troupe's rules.">{about}</EmptyState>
-          </Card>
-        )
+        <Card>
+          <EmptyState title="No one is building a character to this troupe's rules.">{about}</EmptyState>
+        </Card>
       )}
-      <ErrorText error={builds.error} />
     </>
   );
 }

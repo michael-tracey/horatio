@@ -357,6 +357,7 @@ Giving it makes it the player's character, at home in your troupe and already ac
 
 - its sheet as it stands becomes its accepted sheet, so later changes go through your approvals and [free changes](#free-changes) as any new character's do;
 - its XP balances: each trait's dots are bought at your troupe's prices, and an **Imported** award gives that much, so nothing is left unspent. A trait your costs don't price is kept as free dots;
+- an NPC that was a player's character before the custodian [moved it to your troupe](custodian.md#moving-a-character-to-its-troupe-as-an-npc) goes on from its own XP history instead, with its unspent XP as it was. Only the dots you added since are bought, with an award that pays for them;
 - XP the player had banked elsewhere goes in **Unspent XP to carry over**, as its own entry with your reason. Neither is checked against your [XP floor and ceiling](#xp-settings);
 - any [numbers you set on it](#an-npcs-own-numbers) as an NPC go, and it has what its sheet gives it;
 - it leaves the NPCs and shows among the player characters, and on the Who's Who as a player's character. A Retainer linked to it is unlinked, with a line in its owner's log;
@@ -376,7 +377,7 @@ For someone who hasn't signed up yet, send a **claim link** instead:
 
 While a link is out, the NPC's row says **Claim link out**. **Claim link…** shows when it expires and who made it; **Cancel the link** stops it working, and **Make a new link** replaces it. Giving the NPC directly also ends its link.
 
-A character given to the wrong person is put right by the custodian [moving it to the right player](custodian.md#moving-a-character-to-another-player). It can't be turned back into an NPC.
+A character given to the wrong person is put right by the custodian [moving it to the right player](custodian.md#moving-a-character-to-another-player), or [back to your troupe as an NPC](custodian.md#moving-a-character-to-its-troupe-as-an-npc).
 
 ### Assigning an NPC to play
 

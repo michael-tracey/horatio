@@ -448,10 +448,15 @@ def turn_away(
 
 
 def let_go(db: Session, request: ConversationRequest, conversation: Conversation) -> None:
-    """Its request ended without it opening: a conversation never made is gone, so its
-    characters can be asked for again; one asked for again stays closed."""
+    """Its request ended without it opening (`never_opened`)."""
     request.conversation_id = None if conversation.made_at is None else conversation.id
     db.flush()
+    never_opened(db, conversation)
+
+
+def never_opened(db: Session, conversation: Conversation) -> None:
+    """A conversation asked for doesn't open: one never made is gone, so its characters
+    can be asked for again; one asked for again stays closed."""
     if conversation.made_at is None:
         db.delete(conversation)
     else:
@@ -465,6 +470,12 @@ def withdraw(db: Session, actor: User, request: ConversationRequest) -> None:
     """Its asker withdraws it while it waits: those it waited for are told."""
     if request.asked_by_id != actor.id:
         raise conversations.forbidden("Only whoever asked withdraws a request.")
+    end_withdrawn(db, actor, request)
+
+
+def end_withdrawn(db: Session, actor: User, request: ConversationRequest) -> None:
+    """End a request as withdrawn: by its asker, or by the custodian as the character it
+    was asked as leaves its player (horatio.npc_moves)."""
     conversation = live(db, request)
     at = conversations.now()
     request.state = WITHDRAWN

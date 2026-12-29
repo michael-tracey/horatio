@@ -9,6 +9,7 @@ import { RadioList } from "../../components/RadioList";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
 import { Button, Empty, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { kept, sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import { LETTER_INFO, type LetterOption } from "../letters/letterInfo";
 import { allowanceWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_PACKAGES, LETTER_TOUCHES } from "../letters/letters";
@@ -369,7 +370,11 @@ function StoppedCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
   const [player, setPlayer] = useState("");
   const [reason, setReason] = useState("");
   const path = (userId: string) => ({ params: { path: { troupe_id: troupeId, user_id: userId } } });
-  const stop = useAction(() => unwrap(api.PUT("/api/troupes/{troupe_id}/between-characters/stopped/{user_id}", { ...path(player), body: { reason } })));
+  const stop = useAction(async () => {
+    await unwrap(api.PUT("/api/troupes/{troupe_id}/between-characters/stopped/{user_id}", { ...path(player), body: { reason } }));
+    setPlayer((now) => kept(now, player, ""));
+    setReason((now) => sinceSent(now, reason));
+  });
   const allow = useAction((userId: string) => unwrap(api.DELETE("/api/troupes/{troupe_id}/between-characters/stopped/{user_id}", path(userId))));
   const stopped = new Set(data.stopped.map((s) => s.user_id));
   const free = data.players.filter((p) => !stopped.has(p.id));
@@ -401,13 +406,7 @@ function StoppedCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
           className="mt-3 flex flex-col gap-2 text-sm"
           onSubmit={(e) => {
             e.preventDefault();
-            if (player)
-              stop.mutate(undefined, {
-                onSuccess: () => {
-                  setPlayer("");
-                  setReason("");
-                },
-              });
+            if (player) stop.mutate(undefined);
           }}
         >
           <Field label="Player">

@@ -11,6 +11,7 @@ import { useToast } from "../../components/Toast";
 import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Card, ErrorText, Field, Input, Loaded, Select } from "../../components/ui";
 import { useDates } from "../../dates";
+import { keepTyped, sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import { playerSettles, reportedText, reportLine, reportState, settledText, standingFirst, type Approver, type PlayerSettles } from "./boons";
 
@@ -157,12 +158,19 @@ function Report({ characterId, name, boons, online }: { characterId: string; nam
   const [open, setOpen] = useState(formOnly);
   const [draft, setDraft] = useState<Draft>(() => fresh(today));
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
+  const someoneElse = draft.who === SOMEONE_ELSE;
+  const other = boons.characters.find((c) => c.id === draft.who);
+  const otherName = someoneElse ? draft.other.trim() : (other?.name ?? "");
   const report = useAction(
     async (body: PlayBoonIn) => {
       const after = await unwrap(api.POST("/api/characters/{character_id}/play-boons", { params: { path: { character_id: characterId } }, body }));
       // Held for review (#687): it shows among the reports waiting.
       const waiting = (b: PlayBoonsOut) => (b.reports ?? []).filter((r) => r.state === "pending").length;
-      return { body, waits: waiting(after) > waiting(boons) };
+      const waits = waiting(after) > waiting(boons);
+      toast({ message: reportedText(name, otherName, body.direction, body.kind, body.count ?? 1, boons.troupe_name, waits, boons.approver ?? "staff") });
+      // What was changed since is there for the next.
+      setDraft((now) => ({ ...keepTyped(now, draft, fresh(today)), reason: sinceSent(now.reason, draft.reason), conditions: sinceSent(now.conditions, draft.conditions) }));
+      if (!formOnly) setOpen(false);
     },
     [["play-boons", characterId]],
   );
@@ -175,32 +183,20 @@ function Report({ characterId, name, boons, online }: { characterId: string; nam
       </Button>
     );
 
-  const someoneElse = draft.who === SOMEONE_ELSE;
-  const other = boons.characters.find((c) => c.id === draft.who);
-  const otherName = someoneElse ? draft.other.trim() : (other?.name ?? "");
   const ready = !!otherName && !!draft.madeOn && draft.count >= 1;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!ready || !online) return;
-    report.mutate(
-      {
-        other: someoneElse ? { name: otherName } : { character_id: draft.who, name: "" },
-        direction: draft.direction,
-        kind: draft.kind,
-        made_on: draft.madeOn,
-        reason: draft.reason,
-        conditions: draft.conditions,
-        notify_on_trade: draft.notify,
-        count: draft.count,
-      },
-      {
-        onSuccess: ({ body, waits }) => {
-          toast({ message: reportedText(name, otherName, body.direction, body.kind, body.count ?? 1, boons.troupe_name, waits, boons.approver ?? "staff") });
-          setDraft(fresh(today));
-          if (!formOnly) setOpen(false);
-        },
-      },
-    );
+    report.mutate({
+      other: someoneElse ? { name: otherName } : { character_id: draft.who, name: "" },
+      direction: draft.direction,
+      kind: draft.kind,
+      made_on: draft.madeOn,
+      reason: draft.reason,
+      conditions: draft.conditions,
+      notify_on_trade: draft.notify,
+      count: draft.count,
+    });
   };
   const meaning = KINDS.find((k) => k.value === draft.kind)?.meaning;
 

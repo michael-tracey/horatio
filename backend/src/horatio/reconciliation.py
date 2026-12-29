@@ -273,17 +273,7 @@ def end_membership(
         character.home_troupe_id = None
         sync_fixed_ratings(db, character)
     # Requests waiting in a troupe the character has left are moot.
-    for approval in waiting_in(db, character, troupe):
-        if approval.kind == ASKED_KIND:
-            from horatio.merit_requests import refund  # imports this module
-
-            refund(db, actor, character, approval, "withdrawn")
-        elif approval.kind in HELD_KINDS:
-            undo_discipline(db, actor, character, approval, "withdrawn")
-        elif approval.kind == "bond_drink":
-            bonds.withdrawn(db, approval)
-        approval.status = "withdrawn"
-        approval.decided_at = datetime.now(UTC)
+    withdraw_waiting(db, actor, character, waiting_in(db, character, troupe))
     bonds.left_troupe(db, character, troupe)
     db.flush()
     # It edits no domain on the troupe's maps any more (#1542).
@@ -295,6 +285,24 @@ def end_membership(
         from horatio import npc_assignments  # imports horatio.notifications
 
         npc_assignments.settle(db, actor, [character.player_id], [troupe.id])
+
+
+def withdraw_waiting(
+    db: Session, actor: User, character: Character, waiting: Sequence[Approval]
+) -> None:
+    """Withdraw the character's requests waiting on staff: XP held for one comes back."""
+    for approval in waiting:
+        if approval.kind == ASKED_KIND:
+            from horatio.merit_requests import refund  # imports this module
+
+            refund(db, actor, character, approval, "withdrawn")
+        elif approval.kind in HELD_KINDS:
+            undo_discipline(db, actor, character, approval, "withdrawn")
+        elif approval.kind == "bond_drink":
+            bonds.withdrawn(db, approval)
+        approval.status = "withdrawn"
+        approval.decided_at = datetime.now(UTC)
+    db.flush()
 
 
 @dataclass(frozen=True)

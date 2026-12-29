@@ -6,6 +6,7 @@ import type { LetterSettingsOut, LetterSummaryOut, StaffLetterOut, StaffLettersO
 import { ActionMenu, MenuItem } from "../../components/ActionMenu";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { kept, sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { ForgedLines } from "./ForgedLetter";
@@ -129,17 +130,13 @@ function QueueRow({ letter: l, canDecide, delivery }: { letter: StaffLetterOut; 
   const [noting, setNoting] = useState<StaffAction | null>(null);
   const [changing, setChanging] = useState(false);
   const hidden = !!l.hidden;
-  const act = useAction(({ action, withNote }: { action: StaffAction; withNote: boolean }) => staffAct(l.id, action, withNote ? note : ""));
-  const run = (action: StaffAction, withNote = false) =>
-    act.mutate(
-      { action, withNote },
-      {
-        onSuccess: () => {
-          setNote("");
-          setNoting(null);
-        },
-      },
-    );
+  const act = useAction(async ({ action, withNote }: { action: StaffAction; withNote: boolean }) => {
+    await staffAct(l.id, action, withNote ? note : "");
+    // What was typed since is there for the next note.
+    if (withNote) setNote((now) => sinceSent(now, note));
+    setNoting(null);
+  });
+  const run = (action: StaffAction, withNote = false) => act.mutate({ action, withNote });
   const named = `${l.sender_name}'s letter “${l.subject || "(No subject)"}”`;
   const going = goesOutWords(l, delivery, (at) => dates.dateTime(at));
   const button = (action: StaffAction, label: string) => (
@@ -271,9 +268,11 @@ function ExtraLetters({ troupeId, data }: { troupeId: string; data: StaffLetters
   const [characterId, setCharacterId] = useState("");
   const [count, setCount] = useState("1");
   const [reason, setReason] = useState("");
-  const give = useAction(() =>
-    unwrap(api.POST("/api/troupes/{troupe_id}/letters/extra", { params: { path: { troupe_id: troupeId } }, body: { character_id: characterId, count: Number(count), reason } })),
-  );
+  const give = useAction(async () => {
+    await unwrap(api.POST("/api/troupes/{troupe_id}/letters/extra", { params: { path: { troupe_id: troupeId } }, body: { character_id: characterId, count: Number(count), reason } }));
+    setReason((now) => sinceSent(now, reason));
+    setCount((now) => kept(now, count, "1"));
+  });
   const counted = data.characters.filter((c) => c.allowance);
   return (
     <Card title="Extra letters">
@@ -301,13 +300,7 @@ function ExtraLetters({ troupeId, data }: { troupeId: string; data: StaffLetters
         className="flex flex-col gap-2 text-sm"
         onSubmit={(e) => {
           e.preventDefault();
-          if (characterId)
-            give.mutate(undefined, {
-              onSuccess: () => {
-                setReason("");
-                setCount("1");
-              },
-            });
+          if (characterId) give.mutate(undefined);
         }}
       >
         <div className="flex flex-wrap gap-3">

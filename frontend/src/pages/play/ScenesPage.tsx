@@ -6,7 +6,7 @@ import type { SceneOut, SceneSummary } from "../../api/types";
 import { atGameCrumbs, Breadcrumb } from "../../components/Breadcrumb";
 import { DateInput } from "../../components/DateInput";
 import { Segmented } from "../../components/Segmented";
-import { Button, Card, Empty, ErrorText, Field, Input, Loading, Notice } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Input, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
 import { abilities } from "../troupe/roles";
 import { SaveDeviceScene } from "./DeviceScene";
@@ -14,6 +14,7 @@ import { useOnline } from "../../offline/connection";
 import { KeepScenes, NeedsSignal, ScenesStrip } from "../../offline/KeepScenes";
 import { useTitle } from "../../title";
 import { useCustodianOn } from "../../custodianAccess";
+import { useLoaded } from "../../loaded";
 
 // How often to look for scenes other staff made or changed, as the Play View does.
 export const SCENE_REFRESH = 15_000;
@@ -70,6 +71,7 @@ export function ScenesPage() {
     refetchInterval: SCENE_REFRESH,
     refetchOnWindowFocus: true,
   });
+  const loaded = useLoaded(scenes);
   const changes = useSceneChanges(troupeId);
   const lead = troupe.data ? abilities(troupe.data.my_role, custodianOn).lead : false;
   // With no signal, kept scenes open, but making, renaming and removing them wait for it (#503).
@@ -105,15 +107,13 @@ export function ScenesPage() {
           onChange={setMine}
           className="self-start"
         />
-        {scenes.isPending ? (
-          <Loading />
-        ) : scenes.error ? (
-          <ErrorText error={scenes.error} />
-        ) : scenes.data.length === 0 ? (
+        {loaded.instead ? (
+          loaded.instead
+        ) : loaded.data.length === 0 ? (
           <Empty>{mine ? "You have no scenes in this troupe yet. Make one above, or look at All." : "No scenes in this troupe yet. Make one above."}</Empty>
         ) : (
           <ul className="divide-y divide-ash rounded-lg border border-ash bg-dusk">
-            {scenes.data.map((s) => (
+            {loaded.data.map((s) => (
               <SceneRow key={s.id} troupeId={troupeId} scene={s} changes={changes} online={online} />
             ))}
           </ul>

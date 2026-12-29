@@ -5210,8 +5210,28 @@ test("in a troupe without Discord, two players' characters hold a conversation i
   await m.keyboard.type("Meet me by the lantern at midnight.");
   await mine.getByLabel("Attach a picture").setInputFiles({ name: "lantern.png", mimeType: "image/png", buffer: Buffer.from(TINY_PNG, "base64") });
   await expect(mine.getByRole("img", { name: "lantern.png" })).toBeVisible();
-  await mine.getByRole("button", { name: "Send" }).click();
+  // While the page is read again after it, she starts the next: the box holds that alone (#1718).
+  let letRead = () => {};
+  const read = new Promise<void>((go) => (letRead = go));
+  const toWrite = mine.getByRole("textbox", { name: "Message, as Isolde Marsh", exact: true });
+  const messages = /\/api\/conversations\/[^/]+\/messages/;
+  await m.route(messages, async (route) => {
+    await read;
+    await route.continue();
+  });
+  await toWrite.focus();
+  // Pressed without leaving the box, as on a phone with its keyboard open.
+  await mine.getByRole("button", { name: "Send" }).evaluate((button: HTMLButtonElement) => button.click());
+  await expect(toWrite).toHaveText("");
+  await m.keyboard.type("Come alone.");
+  letRead();
   const sent = m.getByRole("list", { name: "Messages so far" });
+  await expect(sent.getByRole("article", { name: /^Isolde Marsh/ })).toContainText("Meet me by the lantern at midnight.");
+  await expect(mine.getByRole("button", { name: "Throw it away" })).toBeEnabled();
+  await expect(toWrite).toHaveText("Come alone.");
+  await m.unroute(messages);
+  await mine.getByRole("button", { name: "Throw it away" }).click();
+  await expect(toWrite).toHaveText("");
   await expect(sent.getByRole("article", { name: /^Isolde Marsh/ })).toContainText("Meet me by the lantern at midnight.");
   await expect(sent.getByRole("img", { name: "lantern.png" })).toBeVisible();
   // Once sent it is final: nothing on it changes or deletes it.

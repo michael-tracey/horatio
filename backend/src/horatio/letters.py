@@ -389,11 +389,13 @@ def recipients(db: Session, letter: Letter) -> list[LetterRecipient]:
 
 
 def sender_people(db: Session, letter: Letter) -> set[uuid.UUID]:
-    """Its writer, and whoever speaks for its sender now."""
-    found = {letter.written_by_id}
-    if letter.sender_id:
-        found |= voices(db, [letter.sender_id], letter.troupe_id)[letter.sender_id]
-    return found
+    """Whoever speaks for its sender now, and its writer, where that was staff on the
+    sender's behalf or the sender is gone. Someone who wrote it as a character of theirs
+    reads it no more once it is another's, or the troupe's (#1711)."""
+    if letter.sender_id is None:
+        return {letter.written_by_id}
+    found = voices(db, [letter.sender_id], letter.troupe_id)[letter.sender_id]
+    return found | {letter.written_by_id} if letter.on_behalf else found
 
 
 def on_sender_side(db: Session, user: User, letter: Letter) -> bool:
