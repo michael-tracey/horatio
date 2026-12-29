@@ -553,13 +553,21 @@ function blocksIn(lines: string[], book: Book): { blocks: Block[]; leftOut: Left
     else leftOut.push({ what, text: text.join("\n") });
   };
   const start = (heading: Heading | null, source: string[], rest: string[], named: Block["named"]) => blocks.push({ heading, lines: [...rest], source: [...source, ...rest], named });
+  /** Whether a block's lines are at `at`: the next is one, or one further on is, before any other first line. */
+  const beginsBlock = (p: string[], at: number, further: boolean) => {
+    for (let i = at; i < p.length && (i === at || further); i++) {
+      if (headingOf(p[i]!, book)) return false;
+      if (isStat(p[i]!, book)) return true;
+    }
+    return false;
+  };
   /** A paragraph's lines, to `first`; and another block where one starts partway down, with no blank line before it. */
   const cutUp = (p: string[], first: (lines: string[]) => void) => {
     let at = 0;
     let begin = first;
     for (let j = 1; j <= p.length; j++) {
       const next = j < p.length ? headingOf(p[j]!, book) : null;
-      const starts = next && next.name && (next.sure || next.stock) && j + 1 < p.length && isStat(p[j + 1]!, book) && !headingOf(p[j + 1]!, book);
+      const starts = !!next?.name && (next.sure || next.stock) && beginsBlock(p, j + 1, next.sure && next.stock);
       if (!starts && j < p.length) continue;
       begin(p.slice(at, j));
       if (!starts) return;
@@ -927,6 +935,7 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
   const sayKind = (words: string, all: boolean) => {
     const found = kindIn(words, book);
     if (found && !kindSaid) kindSaid = found;
+    else if (found && found.key !== (kindSaid as KindFound | null)?.key && found.how !== "clan" && found.how !== "within") extra(found.said);
     const rest = found ? found.rest : trimmed(words.split(/\s+/).filter((w) => !FILLER.has(plain(w))).join(" "));
     if (rest && all) kindWords.push(rest);
   };
