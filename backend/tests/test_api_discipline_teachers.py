@@ -515,7 +515,9 @@ def test_a_troupe_changes_the_wait_or_switches_it_off(
         f"/troupes/{troupe.id}/discipline-teachers", json={"on": False, "games": 2, "months": 1}
     )
     assert refused.status_code == 403
-    assert setting(troupe, games=0, months=0).status_code == 422
+    # Nor switched off so: staff still record teaching by hand, with the same wait.
+    for on in (True, False):
+        assert setting(troupe, on=on, games=0, months=0).status_code == 422
 
     changed = setting(troupe, games=3, months=0)
 

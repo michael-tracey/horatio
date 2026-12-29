@@ -214,7 +214,7 @@ def set_discipline_teachers(
 ) -> None:
     """Switch the book's rule for out-of-clan disciplines on or off, and set how long
     each of the teacher's Willpower stays out. What is out already keeps its own wait."""
-    if on and not games and not months:
+    if not games and not months:
         raise unprocessable("Give the Willpower a number of games or months to return after.")
     if not (0 <= games <= MOST_GAMES and 0 <= months <= MOST_MONTHS):
         raise unprocessable(

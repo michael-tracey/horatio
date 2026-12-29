@@ -80,7 +80,9 @@ def test_the_plan_prices_each_line_as_the_cart_does(troupe: Troupe, session: Ses
     ]
 
     plan = keep(troupe.player, character_id, *lines)
-    dry_run = spend(troupe.player, character_id, *as_cart(lines), dry_run=True)
+    cart = as_cart(lines)
+    cart[1]["teacher"] = "Old Mother Grey"  # chosen in the cart, not in the plan
+    dry_run = spend(troupe.player, character_id, *cart, dry_run=True)
 
     assert dry_run.status_code == 200, dry_run.text
     in_cart = [(x["cost"], x["refused"]) for x in dry_run.json()["lines"]]

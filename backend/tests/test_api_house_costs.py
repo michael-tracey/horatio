@@ -155,7 +155,8 @@ def test_conditions_on_in_clan_and_clan_for_one_trait(troupe: Troupe, session: S
     put_trait(session, brujah, "backgrounds", "Generation", 2)
 
     assert buy(troupe.player, brujah, "disciplines", "Potence", 1).json()["cost"] == 1
-    assert buy(troupe.player, brujah, "disciplines", "Dominate", 1).json()["cost"] == 9
+    dominate = buy(troupe.player, brujah, "disciplines", "Dominate", 1, teacher="Marcus")
+    assert dominate.json()["cost"] == 9
 
 
 def test_a_condition_must_be_one_a_character_could_meet(troupe: Troupe) -> None:
