@@ -4334,10 +4334,16 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await reply.getByRole("textbox", { name: "The letter", exact: true }).click();
   await v.keyboard.type("I will bring the silver mask.");
   const his = `**/api/characters/${tobiah}/letters`;
-  await v.route(his, (route) => route.fulfill({ status: 500, json: { detail: "The letters are lost for now." } }));
-  const failed = v.waitForResponse((r) => r.url().endsWith(`/api/characters/${tobiah}/letters`) && r.status() === 500);
-  await v.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-  await failed;
+  let lost = 0;
+  await v.route(his, async (route) => {
+    await route.fulfill({ status: 500, json: { detail: "The letters are lost for now." } });
+    lost += 1;
+  });
+  // Until they are asked for: coming back while an earlier answer is on its way asks for no other (#1727).
+  await expect(async () => {
+    await v.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    expect(lost).toBeGreaterThan(0);
+  }).toPass();
   await v.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await expect(reply.getByLabel("Subject")).toHaveValue("Before midnight");
   await expect(reply.getByText("I will bring the silver mask.")).toBeVisible();
