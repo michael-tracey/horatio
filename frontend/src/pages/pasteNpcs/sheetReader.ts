@@ -1,7 +1,7 @@
 import type { components } from "../../api/schema";
 import { copiedRows } from "./boxes";
 import {
-  ATTACK, copiedSaid, drawnApart, drawnRows, HITS, kindIn, labelled, lastBrackets, LINE_MAX, NOTE_MAX, perTurnIn, splitOutside, TRACK_NAME_MAX, TEXT_MAX, trackMeant, trimmed,
+  ATTACK, copiedSaid, drawnApart, drawnRows, healing, HITS, kindIn, labelled, lastBrackets, LINE_MAX, NOTE_MAX, perTurnIn, splitOutside, TRACK_NAME_MAX, TEXT_MAX, trackMeant, trimmed,
   type Block, type Book, type Part, type ReadNpc, type SaidRows, type SheetTrait,
 } from "./reader";
 import { ALSO, nameMeant, plain } from "./words";
@@ -22,6 +22,9 @@ export const FOCUS: Record<string, string> = { Physical: "focus_physicals", Soci
 const APART = new Set(["clan", "sect", "archetype", "faction", "attributes", ...Object.values(FOCUS), "health_levels", "willpower_sources", "status_traits", "extra_in_clan_disciplines"]);
 /** The traits listed one by one: all but the clan, sect, attributes and numbers. */
 export const isListed = (category: string) => !APART.has(category);
+
+/** What Copy draws each part of health in. */
+const COLOURS = ["🟩", "🟨", "🟥"];
 
 /** Rated categories a sheet has only one of. */
 export const ONE_ONLY = new Set([...Object.values(FOCUS), "paths"]);
@@ -62,6 +65,10 @@ export class Traits {
       for (const name of new Set([t.shown, t.name])) {
         list.names.push(name);
         list.byName.set(plain(name), t);
+        // A bloodline before its clan: "Noiad Gangrel" is "Gangrel: Noiad".
+        const line = t.category === "clan" ? name.split(": ") : [];
+        const turned = line.length === 2 ? plain(`${line[1]} ${line[0]}`) : "";
+        if (turned && !list.byName.has(turned)) list.byName.set(turned, t);
       }
     }
     for (const c of book.categories) if (c.specializes) this.specialities.set(`${c.specializes.category}/${c.specializes.name}`, c.key);
@@ -230,14 +237,26 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
     else extra(said);
   };
 
+  /** The words left once the longest runs of them that are just a clan or sect are taken: "Camarilla Noiad Gangrel" has both. */
+  const exactly = (words: string[], take: (text: string) => boolean): string[] => {
+    for (let size = words.length; size > 0; size--)
+      for (let from = 0; from + size <= words.length; from++) {
+        const run = words.slice(from, from + size).join(" ");
+        if (!["clan", "sect"].some((c) => traits.exact(c, run)) || !take(run)) continue;
+        return [...exactly(words.slice(0, from), take), ...exactly(words.slice(from + size), take)];
+      }
+    return words;
+  };
+
   /** What it is, after its name: "Ghoul, Toreador, 11th generation". */
   const whatItIs = (words: string) => {
-    let rest = words.replace(/^clan {1,3}(?=\p{L})/iu, "");
+    let rest = words;
     const gen = GEN.exec(rest);
     if (gen) {
       generation(Number(gen[1] ?? gen[2]), gen[0]);
       rest = `${rest.slice(0, gen.index)} ${rest.slice(gen.index + gen[0].length)}`;
     }
+    rest = rest.replace(/^ {0,3}clan {1,3}(?=\p{L})/iu, "");
     const left: string[] = [];
     const clanIn = (text: string): boolean => {
       for (const category of ["clan", "sect"]) {
@@ -261,7 +280,7 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
       // "Camarilla Toreador", or a word that is neither.
       const words = text.split(" ");
       if (words.length > 6) left.push(text);
-      else left.push(...words.filter((w) => !clanIn(w)));
+      else left.push(...exactly(words, clanIn).filter((w) => !clanIn(w)));
     }
     if (npc.copied && left.length && !npc.kind) {
       npc.kind = "custom";
@@ -281,7 +300,10 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
     for (const r of said.rows) {
       const name = r.name || "Boxes";
       const part = PARTS.find((p) => plain(p) === plain(r.name));
+      const parted = r.what === "health" && !Object.keys(parts).length ? coloured(r.each ?? []) : null;
+      if (r.more) extra(`${name}: ${r.more}`);
       if (part && parts[part] === undefined) parts[part] = r.boxes;
+      else if (parted) Object.assign(parts, parted);
       else if (r.what === "health" && !Object.keys(parts).length) shared(r.boxes);
       else if (r.what === "resource" && npc.resource === undefined) {
         npc.resource = r.boxes;
@@ -296,6 +318,11 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
     }
   };
   let resourceName = "";
+  /** Health drawn in its three colours, which say its three parts. */
+  const coloured = (each: NonNullable<SaidRows["rows"][number]["each"]>) => {
+    const found = COLOURS.map((c) => each.filter((e) => e.drawn === c));
+    return each.length === 3 && found.every((f) => f.length === 1) ? Object.fromEntries(PARTS.map((p, i) => [p, found[i]![0]!.boxes])) : null;
+  };
   /** Health given as one number, shared over its three parts. */
   const shared = (n: number) => {
     PARTS.forEach((p, i) => (parts[p] = Math.floor(n / 3) + (i < n % 3 ? 1 : 0)));
@@ -343,11 +370,19 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
   const piece = (said: string): boolean => {
     const text = trimmed(said);
     const gen = GEN.exec(text);
-    if (gen && !trimmed(text.replace(gen[0], ""))) {
-      if (npc.generation !== undefined) return false;
-      generation(Number(gen[1] ?? gen[2]), text);
-      return true;
-    }
+    const besides = gen ? trimmed(text.replace(gen[0], " ")).replace(/ {2,}/g, " ") : "";
+    if (gen && npc.generation === undefined) {
+      if (!besides) {
+        generation(Number(gen[1] ?? gen[2]), text);
+        return true;
+      }
+      // "9th generation Noiad Gangrel".
+      const words = besides.replace(/^clan /i, "").split(" ");
+      if (words.length <= 6 && (exactly(words, () => true).length < words.length || kindIn(besides, book)?.rest === "")) {
+        whatItIs(text);
+        return true;
+      }
+    } else if (gen && !besides) return false;
     const three = /^(?:health(?: levels)?|hp)\D{0,5}(\d{1,2}) ?\/ ?(\d{1,2}) ?\/ ?(\d{1,2})$/i.exec(text);
     if (three && !Object.keys(parts).length) {
       PARTS.forEach((p, i) => (parts[p] = Number(three[i + 1])));
@@ -373,8 +408,9 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
       pooled = true;
       return false;
     }
-    const clan = /^clan {1,3}(\S.*)$/i.exec(text)?.[1];
-    if (clan && traits.exact("clan", clan)) {
+    const clan = text.replace(/^clan {1,3}(?=\S)/i, "");
+    const words = clan.split(" ");
+    if (words.length <= 6 && !exactly(words, () => true).length && !sheet.some((t) => t.category === "clan")) {
       whatItIs(clan);
       return true;
     }
@@ -404,6 +440,19 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
     return false;
   };
 
+  /** "Attributes Physical 8, Social 5": a category's heading with no colon, before a trait it has. */
+  const headed = (l: string): { label: null; heading: string; text: string } | null => {
+    const words = /^\p{L}+(?: \p{L}+){0,2}(?= )/u.exec(l.slice(0, 60))?.[0].split(" ") ?? [];
+    for (let n = words.length; n > 0; n--) {
+      const heading = words.slice(0, n).join(" ");
+      const category = byName.get(plain(heading)) ?? (Object.hasOwn(HEADINGS, plain(heading)) ? HEADINGS[plain(heading)] : undefined);
+      const text = l.slice(heading.length).trim();
+      const first = category ? splitOutside(text.slice(0, LINE_MAX), /[,;|]/)[0] : undefined;
+      if (first && itemOf(traits, category!, first, category !== "clan" && category !== "sect")) return { label: null, heading, text };
+    }
+    return null;
+  };
+
   /** Whether the line has come to what it rolls. */
   let pooled = false;
   const loose = (l: string) => {
@@ -414,11 +463,13 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
     if (drawn) {
       rows(drawn);
       if (drawn.label && plain(drawn.label) !== "health") extra(drawn.label);
-      if (drawn.text) extra(drawn.text);
+      const words = drawn.text.split(/(?<=\.) +/);
+      if (words.length > 40) extra(drawn.text);
+      else words.filter((w) => /[^\p{P} ]/u.test(w)).forEach(loose);
       return;
     }
     if (l.length > LINE_MAX) return extra(l);
-    const said = labelled(l);
+    const said = headed(l) ?? labelled(l);
     const heading = said ? plain(said.heading) : "";
     const category = said && (byName.get(heading) ?? (Object.hasOwn(HEADINGS, heading) ? HEADINGS[heading] : undefined));
     if (said && category) {
@@ -427,6 +478,8 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
       if (missed.length) extra(`${said.heading}: ${missed.join(", ")}`);
       return;
     }
+    const heals = healing(l);
+    if (heals) return heals.forEach((h) => note(h.key, h.said, h.text));
     if (said?.label === "heals" || said?.label === "resists") return note(said.label, l, said.text);
     if (said?.label === "notes") {
       npc.notes = [npc.notes, said.text].filter(Boolean).join("\n");

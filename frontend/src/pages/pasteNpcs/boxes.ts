@@ -22,8 +22,8 @@ const RUN = /\u{e000}(?:[ ]{0,2}[/|]?[ ]{0,2}\u{e000})*/gu;
 /** Letters and brackets are looked for only in a line this long: a longer one is prose, or Copy's. */
 const LETTERS_MAX = 600;
 
-/** A row as drawn: the words before it, and how many boxes. */
-export type Row = { before: string; boxes: number; drawn: string };
+/** A row as drawn: the words before it, how many boxes, and how many of each colour or symbol one after another. */
+export type Row = { before: string; boxes: number; drawn: string; each: { drawn: string; boxes: number }[] };
 export type Rows = { rows: Row[]; after: string };
 
 /** The line's rows of boxes, and what comes after the last; null for a line with none.
@@ -52,7 +52,12 @@ export function rowsIn(line: string, namesTrack: (words: string) => boolean = ()
   let at = 0;
   for (const run of marked.matchAll(RUN)) {
     const boxes = run[0].split(BOX).length - 1;
-    rows.push({ before: marked.slice(from, run.index), boxes, drawn: drawn[at]! });
+    const each: Row["each"] = [];
+    for (const one of drawn.slice(at, at + boxes)) {
+      if (each.at(-1)?.drawn === one) each.at(-1)!.boxes++;
+      else each.push({ drawn: one, boxes: 1 });
+    }
+    rows.push({ before: marked.slice(from, run.index), boxes, drawn: drawn[at]!, each });
     at += boxes;
     from = run.index + run[0].length;
   }

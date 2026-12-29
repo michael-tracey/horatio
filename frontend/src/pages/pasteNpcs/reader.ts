@@ -1,7 +1,7 @@
 import type { components } from "../../api/schema";
 import type { NpcKind } from "../troupe/npcKinds";
 import { ELDER, GROUP_MAX, INFERNAL_INVESTMENT, SIZES } from "../troupe/stockNpcs";
-import { copiedRows, GAP, isBox, rowsIn, type CopiedRows, type Rows } from "./boxes";
+import { copiedRows, GAP, isBox, rowsIn, type CopiedRows, type Row, type Rows } from "./boxes";
 import { ALSO, apart, KIND_WITHIN, KINDS_ALSO, nameMeant, plain, type Match } from "./words";
 
 /**
@@ -728,7 +728,7 @@ function trackAtEnd(words: string, book: Book): { name: string; before: string }
   return null;
 }
 
-type SaidRow = { name: string; boxes: number; perTurn?: number; more?: string; what: TrackKind | null; plainBox: boolean; guess: boolean };
+type SaidRow = { name: string; boxes: number; perTurn?: number; more?: string; what: TrackKind | null; plainBox: boolean; guess: boolean; each?: Row["each"] };
 export type SaidRows = { label: string; rows: SaidRow[]; text: string };
 
 const COPIED_TURN = /^(.*\S) \((\d{1,3})\/round\)$/;
@@ -836,12 +836,13 @@ export function drawnRows(line: string, book: Book): SaidRows | null {
     (last ? words : before).push(...parts);
     if (!name && last) {
       last.boxes += r.boxes;
+      last.each!.push(...r.each);
       last.perTurn ??= turn?.perTurn;
       continue;
     }
     const known = trackMeant(name, book);
     const coloured: TrackKind | null = r.drawn === "🟥" ? "health" : r.drawn === "🔴" ? "resource" : r.drawn === "🔵" ? "willpower" : null;
-    rows.push({ name, boxes: r.boxes, perTurn: turn?.perTurn, more: turn?.more, what: known?.what ?? (name ? null : coloured), plainBox: false, guess: known?.guess ?? !name });
+    rows.push({ name, boxes: r.boxes, perTurn: turn?.perTurn, more: turn?.more, what: known?.what ?? (name ? null : coloured), plainBox: false, guess: known?.guess ?? !name, each: [...r.each] });
   }
   words.push(trimmed(about(found.after)));
   const label = before.join(" ");
@@ -886,6 +887,19 @@ function listed(text: string, names: readonly string[]): { said: string; n: numb
   }
   if (rest) found.push({ said: rest, n: null });
   return found;
+}
+
+/** "Heals 1 a round, resists silver": either, or both, as said and without its heading. Null if it is neither. */
+export function healing(l: string): { key: "heals" | "resists"; said: string; text: string }[] | null {
+  const each = l.slice(0, LINE_MAX).split(/[,;.] {1,3}(?:and )?(?=(?:heals?|resists?|soaks?|regen(?:erate)?s?)[ :])/i);
+  const parts = [...each.slice(0, -1), each.at(-1)! + l.slice(LINE_MAX)].map((p) => {
+    const said = labelled(p);
+    if (said?.label !== "heals" && said?.label !== "resists") return null;
+    // "Soak 1 if grappled" says more than "1 if grappled" does.
+    const whole = !/^(?:heal|resist)|[:=]$/i.test(said.heading + (p[said.heading.length] ?? ""));
+    return { key: said.label, said: p, text: (whole ? p : said.text).replace(/\.$/, "") };
+  });
+  return parts.every((p) => p !== null) ? parts : null;
 }
 
 /** Whether it ends inside brackets. */
@@ -1012,19 +1026,13 @@ export function readBlock(block: Block, id: number, book: Book): ReadNpc {
     if (npc[key] !== undefined || text.length > NOTE_MAX || !text) return extra(`${heading}: ${text}`);
     npc[key] = text;
   };
-  /** "Heals 1 a round, resists silver": either, or both. False if it is neither. */
   const heals = (l: string): boolean => {
-    const each = l.slice(0, LINE_MAX).split(/[,;.] {1,3}(?:and )?(?=(?:heals?|resists?|soaks?|regen(?:erate)?s?)[ :])/i);
-    const parts = [...each.slice(0, -1), each.at(-1)! + l.slice(LINE_MAX)].map((p) => ({ p, said: labelled(p) }));
-    if (!parts.every(({ said }) => said?.label === "heals" || said?.label === "resists")) return false;
-    for (const { p, said } of parts) {
-      // "Soak 1 if grappled" says more than "1 if grappled" does.
-      const whole = !/^(?:heal|resist)|[:=]$/i.test(said!.heading + (p[said!.heading.length] ?? ""));
-      const key = said!.label as "heals" | "resists";
-      if (whole && npc[key] !== undefined) extra(p);
-      else note(key, said!.heading, (whole ? p : said!.text).replace(/\.$/, ""));
-    }
-    return true;
+    const each = healing(l);
+    each?.forEach(({ key, said, text }) => {
+      if (text === said && npc[key] !== undefined) extra(said);
+      else note(key, labelled(said)!.heading, text);
+    });
+    return !!each;
   };
   /** Words beside a row of boxes: how it heals, what it resists and numbers are read, and what is left is given back. */
   const beside = (text: string): string => {

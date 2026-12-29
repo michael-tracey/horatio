@@ -5,7 +5,7 @@ import type { Reading } from "./reader";
 /** Words that only say what is beside them, or how it is set out: the reader's headings and units. */
 const SAYS = new Set(
   (
-    "a an and the of is in stock npc rating rated kind type name how many member members x group health levels level boxes hp hl blood bp pool pools points traits vitae willpower wp max maximum spend spends up to per each every round rnd rd turn trn " +
+    "a an and the of is in st nd rd th stock npc rating rated kind type name how many member members x group health levels level boxes hp hl blood bp pool pools points traits vitae willpower wp max maximum spend spends up to per each every round rnd rd turn trn " +
     "specialisations specialisation specializations specialization specialised specialized unspecialised unspecialized specs skills abilities powers disciplines discs heals healing resists test tests size carries carrying equipment gear items notes staff " +
     "attributes clan generation gen merits flaws backgrounds rituals morality healthy injured incapacitated focus"
   ).split(" "),
@@ -20,9 +20,11 @@ const textsIn = (value: unknown): string[] => (value && typeof value === "object
 
 /** Each word, number and row of boxes of the text that its reading has nowhere. */
 export function unread(text: string, { npcs, leftOut }: Reading): string[] {
-  // Its own text, kept whole for staff to look back at, isn't it being read; a sheeted one's is all there is of it.
-  const found = textsIn([npcs.map((n) => (n.sheeted ? { source: n.source } : { ...n, source: "" })), leftOut]).join("\n");
-  const has = new Set([...words(found), ...npcs.flatMap((n) => (n.resource === undefined ? [] : (SPENDS[n.kind ?? ""] ?? [])))]);
+  // Its own text, kept whole for staff to look back at, isn't it being read.
+  const found = textsIn([npcs.map((n) => ({ ...n, source: "" })), leftOut]).join("\n");
+  // Health drawn in its three parts is said in each.
+  const inParts = npcs.map((n) => String(Object.values(n.parts ?? {}).reduce((all, x) => all + x, 0)));
+  const has = new Set([...words(found), ...inParts, ...npcs.flatMap((n) => (n.resource === undefined ? [] : (SPENDS[n.kind ?? ""] ?? [])))]);
   const missed = words(text).filter((w) => !SAYS.has(w) && !has.has(w));
   for (const line of text.split("\n")) {
     if (found.includes(line.trim())) continue;
