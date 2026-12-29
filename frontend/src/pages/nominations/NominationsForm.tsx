@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { AboutOut, MyNominationOut, MyNominationsOut } from "../../api/types";
 import { Badge, Button, Card, ErrorText, Field, Select, Textarea } from "../../components/ui";
+import { kept, sinceSent } from "../../draft";
 import { useLoaded } from "../../loaded";
 
 /** An about choice as a select's value: "c:<id>" for a character, "u:<id>" for staff, "" for no one. */
@@ -60,7 +61,7 @@ export function NominationsForm({ characterId }: { characterId: string }) {
         className="mt-4 flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          add.mutate(draft, { onSuccess: () => setDraft({ text: "", about: "" }) });
+          add.mutate(draft, { onSuccess: () => setDraft((now) => ({ text: sinceSent(now.text, draft.text), about: kept(now.about, draft.about, "") })) });
         }}
       >
         <Field label="New nomination" hint={`${draft.text.length} of ${m.most} characters`}>

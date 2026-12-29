@@ -115,8 +115,6 @@ function ClaimantChoice({ troupeId, draft, set }: { troupeId: string; draft: Cla
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <CharacterPicker
-        // Anew once the roster is in, as it names who is picked only as it starts.
-        key={roster.isPending ? "loading" : "loaded"}
         label="Character"
         listLabel="Characters"
         choices={choices}
