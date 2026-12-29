@@ -322,6 +322,44 @@ describe("while a letter is being sent", () => {
   });
 });
 
+describe("while a letter is being saved as a draft", () => {
+  const WORDS = "I'll wear green.";
+  async function saving() {
+    let letGo = () => {};
+    held = new Promise((done) => (letGo = done));
+    const { router } = await open(replying("ball"));
+    type("The letter", WORDS);
+    await click("Save as a draft");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    const again: { id: string; body: Body }[] = [];
+    vi.spyOn(api, "PUT").mockImplementation((async (_path: string, init: Init) => {
+      again.push({ id: init!.params!.path!.letter_id!, body: init!.body as Body });
+      return ok(letters.new);
+    }) as never);
+    return { router, again, answer: () => act(async () => (letGo(), await new Promise((done) => setTimeout(done, 50)))) };
+  }
+
+  it("leaves as soon as the server has it, not once the page is read again (#1739)", { timeout: 20_000 }, async () => {
+    const { router, answer } = await saving();
+    failing[LETTERS] = () => new Promise(() => {});
+    await answer();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/letters/new"));
+  });
+
+  it("keeps what is written meanwhile, and saves it to the same draft (#1739)", { timeout: 20_000 }, async () => {
+    const { router, again, answer } = await saving();
+    type("The letter", `${WORDS} And a mask.`);
+    await answer();
+    expect(router.state.location.search).toBe("?reply=ball");
+    expect(shown().words).toBe(`${WORDS} And a mask.`);
+    await click("Save as a draft");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/letters/new"));
+    expect(asking()).toBeNull();
+    expect(sent).toHaveLength(1);
+    expect(again.map((a) => [a.id, a.body.body])).toEqual([["new", `${WORDS} And a mask.`]]);
+  });
+});
+
 const LETTERS = "/api/characters/{character_id}/letters";
 const LETTER = "/api/letters/{letter_id}";
 const broken = refusal(500, "Something went wrong (500).");

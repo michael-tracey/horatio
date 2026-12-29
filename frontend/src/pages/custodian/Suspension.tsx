@@ -8,6 +8,7 @@ import { SectionLabel } from "../../components/Headings";
 import { LogList } from "../../components/LogList";
 import { Button, Card, Empty, ErrorText, Field, Loading, Notice, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { kept, sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 
 /** Who is suspended now, and the log of suspensions: for the custodian only. */
@@ -42,14 +43,14 @@ export function SuspendPerson({ person, onDone }: { person: Person; onDone?: () 
       }),
     );
     setEmailError(done.email_error ?? null);
-    setReason("");
-    setUntil("");
+    setReason((now) => sinceSent(now, reason));
+    setUntil((now) => kept(now, until, ""));
     if (!done.email_error) onDone?.();
   });
   const lift = useAction(async () => {
     const done = await unwrap(api.POST("/api/players/{user_id}/suspension/lift", { params: { path: { user_id: person.id } }, body: { reason } }));
     setEmailError(done.email_error ?? null);
-    setReason("");
+    setReason((now) => sinceSent(now, reason));
     if (!done.email_error) onDone?.();
   });
   const action = person.suspended ? lift : suspend;

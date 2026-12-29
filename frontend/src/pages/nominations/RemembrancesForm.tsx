@@ -4,6 +4,7 @@ import { api, unwrap } from "../../api/client";
 import type { MyMemoryOut, MyRemembrancesOut } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
 import { Badge, Button, Card, ErrorText, Field, Textarea } from "../../components/ui";
+import { kept } from "../../draft";
 import { useLoaded } from "../../loaded";
 
 /**
@@ -48,11 +49,13 @@ function Memory({ characterId, remembered: r, most, queryKey }: { characterId: s
     onSuccess: saved,
   });
   const remove = useMutation({
-    mutationFn: () => unwrap(api.DELETE("/api/characters/{character_id}/downtime/remembrances/{remembrance_id}", path)),
-    onSuccess: (found) => {
-      saved(found);
-      setText("");
+    mutationFn: async () => {
+      const found = await unwrap(api.DELETE("/api/characters/{character_id}/downtime/remembrances/{remembrance_id}", path));
+      // Here, not in onSuccess, whose `text` is what the box says by then.
+      setText((now) => kept(now, text, ""));
+      return found;
     },
+    onSuccess: saved,
   });
   const changed = text.trim() !== (r.text ?? "");
   return (

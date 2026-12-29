@@ -6,6 +6,7 @@ import type { QuestCharacterChoice, QuestConsequenceOut, QuestOut, QuestRequirem
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, RichText, Select, Textarea } from "../../components/ui";
 import { Checkbox } from "../../components/Checkbox";
 import { useDates } from "../../dates";
+import { sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import {
   guidanceText,
@@ -928,7 +929,7 @@ function Log({ quest: q }: { quest: QuestOut }) {
   const [text, setText] = useState("");
   const add = useAction(async () => {
     await unwrap(api.POST("/api/quests/{quest_id}/log", { params: { path: { quest_id: q.id } }, body: { text } }));
-    setText("");
+    setText((now) => sinceSent(now, text));
   });
   return (
     <Card title="Log">
