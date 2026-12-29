@@ -34,6 +34,8 @@ export function WeaknessDetailField({ character, detail, once = false }: { chara
       api.PUT("/api/characters/{character_id}/weakness-detail", {
         params: { path: { character_id: character.id } },
         body: { detail: words.trim() },
+        // Kept going if the page is closed or left meanwhile, as the wizard's own saves are (#1701).
+        keepalive: true,
       }),
     ),
   );
