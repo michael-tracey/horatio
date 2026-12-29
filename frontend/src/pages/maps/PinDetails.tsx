@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { LocationOut, MapOut, MapPinOut } from "../../api/types";
 import { Markdown } from "../../components/Markdown";
 import { Toggle } from "../../components/Toggle";
 import { Button, Field, Select, Textarea } from "../../components/ui";
+import { useDraft } from "../../draft";
 import { drawing, type MapChanges } from "./mapChanges";
 import { added, type MapPinIn } from "./mapEdit";
 import { ToolIcon } from "./mapParts";
@@ -91,8 +92,7 @@ export function PinDetailsForm({ map, pin, changes }: { map: MapOut; pin: MapPin
   return (
     <div className="flex flex-col gap-3">
       <TypeField place={place} source={source} changes={saver} />
-      {/* Fresh from the pin each time it changes, an Undo among them. */}
-      <Description key={pin.description} place={place} source={source} changes={saver} location={!!locationId} />
+      <Description place={place} source={source} changes={saver} location={!!locationId} />
       <PictureField name={place.name} picture={pin.picture} changes={saver} upload={source.upload} remove={source.remove} />
       {locationId && <ShownSwitch place={place} source={source} changes={saver} />}
       <DatesForm place={place} change={source.change} changes={saver} hint={locationId ? "The location's own, the same on every map." : undefined} />
@@ -173,12 +173,16 @@ function ShownSwitch<T>({ place, source, changes }: { place: { name: string; det
 
 function Description<T>({ place, source, changes, location }: { place: { name: string; description: string }; source: Source<T>; changes: Saver<T>; location: boolean }) {
   const { name } = place;
-  const [text, setText] = useState(place.description);
+  const [text, setText, settle] = useDraft(place.description);
   const save = (e: FormEvent) => {
     e.preventDefault();
     const was = place.description;
     changes.run({
-      save: () => source.change({ description: text }),
+      save: async () => {
+        const after = await source.change({ description: text });
+        settle(text);
+        return after;
+      },
       message: text.trim() ? `Saved the description of ${name}.` : `Took the description off ${name}.`,
       undo: () => source.change({ description: was }),
     });

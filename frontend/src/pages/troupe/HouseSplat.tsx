@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { Segmented } from "../../components/Segmented";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { useSplats } from "../character/splats";
 
 /**
@@ -12,7 +12,7 @@ import { useSplats } from "../character/splats";
  * so Costs, Starting points and Downtime actions keep it between them.
  */
 export function useHouseSplat(troupeId: string): { splat: string; picker: ReactNode } {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParamsUpdate();
   const splats = useSplats();
   const troupe = useQuery({
     queryKey: ["troupe", troupeId],

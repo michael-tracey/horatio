@@ -986,7 +986,7 @@ function ConceptStep({
       {clanChoice && field(clanChoice)}
       {clan && !ghoul && <ClanCard clan={clan} creation={creation} catalogue={catalogue} />}
       {clan && !ghoul && <ClanChoice character={character} creation={creation} catalogue={catalogue} />}
-      {clan && !ghoul && weaknessDetail && <WeaknessDetailField character={character} detail={weaknessDetail} />}
+      {clan && !ghoul && weaknessDetail && <WeaknessDetailField key={weaknessDetail.weakness} character={character} detail={weaknessDetail} />}
       {clan && !ghoul && <InClanPicker character={character} sheet={sheet} catalogue={catalogue} />}
       <div className="grid gap-3 sm:grid-cols-2">{others.map(field)}</div>
       {(makingOwn || sheet.traits.some((t) => t.category === "archetype" && t.name === CUSTOM_ARCHETYPE)) && (

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { Link, useLocation } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { SectionLabel } from "../../components/Headings";
@@ -12,6 +12,7 @@ import { useDates } from "../../dates";
 import { useAction, useMe } from "../../hooks";
 import { replaceProblem } from "../../passkeys";
 import { page } from "../../navigate";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 
 type AppSetup = components["schemas"]["AppSetup"];
 type TwoStep = components["schemas"]["TwoStepOut"];
@@ -162,7 +163,7 @@ export function TwoStepCard({ onDone, title = "Two-step sign-in", children }: { 
   const [addingPassword, setAddingPassword] = useState("");
   // Back from confirming with Discord (#1140): what it said, and the form they were
   // in, open again. The address forgets it, so going back or reloading doesn't redo it.
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParamsUpdate();
   const [told, setTold] = useState<{ ok: boolean; text: string } | null>(null);
   const toldRef = useRef<HTMLParagraphElement>(null);
   const loaded = state.data;
@@ -182,9 +183,13 @@ export function TwoStepCard({ onDone, title = "Two-step sign-in", children }: { 
     const open = reopened(params.get("confirming"), params.get("passkey"), loaded);
     if (open === "add") setName(params.get("name") ?? "");
     else if (open) setAsking(open);
-    const left = new URLSearchParams(params);
-    for (const key of CONFIRM_PARAMS) left.delete(key);
-    setParams(left, { replace: true });
+    setParams(
+      (now) => {
+        for (const key of CONFIRM_PARAMS) now.delete(key);
+        return now;
+      },
+      { replace: true },
+    );
   }, [params, loaded, setParams]);
   useEffect(() => {
     if (told) toldRef.current?.scrollIntoView?.({ block: "center" });

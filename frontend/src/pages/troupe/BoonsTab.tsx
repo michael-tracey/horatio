@@ -39,6 +39,7 @@ import {
   writeLedger,
   type BoonSide,
   type LedgerChange,
+  type LedgerSearch,
   type LedgerSort,
 } from "./boonSearch";
 import { BoonPartyHeader } from "./BoonParty";
@@ -241,9 +242,9 @@ function Ledger({ troupeId, reviewTo }: { troupeId: string; reviewTo?: string })
   const sorting =
     (side?: BoonSide) =>
     (label: string, by: LedgerSort): Pick<Column<BoonOut>, "header" | "label" | "sort"> => {
-      const now = side ? sideSort(search, side) : search.sort;
-      const way = now === by ? (search.direction === "asc" ? "ascending" : "descending") : undefined;
-      return { header: <SortHeading label={label} sort={way} onSort={() => update(sortBy({ ...search, sort: now }, by))} />, label, sort: way };
+      const sorted = (s: LedgerSearch) => (side ? sideSort(s, side) : s.sort);
+      const way = sorted(search) === by ? (search.direction === "asc" ? "ascending" : "descending") : undefined;
+      return { header: <SortHeading label={label} sort={way} onSort={() => update((now) => sortBy({ ...now, sort: sorted(now) }, by))} />, label, sort: way };
     };
   // A name on a boon goes to their own page (#980); on a phone, out of the boon's dialog.
   const partyTo = (p: BoonOut["debtor"]) => {
@@ -252,7 +253,7 @@ function Ledger({ troupeId, reviewTo }: { troupeId: string; reviewTo?: string })
     return `?${next}`;
   };
   // Boons just registered that the search hides: "Show them" clears it (#983).
-  const reveal: Reveal = (made, game) => (made.every((b) => shows(search, b, game)) ? null : () => update(showing(search, made)));
+  const reveal: Reveal = (made, game) => (made.every((b) => shows(search, b, game)) ? null : () => update((now) => showing(now, made)));
   const register = (!harpy || harpy.add) && <RegisterBoons troupeId={troupeId} characters={characters} reveal={reveal} disabled={offline} />;
   // Exports (#986): this view, or the whole ledger; the Harpy's where the troupe lets them (#987).
   const exports = (!harpy || harpy.export) && <BoonExportMenu troupeId={troupeId} query={ledgerQuery(search)} disabled={offline} />;

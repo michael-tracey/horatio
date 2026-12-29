@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { DateInput } from "../../components/DateInput";
 import { Button, Field, Input } from "../../components/ui";
+import { useDraft } from "../../draft";
 import { datesBody, datesDraft, endedNote, today, type DatesDraft } from "./mapEdit";
 import { ToolIcon } from "./mapParts";
 import type { Saver } from "./PlacePicture";
@@ -34,20 +35,20 @@ export function DateFields({ value, onChange, claim = false }: { value: DatesDra
 
 type Place = { name: string; starts_on?: string | null; ends_on?: string | null; fade_days?: number | null };
 
-/** A pin's or a location's dates, saved together with Undo; anew each time they change, an Undo among them. */
-export function DatesForm<T>(props: { place: Place; change: (body: DatesIn) => Promise<T>; changes: Saver<T>; hint?: string }) {
-  return <Fields key={JSON.stringify(datesDraft(props.place))} {...props} />;
-}
-
-function Fields<T>({ place, change, changes, hint }: Parameters<typeof DatesForm<T>>[0]) {
+/** A pin's or a location's dates, saved together with Undo. */
+export function DatesForm<T>({ place, change, changes, hint }: { place: Place; change: (body: DatesIn) => Promise<T>; changes: Saver<T>; hint?: string }) {
   const saved = datesDraft(place);
-  const [draft, setDraft] = useState(saved);
+  const [draft, setDraft, settle] = useDraft(saved);
   const was = datesBody(saved);
   const now = datesBody(draft);
   const save = (e: FormEvent) => {
     e.preventDefault();
     changes.run({
-      save: () => change(now),
+      save: async () => {
+        const after = await change(now);
+        settle(draft);
+        return after;
+      },
       message: `Saved the dates of ${place.name}.${endedNote(draft.ends_on, today())}`,
       undo: () => change(was),
     });

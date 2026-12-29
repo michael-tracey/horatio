@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
@@ -7,6 +7,7 @@ import { CardHeading } from "../../components/Headings";
 import { Badge, Button, Card, ErrorText, Field, Input, Loaded } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { useDates } from "../../dates";
+import { useDraft } from "../../draft";
 import { useAction } from "../../hooks";
 import { SiteFold } from "./SiteFold";
 
@@ -86,15 +87,12 @@ function MailShown({ mail }: { mail: MailOut }) {
 /** The From name and address over the server's, and a default Reply-To. */
 function SenderForm({ mail }: { mail: MailOut }) {
   const toast = useToast();
-  const [name, setName] = useState(mail.from_name ?? "");
-  const [address, setAddress] = useState(mail.from_address ?? "");
-  const [replyTo, setReplyTo] = useState(mail.reply_to ?? "");
-  useEffect(() => {
-    setName(mail.from_name ?? "");
-    setAddress(mail.from_address ?? "");
-    setReplyTo(mail.reply_to ?? "");
-  }, [mail.from_name, mail.from_address, mail.reply_to]);
-  const save = useAction(() => unwrap(api.PUT("/api/site/mail", { body: { from_name: name, from_address: address, reply_to: replyTo } })), [MAIL]);
+  const [form, setForm, settle] = useDraft({ from_name: mail.from_name ?? "", from_address: mail.from_address ?? "", reply_to: mail.reply_to ?? "" });
+  const set = (change: Partial<typeof form>) => setForm((now) => ({ ...now, ...change }));
+  const save = useAction(async () => {
+    await unwrap(api.PUT("/api/site/mail", { body: form }));
+    settle(form);
+  }, [MAIL]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(undefined, { onSuccess: () => toast({ message: "Saved. Every email from now on uses it." }) });
@@ -108,13 +106,13 @@ function SenderForm({ mail }: { mail: MailOut }) {
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="From name">
-          <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+          <Input value={form.from_name} maxLength={100} onChange={(e) => set({ from_name: e.target.value })} />
         </Field>
         <Field label="From address">
-          <Input type="email" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <Input type="email" value={form.from_address} onChange={(e) => set({ from_address: e.target.value })} />
         </Field>
         <Field label="Reply-To" hint="Where replies go. A troupe's own, for its downtime results, wins.">
-          <Input type="email" value={replyTo} onChange={(e) => setReplyTo(e.target.value)} />
+          <Input type="email" value={form.reply_to} onChange={(e) => set({ reply_to: e.target.value })} />
         </Field>
       </div>
       <div>
