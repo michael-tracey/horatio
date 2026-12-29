@@ -57,7 +57,8 @@ class BoonPartyOut(BaseModel):
     # The character, or None for a name only.
     character_id: uuid.UUID | None
     name: str
-    # pc | npc, or None for a name only.
+    # pc | npc, or None for a name only; and for a Harpy, as the Who's Who doesn't say
+    # which characters are NPCs.
     kind: str | None
     # From Horatio: active, or why it retired; None for a name only.
     standing: Standing | None
@@ -183,7 +184,7 @@ def party_out(
     return BoonPartyOut(
         character_id=character.id,
         name=character.name,
-        kind=character.kind,
+        kind=character.kind if court is None else None,
         standing=found,  # type: ignore[arg-type]  # one of boons.STANDINGS
         left=LEFT.get(found or ""),
         archived=court is None and character.archived_at is not None,

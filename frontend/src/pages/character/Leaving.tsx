@@ -22,19 +22,32 @@ const REASONS: { key: Reason; name: string; about: string }[] = [
 /** "Prince", "Prince and Harpy", "Prince, Harpy and Whip". */
 const andList = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
 
-type LeavingBody = { reason: Reason; note: string; listed: boolean };
+export type LeavingBody = { reason: Reason; note: string; listed: boolean };
 
 /**
  * What the choices would tell other players before they should know (#748): a dead
  * regnant's thralls, a shared background's other sharers. A warning only.
  */
-function LeavingWarnings({ character, reason, listed, remembering }: { character: CharacterOut; reason: Reason | null; listed: boolean; remembering: boolean }) {
+function LeavingWarnings({
+  character,
+  reason,
+  listed,
+  remembering,
+  bondsGo,
+}: {
+  character: CharacterOut;
+  reason: Reason | null;
+  listed: boolean;
+  remembering: boolean;
+  bondsGo: boolean;
+}) {
   const found = useQuery({
     queryKey: ["leaving-warnings", character.id],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/leaving/warnings", { params: { path: { character_id: character.id } } })),
   });
   if (!found.data) return null;
-  const said = leavingWarnings(found.data, { name: character.name, reason, listed, remembering });
+  // Bonds that go to an NPC made of it don't fade, so nothing of them is told (#1712).
+  const said = leavingWarnings(bondsGo ? { ...found.data, thralls: [] } : found.data, { name: character.name, reason, listed, remembering });
   if (said.length === 0) return null;
   return (
     <div role="note" aria-label="What this tells others" className="flex flex-col gap-1 rounded-md border border-gold/40 bg-gold/10 px-3 py-2 text-sm">
@@ -54,7 +67,7 @@ function listedByDefault(reason: Reason): boolean {
  * The reason, a note for the log, and whether the Who's Who lists the character.
  * The listing follows the reason (Inactive unlisted) until someone ticks it.
  */
-function LeavingForm({
+export function LeavingForm({
   character,
   initial,
   submit,
@@ -63,6 +76,8 @@ function LeavingForm({
   onSubmit,
   onCancel,
   remembering = false,
+  bondsGo = false,
+  noteHint = "Goes in the character's log, which its player and staff see.",
   children,
 }: {
   character: CharacterOut;
@@ -74,6 +89,9 @@ function LeavingForm({
   onCancel: () => void;
   /** Remembrances will be opened, or asked for, as the character leaves. */
   remembering?: boolean;
+  /** Its blood bonds go to the NPC made of it (#1712). */
+  bondsGo?: boolean;
+  noteHint?: string;
   /** More choices, after the listing. */
   children?: ReactNode;
 }) {
@@ -91,7 +109,7 @@ function LeavingForm({
       }}
     >
       <RadioList label={`Why ${character.name} left`} value={reason} options={REASONS.map((r) => ({ value: r.key, label: r.name, hint: r.about }))} onChange={setReason} />
-      <Field label="Note (optional)" hint="Goes in the character's log, which its player and staff see.">
+      <Field label="Note (optional)" hint={noteHint}>
         <Textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <label className="flex items-start gap-2 text-sm">
@@ -105,7 +123,7 @@ function LeavingForm({
         </span>
       </label>
       {children}
-      <LeavingWarnings character={character} reason={reason} listed={shown} remembering={remembering} />
+      <LeavingWarnings character={character} reason={reason} listed={shown} remembering={remembering} bondsGo={bondsGo} />
       <ErrorText error={error} />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>

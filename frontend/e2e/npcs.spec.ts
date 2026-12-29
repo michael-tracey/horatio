@@ -663,7 +663,7 @@ test("a storyteller makes an NPC of a retired character, and its player keeps th
   await p.getByRole("button", { name: "Actions for Sylvie Marchand" }).click();
   await p.getByRole("menuitem", { name: "Make an NPC…" }).click();
   const dialog = p.getByRole("dialog", { name: "Make an NPC of Sylvie Marchand" });
-  await expect(dialog.getByText("Sylvie Marchand stays as it is, retired, in its player's characters.", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Sylvie Marchand stays retired, in its player's characters.", { exact: false })).toBeVisible();
   await expect(dialog.getByText("Its player isn't told.")).toBeVisible();
   await dialog.getByRole("button", { name: "Make [NPC] Sylvie Marchand" }).click();
 
@@ -683,6 +683,55 @@ test("a storyteller makes an NPC of a retired character, and its player keeps th
   expect([original.name, original.status, original.kind]).toEqual(["Sylvie Marchand", "retired", "pc"]);
   const notes = await (await h.request.get("/api/notifications")).json();
   expect(notes.items.map((n: { summary: string }) => n.summary).join("\n")).not.toContain("[NPC]");
+});
+
+test("a storyteller retires a character and makes an NPC of it in one step, and its player hears only that it was retired (#1712)", async ({ browser }) => {
+  const custodian = await person(browser, "exit-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "exit-lead");
+  const player = await person(browser, "exit-player");
+  const { troupeId, npcId: id } = await troupeWithNpc(custodian.page, lead.handle, "Court of Quiet Exits", "Odile Renard");
+  const headers = { "X-Horatio": "1" };
+  const p = lead.page;
+  const given = await p.request.post(`/api/characters/${id}/give-to-player`, { headers, data: { handle: player.handle, carried_xp: 0, carried_reason: "" } });
+  expect(given.status(), await given.text()).toBe(204);
+  const item = await p.request.post(`/api/troupes/${troupeId}/equipment`, {
+    headers,
+    data: { character_id: id, name: "Silver Dagger", kind: "melee", grade: "standard", qualities: [{ name: "Silver" }] },
+  });
+  expect(item.status(), await item.text()).toBe(201);
+
+  await p.goto(`/characters/${id}`);
+  await p.getByRole("button", { name: "More for Odile Renard" }).click();
+  await p.getByRole("menuitem", { name: "Retire and make an NPC…" }).click();
+  const dialog = p.getByRole("dialog", { name: "Retire Odile Renard and make an NPC" });
+  await expect(dialog.getByText("They aren't told of the NPC.", { exact: false })).toBeVisible();
+  const boxes = dialog.getByRole("group", { name: "What the NPC takes" });
+  const equipment = boxes.getByRole("checkbox", { name: /^Equipment \(1\)/ });
+  // All off to start, and nothing to tick where it has none.
+  await expect(equipment).not.toBeChecked();
+  await expect(boxes.getByRole("checkbox", { name: /^Blood bonds/ })).toBeDisabled();
+  await dialog.getByRole("radio", { name: /^Off-field/ }).check();
+  await dialog.getByLabel("Note (optional)").fill("Left the city");
+  await equipment.check();
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await p.screenshot(shots("retire-as-npc"));
+  await dialog.getByRole("button", { name: "Retire and make an NPC" }).click();
+
+  // The new NPC's page, with the dagger.
+  await expect(p.getByRole("heading", { level: 1, name: "[NPC] Odile Renard" })).toBeVisible();
+  const copyId = p.url().match(/\/characters\/([0-9a-f-]+)/)![1]!;
+  const held = await (await p.request.get(`/api/characters/${copyId}/equipment`)).json();
+  expect(held.items.map((i: { name: string }) => i.name)).toEqual(["Silver Dagger"]);
+
+  // Its player still has it, retired, and hears why; nothing says an NPC was made.
+  const h = player.page;
+  const notes = (await (await h.request.get("/api/notifications")).json()).items.map((n: { summary: string }) => n.summary) as string[];
+  expect(notes).toContain("exit-lead retired Odile Renard: Off-field. Left the city");
+  expect(notes.join("\n")).not.toContain("[NPC]");
+  await h.goto(`/characters/${id}/log`);
+  await expect(h.getByText(/^exit-lead retired Odile Renard/)).toBeVisible();
+  await expect(h.locator("main")).not.toContainText("[NPC]");
 });
 
 test("a storyteller opens Post in IC chat as NPC, told where to choose the channel, and sees the NPC's IC chat, through the section picker on a phone (#884, #1220)", async ({ browser }) => {

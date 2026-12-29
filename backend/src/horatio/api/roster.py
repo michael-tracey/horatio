@@ -821,6 +821,11 @@ MESSAGES: dict[str, str] = {
     " retired character {original} as it stood; parts left out: {left_out}.",
     "character.copied_as_npc": "{actor} made the NPC {npc} from a copy of {character}, which"
     " stays as it was.",
+    "npc.copied_from_character.carrying": "{actor} made the NPC {character}, a copy of"
+    " @{from_handle}'s retired character {original} as it stood, which took its {carried};"
+    " parts left out: {left_out}.",
+    "character.copied_as_npc.carrying": "{actor} made the NPC {npc} from a copy of {character},"
+    " which took its {carried}.",
     "npc.stock_changed": "{actor} changed the Stock NPC {character}.",
     "npc.numbers_changed": "{actor} set the NPC {character}'s own numbers: {what}.",
     "npc.stock_item_member": "{actor} set who carries {item} in the Stock NPC group"

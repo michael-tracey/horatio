@@ -845,4 +845,6 @@ The dialog warns you first if it would tell others something they haven't been t
 
 A retired character is hidden from everyday lists and out of all downtimes, and its sheet can no longer change, but it's kept with its full history, and stays on your Characters page marked **Retired**. Its page shows why it left; you, or its home troupe's storytellers, can **Edit…** that, or whether it's listed, later. There's no way to bring a retired character back into play from the app.
 
+The storytellers of its home troupe can retire your character too. You're told who retired it and why, and it stays with you as any retired character does.
+
 ![The Retire dialog: Off-field chosen, the note box, and the box to list the character under No longer with us](images/players/retire.png)
