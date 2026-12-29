@@ -143,7 +143,7 @@ function useFitScale(paperInches: number): number {
  * whole, scaled down to fit, as it will print; printing isn't scaled. The paper
  * size links to the setting that changes it. A character's own sheet has the trail through
  * where the character lives instead, for those who have one (#1345). */
-function PrintShell({ back, characterId, count, children }: { back: { label: string; to: string }; characterId?: string; count?: number; children: ReactNode }) {
+export function PrintShell({ back, characterId, count, children }: { back: { label: string; to: string }; characterId?: string; count?: number; children: ReactNode }) {
   const paper = usePreferences().paper;
   const scale = useFitScale(PAPERS[paper].width);
   return (

@@ -415,6 +415,8 @@ class PowerNote(BaseModel):
     note: str
     # What the character's focus adds, if they have the one the book names.
     focus: str | None = None
+    # Where the power begins: "p. 150", "Vol. 2, p. 73".
+    page: str | None = None
     # What using it costs, when that is plain; None for a power with no clear cost.
     cost: Cost | None = None
     # The keys of its switches (see `active`), which using it turns on.
@@ -1713,6 +1715,11 @@ def _page(entry: Mapping[str, Any]) -> str:
     return f"{p} {page}" if book == BOOK else f"{book}, {p} {page}"
 
 
+def power_page(power: Mapping[str, Any]) -> str | None:
+    """Where a numbered power begins: "p. 150", "Vol. 2, p. 73"."""
+    return _page(power) if "page" in power else None
+
+
 def _pool_words(pool: str) -> str:
     """How a summary names a pool: "Brawl attacks", "Mental defence", "Dodge"."""
     family, _, which = pool.partition(":")
@@ -2445,6 +2452,7 @@ def disciplines(sheet: Sheet) -> list[DisciplinePowers]:
                         level=p["level"],
                         name=p["name"],
                         note=p["note"],
+                        page=power_page(p),
                         focus=next(
                             (n for a, n in p.get("focus", {}).items() if a in sheet.focuses), None
                         ),

@@ -6721,6 +6721,46 @@
         "title": "BlockOut",
         "type": "object"
       },
+      "BlockPowerOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "of": {
+            "title": "Of",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "required": [
+          "key",
+          "of",
+          "name",
+          "note",
+          "page"
+        ],
+        "title": "BlockPowerOut",
+        "type": "object"
+      },
       "BlockProblemOut": {
         "properties": {
           "index": {
@@ -14504,6 +14544,45 @@
         ],
         "title": "ChangeKind",
         "type": "string"
+      },
+      "ChangedLineOut": {
+        "description": "A line of a stat block in staff's own words.",
+        "properties": {
+          "explained": {
+            "title": "Explained",
+            "type": "boolean"
+          },
+          "for_good": {
+            "title": "For Good",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "replaced": {
+            "title": "Replaced",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "label",
+          "text",
+          "explained",
+          "replaced",
+          "for_good"
+        ],
+        "title": "ChangedLineOut",
+        "type": "object"
       },
       "ChannelIn": {
         "properties": {
@@ -27090,6 +27169,46 @@
           "where"
         ],
         "title": "EnclosureOut",
+        "type": "object"
+      },
+      "EncounterSheetOut": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/StatBlockSourceOut"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "scene_id": {
+            "format": "uuid",
+            "title": "Scene Id",
+            "type": "string"
+          },
+          "scene_name": {
+            "title": "Scene Name",
+            "type": "string"
+          },
+          "tactics": {
+            "title": "Tactics",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnOut"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "scene_id",
+          "scene_name",
+          "tactics",
+          "turns",
+          "blocks"
+        ],
+        "title": "EncounterSheetOut",
         "type": "object"
       },
       "EndingOut": {
@@ -41810,6 +41929,61 @@
           "limit"
         ],
         "title": "LimitOut",
+        "type": "object"
+      },
+      "LineIn": {
+        "properties": {
+          "explained": {
+            "default": false,
+            "title": "Explained",
+            "type": "boolean"
+          },
+          "for_good": {
+            "default": true,
+            "title": "For Good",
+            "type": "boolean"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Label",
+            "type": "string"
+          },
+          "line": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Line",
+            "type": "string"
+          },
+          "replaced": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Replaced",
+            "type": "string"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line"
+        ],
+        "title": "LineIn",
         "type": "object"
       },
       "LinesVeils": {
@@ -58356,6 +58530,17 @@
             "title": "Note",
             "type": "string"
           },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
           "switches": {
             "default": [],
             "items": {
@@ -72873,6 +73058,107 @@
         "title": "StatBlockOut",
         "type": "object"
       },
+      "StatBlockSourceOut": {
+        "description": "What an NPC's stat block is built from: a Stock NPC's stats or a sheet, its\npowers' summaries, and the lines staff changed.",
+        "properties": {
+          "celerity_rounds": {
+            "default": 0,
+            "title": "Celerity Rounds",
+            "type": "integer"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedLineOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EquipmentItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "npc_kind_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Kind Name"
+          },
+          "numbers": {
+            "$ref": "#/components/schemas/NpcNumbersOut"
+          },
+          "powers": {
+            "items": {
+              "$ref": "#/components/schemas/BlockPowerOut"
+            },
+            "title": "Powers",
+            "type": "array"
+          },
+          "quick": {
+            "title": "Quick",
+            "type": "boolean"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintedSheet"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StockNpcOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "npc_kind_name",
+          "quick",
+          "numbers",
+          "powers",
+          "changes"
+        ],
+        "title": "StatBlockSourceOut",
+        "type": "object"
+      },
       "StatusAbout": {
         "description": "What a status does, as the rules say (horatio.rules.status).",
         "properties": {
@@ -75446,6 +75732,20 @@
           "id"
         ],
         "title": "TableOut",
+        "type": "object"
+      },
+      "TacticsIn": {
+        "properties": {
+          "tactics": {
+            "maxLength": 4000,
+            "title": "Tactics",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tactics"
+        ],
+        "title": "TacticsIn",
         "type": "object"
       },
       "TaggedQuestOut": {
@@ -81425,6 +81725,104 @@
           "characters"
         ],
         "title": "TroupeVinculumOut",
+        "type": "object"
+      },
+      "TurnItemOut": {
+        "description": "An item equipped now, and nothing of it but what it does to the pools.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "modifiers": {
+            "items": {
+              "$ref": "#/components/schemas/EquipmentModifierOut"
+            },
+            "title": "Modifiers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "modifiers"
+        ],
+        "title": "TurnItemOut",
+        "type": "object"
+      },
+      "TurnOut": {
+        "description": "What someone's line in the turn order is worked out from.",
+        "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Attributes",
+            "type": "object"
+          },
+          "celerity_rounds": {
+            "default": 0,
+            "title": "Celerity Rounds",
+            "type": "integer"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "equipped": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TurnItemOut"
+            },
+            "title": "Equipped",
+            "type": "array"
+          },
+          "focused": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Focused",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "modifiers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ModifierOut"
+            },
+            "title": "Modifiers",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pools": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TestPool"
+            },
+            "title": "Pools",
+            "type": "array"
+          },
+          "stock": {
+            "default": false,
+            "title": "Stock",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "kind"
+        ],
+        "title": "TurnOut",
         "type": "object"
       },
       "TwoStepOut": {
@@ -137772,6 +138170,60 @@
         ]
       }
     },
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/encounter-sheet": {
+      "get": {
+        "description": "The scene's tactics, what its turn order is worked out from, and its NPCs' stat\nblocks. Anyone gone from the troupe since they were pinned is left out.",
+        "operationId": "encounter_sheet_api_troupes__troupe_id__scenes__scene_id__encounter_sheet_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EncounterSheetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Encounter Sheet",
+        "tags": [
+          "stat blocks"
+        ]
+      }
+    },
     "/api/troupes/{troupe_id}/scenes/{scene_id}/fight": {
       "delete": {
         "description": "End the fight: its turns, rounds and every card's part in them are gone. Nothing\non the characters changes.",
@@ -138087,6 +138539,63 @@
         "summary": "Make Quick Npc",
         "tags": [
           "scenes"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/tactics": {
+      "put": {
+        "description": "Staff's note on how the scene's NPCs fight. Any of the staff running it writes it,\nas any of them pins in it.",
+        "operationId": "write_tactics_api_troupes__troupe_id__scenes__scene_id__tactics_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TacticsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Tactics",
+        "tags": [
+          "stat blocks"
         ]
       }
     },
@@ -139656,6 +140165,213 @@
         "summary": "Set Starting Blood",
         "tags": [
           "house rules"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/stat-blocks": {
+      "get": {
+        "description": "The stat blocks of the troupe's NPCs named, in that order, with the changes kept\nfor good.",
+        "operationId": "read_stat_blocks_api_troupes__troupe_id__stat_blocks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "characters",
+            "required": true,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "title": "Characters",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StatBlockSourceOut"
+                  },
+                  "title": "Response Read Stat Blocks Api Troupes  Troupe Id  Stat Blocks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Stat Blocks",
+        "tags": [
+          "stat blocks"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/stat-blocks/{character_id}/lines": {
+      "delete": {
+        "description": "Put a changed line back: the change that shows is taken off, so one made for a\nscene gives way to one for good, and that to Horatio's own line.",
+        "operationId": "put_line_back_api_troupes__troupe_id__stat_blocks__character_id__lines_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "line",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 300,
+              "title": "Line",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scene_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scene Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatBlockSourceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Line Back",
+        "tags": [
+          "stat blocks"
+        ]
+      },
+      "put": {
+        "description": "Write a line of an NPC's stat block in staff's own words, or say what is shown of\na power: for good, or for one scene.",
+        "operationId": "change_line_api_troupes__troupe_id__stat_blocks__character_id__lines_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatBlockSourceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Line",
+        "tags": [
+          "stat blocks"
         ]
       }
     },

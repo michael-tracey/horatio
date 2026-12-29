@@ -158,6 +158,7 @@ from horatio.models.scenes import Scene, SceneCharacter, SceneFight, SceneFightC
 from horatio.models.server_settings import ServerSetting
 from horatio.models.setting_style import ChronicleMotif
 from horatio.models.shared_backgrounds import SharedBackground, SharedBackgroundEntry
+from horatio.models.stat_blocks import StatBlockLine
 from horatio.models.status import (
     ElysiumBreach,
     HeldStatus,
@@ -356,6 +357,7 @@ __all__ = [
     "SceneCharacter",
     "SceneFight",
     "SceneFightCard",
+    "StatBlockLine",
     "Session",
     "Suspension",
     "RecoveryCode",

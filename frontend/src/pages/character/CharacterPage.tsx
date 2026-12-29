@@ -19,6 +19,7 @@ import { SectionPicker } from "../../components/SectionPicker";
 import { DowntimeTab } from "./DowntimeTab";
 import { EquipmentTab } from "./EquipmentTab";
 import { GiveEquipment } from "./GiveEquipment";
+import { StatBlockButton } from "../statBlocks/NpcStatBlock";
 import { InCharacterTab } from "./InCharacter";
 import { InfluenceTab } from "./InfluenceTab";
 import { CharacterLogTab } from "./LogTab";
@@ -232,6 +233,7 @@ function WholeCharacter() {
                 <KindBadge kind={c.npc_kind} name={c.npc_kind_name} />
                 {play}
                 <GiveEquipment character={c} />
+                {owner && <StatBlockButton troupeId={owner} characterId={c.id} name={c.name} />}
                 <CharacterMenu
                   character={c}
                   canRename={!renaming}

@@ -198,6 +198,8 @@ Tick characters, or **Select all shown**, then choose **Print…**:
 - **Game badges**: **Badges for selected** or **Badges for all**, and **Storyteller badges** for the staff. What badges print is set in At game's **Settings** (see [A feature's own settings](#a-features-own-settings)).
 - **Item cards**: **Item cards for selected** or **Item cards for all**, for the equipment the characters hold, NPCs' too, one card each, as the book has them (MET: VTM p. 515). Each card gives the item's statistics and what its qualities do at the table, whose it is, the troupe, the day printed and a line for the storyteller who checks it. Never the staff note. Untick an item at the top to leave it out. A visiting character's items are its home troupe's to print. Only running staff, who give equipment, see this.
 
+- **Stat blocks**, with NPCs showing: **Stat blocks for selected NPCs**, several to a page, for the NPCs ticked, Stock NPCs too (see [An encounter sheet](#an-encounter-sheet)). Only running staff see this.
+
 Printing opens in a new tab, so what you ticked stays.
 
 ### Exporting characters and NPCs
@@ -233,7 +235,7 @@ Each character's **⋯**, at the end of its row, holds what you can do for it, p
 - **Assign to someone…** (NPCs not retired): to a narrator or player, to view and play (see [Assigning an NPC to play](#assigning-an-npc-to-play)).
 - **Give to a player…** and **Claim link…** (NPCs, for storytellers): on a finished sheeted vampire or ghoul (see [Giving an NPC to a player](#giving-an-npc-to-a-player)).
 - **Make an NPC…** (retired player characters whose home troupe this is): copies it as an NPC (see [Making an NPC of a retired character](#making-an-npc-of-a-retired-character)).
-- **Print sheet**: its sheet, in a new tab. A Stock NPC has no sheet to print.
+- **Print sheet**: its sheet, in a new tab. A Stock NPC has no sheet to print; it has a [stat block](#an-encounter-sheet).
 - **Badge…**: shows what others can see of it, takes a note for its badge, and prints it.
 - **Show Jyhad card**: its card, for a vampire with a picture.
 
@@ -285,7 +287,7 @@ Horatio works out an NPC's health, Willpower and resource (Blood, Rage and so on
 3. Note how it **Heals** ("1 normal a round") and what it **Resists** ("ignores 2 damage"). They're shown beside its health as reminders; Horatio doesn't apply them.
 4. Choose **Save its numbers**.
 
-Its Play View and its card in a scene use them at once: the boxes are there to tap, with Undo and the log, and work with no signal like any others. Your number shows with Horatio's beside it, such as **Health 12 (8 by the book)**. **Reset** fills every track again. If you lower a number below what's already marked, every box it has left is marked.
+Its Play View, its card in a scene and its [stat block](#an-encounter-sheet) use them at once. On the first two, the boxes are there to tap, with Undo and the log, and work with no signal like any others. Your number shows with Horatio's beside it, such as **Health 12 (8 by the book)**. **Reset** fills every track again. If you lower a number below what's already marked, every box it has left is marked.
 
 - **A sheeted NPC** has three health boxes, **Healthy**, **Injured** and **Incapacitated**: say how many levels are in each. Its sheet itself doesn't change.
 - **A Stock NPC made a full sheet** keeps its numbers, with its health levels shared out over those three.
@@ -1936,10 +1938,28 @@ For a few stock characters in a scene, a bouncer or three thugs, you don't need 
 
 A Quick NPC is a Stock NPC like any other: its own page, its Play View and its card all work as usual. But it is kept out of the way:
 
-- It isn't in the troupe's lists of NPCs: the Characters list and its filter, printing and exports, the Who's Who, search, the story bible and chronicle, and the pickers for titles, equipment, boons, blood bonds and Vaulderies, influence, locations, quests, shared backgrounds and sires. It can't be given to a player or checked in.
+- It isn't in the troupe's lists of NPCs: the Characters list and its filter, printing (but for its scene's [encounter sheet](#an-encounter-sheet)) and exports, the Who's Who, search, the story bible and chronicle, and the pickers for titles, equipment, boons, blood bonds and Vaulderies, influence, locations, quests, shared backgrounds and sires. It can't be given to a player or checked in.
 - **Characters**, showing NPCs, has a folded **Quick NPCs** group at the bottom with every one, the scene it goes with, and whether it has been retired. In a scene, **Add to the scene** finds them too, to put one in another scene.
 - **Keep** on one in that group makes it one of the troupe's NPCs, in all its lists from then on.
 - Removing its scene, or clearing old scenes, retires it (it isn't deleted, so anything that names it still does). If it's also in another scene that is staying, it goes with that one instead, and retires when the last of them is removed. One you kept stays as it is.
+
+#### An encounter sheet
+
+A scene's **Encounter sheet**, linked at its top, sets out the fight to copy into your own notes or print. Storytellers and assistant storytellers can open it. It has:
+
+- **Tactics**: how they fight, as you write it. **Save tactics** keeps it with the scene.
+- **Turn order**: everyone in the scene, players' characters too, highest initiative first, with their initiative with Celerity, best attack and Dodge. This line is all it shows of a player's character.
+- **Stat blocks**: one for each NPC, [Quick NPCs](#quick-npcs) too, with boxes for health, Blood or its like, and Willpower. Where you [set its own numbers](#an-npcs-own-numbers), it has those, with its extra tracks, how it heals and what it resists. A Stock NPC's has its specialisations, powers and pools, with a line of boxes for each member of a [group](#a-group-of-stock-npcs), by its name. A sheeted NPC's has its attributes with their focuses, skills, disciplines and other traits, then its initiative, attacks and defences.
+
+An attack gives its damage, normal and exceptional, where Horatio works it out, and says when it's aggravated. It doesn't for a Stock NPC: choose **Damage** beside **Add** and write it. The pools count nothing switched on, and full Willpower for defences.
+
+**Change** any line to put it in your own words. Keep it **For this scene only**, or **For good, with the NPC**, so it shows wherever its stat block does. A line for this scene wins over one for good. A changed line is marked for you, never in the copy or the print. If Horatio's own line changes afterwards, it says so and shows it. **Put back** returns to Horatio's. Leave a line's words blank to leave it out. You can add words after a line of boxes, but the boxes and the names of a group's members are changed under [Its own numbers](#an-npcs-own-numbers), so its Play View and scenes have them too.
+
+Powers are names only. Open **Explain or note its powers** and tick one to add what it does, in Horatio's short summary with its page, or write a note of your own.
+
+**Copy** puts the whole sheet on the clipboard, formatted and plain. Pasted into a word processor, each stat block is a bordered box with bold labels and coloured squares. Pasted anywhere else, it's plain text. **Print** opens it in a new tab, two stat blocks across, on the paper set in your account; its boxes are empty, to tick in pen. Staff notes on a Stock NPC are left out of both unless you tick **Include staff notes**.
+
+One NPC's stat block is on its own page, under **Copy stat block…**, to change for good, copy or print. For several, tick them in **Characters** and choose **Print…** (see [Printing sheets, badges and item cards](#printing-sheets-badges-and-item-cards)).
 
 ### Scenes at a game with no signal
 

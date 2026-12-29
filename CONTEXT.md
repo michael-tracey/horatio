@@ -109,6 +109,14 @@ _Avoid_: Hidden NPC, retired (that is in the story)
 Several characters of one troupe put on one page of the Play View, side by side, by staff running a scene. Each card has the same taps, Undo and log as the character's own Play View. A troupe has as many named scenes as its staff make, kept on the server: every storyteller and assistant storyteller sees them all and can pin in any, and a scene's maker or the lead storyteller renames or removes it. Removing a scene leaves its characters as they are, but for its **Quick NPCs**, which are retired with it.
 _Avoid_: Encounter, group view
 
+**Encounter sheet**:
+What a scene's running staff copy or print to run it from paper: their tactics, everyone's turn order, and a **Stat block** for each NPC. It is made from the scene each time it's opened; only the tactics and the lines staff changed are kept.
+_Avoid_: Encounter (alone), fight sheet
+
+**Stat block**:
+An NPC set out in a few lines to copy or print: its boxes, traits, pools and attacks, with **an NPC's own numbers** where staff set them. Staff can put any line in their own words, for good with the NPC or for one scene, and put it back.
+_Avoid_: Statblock, monster block, character sheet (that is the whole sheet)
+
 **Fight**:
 A combat staff run in a scene, counted in turns: each an everyman round, in which everyone acts, then the Celerity rounds only the fast act in. Kept on the server with the scene, so all its staff see who has acted or holds, and how often each has been attacked that round. A character's player sees the turn and round on their Play View, and whether they've acted, never the scene. Rounds are counted, never timed.
 _Avoid_: Encounter, combat (in names), initiative tracker
