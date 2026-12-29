@@ -9,6 +9,7 @@ import { useToast } from "../components/Toast";
 import { Button, Card, ErrorText, Field, Input, Loading, PageTitle } from "../components/ui";
 import { useDates } from "../dates";
 import { useAction } from "../hooks";
+import { useLoaded } from "../loaded";
 import { checkInPath, statusQuestion, tidyCode } from "./troupe/checkin";
 import { WarningsNote } from "./troupe/ContentWarnings";
 import { VenueLine } from "./troupe/Venue";
@@ -25,6 +26,7 @@ export function CheckInPage() {
     enabled: !!code,
     retry: false,
   });
+  const loaded = useLoaded(offer);
   return (
     <div className="mx-auto flex max-w-lg flex-col gap-4">
       <PageTitle>Check in</PageTitle>
@@ -32,14 +34,14 @@ export function CheckInPage() {
         <CodeForm />
       ) : offer.isPending ? (
         <Loading />
-      ) : offer.error ? (
+      ) : loaded.instead ? (
         <>
-          <ErrorText error={offer.error} />
+          {loaded.instead}
           <CodeForm />
         </>
       ) : (
         <Card>
-          <CheckInForm offer={offer.data} />
+          <CheckInForm offer={loaded.data} />
         </Card>
       )}
     </div>

@@ -8,7 +8,7 @@ import { useToast } from "../../components/Toast";
 import { useCustodian, useCustodianOn } from "../../custodianAccess";
 import { useAction } from "../../hooks";
 import { LogList } from "../../components/LogList";
-import { Card, ErrorText, Loading } from "../../components/ui";
+import { Card } from "../../components/ui";
 import { useLoaded } from "../../loaded";
 import { useAgencies, useGlance } from "../news/queries";
 import { Banners, Masthead } from "../news/Story";
@@ -145,6 +145,7 @@ function Profile({ troupe, leading }: { troupe: TroupeOut; leading: boolean }) {
 /** What waits on this staff member, one line per kind of work, each a link straight to it; and, for its staff, a way to write for the blog naming the troupe (#1157). */
 function WaitingCard({ troupeId, onStaff }: { troupeId: string; onStaff: boolean }) {
   const waiting = useWaiting(troupeId);
+  const loaded = useLoaded(waiting);
   const write = onStaff && (
     <Link to={`/blog/write/new?troupe=${troupeId}`} className="text-sm text-mist underline hover:text-parchment">
       Write for the blog
@@ -152,14 +153,12 @@ function WaitingCard({ troupeId, onStaff }: { troupeId: string; onStaff: boolean
   );
   return (
     <Card title="Waiting on you" className="md:col-span-2" actions={write}>
-      {waiting.isPending ? (
-        <Loading />
-      ) : waiting.error ? (
-        <ErrorText error={waiting.error} />
-      ) : waiting.data.length === 0 ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length === 0 ? (
         <p className="text-sm text-mist">Nothing waiting.</p>
       ) : (
-        <WaitingList lines={waiting.data} label="Waiting on you" />
+        <WaitingList lines={loaded.data} label="Waiting on you" />
       )}
     </Card>
   );
@@ -192,6 +191,7 @@ function RecentLog({ troupeId }: { troupeId: string }) {
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/log", { params: { path: { troupe_id: troupeId }, query: { limit: 5 } } })),
     refetchInterval: 60_000,
   });
+  const loaded = useLoaded(log);
   return (
     <Card
       title="Latest in the log"
@@ -202,14 +202,12 @@ function RecentLog({ troupeId }: { troupeId: string }) {
         </Link>
       }
     >
-      {log.isPending ? (
-        <Loading />
-      ) : log.error ? (
-        <ErrorText error={log.error} />
-      ) : log.data.length === 0 ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length === 0 ? (
         <p className="text-sm text-mist">Nothing has happened yet.</p>
       ) : (
-        <LogList entries={log.data} linkTo={(e) => (e.character_id ? `/characters/${e.character_id}?troupe=${troupeId}` : null)} />
+        <LogList entries={loaded.data} linkTo={(e) => (e.character_id ? `/characters/${e.character_id}?troupe=${troupeId}` : null)} />
       )}
     </Card>
   );

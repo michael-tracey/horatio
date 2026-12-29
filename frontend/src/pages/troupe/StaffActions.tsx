@@ -9,6 +9,7 @@ import { AssignNpc } from "./NpcAssignments";
 import { useToast } from "../../components/Toast";
 import { Button, Empty, ErrorText, Input, Loading } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { BadgeNote } from "../character/Badge";
 import { StatusCard } from "../character/StatusCard";
 import { EquipmentEditor } from "./EquipmentEditor";
@@ -135,12 +136,13 @@ export function StaffActions({ troupeId, entry, staffing }: { troupeId: string; 
 function GiveEquipment({ troupeId, entry, onDone }: { troupeId: string; entry: RosterEntry; onDone: () => void }) {
   const toast = useToast();
   const troupe = useTroupe(troupeId);
-  if (!troupe.data) return troupe.error ? <ErrorText error={troupe.error} /> : <Loading />;
+  const loaded = useLoaded(troupe);
+  if (loaded.instead) return loaded.instead;
   const holder = { id: entry.character_id, name: entry.character_name, kind: entry.kind, player_name: entry.player_id ? entry.player_name : null, splat: entry.splat };
   return (
     <EquipmentEditor
       troupeId={troupeId}
-      troupeName={troupe.data.name}
+      troupeName={loaded.data.name}
       holders={[holder]}
       holder={holder}
       onDone={(item) => {

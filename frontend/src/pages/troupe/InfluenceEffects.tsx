@@ -5,7 +5,7 @@ import { api, unwrap } from "../../api/client";
 import type { InfluenceChoicesOut, InfluenceEffectOut, InfluenceEntryOut, InfluenceTargetIn } from "../../api/types";
 import { DateInput } from "../../components/DateInput";
 import { Dialog } from "../../components/Dialog";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
@@ -214,6 +214,7 @@ export function EffectsCard({ troupeId }: { troupeId: string }) {
     queryKey: ["influence-effects", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/influence-effects", { params: { path: { troupe_id: troupeId } } })),
   });
+  const loaded = useLoaded(effects);
   const remove = useAction(async (effect: InfluenceEffectOut) => {
     const removed = await unwrap(api.DELETE("/api/influence-effects/{effect_id}", { params: { path: { effect_id: effect.id } } }));
     if (removed.note) window.alert(removed.note);
@@ -234,15 +235,13 @@ export function EffectsCard({ troupeId }: { troupeId: string }) {
       <p className="mb-3 text-sm text-mist">Attacks, Boosts and Blocks holding now. They end by themselves.</p>
       {adding && <BlockForm troupeId={troupeId} onDone={() => setAdding(false)} />}
       {confirming}
-      {effects.isPending ? (
-        <Loading />
-      ) : effects.error ? (
-        <ErrorText error={effects.error} />
-      ) : effects.data.length === 0 ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length === 0 ? (
         <Empty>Nothing holding now.</Empty>
       ) : (
         <ul className="flex flex-col gap-2 text-sm" aria-label="Effects and blocks">
-          {effects.data.map((e) => (
+          {loaded.data.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {e.entry_short_id && <strong className="text-gold">{e.entry_short_id}</strong>}
               <span>

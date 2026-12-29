@@ -187,9 +187,10 @@ export function NpcAssignmentsCard({ troupeId, npcId, npcName, canAssign }: { tr
     queryKey: ["npc-assignments", troupeId, npcId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/npc-assignments", { params: { path: { troupe_id: troupeId }, query: { character_id: npcId } } })),
   });
-  if (!found.data) return found.error ? <ErrorText error={found.error} /> : null;
-  if (!found.data.length && !canAssign) return null;
-  const assignees: AssigneeOut[] = found.data.map((a) => ({ id: a.id, user_id: a.user_id, handle: a.handle, display_name: a.display_name, as_role: a.as_role }));
+  const loaded = useLoaded(found);
+  if (loaded.instead) return found.isPending ? null : loaded.instead;
+  if (!loaded.data.length && !canAssign) return null;
+  const assignees: AssigneeOut[] = loaded.data.map((a) => ({ id: a.id, user_id: a.user_id, handle: a.handle, display_name: a.display_name, as_role: a.as_role }));
   return (
     <section aria-label="Assigned to" className="mb-4 flex flex-wrap items-center gap-2 text-sm">
       <span className="text-mist">{assignees.length ? "Assigned to" : "Assigned to no one"}</span>
@@ -213,13 +214,15 @@ export function NpcAssignmentsCard({ troupeId, npcId, npcName, canAssign }: { tr
  */
 export function NpcsYouPlay() {
   const mine = useQuery({ queryKey: ["npc-assignments-mine"], queryFn: () => unwrap(api.GET("/api/npc-assignments/mine")) });
-  if (!mine.data?.length) return mine.error ? <ErrorText error={mine.error} /> : null;
+  const loaded = useLoaded(mine);
+  if (loaded.instead) return mine.isPending ? null : loaded.instead;
+  if (!loaded.data.length) return null;
   return (
     <div role="region" aria-label="NPCs you play">
     <Card title="NPCs you play">
       <p className="mb-3 text-sm text-mist">Assigned to you by their troupes&apos; staff. They stay the troupe&apos;s NPCs: you see their sheets and play them.</p>
       <ul className="flex flex-col gap-2">
-        {mine.data.map((n) => (
+        {loaded.data.map((n) => (
           <li key={n.character_id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Avatar name={n.name} picture={n.picture} clan={n.clan} />
             <Link to={`/characters/${n.character_id}`} className="font-medium hover:text-gold">

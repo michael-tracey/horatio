@@ -4,6 +4,7 @@ import { api, unwrap } from "../api/client";
 import type { WorkItemOut } from "../api/types";
 import { useDates } from "../dates";
 import { useAction } from "../hooks";
+import { useLoaded } from "../loaded";
 import { entryLabel, lookupTexts } from "../influenceLookups";
 import { Button, ErrorText, Field, Select, Textarea } from "./ui";
 
@@ -67,6 +68,7 @@ export function DiscoveryBlock({ item, onWrite }: { item: WorkItemOut; onWrite: 
     queryKey: ["discovery-block", item.id],
     queryFn: () => unwrap(api.GET("/api/responses/{response_id}/discovery-block", path)),
   });
+  const loaded = useLoaded(state);
   const [chosen, setChosen] = useState<string | null>(null);
   const accept = useAction(async (entryId: string) => {
     const written = await unwrap(api.POST("/api/responses/{response_id}/discovery-block", { ...path, body: { entry_id: entryId } }));
@@ -74,8 +76,8 @@ export function DiscoveryBlock({ item, onWrite }: { item: WorkItemOut; onWrite: 
   });
   const undo = useAction(() => unwrap(api.DELETE("/api/responses/{response_id}/discovery-block", path)));
 
-  if (!state.data) return state.error ? <ErrorText error={state.error} /> : null;
-  const { block, picked, whose, window, choices } = state.data;
+  if (loaded.instead) return state.isPending ? null : loaded.instead;
+  const { block, picked, whose, window, choices } = loaded.data;
   if (block)
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm text-mist">

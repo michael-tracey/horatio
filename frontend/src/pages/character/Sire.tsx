@@ -3,8 +3,9 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut, CharacterSireOut } from "../../api/types";
 import { RadioList } from "../../components/RadioList";
-import { Button, Card, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 type Kind = "linked" | "named" | "none";
 
@@ -27,6 +28,7 @@ export function CharacterSire({ character, sire, onDone }: { character: Characte
     queryKey: ["sire-choices", character.id],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/sire/choices", { params: { path: { character_id: character.id } } })),
   });
+  const loaded = useLoaded(choices, { compact: true });
   const save = useAction(async () => {
     const body =
       kind === "linked"
@@ -60,21 +62,19 @@ export function CharacterSire({ character, sire, onDone }: { character: Characte
           onChange={setKind}
         />
         {kind === "linked" &&
-          (choices.isPending ? (
-            <Loading compact />
-          ) : choices.error ? (
-            <ErrorText error={choices.error} />
+          (loaded.instead ? (
+            loaded.instead
           ) : (
-            <Field label="Sire" hint={choices.data.length === 0 ? "No vampire in the troupe can be chosen. Name the sire instead." : "Those on the troupe's Who's Who."}>
+            <Field label="Sire" hint={loaded.data.length === 0 ? "No vampire in the troupe can be chosen. Name the sire instead." : "Those on the troupe's Who's Who."}>
               <Select value={linked} onChange={(e) => setLinked(e.target.value)}>
                 <option value="">Choose…</option>
                 {/* The sire it has stays a choice once archived, though no list offers it (#1457). */}
-                {sire.archived && sire.character_id && !choices.data.some((c) => c.character_id === sire.character_id) && (
+                {sire.archived && sire.character_id && !loaded.data.some((c) => c.character_id === sire.character_id) && (
                   <option value={sire.character_id}>
                     {sire.name} (archived)
                   </option>
                 )}
-                {choices.data.map((c) => (
+                {loaded.data.map((c) => (
                   <option key={c.character_id} value={c.character_id}>
                     {c.name}
                     {c.clan ? ` (${c.clan})` : ""}
