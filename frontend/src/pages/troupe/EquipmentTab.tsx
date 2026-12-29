@@ -20,7 +20,7 @@ import { cyclePath } from "./cycles";
 import { EquipmentEditor, useEquipmentRules, useTroupeTemplates } from "./EquipmentEditor";
 import { factsText, givenText, kindText, qualityText, type Kind } from "./equipment";
 import { everyoneLink } from "./roster";
-import { itemsCsv, readSearch, searchQuery, STATUS_NAMES, writeSearch, type ItemSearch, type Sort, type Status } from "./equipmentSearch";
+import { itemsCsv, readSearch, searchQuery, STATUS_NAMES, writeSearch, type ItemChange, type ItemSearch, type Sort, type Status } from "./equipmentSearch";
 import { charactersFilter, encode } from "./filters";
 
 const KINDS: { key: Kind; name: string }[] = [
@@ -52,7 +52,14 @@ export function EquipmentTab({ troupeId, troupeName }: { troupeId: string; troup
   const search = readSearch(params);
   // Built on the address as it now is: the search box's wait can end just after a
   // filter is chosen, before the page has caught up, and would undo it (#1030).
-  const update = (change: Partial<ItemSearch>) => setParams((now) => writeSearch({ ...readSearch(now), ...change }), { replace: true });
+  const update = (change: ItemChange) =>
+    setParams(
+      (params) => {
+        const now = readSearch(params);
+        return writeSearch({ ...now, ...(typeof change === "function" ? change(now) : change) });
+      },
+      { replace: true },
+    );
   const [giving, setGiving] = useState(false);
   const [given, setGiven] = useState("");
   const query = searchQuery(search, (day) => dates.fromInput(`${day}T00:00`));
@@ -134,7 +141,7 @@ function SearchForm({
   givers,
 }: {
   search: ItemSearch;
-  update: (change: Partial<ItemSearch>) => void;
+  update: (change: ItemChange) => void;
   rules: EquipmentOut | undefined;
   holders: { id: string; name: string }[];
   givers: { id: string; name: string }[];
@@ -148,10 +155,11 @@ function SearchForm({
   });
   const qualities = [...new Set((rules?.qualities ?? []).filter((q) => !search.kind || q.kind === search.kind).map((q) => q.name))].sort((a, b) => a.localeCompare(b));
   const nameOf = (id: string) => holders.find((h) => h.id === id)?.name ?? "another character";
-  const toggle = (status: Status, on: boolean) => {
-    const statuses = on ? [...search.statuses, status] : search.statuses.filter((s) => s !== status);
-    update({ statuses: statuses.length ? statuses : ["held"] });
-  };
+  const toggle = (status: Status) =>
+    update((now) => {
+      const statuses = now.statuses.includes(status) ? now.statuses.filter((s) => s !== status) : [...now.statuses, status];
+      return { statuses: statuses.length ? statuses : ["held"] };
+    });
   const narrow = "min-w-40 flex-1 sm:max-w-56 sm:flex-none";
   return (
     <Card title="Find items">
@@ -166,7 +174,10 @@ function SearchForm({
         <div className="flex flex-wrap gap-3">
           <div className={narrow}>
             <Field label="Held by">
-              <Select value="" onChange={(e) => e.target.value && update({ holders: [...search.holders, e.target.value] })}>
+              <Select value="" onChange={(e) => {
+                  const id = e.target.value;
+                  if (id) update((now) => ({ holders: [...now.holders.filter((h) => h !== id), id] }));
+                }}>
                 <option value="">{search.holders.length ? "And…" : "Every character"}</option>
                 {holders
                   .filter((h) => !search.holders.includes(h.id))
@@ -184,8 +195,8 @@ function SearchForm({
                 value={search.kind}
                 onChange={(e) => {
                   const kind = e.target.value;
-                  const keeps = !kind || (rules?.qualities ?? []).some((q) => q.kind === kind && q.name === search.quality);
-                  update({ kind, ...(keeps ? {} : { quality: "" }) });
+                  const keeps = (quality: string) => !kind || (rules?.qualities ?? []).some((q) => q.kind === kind && q.name === quality);
+                  update((now) => ({ kind, ...(keeps(now.quality) ? {} : { quality: "" }) }));
                 }}
               >
                 <option value="">Every kind</option>
@@ -258,7 +269,7 @@ function SearchForm({
             {search.holders.map((id) => (
               <li key={id} className="inline-flex h-8 items-center gap-1 rounded-full border border-gold/50 px-2 text-xs text-gold">
                 {nameOf(id)}
-                <button type="button" aria-label={`Remove ${nameOf(id)}`} className="text-mist hover:text-parchment" onClick={() => update({ holders: search.holders.filter((h) => h !== id) })}>
+                <button type="button" aria-label={`Remove ${nameOf(id)}`} className="text-mist hover:text-parchment" onClick={() => update((now) => ({ holders: now.holders.filter((h) => h !== id) }))}>
                   ×
                 </button>
               </li>
@@ -269,12 +280,12 @@ function SearchForm({
           <legend className="sr-only">Which items</legend>
           {(Object.keys(STATUS_NAMES) as Status[]).map((status) => (
             <label key={status} className="flex items-center gap-1.5">
-              <input type="checkbox" checked={search.statuses.includes(status)} onChange={(e) => toggle(status, e.target.checked)} />
+              <input type="checkbox" checked={search.statuses.includes(status)} onChange={() => toggle(status)} />
               {STATUS_NAMES[status]}
             </label>
           ))}
           <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={search.retired} onChange={(e) => update({ retired: e.target.checked })} />
+            <input type="checkbox" checked={search.retired} onChange={() => update((now) => ({ retired: !now.retired }))} />
             Held by retired characters
           </label>
         </fieldset>
@@ -297,7 +308,7 @@ function Results({
   troupeId: string;
   troupeName: string;
   search: ItemSearch;
-  update: (change: Partial<ItemSearch>) => void;
+  update: (change: ItemChange) => void;
   items: EquipmentItemOut[];
   notShown: Record<string, number>;
   rules: EquipmentOut | undefined;
@@ -355,7 +366,7 @@ function Results({
         {hidden.length > 0 && (
           <span className="text-mist">
             · {hidden.map((s) => `${notShown[s]} ${STATUS_NAMES[s].toLowerCase()}`).join(" and ")} not shown{" "}
-            <button type="button" className="underline hover:text-parchment" onClick={() => update({ statuses: [...search.statuses, ...hidden] })}>
+            <button type="button" className="underline hover:text-parchment" onClick={() => update((now) => ({ statuses: [...new Set([...now.statuses, ...hidden])] }))}>
               Show {hidden.length === 1 && notShown[hidden[0]!] === 1 ? "it" : "them"}
             </button>
           </span>

@@ -546,6 +546,14 @@ test("the ledger's toolbar searches the reason and conditions, picks kinds, filt
     await boons.table.getByRole("button", { name: "Kind" }).click();
     await expect(boons.rows.first()).toHaveAccessibleName("Details: Piet Marlowe owes Rhea Solberg, life");
     await expect(l).toHaveURL(/[?&]dir=desc\b/);
+    // Another pressed twice before the page redraws: that way, then the other (#1715).
+    await boons.table.getByRole("button", { name: "Debtor" }).evaluate((heading: HTMLButtonElement) => {
+      heading.click();
+      heading.click();
+    });
+    await expect(boons.table.getByRole("columnheader", { name: "Debtor" })).toHaveAttribute("aria-sort", "descending");
+    await expect(boons.rows.first()).toHaveAccessibleName("Details: Rhea Solberg owes Quintus Hale, trivial");
+    await expect(l).toHaveURL(/[?&]sort=debtor&dir=desc\b/);
   }
 
   // A link reproduces the view: the view, the kinds, the order.

@@ -227,6 +227,17 @@ export function sentence(group: Group, names: Names, nested = false): string {
   return nested && parts.length > 1 ? `(${joined})` : joined;
 }
 
+/**
+ * The group with its item drawn at `i` changed, or taken off (null). The group may have
+ * changed since it was drawn: with more in it they were added at its end, and with fewer
+ * the item is found by what it says, or is off already.
+ */
+export function withItem(now: Group, drawn: Group, i: number, change: ((item: Item) => Item) | null): Group {
+  const was = JSON.stringify(drawn.items[i]);
+  const at = now.items.length >= drawn.items.length ? i : now.items.findIndex((x) => JSON.stringify(x) === was);
+  return { ...now, items: now.items.flatMap((x, j) => (j !== at ? [x] : change ? [change(x)] : [])) };
+}
+
 /** The filter as it travels in the URL, so a reload, Back or a shared link keep it. */
 export function encode(group: Group): string {
   return JSON.stringify(group);

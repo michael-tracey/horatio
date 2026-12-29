@@ -1,9 +1,14 @@
 # One isolated e2e database, for `./e2e-local.sh --parallel`. Each run starts it
-# under a compose project of its own (`horatio-e2e-<slot>`) on its slot's port, and
-# removes it with its volume when the run ends. The dev stack is compose.yaml.
+# under a compose project of its own (`horatio-e2e-<slot>`) and removes it with its
+# volume when the run ends. The dev stack is compose.yaml.
+#
+# It has no network: the run reaches it by its socket, in a folder both can see. Making
+# or removing a Docker network, or a container on one, changes the machine's addresses,
+# and Chromium then fails the requests it has waiting with ERR_NETWORK_CHANGED (#1716).
 services:
   db:
     image: postgres:18
+    network_mode: none
     environment:
       POSTGRES_USER: horatio
       POSTGRES_PASSWORD: horatio
@@ -11,5 +16,5 @@ services:
     # A throwaway database: nothing in it needs to survive a crash, so skip the
     # disk syncs that only protect against one.
     command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
-    ports:
-      - "127.0.0.1:${HORATIO_E2E_DB_PORT:?set by e2e-local.sh}:5432"
+    volumes:
+      - "${HORATIO_E2E_DB_SOCKET:?set by e2e-local.sh}:/var/run/postgresql"

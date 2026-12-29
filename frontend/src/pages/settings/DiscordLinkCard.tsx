@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { DiscordAccount } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
 import { Button, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { page } from "../../navigate";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 
 /** What Discord's callback said (`?discord=` on /account/sign-in), in plain words. */
 export function outcome(said: string | null): { ok: boolean; text: string } | null {
@@ -25,7 +26,7 @@ export function outcome(said: string | null): { ok: boolean; text: string } | nu
  * Account › Sign-in (#1193), after the recovery codes.
  */
 export function DiscordLinkSection() {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParamsUpdate();
   const account = useQuery({
     queryKey: ["account-discord"],
     queryFn: () => unwrap(api.GET("/api/account/discord")),
@@ -43,11 +44,14 @@ export function DiscordLinkSection() {
   useEffect(() => {
     if (text && loaded) told.current?.scrollIntoView?.({ block: "center" });
   }, [text, loaded]);
-  const dismiss = () => {
-    const next = new URLSearchParams(params);
-    next.delete("discord");
-    setParams(next, { replace: true });
-  };
+  const dismiss = () =>
+    setParams(
+      (now) => {
+        now.delete("discord");
+        return now;
+      },
+      { replace: true },
+    );
 
   if (!account.data) return account.error ? <ErrorText error={account.error} /> : null;
   const data: DiscordAccount = account.data;

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BoonTotalsOut } from "../../api/types";
-import { readLedger, type LedgerSearch } from "./boonSearch";
+import { changed, readLedger, type LedgerSearch } from "./boonSearch";
 import { BoonTotals } from "./BoonTotals";
 
 afterEach(cleanup);
@@ -23,7 +23,7 @@ function Strip({ start = "", toReview = null }: { start?: string; toReview?: num
   const [search, setSearch] = useState<LedgerSearch>(readLedger(new URLSearchParams(start)));
   return (
     <MemoryRouter>
-      <BoonTotals totals={totals} review={toReview === null ? null : { count: toReview, to: "/troupes/t1/boons/review" }} search={search} show={setSearch} />
+      <BoonTotals totals={totals} review={toReview === null ? null : { count: toReview, to: "/troupes/t1/boons/review" }} search={search} show={(change) => setSearch((now) => changed(now, change))} />
       <output>{JSON.stringify(search)}</output>
     </MemoryRouter>
   );

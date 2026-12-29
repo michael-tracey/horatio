@@ -968,6 +968,19 @@ test("storytellers make NPCs of other kinds, sheeted or Stock, and filter the li
   await p.keyboard.press("Escape");
   await p.screenshot(shots("npc-kinds"));
 
+  // A kind and a form chosen before the page redraws: both are kept (#1715).
+  await p.evaluate(() => {
+    for (const [label, value] of [["Show kind", "mage"], ["Show form", "sheeted"]]) {
+      const list = document.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+      list.value = value!;
+      list.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/npcs\\?kind=mage&form=sheeted$`));
+  await expect(mage).toBeVisible();
+  await expect(wolf).toHaveCount(0);
+  await p.getByLabel("Show kind").selectOption("");
+
   // The filter: by form, then by kind.
   await p.getByLabel("Show form").selectOption("stock");
   await expect(wolf).toBeVisible();

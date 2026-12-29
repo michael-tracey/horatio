@@ -91,13 +91,20 @@ HORATIO_E2E_SLOT=2 ./e2e-local.sh --parallel       # slot 2 only, waiting for it
   `.e2e-slot-<n>.lock` in `HORATIO_E2E_LOCK_DIR` (`$XDG_RUNTIME_DIR/horatio-e2e`
   unless set), shared by every worktree on the machine.
 - Slot N is compose project `horatio-e2e-N`, a Postgres of its own from
-  `compose.e2e.yaml` on port `18032+100*N`, and the API on `18066+100*N`: slot 1
-  is 18132 and 18166, slot 2 is 18232 and 18266. The dev stack (`horatio`, port
-  54329) isn't touched.
-- When the run ends, however it ends, the API stops and the slot's containers,
-  network and volume are removed. Whatever a killed run left behind is removed by
+  `compose.e2e.yaml`, and the API on port `18066+100*N`: slot 1 is 18166, slot 2
+  is 18266. The dev stack (`horatio`, port 54329) isn't touched.
+- The API and the browsers run on a network of the run's own (`unshare --net`), and
+  reach Postgres by its socket. When a container or a Docker network starts or stops
+  anywhere on the machine, Chromium fails the requests it has waiting with
+  `ERR_NETWORK_CHANGED`, so another slot's run, or the backend tests' Postgres,
+  would fail e2e tests (#1716). It also means that you can't open a run's API from
+  your own browser; without `--parallel` you can. If the machine doesn't allow
+  `unshare --net` (some Linux distributions restrict it), the script says so and runs
+  on the machine's network.
+- When the run ends, however it ends, the API stops and the slot's container
+  and volume are removed. Whatever a killed run left behind is removed by
   the next run in that slot. To remove one by hand:
-  `HORATIO_E2E_DB_PORT=18132 docker compose -p horatio-e2e-1 -f compose.e2e.yaml down -v`.
+  `HORATIO_E2E_DB_SOCKET=/tmp docker compose -p horatio-e2e-1 -f compose.e2e.yaml down -v`.
 - The app is built before a slot is taken. Two runs from one worktree share
   `frontend/dist`, so give the second `--no-build`. Each slot's results go in
   `frontend/test-results-slot-N/`, its API log in `.local/logs/e2e-api-slot-N.log`.

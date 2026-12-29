@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import { kept } from "../../draft";
 
 export type NpcNumbers = components["schemas"]["NpcNumbersOut"];
 export type NpcNumbersIn = components["schemas"]["NpcNumbersIn"];
@@ -42,7 +43,6 @@ const isNew = (id: string) => id.startsWith("new-");
  * the rest is what the server has (#1704).
  */
 export function takeIn(form: NumbersForm, was: NumbersForm, now: NumbersForm): NumbersForm {
-  const kept = <T>(mine: T, before: T, theirs: T): T => (JSON.stringify(mine) === JSON.stringify(before) ? theirs : mine);
   const each = <K extends string | number>(mine: Record<K, string>, before: Record<K, string>, theirs: Record<K, string>, names: K[]) =>
     Object.fromEntries(names.map((n) => [n, kept(mine[n] ?? "", before[n] ?? "", theirs[n] ?? "")]).filter(([n, text]) => text !== "" || n! in theirs)) as Record<K, string>;
   // A track just saved has the id it was given, so that saving it again doesn't make another of it.

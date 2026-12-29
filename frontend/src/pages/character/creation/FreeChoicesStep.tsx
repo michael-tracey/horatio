@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
 import { api, unwrap } from "../../../api/client";
 import type { CharacterOut, SheetOut, SheetTraitOut } from "../../../api/types";
 import { Button, ErrorText } from "../../../components/ui";
+import { useDraft } from "../../../draft";
 import { useAction } from "../../../hooks";
 import { FreeChoicesFields } from "../FreeChoices";
 import { describePick, sayable, toSend, type FreePick } from "../freeChoices";
@@ -23,17 +23,16 @@ const savedOf = (trait: SheetTraitOut): FreePick[] =>
 export function FreeChoicesStep({ character, trait }: { character: CharacterOut; trait: SheetTraitOut }) {
   const offers = trait.free_choices ?? [];
   const saved = savedOf(trait);
-  const savedKey = JSON.stringify(saved);
-  const [draft, setDraft] = useState<FreePick[]>(saved);
-  useEffect(() => setDraft(JSON.parse(savedKey) as FreePick[]), [savedKey]);
-  const save = useAction((picks: FreePick[]) =>
-    unwrap(
+  const [draft, setDraft, settle] = useDraft(saved);
+  const save = useAction(async (picks: FreePick[]) => {
+    await unwrap(
       api.PUT("/api/characters/{character_id}/traits/choices", {
         params: { path: { character_id: character.id } },
         body: { category: trait.category, name: trait.name, detail: trait.detail, picks: toSend(picks) },
       }),
-    ),
-  );
+    );
+    settle(picks);
+  });
   const locked = offers.find((o) => o.locked)?.locked ?? null;
   const same = JSON.stringify(toSend(draft)) === JSON.stringify(toSend(saved));
   const done = offers.every((o) => o.complete);

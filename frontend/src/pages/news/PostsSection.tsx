@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Route, Routes, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { PostOut } from "../../api/types";
 import { useAction } from "../../hooks";
 import { manualLink } from "../../manualLink";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { Button, Card, Empty, ErrorText, Field, Loading, Select } from "../../components/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { LinkButton } from "../../components/LinkButton";
@@ -40,7 +41,7 @@ export function PostsSection({ troupeId, kind, writes, proposes }: { troupeId: s
 /** Everything published, newest first, under each agency's masthead, with a filter by agency. */
 function PostList({ troupeId, kind, writes, proposes }: { troupeId: string; kind: Kind; writes: boolean; proposes: boolean }) {
   const words = KINDS[kind];
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParamsUpdate();
   const agencyId = params.get("agency") || undefined;
   const agencies = useAgencies(troupeId);
   const list = usePublished(troupeId, kind, agencyId);
@@ -83,10 +84,15 @@ function PostList({ troupeId, kind, writes, proposes }: { troupeId: string; kind
               <Select
                 value={filter}
                 onChange={(e) => {
-                  const next = new URLSearchParams(params);
-                  if (e.target.value) next.set("agency", e.target.value);
-                  else next.delete("agency");
-                  setParams(next, { replace: true });
+                  const agency = e.target.value;
+                  setParams(
+                    (now) => {
+                      if (agency) now.set("agency", agency);
+                      else now.delete("agency");
+                      return now;
+                    },
+                    { replace: true },
+                  );
                 }}
               >
                 <option value="">Every agency</option>
