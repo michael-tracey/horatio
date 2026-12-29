@@ -550,9 +550,33 @@ def players_of(db: Session, conversation: Conversation) -> set[uuid.UUID]:
     return set(people(db, conversation))
 
 
+def still_asker(
+    db: Session, user: User, asked_by_id: uuid.UUID, asked_as_id: uuid.UUID | None
+) -> bool:
+    """Whether `user` asked for it, and still speaks for the character they asked as:
+    its player, or someone the NPC is assigned to. Not once it is another's (#1711); one
+    gone, or none (staff asking), leaves them its asker."""
+    if asked_by_id != user.id:
+        return False
+    character = db.get(Character, asked_as_id) if asked_as_id else None
+    if character is None or (character.kind == "pc" and character.player_id == user.id):
+        return True
+    return character.kind == "npc" and bool(
+        db.scalar(
+            select(NpcAssignment.id).where(
+                NpcAssignment.character_id == character.id, NpcAssignment.user_id == user.id
+            )
+        )
+    )
+
+
+def is_asker(db: Session, user: User, conversation: Conversation) -> bool:
+    return still_asker(db, user, conversation.asked_by_id, conversation.asked_as_id)
+
+
 def may_see(db: Session, user: User, conversation: Conversation) -> bool:
     """Its asker, the people let in, and the troupe's running staff."""
-    if conversation.asked_by_id == user.id or user.id in players_of(db, conversation):
+    if is_asker(db, user, conversation) or user.id in players_of(db, conversation):
         return True
     troupe = db.get_one(Troupe, conversation.troupe_id)
     return running(db, user, troupe)
@@ -1332,7 +1356,7 @@ def renaming(db: Session, user: User, conversation: Conversation) -> bool:
     ):
         return False
     troupe = db.get_one(Troupe, conversation.troupe_id)
-    return conversation.asked_by_id == user.id or running(db, user, troupe)
+    return is_asker(db, user, conversation) or running(db, user, troupe)
 
 
 def taking_out(db: Session, user: User, conversation: Conversation) -> set[uuid.UUID]:

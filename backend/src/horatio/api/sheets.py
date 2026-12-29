@@ -14,6 +14,7 @@ from horatio import (
     free_changes,
     free_choices,
     house_traits,
+    npc_gifts,
     sheet_edits,
     sheets,
     titles,
@@ -589,6 +590,9 @@ def sheet_out(db: DbSession, character: Character) -> SheetOut:
         merit = (power.source.category, power.source.name, power.source.detail)
         opening_merits.setdefault(merit, []).append(f"{name}: {detail}" if detail else name)
     earned, spent, lost = sheets.xp_totals(db, character)
+    if character.kind == "npc" and npc_gifts.left_player(db, character) is not None:
+        # What it had as a player's character is kept, and not shown (#1711).
+        earned, spent, lost = npc_gifts.balance_as_npc(db, character), 0, 0
     pending = sheets.pending_approvals(db, character)
     held = sheets.pending_purchases(db, character)
     held_from = {
@@ -1060,6 +1064,8 @@ def home_troupe_awarding(db: DbSession, user: User, character: Character) -> Tro
 
 @router.get("/xp")
 def xp_history(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[XpEntryOut]:
+    """The character's XP history. An NPC that was a player's character keeps what it had
+    then for when it is given to a player again, and doesn't show it (horatio.npc_moves)."""
     character = visible_character(db, user, character_id)
     rows = list(
         db.execute(
@@ -1069,6 +1075,9 @@ def xp_history(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> lis
             .order_by(XpEntry.id)
         )
     )
+    if character.kind == "npc":
+        as_npc = set(npc_gifts.xp_as_npc(db, character))
+        rows = [row for row in rows if row[0].id in as_npc]
     corrected: dict[uuid.UUID, int] = {}
     for e, _ in rows:
         if e.kind == "correction" and e.corrects_id is not None:

@@ -884,7 +884,7 @@ def seen_request(db: Session, user: User, request_id: uuid.UUID) -> Conversation
 
 
 def may_see_request(db: Session, user: User, request: ConversationRequest) -> bool:
-    if request.asked_by_id == user.id:
+    if conversations.still_asker(db, user, request.asked_by_id, request.asked_as_id):
         return True
     troupe = db.get_one(Troupe, request.troupe_id)
     mine = {c.id for c in conversations.own_characters(db, user, troupe)}

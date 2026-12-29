@@ -357,8 +357,8 @@ class WorkItemOut(BaseModel):
     character_id: uuid.UUID
     character_name: str
     # An NPC taking part while it is assigned (#1361): the handles of the people it is
-    # assigned to, who filled it in, for running staff (empty for a narrator). None for
-    # a PC.
+    # assigned to, who filled it in, or of its player then, if it was one's character
+    # (#1711), for running staff (empty for a narrator). None for a PC.
     npc_played_by: list[str] | None = None
     question: str
     action_kind: str | None
@@ -882,8 +882,9 @@ def item_out(
     what the response gives, if already looked up. `played_by`: an NPC's
     (`WorkItemOut.npc_played_by`), if already looked up."""
     if item.character.kind == "npc" and played_by is None:
-        found = downtime_players.players_of(db, [item.character])[item.character.id]
-        played_by = [u.handle for u in found]
+        then = downtime_players.played_by(db, item.cycle.id, item.character.id)
+        found = downtime_players.players_of(db, [item.character])
+        played_by = [u.handle for u in [*then.values()] or found[item.character.id]]
     # The rules of the troupe running the cycle, where the action was taken.
     rules = read_troupe_rules(db, item.character.splat, item.cycle.troupe_id)
     if given is None:
@@ -1003,6 +1004,9 @@ def items_out(
     rank = {n: r for r, (_, n) in enumerate(sorted(order), start=1)}
     npcs = {i.character.id: i.character for i in items if i.character.kind == "npc"}
     played = downtime_players.players_of(db, list(npcs.values())) if npcs else {}
+    if npcs:
+        then = downtime_players.played_by(db, cycle.id)
+        played |= {c: [then[c]] for c in npcs if c in then}
     return [
         item_out(
             db,

@@ -38,7 +38,8 @@ touches one made by hand:
 - a character renamed has its channel renamed;
 - a character given to another player lets the new player in and the old one out
   (a new player known only by a typed username waits for a storyteller, as above);
-- a character that leaves the troupe, or whose player does, takes its player out;
+- a character that leaves the troupe, or whose player does, takes its player out, and
+  so does one the custodian makes an NPC (horatio.npc_moves);
 - a change to the staff roles lets the new roles into every channel and the old
   ones out;
 - a retired, inactive or dead character's channel is left as it is.
@@ -869,12 +870,14 @@ def want_for(
     access: discord.BotAccess,
 ) -> Want | None:
     """What a channel Horatio made should be now, or None when it is to be left as
-    it is: its character retired, inactive, dead or gone (archiving comes later)."""
-    if character is None or character.kind != "pc" or character.status != "active":
+    it is: its character retired, inactive, dead or gone (archiving comes later). One
+    whose character became an NPC (horatio.npc_moves) is the staff's, its old player
+    out."""
+    if character is None or (character.kind == "pc" and character.status != "active"):
         return None
     roles = tuple(r for r in parts["staff_roles"] if r in access.roles and r != access.guild_id)
     player_id: str | None = None
-    if character.home_troupe_id == row.troupe_id and character.player_id:
+    if character.kind == "pc" and character.home_troupe_id == row.troupe_id:
         _, player_id = discord_of(parts, db.get(User, character.player_id))
     return Want(discord.channel_slug(character.name), player_id, roles)
 
@@ -1079,7 +1082,7 @@ def sync_one(
             changes="; ".join(done),
         )
     # A new player known only by a typed username waits for a storyteller.
-    if want.player is None and character.home_troupe_id == row.troupe_id and character.player_id:
+    if want.player is None and character.kind == "pc" and character.home_troupe_id == row.troupe_id:
         player = db.get(User, character.player_id)
         kind, _ = discord_of(parts, player)
         if kind == "typed" and player is not None and str(player.id) not in parts["pending"]:

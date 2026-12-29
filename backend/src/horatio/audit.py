@@ -150,6 +150,7 @@ NOTICE: frozenset[str] = frozenset(
         "character.deleted",
         "npc.deleted",
         "character.moved",
+        "character.moved_to_troupe",
         "troupe.reopened",
         "troupe.lead_appointed",
         "staff.assigned",
