@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectTrail, closeContextsAfterEach, run, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, troupeTab, expectTabCount, tabSettings, closeTabSettings, setupSection } from "./support";
+import { expectTrail, closeContextsAfterEach, run, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, troupeTab, expectTabCount, tabSettings, closeTabSettings, setupSection, isPhone, onceAnswered, openSections, shutSections } from "./support";
 
 /** Quests, the troupe's locations, and shared backgrounds. */
 
@@ -38,9 +38,12 @@ test("quests: a player asks for one, staff build it Complex 2 and send it, it is
 
   // Quests are off: Agnes's player sees no Quests tab. The lead turns them on, one request a cycle.
   const p = player.page;
-  await p.goto(`/characters/${agnes}`);
+  await onceAnswered(p, `/api/characters/${agnes}/quests`, () => p.goto(`/characters/${agnes}`));
   await characterTab(p, "Results");
-  await expect(p.locator("main").getByRole("link", { name: "Quests", exact: true })).toHaveCount(0);
+  const tabs = isPhone(p) ? await openSections(p, "Character tabs") : p.locator("main");
+  await expect(tabs.getByRole("link", { name: "Results", exact: true }).last()).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Quests", exact: true })).toHaveCount(0);
+  await shutSections(p, "Character tabs");
   const l = lead.page;
   // Quests are switched on in their card in Setup › Between games, which holds their requests a cycle too (#785, #1515).
   const between = await setupSection(l, troupeId, "between-games");
@@ -60,6 +63,7 @@ test("quests: a player asks for one, staff build it Complex 2 and send it, it is
   // The player asks for a quest, from behind a button below their quests; a second is refused with the reason.
   await p.reload();
   await characterTab(p, "Quests");
+  await expect(p.getByRole("button", { name: "Ask for a quest (1 of 1 left)" })).toBeVisible();
   await expect(p.getByLabel("What do you want to achieve?")).toBeHidden();
   await p.getByRole("button", { name: "Ask for a quest (1 of 1 left)" }).click();
   await p.getByLabel("What do you want to achieve?").fill("Find Miles' journal");
@@ -490,6 +494,7 @@ test("quests in downtime: a Quest action joins a Downtime Only quest, one result
 
   // Nothing reaches the party before the delivery.
   await b.reload();
+  await expect(b.getByText(/^The party: Agnes, Bram/)).toBeVisible();
   await expect(b.getByText("Scenario 1: passed")).toHaveCount(0);
 
   // The delivery sends it, and the quest moves on to scenario 2, still for downtime only.
@@ -738,11 +743,14 @@ test("the troupe's locations: a storyteller adds the Grove Arcade, is refused an
   // Neither the narrator nor Agnes's player sees the list.
   const n = narrator.page;
   await n.goto(`/troupes/${troupe.id}`);
-  await expect(n.getByRole("link", { name: "Locations", exact: true })).toHaveCount(0);
+  // On a phone the tabs are in the troupe's menu, not on the page until it is opened.
+  const tabs = isPhone(n) ? await openSections(n) : n.locator("main").getByRole("navigation", { name: "Troupe", exact: true });
+  await expect(tabs.getByRole("link", { name: "My work", exact: true })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Locations", exact: true })).toHaveCount(0);
   expect((await n.request.get(`/api/troupes/${troupe.id}/locations`)).status()).toBe(403);
   expect((await owner.page.request.get(`/api/troupes/${troupe.id}/locations`)).status()).toBe(403);
   await owner.page.goto(`/characters/${agnes}`);
-  await expect(owner.page.getByRole("heading", { name: "Agnes Grove" })).toBeVisible();
+  await expect(owner.page.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
   await expect(owner.page.getByText(/Controls 1 of 5 locations/)).toHaveCount(0);
 });
 

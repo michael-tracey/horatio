@@ -166,6 +166,7 @@ test("Stolen Potential takes away the focus in the attribute it names, and the c
   await expect(p.getByRole("region", { name: "From merits and flaws" }).getByRole("switch", { name: /^Stolen Potential/ })).toBeChecked();
 
   await goToStep(p, /Review/);
+  await expect(p.getByRole("button", { name: "Finish creation" })).toBeVisible();
   await expect(p.getByRole("region", { name: "Still to settle" })).toHaveCount(0);
   await p.getByRole("button", { name: "Finish creation" }).click();
   await p.getByRole("button", { name: "Yes, finish creation" }).click();
@@ -198,8 +199,8 @@ test("a bloodline's clan takes its merit from the merit points on Merits & flaws
   await chooseIn(p, "Clan", "Gangrel");
   await expect(p.getByText("The clan takes Bloodline: Coyote (2 points) from your merit points.")).toHaveCount(0);
   await p.goto(`/characters/${id}/create/merits`);
-  await expect(p.getByRole("region", { name: "From the clan" })).toHaveCount(0);
   await expect(p.getByRole("region", { name: "Merits", exact: true }).getByText("2 of 7 points")).toBeVisible();
+  await expect(p.getByRole("region", { name: "From the clan" })).toHaveCount(0);
 
   // With all 7 points spent, the Koldun's 4-point bloodline does not fit.
   const filled = await p.request.put(`/api/characters/${id}/creation/categories/merits`, {
@@ -338,6 +339,7 @@ test("Personal Cult frees a Herd pick, which goes elsewhere, and the character f
   await inSteps(p, (steps) => expect(steps.getByText("(needs a look)")).toHaveCount(0));
 
   await p.goto(`/characters/${id}/create/review`);
+  await expect(p.getByRole("button", { name: "Finish creation" })).toBeVisible();
   await expect(p.getByRole("region", { name: "Still to settle" })).toHaveCount(0);
   await p.getByRole("button", { name: "Finish creation" }).click();
   await p.getByRole("button", { name: "Yes, finish creation" }).click();

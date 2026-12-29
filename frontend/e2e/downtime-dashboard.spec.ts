@@ -135,6 +135,7 @@ test("staff land on the Downtime dashboard: an empty troupe, a draft, an open cy
 
   // Players never see it, nor its numbers.
   await ivy.page.goto(downtimes);
+  await expect(ivy.page.getByText(/isn't open to you, or doesn't exist\.$/)).toBeVisible();
   await expect(ivy.page.getByText("Still waiting")).toHaveCount(0);
   const refused = await ivy.page.request.get(`/api/cycles/${cycle.id}/progress`, { headers });
   expect([403, 404]).toContain(refused.status());

@@ -480,8 +480,8 @@ test("a blog author profile: set up in Account with a live preview and a picture
   await expect(c.getByText("Cleared, and noted in the audit log.")).toBeVisible();
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: "Penelope Quill" })).toBeVisible();
-  await expect(visitor.getByText("Tips on running a court.")).toHaveCount(0);
   await expect(visitor.getByRole("link", { name: "Bluesky" })).toBeVisible();
+  await expect(visitor.getByText("Tips on running a court.")).toHaveCount(0);
 });
 
 test("a signed-in person changes their password, and signs in with the new one", async ({ browser }) => {

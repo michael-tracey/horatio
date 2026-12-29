@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { characterTab, closeContextsAfterEach, closeTabSettings, expectTrail, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, tabSettings, topBar, troupeTab, troupeLog } from "./support";
+import { characterTab, closeContextsAfterEach, closeTabSettings, expectTrail, isPhone, makeCustodian, onceAnswered, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, tabSettings, topBar, troupeTab, troupeLog } from "./support";
 
 /** Storytellers building NPCs, of every kind and form. */
 
@@ -530,7 +530,7 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   await assignedTo.getByRole("button", { name: `Take back Corvin Hale from @${narrator.handle}` }).click();
   await p.getByRole("dialog", { name: "Take back Corvin Hale?" }).getByRole("button", { name: "Take back" }).click();
   await expect(p.getByRole("list", { name: "Corvin Hale is assigned to" }).filter({ visible: true })).toHaveCount(0);
-  await n.reload();
+  await onceAnswered(n, "/api/npc-assignments/mine", () => n.reload());
   await expect(n.getByRole("region", { name: "NPCs you play" })).toHaveCount(0);
   const notes = await (await n.request.get("/api/notifications")).json();
   expect(notes.items.map((i: { summary: string }) => i.summary)).toContain(`npca-lead took back Corvin Hale in ${masks}. You can no longer see or play it.`);
@@ -1471,6 +1471,7 @@ test("staff give Camarilla titles to a sheeted NPC and a Stock NPC in a Camarill
   await p.goto(`/troupes/${troupeId}/npcs/${(await made.json()).id}`);
   await expect(p.getByRole("heading", { name: "Doorman Krol" })).toBeVisible();
   const choices = p.getByRole("region", { name: "Titles to choose" });
+  await expect(p.getByText("Doorman Krol holds no title here.")).toBeVisible();
   await expect(choices.getByRole("button", { name: "Take Sheriff" })).toHaveCount(0);
   await p.getByLabel("Sect", { exact: true }).selectOption("Camarilla");
   await choices.getByRole("button", { name: "Take Sheriff" }).click();

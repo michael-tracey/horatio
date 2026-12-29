@@ -1537,6 +1537,7 @@ test("a lasting condition: staff put Fear the Void Below on a character for two 
   await shown.getByRole("button", { name: "End it" }).click();
   await expect(card.getByText("Ended (1)")).toBeVisible();
   await p.goto(`/play/characters/${mirela}?tab=tracker`);
+  await expect(p.getByLabel(/^Blood: \d+ of \d+$/)).toBeVisible();
   await expect(p.getByRole("region", { name: "Conditions" })).toHaveCount(0);
 });
 
@@ -3239,8 +3240,8 @@ test("Derangement traits on the Play View: a Malkavian's own, a temporary derang
   await expect(traits.getByText("Phobia: mirrors", { exact: true })).toBeVisible();
   await expect(p.getByRole("status")).toHaveText("Saved");
   await other.reload();
-  await expect(other.getByText("Paranoia: the Prince", { exact: true })).toHaveCount(0);
   await expect(other.getByRole("heading", { name: "Derangement traits" })).toBeVisible();
+  await expect(other.getByText("Paranoia: the Prince", { exact: true })).toHaveCount(0);
 });
 
 test("Beast traits on the Play View warn what each one brings, and the Frenzy rules open on request with the player's numbers", async ({ browser }) => {

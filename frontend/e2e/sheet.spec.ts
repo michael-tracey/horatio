@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, aboutChoice, addList, backstoryOptional, builtVampire, characterTab, closeContextsAfterEach, makeChanges, makeCustodian, openNewTroupe, person, run, shots, setupSection } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, aboutChoice, addList, backstoryOptional, builtVampire, characterTab, closeContextsAfterEach, makeChanges, makeCustodian, openNewTroupe, person, run, shots, setupSection, onceAnswered } from "./support";
 
 /** A character's page and sheet, and what a player asks staff for from it. */
 
@@ -803,7 +803,7 @@ test("a player says they committed diablerie, staff approve it, and then record 
   // diablerie; the date shows behind the ⋯ menu (without the victim) and on the printed sheet.
   expect(await held("Generation")).toBe(2);
   expect(await held("Humanity")).toBe(4);
-  await p.reload();
+  await onceAnswered(p, `/api/characters/${id}/diablerie`, () => p.reload());
   await expect(p.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
   await expect(waiting).toHaveCount(0);
   await expect(p.getByRole("heading", { name: "Diablerie", exact: true })).toHaveCount(0);
