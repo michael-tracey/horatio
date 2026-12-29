@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, pickedAt, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, tabSettings, closeTabSettings, setupSection, setupPage, addList, chooseIn, makeChanges, openSections } from "./support";
+import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, pickedAt, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, tabSettings, closeTabSettings, setupSection, setupPage, addList, chooseIn, makeChanges, openSections, onceAnswered } from "./support";
 
 /** A troupe's setup: its rules, XP range, staff, profile and archiving, and asking for one. */
 
@@ -735,8 +735,8 @@ test("Setup and Specialisations pick their parts from one list down the side on 
   await desk.goto(`${base}/setup/rules`);
   // The group under its heading holds the Setup link, and the list of its sections inside it.
   const list = desk.getByRole("navigation", { name: "Troupe", exact: true }).getByRole("list", { name: "Setup", exact: true }).getByRole("list", { name: "Setup", exact: true });
-  await expect(list.getByRole("button")).toBeHidden();
   await expect(list.getByRole("link")).toHaveText(sections);
+  await expect(list.getByRole("button")).toBeHidden();
   const boxes = await Promise.all((await list.getByRole("link").all()).map(async (link) => (await link.boundingBox())!));
   for (const [i, box] of boxes.entries()) {
     expect(box.x).toBe(boxes[0]!.x);
@@ -2420,6 +2420,7 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
   // listing, assigning it to someone to play (#1341), and only a storyteller can give it
   // to a player or make a claim link.
   await troupeTab(l, "All NPCs");
+  await expect(l.getByRole("link", { name: "Casimir" })).toBeVisible();
   await expect(l.getByRole("link", { name: "Odalys" })).toHaveCount(0);
   menu = await actions(l, "Casimir");
   await expect(menu.getByRole("menuitem")).toHaveText([
@@ -2451,7 +2452,7 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
   await characters.getByRole("link", { name: "Lines and veils" }).click();
   await expect(n).toHaveURL(new RegExp(`/troupes/${troupe.id}/lines-and-veils$`));
   await n.goto(`/troupes/${troupe.id}/roster`);
-  await expect(n.getByRole("heading", { name: troupeName })).toBeVisible();
+  await expect(n.getByText(/isn't open to you, or doesn't exist\.$/)).toBeVisible();
   await expect(n.getByRole("button", { name: "Actions for Odalys" })).toHaveCount(0);
 });
 
@@ -3004,6 +3005,7 @@ test("a storyteller changes the sheet of a character being built for their troup
   await expect(l.getByRole("link", { name: "Log", exact: true })).toHaveCount(0);
   await l.screenshot(shots("building-staff-sheet"));
   await l.getByRole("link", { name: "Continue creating" }).click();
+  await expect(l.getByRole("heading", { name: "Concept" })).toBeVisible();
   await expect(l.getByLabel("Which troupe will you play in?")).toHaveCount(0);
   await l.goto(`/characters/${id}/create/skills`);
   await choosePick(l, "Skills", 4, "Brawl");
@@ -3048,7 +3050,7 @@ test("the custodian changes a player's sheet from its page, with a cart of their
   await expect(c.getByText("Herd 3 → 4")).toBeVisible();
   // The player's cart holds nothing of it.
   await p.goto(`/characters/${id}`);
-  await expect(p.getByRole("heading", { name: "Leocadia" })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
   await expect(p.getByText("Herd 3 → 4")).toHaveCount(0);
   await c.getByRole("button", { name: "Spend XP" }).click();
   await expect(c.getByText(/^Spent \d+ XP\.$/)).toBeVisible();
@@ -3227,8 +3229,10 @@ test("a new character's Next card changes as it is built, asks to join and is ac
     await send(p, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: list.map(([n, rating]) => ({ name: n, rating })) });
   await send(p, "POST", `/api/characters/${id}/creation/complete`);
   await p.goto(`/characters/${id}`);
+  const ask = card.getByRole("link", { name: `Ask ${troupeName} to be its home` });
+  await expect(ask).toBeVisible();
   await expect(card.getByRole("link", { name: "Finish character creation" })).toHaveCount(0);
-  await card.getByRole("link", { name: `Ask ${troupeName} to be its home` }).click();
+  await ask.click();
   await expect(p.getByRole("combobox", { name: "Troupe", exact: true })).toHaveValue(troupe.id);
   await p.getByRole("button", { name: "Ask to join as home troupe" }).click();
 
@@ -3243,7 +3247,7 @@ test("a new character's Next card changes as it is built, asks to join and is ac
   // Accepted, with nothing next: the card is gone, and so is its line.
   const [asked] = await send(lead.page, "GET", `/api/troupes/${troupe.id}/approvals`);
   await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
-  await p.goto(`/characters/${id}`);
+  await onceAnswered(p, `/api/characters/${id}/next`, () => p.goto(`/characters/${id}`));
   await expect(p.getByRole("heading", { name: "Quillon Next" })).toBeVisible();
   await expect(card).toHaveCount(0);
   await p.goto("/characters");
@@ -4581,6 +4585,7 @@ test("a character burns a letter it received: gone from its letters, and staff s
   await expect(o).toHaveURL(new RegExp(`/characters/${osric}/letters$`));
   await expect(o.getByText("No letters have come for Osric Pell yet.")).toBeVisible();
   await o.goto(`/letters/${letter.id}`);
+  await expect(o.getByText("No such letter.")).toBeVisible();
   await expect(o.getByText("Burn this once you have read it.")).toHaveCount(0);
 
   // Hester keeps hers, and the lead sees it marked burned, with when and by whom.

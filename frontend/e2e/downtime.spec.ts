@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectTrail, backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, groupTabs, pagePart, expectPartOpen, partNames, setupPage, setupSection, addList, aboutChoice, chooseIn, makeChanges, troupeLog } from "./support";
+import { expectTrail, backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, groupTabs, pagePart, expectPartOpen, partNames, setupPage, setupSection, addList, aboutChoice, chooseIn, makeChanges, troupeLog, onceAnswered } from "./support";
 
 /** Downtime: a troupe's whole month, and feeding in a downtime. */
 
@@ -261,6 +261,7 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await lead.page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(lead.page.getByText("Nothing pending.")).toBeVisible();
   await p.reload();
+  await expect(p.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
   await expect(p.getByText("Awaiting approval")).toHaveCount(0);
 
   // The troupe's characters and log show what happened.
@@ -1567,9 +1568,10 @@ test("staff share out a cycle's responses by character, and assign several in on
   const first = responses.find((r: { answer: string }) => r.answer === "Errand 1 for Barnaby.");
   await send(l, "PUT", `/api/responses/${first.id}`, { body: "Æthelflæd’s “gift” 🦇\n# not a heading" });
   const progress = await send(l, "GET", `/api/cycles/${cycle.id}/progress`);
-  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}`);
+  await onceAnswered(l, `/api/troupes/${troupe.id}/google-drive`, () => l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}`));
   const exporting = l.locator("section", { has: l.getByRole("heading", { name: "Export", exact: true }) });
   // With no Google Drive on this server, the card offers no Drive.
+  await expect(exporting.getByRole("link", { name: "Download Markdown" })).toBeVisible();
   await expect(exporting.getByRole("button", { name: "Save to Google Drive" })).toHaveCount(0);
   const downloading = l.waitForEvent("download");
   await exporting.getByRole("link", { name: "Download Markdown" }).click();
@@ -1796,7 +1798,8 @@ test("staff count aimed actions toward an Alternate Identity over two cycles, an
   const message = results.map((r: { message: string }) => r.message).join("\n");
   expect(message).toContain("The bank's ledgers lead to a woman who signs as Agnes.");
   expect(message).not.toMatch(/investigat|Mr Smith's cover|Enough to test|Subterfuge/i);
-  await b.goto(`/characters/${bram}/downtime`);
+  await b.goto(`/characters/${bram}/results`);
+  await expect(b.getByText("The bank's ledgers lead to a woman who signs as Agnes.")).toBeVisible();
   await expect(b.getByText("Enough to test")).toHaveCount(0);
 });
 
@@ -2123,8 +2126,8 @@ test("a cycle's parts are one list down the side on a wide screen, behind one bu
   // On a desktop: the parts in one column down the left, one line each, the open part beside them.
   await l.goto(base);
   const list = l.locator("main").getByRole("navigation", { name: "Cycle", exact: true });
-  await expect(list.getByRole("button")).toBeHidden();
   await expect(list.getByRole("link")).toHaveText(parts);
+  await expect(list.getByRole("button")).toBeHidden();
   await expect(list.getByRole("link", { name: "Overview", exact: true })).toHaveAttribute("aria-current", "page");
   const boxes = await Promise.all((await list.getByRole("link").all()).map(async (link) => (await link.boundingBox())!));
   for (const [i, box] of boxes.entries()) {
@@ -2323,7 +2326,8 @@ test("a character's tabs show a downtime due and new results, and on a phone bot
   const question = form.questions.find((q: { prompt: string }) => q.prompt === "Downtime action");
   await send(p, "PUT", `/api/characters/${id}/downtime/answers`, { answers: [{ question_id: question.id, slot: 1, body: "Count the ships in the harbour." }] });
   await send(p, "POST", `/api/characters/${id}/downtime/submit`);
-  await p.goto(`/characters/${id}`);
+  await onceAnswered(p, `/api/characters/${id}/downtime/waiting`, () => p.goto(`/characters/${id}`));
+  await expect(phone ? picker : main.getByRole("link", { name: "Results", exact: true })).toBeVisible();
   if (phone) await expect(picker.getByLabel(/waiting/)).toHaveCount(0);
   else await expect(main.getByRole("link", { name: "Downtime", exact: true })).toBeVisible();
 
@@ -2906,7 +2910,8 @@ test("staff lower a background from a response: the player sees it on the sheet 
   await expect(changed.getByText("Only staff see why.")).toBeVisible();
   await changed.getByRole("button", { name: "Give Herd back now" }).click();
   await expect(changed.getByText("None now.")).toBeVisible();
-  await p.goto(`/characters/${id}`);
+  await onceAnswered(p, `/api/characters/${id}/background-changes`, () => p.goto(`/characters/${id}`));
+  await expect(p.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
   await expect(card).toHaveCount(0);
 });
 
@@ -3278,8 +3283,9 @@ test("with the Rack, staff lay out the cycle's vessels and a player takes one in
   // Bram takes the first vessel on the Rack.
   await b.goto(`/characters/${bram}/downtime`);
   const feeding = b.locator("section").filter({ has: b.getByRole("heading", { name: "Feeding" }) });
-  await expect(feeding.getByLabel("Actions spent feeding")).toHaveCount(0);
   const first = feeding.getByRole("region", { name: "On the Rack" }).getByRole("listitem").first();
+  await expect(first).toBeVisible();
+  await expect(feeding.getByLabel("Actions spent feeding")).toHaveCount(0);
   const label = (await first.getAttribute("aria-label"))!;
   const number = label.replace("Feeding Card ", "");
   await first.getByRole("button", { name: "Take" }).click();

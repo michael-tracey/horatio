@@ -150,8 +150,8 @@ test("announcements: a storyteller pins one, a player sees its banner, dismisses
   await troupeTab(l, "Announcements");
   await l.getByRole("link", { name: "Announcements desk" }).click();
   await l.getByRole("link", { name: "Write an announcement" }).click();
-  await expect(l.getByLabel("Agency")).toHaveCount(0);
   await l.getByLabel("Title").fill("New venue parking");
+  await expect(l.getByLabel("Agency")).toHaveCount(0);
   await l.getByRole("textbox", { name: "The announcement", exact: true }).click();
   await l.keyboard.type("Park in the back lot off Elm Street from this game on.");
   await expect(l.getByText(/Emails everyone in the troupe as it's published/)).toBeVisible();

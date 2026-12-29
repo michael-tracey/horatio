@@ -370,9 +370,9 @@ test("once accepted, a merit or flaw is asked of the home troupe: one declined, 
 
   // The flaw is gone and its lost health level back; Rugged's XP came back when declined.
   await p.reload();
+  await expect(part("Health Levels").getByRole("img", { name: "Injured: 3 boxes" })).toBeVisible();
   await expect(trait("Low Pain Threshold")).toHaveCount(0);
   await expect(trait("Rugged")).toHaveCount(0);
-  await expect(part("Health Levels").getByRole("img", { name: "Injured: 3 boxes" })).toBeVisible();
   await characterTab(p, "Experience");
   await expect(p.getByText("Rugged 3 → 0 (declined)")).toBeVisible();
   await expect(p.getByText("Low Pain Threshold 3 → 0", { exact: true })).toBeVisible();
@@ -513,9 +513,9 @@ test("with free changes by games played, a new character drops a skill for its f
   await expect(card).toHaveCount(0);
 
   await p.reload();
+  await expect(total("Spent")).toHaveText(String(spent - 3));
   await expect(p.getByText("Stealth 2 → 0 (a free change, 3 XP back)")).toHaveCount(0);
   await expect(p.locator('li[data-trait="Stealth"]')).toHaveCount(0);
-  await expect(total("Spent")).toHaveText(String(spent - 3));
   await expect(total("Total XP")).toHaveText(earned);
   await characterTab(p, "Experience");
   await expect(p.getByText("Stealth 2 → 0, a free change")).toBeVisible();

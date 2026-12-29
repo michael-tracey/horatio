@@ -108,8 +108,9 @@ test("a player builds a ghoul in the wizard, bound to their own vampire, and lat
 
   // On Concept the domitor takes the place of the clan.
   await p.getByRole("region", { name: "Still to settle" }).getByRole("link", { name: "Go to Concept" }).click();
-  await expect(p.getByLabel("Clan", { exact: true })).toHaveCount(0);
   const domitor = p.getByRole("region", { name: "Domitor" });
+  await expect(domitor.getByLabel("Find a vampire")).toBeVisible();
+  await expect(p.getByLabel("Clan", { exact: true })).toHaveCount(0);
   await domitor.getByLabel("Find a vampire").fill("ysol");
   await domitor.getByRole("radio", { name: /Lady Ysolde/ }).check();
   await expect(domitor.getByText("Wendel's in-clan disciplines would be the domitor's: Auspex, Celerity and Presence.")).toBeVisible();
@@ -223,6 +224,7 @@ test("a ghoul with Stolen Potential naming Mental takes no Mental focus, and fin
   await expect(mental.getByRole("combobox")).toHaveCount(0);
 
   await goToStep(p, /Review/);
+  await expect(p.getByRole("button", { name: "Finish creation" })).toBeVisible();
   await expect(p.getByRole("region", { name: "Still to settle" })).toHaveCount(0);
   await p.getByRole("button", { name: "Finish creation" }).click();
   await p.getByRole("button", { name: "Yes, finish creation" }).click();
