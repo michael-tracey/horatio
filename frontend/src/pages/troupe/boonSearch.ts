@@ -34,6 +34,14 @@ export type LedgerSearch = {
   group: LedgerGroup;
 };
 
+/** A change to the search: what changes, or a function that works it out from the search as it now is. */
+export type LedgerChange = Partial<LedgerSearch> | ((now: LedgerSearch) => Partial<LedgerSearch>);
+
+/** The search with a change made to it. */
+export function changed(now: LedgerSearch, change: LedgerChange): LedgerSearch {
+  return { ...now, ...(typeof change === "function" ? change(now) : change) };
+}
+
 const SORTS: LedgerSort[] = ["date", "debtor", "creditor", "kind"];
 const GROUPS: LedgerGroup[] = ["debtor", "creditor", "night"];
 
