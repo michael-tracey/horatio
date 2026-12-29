@@ -54246,6 +54246,300 @@
         "title": "PastGame",
         "type": "object"
       },
+      "PastedLineIn": {
+        "description": "A line of its stat block in the paste's words, kept for good (#1692).",
+        "properties": {
+          "explained": {
+            "default": false,
+            "title": "Explained",
+            "type": "boolean"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Label",
+            "type": "string"
+          },
+          "line": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Line",
+            "type": "string"
+          },
+          "replaced": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Replaced",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line"
+        ],
+        "title": "PastedLineIn",
+        "type": "object"
+      },
+      "PastedMadeOut": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "made",
+              "updated"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "result"
+        ],
+        "title": "PastedMadeOut",
+        "type": "object"
+      },
+      "PastedNpcIn": {
+        "description": "A Stock NPC read from a stat block, as staff left it.",
+        "properties": {
+          "another": {
+            "default": false,
+            "title": "Another",
+            "type": "boolean"
+          },
+          "count": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "custom_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PastedLineIn"
+            },
+            "maxItems": 80,
+            "title": "Lines",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "npc_kind": {
+            "maxLength": 100,
+            "title": "Npc Kind",
+            "type": "string"
+          },
+          "numbers": {
+            "$ref": "#/components/schemas/NpcNumbersIn",
+            "default": {
+              "heals": "",
+              "health": {},
+              "members": {},
+              "resists": "",
+              "tracks": []
+            }
+          },
+          "put_back": {
+            "default": [],
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 80,
+            "title": "Put Back",
+            "type": "array"
+          },
+          "rating": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alpha",
+                  "beta",
+                  "delta",
+                  "omega"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "specializations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Specialization"
+            },
+            "maxItems": 20,
+            "title": "Specializations",
+            "type": "array"
+          },
+          "update": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Update"
+          }
+        },
+        "required": [
+          "name",
+          "npc_kind",
+          "rating"
+        ],
+        "title": "PastedNpcIn",
+        "type": "object"
+      },
+      "PastedNpcsIn": {
+        "properties": {
+          "npcs": {
+            "items": {
+              "$ref": "#/components/schemas/PastedNpcIn"
+            },
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Npcs",
+            "type": "array"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          }
+        },
+        "required": [
+          "npcs"
+        ],
+        "title": "PastedNpcsIn",
+        "type": "object"
+      },
+      "PastedNpcsOut": {
+        "properties": {
+          "npcs": {
+            "items": {
+              "$ref": "#/components/schemas/PastedMadeOut"
+            },
+            "title": "Npcs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "npcs"
+        ],
+        "title": "PastedNpcsOut",
+        "type": "object"
+      },
+      "PastedNpcsReviewOut": {
+        "properties": {
+          "npcs": {
+            "items": {
+              "$ref": "#/components/schemas/PastedReviewOut"
+            },
+            "title": "Npcs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "npcs"
+        ],
+        "title": "PastedNpcsReviewOut",
+        "type": "object"
+      },
+      "PastedReviewOut": {
+        "description": "What making one would do.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "same_name": {
+            "items": {
+              "$ref": "#/components/schemas/SameNameOut"
+            },
+            "title": "Same Name",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatBlockSourceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "error",
+          "source",
+          "same_name"
+        ],
+        "title": "PastedReviewOut",
+        "type": "object"
+      },
       "PathStart": {
         "description": "A Morality that starts lower because a Path merit was bought in creation.",
         "properties": {
@@ -67005,6 +67299,64 @@
           "backgrounds"
         ],
         "title": "RunMemberOut",
+        "type": "object"
+      },
+      "SameNameOut": {
+        "description": "One of the troupe's NPCs with the name of one pasted.",
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "npc_kind_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Kind Name"
+          },
+          "quick": {
+            "title": "Quick",
+            "type": "boolean"
+          },
+          "retired": {
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "stock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StockNpcOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "npc_kind_name",
+          "quick",
+          "archived",
+          "retired",
+          "stock"
+        ],
+        "title": "SameNameOut",
         "type": "object"
       },
       "SampleOut": {
@@ -135614,6 +135966,114 @@
           }
         },
         "summary": "Create Npc",
+        "tags": [
+          "npcs"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/npcs/pasted": {
+      "post": {
+        "description": "Make the NPCs, or update those staff chose to, all of them or none. For a scene\nthey are Quick NPCs, pinned at its end in this order; one updated is pinned too, and\nstays what it was.",
+        "operationId": "make_pasted_api_troupes__troupe_id__npcs_pasted_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedNpcsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastedNpcsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Pasted",
+        "tags": [
+          "npcs"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/npcs/pasted/review": {
+      "post": {
+        "description": "What making these would do: each one's stat block as it would be, or why it can't\nbe made, and the troupe's NPCs that have its name. Nothing is saved.",
+        "operationId": "review_pasted_api_troupes__troupe_id__npcs_pasted_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedNpcsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastedNpcsReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Pasted",
         "tags": [
           "npcs"
         ]

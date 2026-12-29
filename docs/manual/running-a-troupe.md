@@ -261,6 +261,8 @@ With **NPCs** or **Everyone** shown, choose **New NPC**:
    - **Stock**: no sheet, only a rating and a few specialisations, as the book's Stock NPCs have. Choose its **Rating**, from 1 to the kind's highest (10 with [Epic Stock NPCs](#epic-stock-npcs-giant-monsters-and-volume-2s-hunters)), and **How many**: more than 1 makes a [group](#a-group-of-stock-npcs), such as four shovelheads, played on one card.
 3. Choose **Quick build**, **Use step-by-step creation** or **Make Stock NPC**. A Stock NPC opens on [its own page](#stock-npcs), to add its specialisations and notes.
 
+If you have it written out already, [paste its stat block](#pasting-stat-blocks) instead.
+
 In the quick build, a trait the NPC holds can carry a detail, as a player's can:
 - **A merit that applies to something:** a merit like Thaumaturgic Expertise needs its choice, here which path it makes in-clan. Until that's made, it shows **Choose what it applies to** under the merit, and the NPC's sheet lists it under **Against the rules**. Choose from its list (the NPC's own paths come first) and choose **Set**.
 - **A field or a name:** a skill taken once per field, such as Crafts, needs its field, and a Retainer needs its name. Each is asked for in the same way.
@@ -296,6 +298,30 @@ Its Play View, its card in a scene and its [stat block](#an-encounter-sheet) use
 - They go in the NPC's file when you [export it](#exporting-characters-and-npcs), and come in with it.
 
 Storytellers and assistant storytellers set them. Someone the NPC is [assigned to](#assigning-an-npc-to-play) sees and taps them, but can't change them.
+
+#### Pasting stat blocks
+
+If you keep NPCs as stat blocks in your own notes, paste them to make Stock NPCs. Storytellers and assistant storytellers can, from **Paste stat blocks** beside **New NPC**, or in a scene from **Paste stat blocks to make Quick NPCs**, which makes [Quick NPCs](#quick-npcs) and puts them in the scene.
+
+1. Paste one stat block or several, up to 40, and choose **Read it**. What Horatio [copies out](#an-encounter-sheet) reads back as the same NPC. One typed by hand works too:
+
+   - Pier Rats × 2 (Stock 4 Vampire)
+   - Health 6, Blood 10 (1/round)
+   - Specialisations: Potence, Brawl
+   - Brawl 13, Dodge 8
+
+   Start each with its name and what it is, and leave a blank line between two. With no blank line, a second health is taken for another NPC's. Health and Blood can be numbers or boxes, such as □□□□□/□, ( ) ( ), OOOOO or any emoji repeated: Horatio counts them all. Common short forms and misspellings are understood.
+2. Look over **What Horatio understood**. Each NPC shows its kind, rating, how many, specialisations, health and the rest, to change as you like. A line in gold, **Check this**, is a guess, such as a misspelt skill, a rating worked out from its pools, or a kind taken from what it spends: Rage is a werewolf's.
+3. Put right anything marked **To put right**, then choose **Make**. They are all made, or none if one can't be. Nothing is saved before then.
+
+- **Different numbers:** health, Willpower, Blood and how much it spends that differ from the book's are kept as [its own numbers](#an-npcs-own-numbers), with the book's beneath each. **Use Horatio's numbers instead** goes back to the book's.
+- **Different lines:** a pool, power or attack that isn't what Horatio works out is shown both ways. As pasted, it's a changed line on its [stat block](#an-encounter-sheet); choose Horatio's instead if you'd rather it followed the rating.
+- **What has no place:** any other text is listed under **What else it says**. It's kept in its staff notes, or on its stat block if it reads as an attack; choose where, or **Leave out**. Words in brackets after a specialisation, and elder powers by name, are kept there too, as a Stock NPC has elder powers only by the **Elder** specialisation.
+- **A name you have already:** choose to **Skip it**, **Make another with the same name**, or **Update the one there** if it's a Stock NPC. Updating keeps its picture, its notes and anything the paste doesn't say.
+- **A whole encounter sheet:** only its stat blocks are made. Its title, tactics and turn order are shown under **Left out**.
+- **A sheeted NPC's stat block**, with attributes, skills and disciplines, can't be made this way yet. Horatio says so and leaves it out.
+
+Horatio reads the text by plain rules on your own device, and sends the server only what you see on the page.
 
 #### Epic Stock NPCs, giant monsters and Volume 2's hunters
 
@@ -1934,7 +1960,7 @@ A sheeted NPC's card lists what it carries the same way, each weapon's attack co
 
 #### Quick NPCs
 
-For a few stock characters in a scene, a bouncer or three thugs, you don't need to make them on the troupe's NPCs first. Type a name in **Add to the scene** that matches no one, and pick **Make a Stock NPC called "…"**, or press Enter. A small form asks for its kind (a mortal unless you choose another; a custom kind is made on the NPCs list), its rating and how many, with **How many** above 1 making a group on one card. **Add to the scene** makes the Stock NPC and puts its card in the scene at once. Only storytellers and assistant storytellers can make one, and it needs a connection.
+For a few stock characters in a scene, a bouncer or three thugs, you don't need to make them on the troupe's NPCs first. Type a name in **Add to the scene** that matches no one, and pick **Make a Stock NPC called "…"**, or press Enter. A small form asks for its kind (a mortal unless you choose another; a custom kind is made on the NPCs list), its rating and how many, with **How many** above 1 making a group on one card. **Add to the scene** makes the Stock NPC and puts its card in the scene at once. Only storytellers and assistant storytellers can make one, and it needs a connection. To make several from stat blocks you have written out, choose **Paste stat blocks to make Quick NPCs** (see [Pasting stat blocks](#pasting-stat-blocks)).
 
 A Quick NPC is a Stock NPC like any other: its own page, its Play View and its card all work as usual. But it is kept out of the way:
 

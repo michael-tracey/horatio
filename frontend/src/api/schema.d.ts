@@ -16545,6 +16545,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/npcs/pasted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pasted
+         * @description Make the NPCs, or update those staff chose to, all of them or none. For a scene
+         *     they are Quick NPCs, pinned at its end in this order; one updated is pinned too, and
+         *     stays what it was.
+         */
+        post: operations["make_pasted_api_troupes__troupe_id__npcs_pasted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/npcs/pasted/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Pasted
+         * @description What making these would do: each one's stat block as it would be, or why it can't
+         *     be made, and the troupe's NPCs that have its name. Nothing is saved.
+         */
+        post: operations["review_pasted_api_troupes__troupe_id__npcs_pasted_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/npcs/{character_id}/whos-who": {
         parameters: {
             query?: never;
@@ -40288,6 +40331,134 @@ export interface components {
             xp_awarded: number | null;
         };
         /**
+         * PastedLineIn
+         * @description A line of its stat block in the paste's words, kept for good (#1692).
+         */
+        PastedLineIn: {
+            /**
+             * Explained
+             * @default false
+             */
+            explained: boolean;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Line */
+            line: string;
+            /**
+             * Replaced
+             * @default
+             */
+            replaced: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** PastedMadeOut */
+        PastedMadeOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "made" | "updated";
+        };
+        /**
+         * PastedNpcIn
+         * @description A Stock NPC read from a stat block, as staff left it.
+         */
+        PastedNpcIn: {
+            /**
+             * Another
+             * @default false
+             */
+            another: boolean;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            custom_kind?: components["schemas"]["CustomKind"] | null;
+            /**
+             * Lines
+             * @default []
+             */
+            lines: components["schemas"]["PastedLineIn"][];
+            /** Name */
+            name: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Npc Kind */
+            npc_kind: string;
+            /**
+             * @default {
+             *       "heals": "",
+             *       "health": {},
+             *       "members": {},
+             *       "resists": "",
+             *       "tracks": []
+             *     }
+             */
+            numbers: components["schemas"]["NpcNumbersIn"];
+            /**
+             * Put Back
+             * @default []
+             */
+            put_back: string[];
+            /** Rating */
+            rating: number;
+            /** Size */
+            size?: ("alpha" | "beta" | "delta" | "omega") | null;
+            /**
+             * Specializations
+             * @default []
+             */
+            specializations: components["schemas"]["Specialization"][];
+            /** Update */
+            update?: string | null;
+        };
+        /** PastedNpcsIn */
+        PastedNpcsIn: {
+            /** Npcs */
+            npcs: components["schemas"]["PastedNpcIn"][];
+            /** Scene Id */
+            scene_id?: string | null;
+        };
+        /** PastedNpcsOut */
+        PastedNpcsOut: {
+            /** Npcs */
+            npcs: components["schemas"]["PastedMadeOut"][];
+        };
+        /** PastedNpcsReviewOut */
+        PastedNpcsReviewOut: {
+            /** Npcs */
+            npcs: components["schemas"]["PastedReviewOut"][];
+        };
+        /**
+         * PastedReviewOut
+         * @description What making one would do.
+         */
+        PastedReviewOut: {
+            /** Error */
+            error: string | null;
+            /** Same Name */
+            same_name: components["schemas"]["SameNameOut"][];
+            source: components["schemas"]["StatBlockSourceOut"] | null;
+        };
+        /**
          * PathStart
          * @description A Morality that starts lower because a Path merit was bought in creation.
          */
@@ -45380,6 +45551,28 @@ export interface components {
             items: components["schemas"]["LosableItemOut"][];
             /** Name */
             name: string;
+        };
+        /**
+         * SameNameOut
+         * @description One of the troupe's NPCs with the name of one pasted.
+         */
+        SameNameOut: {
+            /** Archived */
+            archived: boolean;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Name */
+            name: string;
+            /** Npc Kind Name */
+            npc_kind_name: string | null;
+            /** Quick */
+            quick: boolean;
+            /** Retired */
+            retired: boolean;
+            stock: components["schemas"]["StockNpcOut"] | null;
         };
         /** SampleOut */
         SampleOut: {
@@ -84251,6 +84444,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CharacterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_pasted_api_troupes__troupe_id__npcs_pasted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastedNpcsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastedNpcsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_pasted_api_troupes__troupe_id__npcs_pasted_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PastedNpcsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastedNpcsReviewOut"];
                 };
             };
             /** @description Validation Error */

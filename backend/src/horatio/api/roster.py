@@ -925,6 +925,7 @@ MESSAGES: dict[str, str] = {
     "npc.quick_made": "{actor} made the Quick NPC {character} in the scene {scene}.",
     "npc.kept": "{actor} kept the Quick NPC {character} as one of the troupe's NPCs.",
     "npc.stat_block_changed": "{actor} changed a line of {character}'s stat block.",
+    "npc.stat_block_pasted": "{actor} set lines of {character}'s stat block from a pasted one.",
     "npc.stat_block_put_back": "{actor} put a line of {character}'s stat block back.",
     "scene.tagged": "{actor} tagged the scene {name}: {tags}.",
     "scene.cleared": "{actor} removed the scenes not used since {since}: {count}.",

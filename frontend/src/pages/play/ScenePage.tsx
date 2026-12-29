@@ -280,6 +280,11 @@ export function ScenePage() {
               onNext={(to) => fight && fighting.mutate({ next: to, turn: fight.turn, round: fight.round })}
               onEnd={() => fighting.mutate({ end: true })}
             />
+            {online && makesNpcs && (
+              <Link to={`${list}/${sceneId}/paste`} className="self-start text-sm text-gold underline hover:text-parchment">
+                Paste stat blocks to make Quick NPCs
+              </Link>
+            )}
             {pinned.length > 0 && online && makesNpcs && (
               <Link to={`${list}/${sceneId}/encounter-sheet`} className="self-start text-sm text-gold underline hover:text-parchment">
                 Encounter sheet: turn order and stat blocks to copy or print

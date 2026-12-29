@@ -8,8 +8,8 @@ import { useAction } from "../../hooks";
 import { FORM_NAMES, type NpcForm, type NpcKind, groupedKinds, kindPages, resourceText } from "./npcKinds";
 import { GROUP_MAX } from "./stockNpcs";
 
-type Custom = { name: string; nature: "mortal" | "supernatural"; resource: { name: string; size: number; per_turn: number; regains: string } };
-const NEW_CUSTOM: Custom = { name: "", nature: "supernatural", resource: { name: "Blood", size: 10, per_turn: 1, regains: "" } };
+export type Custom = { name: string; nature: "mortal" | "supernatural"; resource: { name: string; size: number; per_turn: number; regains: string } };
+export const NEW_CUSTOM: Custom = { name: "", nature: "supernatural", resource: { name: "Blood", size: 10, per_turn: 1, regains: "" } };
 
 /**
  * The fast way to make an NPC, on the troupe's Characters list when it shows NPCs:
@@ -138,7 +138,7 @@ export function NewNpc({ troupeId }: { troupeId: string }) {
 }
 
 /** The whole numbers from `first` to `last`, for a drop-down. */
-function upTo(first: number, last: number): number[] {
+export function upTo(first: number, last: number): number[] {
   return Array.from({ length: last - first + 1 }, (_, i) => first + i);
 }
 
@@ -154,7 +154,7 @@ function KindSummary({ kind }: { kind: NpcKind }) {
 }
 
 /** A custom kind's name, whether it is mortal, and what it spends. */
-function CustomKindFields({ custom, onChange }: { custom: Custom; onChange: (c: Custom) => void }) {
+export function CustomKindFields({ custom, onChange }: { custom: Custom; onChange: (c: Custom) => void }) {
   const resource = (changes: Partial<Custom["resource"]>) => onChange({ ...custom, resource: { ...custom.resource, ...changes } });
   return (
     <fieldset className="flex flex-col gap-3 rounded-md border border-ash p-3">

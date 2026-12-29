@@ -820,6 +820,8 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
         (
             "POST /troupes/{troupe_id}/quick-npcs/{character_id}/keep",
             "POST /troupes/{troupe_id}/npcs",
+            "POST /troupes/{troupe_id}/npcs/pasted/review",
+            "POST /troupes/{troupe_id}/npcs/pasted",
             "PUT /troupes/{troupe_id}/npcs/{character_id}/whos-who",
             "POST /troupes/{troupe_id}/character-imports/review",
             "POST /troupes/{troupe_id}/character-imports",

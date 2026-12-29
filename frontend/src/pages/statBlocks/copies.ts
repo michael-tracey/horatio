@@ -26,7 +26,7 @@ import { kindOf, shownLines, type Block, type BoxKind, type Encounter, type Turn
  *     Resists: ignores 2 damage
  */
 
-const EMOJI: Record<BoxKind, string> = { health: "🟥", healthy: "🟩", injured: "🟨", incapacitated: "🟥", blood: "🔴", willpower: "🔵", other: "⬜" };
+export const EMOJI: Record<BoxKind, string> = { health: "🟥", healthy: "🟩", injured: "🟨", incapacitated: "🟥", blood: "🔴", willpower: "🔵", other: "⬜" };
 
 /** Dark enough to read on white, and each row is named beside it. */
 export const COLOURS: Record<BoxKind, string> = {
