@@ -46,7 +46,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time
 
 from fastapi import HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from horatio import (
@@ -61,6 +61,7 @@ from horatio import (
 )
 from horatio.models import (
     Approval,
+    AuditEvent,
     Character,
     CharacterTrait,
     GameAttendance,
@@ -709,22 +710,51 @@ def decided(db: Session, actor: User, approval: Approval, *, approve: bool) -> N
 # --- the Willpower's return --------------------------------------------------------
 
 
+# What makes an NPC of a PC, and a PC of an NPC (horatio.npc_moves, horatio.npc_gifts),
+# and which it was before.
+CHANGED_KIND = {"character.moved_to_troupe": "pc", "npc.given": "npc", "npc.claimed": "npc"}
+
+
 def games_ended(
     db: Session, character: Character, troupe_id: uuid.UUID, since: datetime, before: datetime
 ) -> list[tuple[datetime, datetime]]:
     """When each game that counts toward the character's Willpower began and ended, of
     those that began after `since` and ended by `before`, the first to end first: those
-    it attended, or for an NPC, its troupe's (`troupe_id` where it is in none)."""
-    query = select(ScheduledGame.starts_at, ScheduledGame.ends_at).where(
-        ScheduledGame.starts_at > since, ScheduledGame.ends_at <= before
-    )
-    if character.kind == "pc":
-        query = query.join(GameAttendance, GameAttendance.game_id == ScheduledGame.id).where(
-            GameAttendance.character_id == character.id, GameAttendance.kind == "attended"
+    it attended as a PC, and its troupe's while it was an NPC (`troupe_id` where it is in
+    none now). So one moved to its troupe, or given to a player, keeps its count."""
+    changes = db.execute(
+        select(AuditEvent.created_at, AuditEvent.action)
+        .where(
+            AuditEvent.character_id == character.id,
+            AuditEvent.action.in_(CHANGED_KIND),
+            AuditEvent.created_at > since,
         )
-    else:
-        query = query.where(ScheduledGame.troupe_id == (character.owner_troupe_id or troupe_id))
-    return [(row[0], row[1]) for row in db.execute(query.order_by(ScheduledGame.ends_at))]
+        .order_by(AuditEvent.created_at)
+    ).all()
+
+    def kind_at(at: datetime) -> str:
+        return next((CHANGED_KIND[a] for changed, a in changes if changed > at), character.kind)
+
+    kept_by = character.owner_troupe_id or troupe_id
+    attended = exists().where(
+        GameAttendance.game_id == ScheduledGame.id,
+        GameAttendance.character_id == character.id,
+        GameAttendance.kind == "attended",
+    )
+    games = db.execute(
+        select(ScheduledGame.starts_at, ScheduledGame.ends_at, ScheduledGame.troupe_id, attended)
+        .where(
+            ScheduledGame.starts_at > since,
+            ScheduledGame.ends_at <= before,
+            or_(ScheduledGame.troupe_id == kept_by, attended),
+        )
+        .order_by(ScheduledGame.ends_at)
+    )
+    return [
+        (start, end)
+        for start, end, held_by, was_there in games
+        if (was_there if kind_at(start) == "pc" else held_by == kept_by)
+    ]
 
 
 def lending(db: Session, character: Character) -> list[Teaching]:

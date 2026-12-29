@@ -3,7 +3,7 @@ troupe's setting for it, months to wait as well as games, one point back at a ti
 teaching that staff record by hand or end early
 
 Revision ID: 0368
-Revises: 0365
+Revises: 0366
 Create Date: 2026-12-29 20:00:00.000000
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0368"
-down_revision: str | None = "0365"
+down_revision: str | None = "0366"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

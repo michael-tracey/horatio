@@ -27,6 +27,9 @@ from horatio.models import (
     User,
 )
 from tests.api_helpers import Person, Troupe, new_character, sign_up
+from tests.test_api_leaving import retire
+from tests.test_api_npc_gifts import given
+from tests.test_api_npc_moves import moved
 from tests.test_api_play import send, tap
 from tests.test_api_teachers import (
     added,
@@ -501,6 +504,77 @@ def test_a_teacher_deleted_while_asked_spends_nothing(
     session.flush()
 
     assert decide(troupe, "approve").status_code == 200
+
+
+def test_a_teacher_moved_to_the_troupe_as_an_npc_and_given_back_keeps_its_count(
+    troupe: Troupe, other: Person, osric: str, tamsin: str
+) -> None:
+    now = datetime.now(UTC)
+    teacher = spent_three(troupe, osric, tamsin, now - timedelta(days=100))
+    # Games it missed as a PC count no more once it is an NPC, and the one it attended does.
+    came_to(troupe, tamsin, now - timedelta(days=90))
+    came_to(troupe, tamsin, now - timedelta(days=80))
+    came_to(troupe, osric, now - timedelta(days=70))
+    assert out_at(troupe, teacher, now) == 3
+
+    moved(troupe, osric)
+
+    assert teacher.kind == "npc"
+    assert out_at(troupe, teacher, datetime.now(UTC)) == 3
+    # The troupe's next game, held without a check-in for it, is its second.
+    came_to(troupe, tamsin, now + timedelta(days=1))
+    assert out_at(troupe, teacher, now + timedelta(days=2)) == 2
+    # Its old player sees none of it; staff do, and can end it.
+    assert other.client.get(f"/characters/{osric}/teaching").status_code == 404
+    found = troupe.lead.client.get(f"/characters/{osric}/teaching").json()
+    assert (found["out"][0]["out"], found["can_manage"]) == (3, True)
+
+    given(troupe.lead, osric, other)
+    assert teacher.kind == "pc"
+    assert out_at(troupe, teacher, datetime.now(UTC)) == 3
+
+
+def test_a_teacher_asked_and_then_moved_to_the_troupe_spends_it_on_approval(
+    troupe: Troupe, other: Person, osric: str, tamsin: str
+) -> None:
+    learn(troupe, tamsin, 2, teacher_id=osric)
+
+    moved(troupe, osric)
+
+    bell = other.client.get("/notifications").json()["items"]
+    assert not any(i["kind"] == "teaching" for i in bell)
+    assert decide(troupe, "approve").status_code == 200
+    found = troupe.lead.client.get(f"/characters/{osric}/teaching").json()
+    assert (found["asked"], found["out"][0]["out"]) == ([], 2)
+
+
+def test_a_student_moved_to_the_troupe_gives_the_teacher_its_willpower_back(
+    troupe: Troupe, other: Person, osric: str, tamsin: str
+) -> None:
+    full = willpower(other, osric)["willpower"]["value"]
+    learn(troupe, tamsin, 2, teacher_id=osric)
+    assert confirm(other, osric).status_code == 200
+
+    moved(troupe, tamsin)
+
+    assert other.client.get(f"/characters/{osric}/teaching").json()["out"] == []
+    assert willpower(other, osric)["willpower"]["value"] == full
+
+
+def test_a_teacher_retired_with_willpower_out_keeps_its_wait(
+    troupe: Troupe, other: Person, osric: str, tamsin: str
+) -> None:
+    now = datetime.now(UTC)
+    teacher = spent_three(troupe, osric, tamsin, now - timedelta(days=40))
+    retire(other, osric, reason="off_field", listed=False)
+
+    assert other.client.get(f"/characters/{osric}/teaching").json()["out"][0]["out"] == 3
+    assert by_hand(troupe.lead, osric, student_id=tamsin).status_code == 409
+
+    # Moved to the troupe, it is active again, and what is out still is.
+    moved(troupe, osric)
+    assert teacher.status == "active"
+    assert out_at(troupe, teacher, datetime.now(UTC)) == 3
 
 
 # --- the troupe's setting and rules --------------------------------------------------------------
