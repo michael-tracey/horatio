@@ -3,9 +3,10 @@ import { Link, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LetterSummaryOut } from "../../api/types";
 import { LinkButton } from "../../components/LinkButton";
-import { Badge, Button, Empty, ErrorText, Loading } from "../../components/ui";
+import { Badge, Empty, ErrorText, Loading } from "../../components/ui";
 import { useDates } from "../../dates";
-import { goneOf, quoted, replySubject, stateLabel, toLine, writingTroupes } from "./letters";
+import { goneOf, NeverLoaded } from "../../loaded";
+import { quoted, replySubject, stateLabel, toLine, writingTroupes } from "./letters";
 import { SignetEditor } from "./SignetEditor";
 import { UnsentLetter } from "./unsent";
 import { useStaysOpen, WriteLetter } from "./WriteLetter";
@@ -95,18 +96,6 @@ export function CharacterLetters({ characterId, characterName }: { characterId: 
       {data.drafts.length > 0 && <LetterList label="Drafts" letters={data.drafts} state={false} empty="" />}
       {data.can_change_signet && <SignetEditor characterId={characterId} characterName={characterName} signet={data.signet} />}
     </section>
-  );
-}
-
-/** What a letter's form needs didn't load: why, and a way to ask again (#1678). */
-export function NeverLoaded({ query }: { query: { error: unknown; refetch: () => unknown } }) {
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <ErrorText error={query.error} />
-      <Button variant="secondary" onClick={() => void query.refetch()}>
-        Try again
-      </Button>
-    </div>
   );
 }
 

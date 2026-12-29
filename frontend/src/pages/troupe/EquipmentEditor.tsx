@@ -2,12 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { EquipmentItemOut, EquipmentOut, EquipmentHolderOut, TroupeTemplateOut } from "../../api/types";
-import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
+import { Button, Empty, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { pageLabel } from "../../components/TraitInfo";
 import { NEW_ITEM, body, factsText, fromItem, fromTemplate, gradesOf, qualityChoices, qualityOf, type Draft, type Grade, type Kind } from "./equipment";
 import { expiryBody, fromExpiry, type ExpiryDraft } from "./expiry";
 import { USE_UNITS, type UseUnit } from "../../production";
+import { useLoaded } from "../../loaded";
 
 /** The book's rules for a splat's equipment: kinds, grades, qualities and templates. */
 export function useEquipmentRules(splat: string) {
@@ -121,9 +122,9 @@ export function EquipmentEditor({
     setSavedTemplate(saved.name);
   });
 
-  if (rules.isPending) return <Loading />;
-  if (rules.error) return <ErrorText error={rules.error} />;
-  const book = rules.data;
+  const loaded = useLoaded(rules);
+  if (loaded.instead) return loaded.instead;
+  const book = loaded.data;
   const own = templates.data ?? [];
   const qualities = qualityChoices(book, draft.kind, draft.qualities);
   const problems = check.data?.problems ?? [];

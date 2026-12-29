@@ -4,10 +4,11 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { ConversationOut } from "../../api/types";
 import { BackLink } from "../../components/BackLink";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading, PageTitle, Textarea } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
+import { useLoaded } from "../../loaded";
 import { ConversationHistory } from "./ConversationHistory";
 import { ConversationMessages } from "./ConversationMessages";
 import { WaitingRequest } from "./ConversationRequests";
@@ -31,9 +32,9 @@ export function ConversationPage() {
     queryFn: () => unwrap(api.GET("/api/conversations/{conversation_id}", { params: { path: { conversation_id: conversationId } } })),
   });
   useTitle(found.data ? found.data.title : "Conversation");
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  return <Conversation conversation={found.data} />;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  return <Conversation conversation={loaded.data} />;
 }
 
 function Conversation({ conversation: c }: { conversation: ConversationOut }) {

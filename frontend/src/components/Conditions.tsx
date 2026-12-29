@@ -3,10 +3,11 @@ import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import type { ConditionIn, ConditionPreset, ConditionsOut, LastingConditionOut } from "../api/types";
 import { useAction } from "../hooks";
+import { useLoaded } from "../loaded";
 import { Checkbox } from "./Checkbox";
 import { Dialog } from "./Dialog";
 import { RadioList } from "./RadioList";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading, Select, Textarea } from "./ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Select, Textarea } from "./ui";
 
 type Ends = ConditionIn["ends"];
 
@@ -175,10 +176,10 @@ export function ConditionDialog({
 
 function ConditionLoader({ characterId, onDone, responseId, sceneId }: { characterId: string; onDone: () => void; responseId?: string; sceneId?: string }) {
   const found = useConditions(characterId);
-  if (found.error) return <ErrorText error={found.error} />;
-  if (!found.data) return <Loading />;
-  if (!found.data.can_manage) return <p className="text-sm text-mist">Only running staff put a condition on a character.</p>;
-  return <ConditionForm data={found.data} characterId={characterId} onDone={onDone} responseId={responseId} sceneId={sceneId} />;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  if (!loaded.data.can_manage) return <p className="text-sm text-mist">Only running staff put a condition on a character.</p>;
+  return <ConditionForm data={loaded.data} characterId={characterId} onDone={onDone} responseId={responseId} sceneId={sceneId} />;
 }
 
 type Draft = {

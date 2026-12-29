@@ -7,8 +7,9 @@ import { Dialog } from "../../components/Dialog";
 import { Markdown } from "../../components/Markdown";
 import { SettingCard, SettingForm, useSaveOnChange, useSettingForm } from "../../components/SettingCard";
 import { Toggle } from "../../components/Toggle";
-import { Button, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
+import { Button, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { moved, type Kind } from "./settingStyle";
 import { SETTINGS, type CardSetting } from "./setupRegistry";
 
@@ -34,9 +35,9 @@ export function SettingStyle({ troupeId }: { troupeId: string }) {
         }),
       ),
   });
-  if (setting.isPending) return <Loading />;
-  if (setting.error) return <ErrorText error={setting.error} />;
-  const s = setting.data;
+  const loaded = useLoaded(setting);
+  if (loaded.instead) return loaded.instead;
+  const s = loaded.data;
   return (
     <>
       <ShowCard troupeId={troupeId} setting={s} />

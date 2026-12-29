@@ -2,7 +2,7 @@
  * Letters between characters (#1473): what the pages say of one and of a troupe's settings,
  * and a reply's quoting.
  */
-import { api, ApiError, unwrap } from "../../api/client";
+import { api, unwrap } from "../../api/client";
 import type { LetterSettingsOut, LetterSummaryOut, LetterTroupeOut, StaffLetterOut } from "../../api/types";
 import { listed } from "../conversations/conversations";
 
@@ -200,15 +200,6 @@ export function writingTroupes(troupes: LetterTroupeOut[]): { can: LetterTroupeO
   const can = shown.filter((t) => !t.why_not);
   const offered = shown.filter((t) => !t.unavailable || t.on_behalf);
   return { can, why: can.length ? null : (offered.find((t) => t.why_not)?.why_not ?? null) };
-}
-
-/**
- * What a letter being written has to say of its refreshes that failed (#1678): the first that
- * says what it needs is gone or no longer theirs. A passing fault, no answer or the server's
- * own, says nothing: the form goes on with what it had.
- */
-export function goneOf(...errors: unknown[]): ApiError | null {
-  return errors.find((e): e is ApiError => e instanceof ApiError && [401, 403, 404, 410].includes(e.status)) ?? null;
 }
 
 export type StaffAction = "approve" | "refuse" | "hold" | "release" | "stop" | "deliver" | "end";

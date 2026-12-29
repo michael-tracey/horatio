@@ -6,11 +6,12 @@ import type { components } from "../../api/schema";
 import { NeedsAccess } from "../../components/CustodianAccess";
 import { Dialog } from "../../components/Dialog";
 import { SectionLabel } from "../../components/Headings";
-import { Badge, Button, Card, Empty, ErrorText, Field, Loading, Notice, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Notice, Textarea } from "../../components/ui";
 import { useCustodianOn } from "../../custodianAccess";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { RenameTroupeById } from "../troupe/RenameTroupe";
+import { useLoaded } from "../../loaded";
 
 type ArchivedTroupe = components["schemas"]["ArchivedTroupeOut"];
 type ArchivedCharacter = components["schemas"]["ArchivedCharacter"];
@@ -24,12 +25,12 @@ type ArchivedCharacter = components["schemas"]["ArchivedCharacter"];
  */
 export function ArchivedTroupesTab() {
   const troupes = useQuery({ queryKey: ["archived-troupes"], queryFn: () => unwrap(api.GET("/api/troupes/archived")) });
-  if (troupes.isPending) return <Loading />;
-  if (troupes.error) return <ErrorText error={troupes.error} />;
-  if (!troupes.data.length) return <Empty>No troupe is archived.</Empty>;
+  const loaded = useLoaded(troupes);
+  if (loaded.instead) return loaded.instead;
+  if (!loaded.data.length) return <Empty>No troupe is archived.</Empty>;
   return (
     <ul className="flex flex-col gap-4" aria-label="Archived troupes">
-      {troupes.data.map((t) => (
+      {loaded.data.map((t) => (
         <ArchivedCard key={t.id} troupe={t} />
       ))}
     </ul>

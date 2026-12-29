@@ -3,7 +3,8 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { MyMemoryOut, MyRemembrancesOut } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
-import { Badge, Button, Card, ErrorText, Field, Loading, Textarea } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Textarea } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 
 /**
  * The downtime form's Remembrances (#471): each character the cycle asks memories
@@ -17,9 +18,9 @@ export function RemembrancesForm({ characterId }: { characterId: string }) {
     queryKey: key,
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/downtime/remembrances", { params: { path: { character_id: characterId } } })),
   });
-  if (mine.isPending) return <Loading />;
-  if (mine.error) return <ErrorText error={mine.error} />;
-  const m = mine.data;
+  const loaded = useLoaded(mine);
+  if (loaded.instead) return loaded.instead;
+  const m = loaded.data;
   if (!m.remembered.length) return null;
   return (
     <Card title="Remembrances">

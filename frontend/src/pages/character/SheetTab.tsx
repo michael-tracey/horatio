@@ -17,7 +17,6 @@ import {
   Card,
   Empty,
   ErrorText,
-  Loading,
   Notice,
   Rating,
   Select,
@@ -81,6 +80,7 @@ import { xpTotal } from "./xpTotals";
 import { extraText } from "../troupe/catchUp";
 import { useCharacterCatalogue } from "../../catalogue";
 import { SectionLabel } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 import { WeaknessDetailsCard } from "./WeaknessDetail";
 
 export function useSheet(characterId: string) {
@@ -239,9 +239,9 @@ export function SheetTab({
   const hasDomitor = useHasDomitor(character.splat);
   const retainerList = useRetainers(character.id);
 
-  if (sheet.isPending) return <Loading />;
-  if (sheet.error) return <ErrorText error={sheet.error} />;
-  const s = sheet.data;
+  const loaded = useLoaded(sheet);
+  if (loaded.instead) return loaded.instead;
+  const s = loaded.data;
   // Only a home troupe request locks the sheet: its differences must stay as they are.
   const movingHome = s.pending_approvals.some(
     (a) => a.kind === "home_troupe_change",

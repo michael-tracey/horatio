@@ -18,6 +18,7 @@ import { bookTraits, changeSummary, findTraits, kindChoices, requirementNote, SH
 import { useHouseSplat } from "./HouseSplat";
 import { useCatalogue } from "../../catalogue";
 import { CardHeading } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 
 /** The trait whose panel is open, and the row it opened from: a change listed, or a trait found. */
 type Picked = { splat: string; category: string; name: string; from: "changed" | "found" };
@@ -43,13 +44,15 @@ export function BookTraitsSection({ troupeId, canEdit }: { troupeId: string; can
     queryKey: ["book-traits", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/book-traits", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (catalogue.isPending || changes.isPending) return <Loading />;
-  if (catalogue.error || changes.error) return <ErrorText error={catalogue.error ?? changes.error} />;
+  const catalogueLoaded = useLoaded(catalogue);
+  const changesLoaded = useLoaded(changes);
+  if (catalogueLoaded.instead) return catalogueLoaded.instead;
+  if (changesLoaded.instead) return changesLoaded.instead;
 
-  const categories = catalogue.data.categories.filter((c) => !c.derived);
-  const traits = bookTraits(catalogue.data.traits, categories);
+  const categories = catalogueLoaded.data.categories.filter((c) => !c.derived);
+  const traits = bookTraits(catalogueLoaded.data.traits, categories);
   const found = query.trim() || category ? findTraits(traits, query, category) : [];
-  const changed = changes.data.changes.filter((c) => c.splat === splat);
+  const changed = changesLoaded.data.changes.filter((c) => c.splat === splat);
   const pick = (t: { category: string; name: string }, from: Picked["from"]): Picked => ({ splat, category: t.category, name: t.name, from });
   const openFrom = (from: Picked["from"]) => (editor.open?.from === from && editor.open.splat === splat ? opened : null);
   const rows = keepInPlace(changed, openFrom("changed") as { row: BookTraitOut; at: number } | null, sameTrait, undone);
@@ -68,7 +71,7 @@ export function BookTraitsSection({ troupeId, canEdit }: { troupeId: string; can
             splat={splat}
             trait={trait}
             categories={categories}
-            kinds={kindChoices(changes.data.kinds ?? {}, splat, trait.category)}
+            kinds={kindChoices(changesLoaded.data.kinds ?? {}, splat, trait.category)}
             canEdit={canEdit}
             onClose={editor.close}
           />
@@ -109,11 +112,11 @@ export function BookTraitsSection({ troupeId, canEdit }: { troupeId: string; can
         )}
       </Card>
 
-      {changes.data.holders.length > 0 && (
+      {changesLoaded.data.holders.length > 0 && (
         <Card title="Characters holding a banned trait">
           <p className="mb-2 text-sm text-mist">Nothing on their sheets changes by itself. Talk to each player, or give an exception.</p>
           <ul className="divide-y divide-ash">
-            {changes.data.holders.map((h) => (
+            {changesLoaded.data.holders.map((h) => (
               <li key={`${h.character_id}/${h.category}/${h.name}/${h.detail}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                 <Link to={`/characters/${h.character_id}`} className="text-parchment underline hover:text-gold">
                   {h.character_name}

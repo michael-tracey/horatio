@@ -6,12 +6,13 @@ import type { CharacterQuestsOut, PlayerQuestOut } from "../../api/types";
 import { Afresh } from "../../components/Afresh";
 import { EmptyState } from "../../components/EmptyState";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading, Notice, RichText, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Notice, RichText, Select, Textarea } from "../../components/ui";
 import { BackLink } from "../../components/BackLink";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { NEGATIVES, REQUEST_KINDS, type RequestKind } from "../quests/locationQuests";
 import { outcomeText, questStatus, questType, requestStatus, requirementsMetText, resultText, roleText, testedText } from "../quests/quests";
+import { useLoaded } from "../../loaded";
 
 /**
  * The character's quests: the ones under way, requests, past quests, and asking for one.
@@ -23,11 +24,11 @@ export function QuestsTab({ characterId, staffOf }: { characterId: string; staff
     queryKey: ["character-quests", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/quests", { params: { path: { character_id: characterId } } })),
   });
-  if (quests.isPending) return <Loading />;
-  if (quests.error) return <ErrorText error={quests.error} />;
+  const loaded = useLoaded(quests);
+  if (loaded.instead) return loaded.instead;
   return (
     <Routes>
-      <Route index element={<Overview characterId={characterId} found={quests.data} staffOf={staffOf} />} />
+      <Route index element={<Overview characterId={characterId} found={loaded.data} staffOf={staffOf} />} />
       <Route path=":questId" element={<Afresh by="questId"><OneQuest characterId={characterId} staffOf={staffOf} /></Afresh>} />
     </Routes>
   );
@@ -334,9 +335,9 @@ function OneQuest({ characterId, staffOf }: { characterId: string; staffOf?: str
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/quests/{quest_id}", path)),
   });
   const join = useAction(() => unwrap(api.POST("/api/characters/{character_id}/quests/{quest_id}/join", path)));
-  if (quest.isPending) return <Loading />;
-  if (quest.error) return <ErrorText error={quest.error} />;
-  const q = quest.data;
+  const loaded = useLoaded(quest);
+  if (loaded.instead) return loaded.instead;
+  const q = loaded.data;
   return (
     <div className="flex flex-col gap-4">
       <BackLink label="All quests" to=".." relative="path" className="self-start" />

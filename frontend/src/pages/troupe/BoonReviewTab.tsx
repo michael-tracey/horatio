@@ -3,7 +3,8 @@ import { useContext } from "react";
 import { api, unwrap } from "../../api/client";
 import { BOON_PAGE } from "../../boons";
 import { SectionLabel } from "../../components/Headings";
-import { Empty, ErrorText, Loading } from "../../components/ui";
+import { Empty } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { ApprovalSettings, WaitingForApproval } from "./BoonApproval";
 import { approvalSummary } from "./boonApproval";
 import { BoonDetail } from "./BoonDetail";
@@ -27,10 +28,10 @@ export function BoonReviewTab({ troupeId }: { troupeId: string }) {
     queryKey: ["boon-review", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/boon-review", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (review.isPending) return <Loading />;
-  if (review.error) return <ErrorText error={review.error} />;
-  const { boons, held = false, auto_accept: kinds = [], sets_approval: sets = false } = review.data;
-  const characters = review.data.characters ?? [];
+  const loaded = useLoaded(review);
+  if (loaded.instead) return loaded.instead;
+  const { boons, held = false, auto_accept: kinds = [], sets_approval: sets = false } = loaded.data;
+  const characters = loaded.data.characters ?? [];
   const detail = (boonId: string) => <BoonDetail troupeId={troupeId} boonId={boonId} characters={characters} />;
   const waiting = boons.filter((b) => b.state === "pending");
   const flagged = boons.filter((b) => b.state !== "pending");

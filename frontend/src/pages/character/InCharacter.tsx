@@ -6,10 +6,11 @@ import type { components } from "../../api/schema";
 import type { CharacterOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
 import { useToast } from "../../components/Toast";
-import { Button, Card, Empty, ErrorText, Field, Loading, Notice, Textarea } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Notice, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { manualLink } from "../../manualLink";
+import { useLoaded } from "../../loaded";
 
 type InCharacter = components["schemas"]["InCharacterOut"];
 type Message = components["schemas"]["InCharacterMessageOut"];
@@ -61,10 +62,10 @@ export function PostAsNpc({ character, onDone }: { character: CharacterOut; onDo
   const send = useAction(() =>
     unwrap(api.POST("/api/characters/{character_id}/in-character", { params: { path: { character_id: character.id } }, body: { text: text.trim() } })),
   );
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
   // The dialog's own Close takes it away.
-  if (found.data.unavailable) return <CantPost found={found.data} name={character.name} />;
+  if (loaded.data.unavailable) return <CantPost found={loaded.data} name={character.name} />;
   return (
     <form
       className="flex flex-col gap-3"
@@ -103,9 +104,9 @@ export function PostAsNpc({ character, onDone }: { character: CharacterOut; onDo
 export function InCharacterTab({ character }: { character: CharacterOut }) {
   const found = useInCharacter(character.id);
   const [posting, setPosting] = useState(false);
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const { messages, unavailable, channel_link } = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const { messages, unavailable, channel_link } = loaded.data;
   return (
     <Card
       title="IC chat"
@@ -130,7 +131,7 @@ export function InCharacterTab({ character }: { character: CharacterOut }) {
       </p>
       {unavailable && (
         <div className="mb-3">
-          <CantPost found={found.data} name={character.name} />
+          <CantPost found={loaded.data} name={character.name} />
         </div>
       )}
       {messages.length === 0 ? (
@@ -142,7 +143,7 @@ export function InCharacterTab({ character }: { character: CharacterOut }) {
           ))}
         </ul>
       )}
-      {found.data.older && <p className="mt-2 text-xs text-mist">Older messages are on Discord.</p>}
+      {loaded.data.older && <p className="mt-2 text-xs text-mist">Older messages are on Discord.</p>}
       <Dialog title={`Post in IC chat as ${character.name}`} open={posting} onClose={() => setPosting(false)}>
         {posting && <PostAsNpc character={character} onDone={() => setPosting(false)} />}
       </Dialog>

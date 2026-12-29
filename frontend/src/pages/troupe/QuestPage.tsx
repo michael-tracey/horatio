@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { QuestCharacterChoice, QuestConsequenceOut, QuestOut, QuestRequirementOut, QuestRunMemberOut, QuestThrowIn, QuestThrowOut } from "../../api/types";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, RichText, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, RichText, Select, Textarea } from "../../components/ui";
 import { Checkbox } from "../../components/Checkbox";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
@@ -24,6 +24,7 @@ import {
   type Outcome,
 } from "../quests/quests";
 import { RequirementBuilder } from "../quests/RequirementBuilder";
+import { useLoaded } from "../../loaded";
 import { MotifTags } from "./MotifTags";
 import { QuestFields, type QuestDraft } from "./QuestsTab";
 
@@ -38,9 +39,9 @@ export function QuestPage({ troupeId }: { troupeId: string }) {
     queryKey: ["quest-characters", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/quest-characters", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (quest.isPending) return <Loading />;
-  if (quest.error) return <ErrorText error={quest.error} />;
-  const q = quest.data;
+  const loaded = useLoaded(quest);
+  if (loaded.instead) return loaded.instead;
+  const q = loaded.data;
   const everyone = characters.data ?? [];
   return (
     <div className="flex flex-col gap-4">

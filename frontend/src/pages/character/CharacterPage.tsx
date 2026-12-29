@@ -9,6 +9,7 @@ import { LinkButton } from "../../components/LinkButton";
 import { BackLink } from "../../components/BackLink";
 import { Breadcrumb, type Crumb } from "../../components/Breadcrumb";
 import { useMe } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { BackstoryTab, useBackstoryStanding } from "./BackstoryTab";
 import { characterTabGroups, type TabGroup } from "./characterTabs";
 import { CreationWizard } from "./creation/Wizard";
@@ -51,8 +52,7 @@ import { RemembrancesCard } from "../nominations/Remembrances";
 import { StatusTitlesTab } from "./StatusTitlesTab";
 import { TroupesTab } from "./TroupesTab";
 import { CharacterConversations, useCharacterConversations } from "../conversations/TalkPrivately";
-import { CharacterLetters, CharacterWriteLetter, NeverLoaded, showsLetters, useCharacterLetters } from "../letters/CharacterLetters";
-import { goneOf } from "../letters/letters";
+import { CharacterLetters, CharacterWriteLetter, showsLetters, useCharacterLetters } from "../letters/CharacterLetters";
 import { KeepsUnsent, UnsentLetter, useUnsent } from "../letters/unsent";
 import { XpTab } from "./XpTab";
 import { useSevenTaps } from "../jyhad/taps";
@@ -81,19 +81,17 @@ function CharacterFound() {
     queryKey: ["character", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}", { params: { path: { character_id: characterId } } })),
   });
-  const [gone, setGone] = useState<Error | null>(null);
-  const now = character.error ? (goneOf(character.error) ?? gone) : null;
-  if (now !== gone) setGone(now);
+  const loaded = useLoaded(character);
   if (character.isPending) return <Loading />;
   // Said here: the whole page would ask again as it opens, and be put away while it waits.
-  if (now || !character.data)
+  if (loaded.instead)
     return (
       <div className="flex flex-col gap-4">
-        <NeverLoaded query={{ error: now ?? character.error, refetch: character.refetch }} />
+        {loaded.instead}
         <UnsentLetter />
       </div>
     );
-  return character.data.sheet_only ? <BuiltForTroupe character={character.data} /> : <WholeCharacter />;
+  return loaded.data.sheet_only ? <BuiltForTroupe character={loaded.data} /> : <WholeCharacter />;
 }
 
 function WholeCharacter() {

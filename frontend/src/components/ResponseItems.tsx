@@ -3,10 +3,11 @@ import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import type { ResponseItemIn, ResponseItemOut, WorkItemOut } from "../api/types";
 import { useAction } from "../hooks";
+import { useLoaded } from "../loaded";
 import { EquipmentEditor, useEquipmentRules } from "../pages/troupe/EquipmentEditor";
 import { NEW_ITEM, qualityChoices, qualityOf, type Draft, type Grade, type Kind } from "../pages/troupe/equipment";
 import { Dialog } from "./Dialog";
-import { Badge, Button, ErrorText, Field, Input, Loading, Select } from "./ui";
+import { Badge, Button, ErrorText, Field, Input, Select } from "./ui";
 
 type Body = ResponseItemIn;
 
@@ -107,9 +108,11 @@ function GiveItem({
     queryKey: ["troupe", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (character.error || troupe.error) return <ErrorText error={character.error ?? troupe.error} />;
-  if (!character.data || !troupe.data) return <Loading />;
-  const c = character.data;
+  const characterLoaded = useLoaded(character);
+  const troupeLoaded = useLoaded(troupe);
+  if (characterLoaded.instead) return characterLoaded.instead;
+  if (troupeLoaded.instead) return troupeLoaded.instead;
+  const c = characterLoaded.data;
   const holder = { id: c.id, name: c.name, kind: c.kind, player_name: null, splat: c.splat };
   const was = editing?.item;
   // A Beyond Your Means action (#509) asks for one item: the editor starts from it.
@@ -134,7 +137,7 @@ function GiveItem({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-mist">It goes to {c.name} when this response is delivered, with the results, and shows there as received.</p>
-      <EquipmentEditor troupeId={troupeId} troupeName={troupe.data.name} holders={[holder]} holder={holder} start={start} send={(body) => save({ item: body })} onDone={onDone} />
+      <EquipmentEditor troupeId={troupeId} troupeName={troupeLoaded.data.name} holders={[holder]} holder={holder} start={start} send={(body) => save({ item: body })} onDone={onDone} />
     </div>
   );
 }
@@ -155,12 +158,14 @@ function AddQuality({ item, editing, save, onDone }: { item: WorkItemOut; editin
     await save({ quality: { item_id: itemId, name, detail } });
     onDone();
   });
-  if (held.error || rules.error) return <ErrorText error={held.error ?? rules.error} />;
-  if (!held.data || !rules.data) return <Loading />;
-  const items = held.data.items.filter((i) => i.status === "held" && i.kind !== "text");
+  const heldLoaded = useLoaded(held);
+  const rulesLoaded = useLoaded(rules);
+  if (heldLoaded.instead) return heldLoaded.instead;
+  if (rulesLoaded.instead) return rulesLoaded.instead;
+  const items = heldLoaded.data.items.filter((i) => i.status === "held" && i.kind !== "text");
   const chosen = items.find((i) => i.id === itemId);
-  const choices = chosen ? qualityChoices(rules.data, chosen.kind as Kind, chosen.qualities) : [];
-  const quality = chosen && name ? qualityOf(rules.data, chosen.kind, name) : undefined;
+  const choices = chosen ? qualityChoices(rulesLoaded.data, chosen.kind as Kind, chosen.qualities) : [];
+  const quality = chosen && name ? qualityOf(rulesLoaded.data, chosen.kind, name) : undefined;
   if (!items.length) return <p className="text-sm text-mist">{item.character_name} holds no item that takes qualities.</p>;
   return (
     <form

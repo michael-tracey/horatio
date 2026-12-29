@@ -7,6 +7,7 @@ import { Dialog } from "../../components/Dialog";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTitle, Select, Textarea } from "../../components/ui";
 import { Breadcrumb } from "../../components/Breadcrumb";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { EquipmentTab, useCharacterEquipment } from "../character/EquipmentTab";
 import { GiveEquipment } from "../character/GiveEquipment";
 import { CharacterPicture } from "../character/Picture";
@@ -45,29 +46,32 @@ export function StockNpcBuilder({ troupeId, troupeName }: { troupeId: string; tr
   });
   const catalogue = useCatalogue("vampire", troupeId);
   const back = <Breadcrumb crumbs={npcCrumbs(troupeId, troupeName)} />;
+  const c = useLoaded(character);
+  const s = useLoaded(stock);
+  const k = useLoaded(kinds);
+  const book = useLoaded(catalogue);
   if (character.isPending || stock.isPending || kinds.isPending || catalogue.isPending) return <Loading />;
-  const error = character.error ?? stock.error ?? kinds.error ?? catalogue.error;
-  if (error || !character.data || !stock.data || !kinds.data || !catalogue.data) {
+  if (c.instead || s.instead || k.instead || book.instead) {
     return (
       <div className="flex flex-col gap-3">
         {back}
-        <ErrorText error={error} />
+        {c.instead ?? s.instead ?? k.instead ?? book.instead}
       </div>
     );
   }
-  const names = (category: string) => catalogue.data.traits.filter((t) => t.category === category).map((t) => t.name);
+  const names = (category: string) => book.data.traits.filter((t) => t.category === category).map((t) => t.name);
   const refresh = async () => {
     await Promise.all(["stock-npc", "character", "npcs"].map((key) => queryClient.invalidateQueries({ queryKey: [key] })));
   };
   return (
     <div className="flex flex-col gap-4">
       {back}
-      <StockAssignments troupeId={troupeId} npcId={character.data.id} npcName={character.data.name} active={character.data.status === "active"} />
+      <StockAssignments troupeId={troupeId} npcId={c.data.id} npcName={c.data.name} active={c.data.status === "active"} />
       <Builder
-        key={stock.data.character_id}
-        stock={stock.data}
-        character={character.data}
-        kinds={kinds.data}
+        key={s.data.character_id}
+        stock={s.data}
+        character={c.data}
+        kinds={k.data}
         skills={names("skills")}
         disciplines={names("disciplines")}
         sects={names("sect")}
@@ -417,6 +421,8 @@ function MakeSheeted({
   const convert = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/npc/sheeted", path));
     await refresh();
+    // This page stays until the sheet's has loaded: not with the question still up.
+    setOpen(false);
     navigate(`/characters/${character.id}`);
   });
   const s = stock.stats;
