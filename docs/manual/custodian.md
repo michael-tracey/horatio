@@ -240,6 +240,8 @@ Sometimes a character belongs with a different player: it was built on the wrong
 
 The old player can no longer open the character; the new one can at once. A character in a game on the Play View can't be moved until the game ends with **Reset for next game**, and an NPC can't be moved to a player this way: it belongs to its troupe. To undo a move, move it back.
 
+The new player can open its past downtimes, and the old one can't. For the troupe's staff, a cycle's list of who takes part still names the old player on the downtimes they sent, and on those of cycles that are over; a downtime the new player sends, or sends again, has the new player's name.
+
 To hand an NPC to a player, give it instead: from the NPCs on the troupe's **Characters › Roster**, or the NPC's own page, choose **⋯ › Give to a player…** or **⋯ › Claim link…**. You can do this in any troupe, as its storytellers can (see [Giving an NPC to a player](running-a-troupe.md#giving-an-npc-to-a-player)). It becomes the player's character, at home and accepted in its troupe. If it went to the wrong person, move it to the right one as above, or back to its troupe as below.
 
 ### Moving a character to its troupe as an NPC

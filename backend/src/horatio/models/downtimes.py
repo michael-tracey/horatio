@@ -142,8 +142,9 @@ class CycleParticipant(Record):
     late_accepted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     # The award for completing this downtime, once given: never given twice.
     completion_xp_entry_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("xp_entries.id"))
-    # Who played it, where its character has since become an NPC (horatio.npc_moves):
-    # the player it had then. Null while whoever plays the character now did.
+    # Who played it, where its character has since passed to another player or become an
+    # NPC (horatio.downtime_players): the player it had then. Null while whoever plays
+    # the character now did.
     played_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     # Flaws whose upkeep staff waived this cycle, by name (horatio.flaw_upkeep): nothing
     # follows from leaving it unpaid.

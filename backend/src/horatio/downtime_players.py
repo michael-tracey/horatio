@@ -7,15 +7,28 @@ play its downtime, its whole form, as a player plays their own. Its `player_id` 
 staff member who made it, who is never told as its player. One assigned to no one when
 its cycle is under way (the assignment ended) keeps what it submitted, and no one is
 reminded or told.
+
+A downtime stays its player's when the character passes to another player
+(horatio.character_moves) or becomes an NPC (horatio.npc_moves): `keep_who_played` names
+them on it, for staff. Only its name for staff: the character's player now is the one who
+opens it.
 """
 
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import ColumnElement, and_, exists, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from horatio.models import Character, CycleParticipant, NpcAssignment, User
+from horatio.models import (
+    AuditEvent,
+    Character,
+    CycleParticipant,
+    DowntimeCycle,
+    NpcAssignment,
+    Submission,
+    User,
+)
 from horatio.permissions import plays_npc
 
 
@@ -69,8 +82,8 @@ def players_of(db: Session, characters: Sequence[Character]) -> dict[uuid.UUID, 
 def played_by(
     db: Session, cycle_id: uuid.UUID, character_id: uuid.UUID | None = None
 ) -> dict[uuid.UUID, User]:
-    """Who played the downtimes of a cycle whose characters have since become NPCs
-    (horatio.npc_moves), by character id: their player then. With `character_id`, only
+    """Who played the downtimes of a cycle whose characters have since passed to another
+    player or become NPCs, by character id: their player then. With `character_id`, only
     that one's."""
     query = (
         select(CycleParticipant.character_id, User)
@@ -80,6 +93,40 @@ def played_by(
     if character_id is not None:
         query = query.where(CycleParticipant.character_id == character_id)
     return {found: user for found, user in db.execute(query)}
+
+
+def keep_who_played(db: Session, character: Character, player: User) -> None:
+    """Name `player`, whom the character is leaving, on the downtimes they played as it:
+    those sent, and those never sent of cycles over, since it became theirs. Call it
+    before the move is logged."""
+    since = db.scalar(
+        select(func.max(AuditEvent.created_at)).where(
+            AuditEvent.character_id == character.id,
+            AuditEvent.action.in_(("npc.given", "npc.claimed", "character.moved")),
+            # Merging their two accounts didn't change who plays it.
+            ~AuditEvent.data.has_key("merging"),
+        )
+    )
+    ever_sent = select(Submission.participant_id).where(Submission.status == "submitted")
+    sent = ever_sent
+    over = select(DowntimeCycle.id).where(DowntimeCycle.status.in_(("closed", "complete")))
+    if since is not None:
+        # By when each was sent or closed: a cycle can be under way as a character passes
+        # from one player to the next.
+        sent = ever_sent.where(Submission.submitted_at > since)
+        over = over.where(DowntimeCycle.closed_at > since)
+    db.execute(
+        update(CycleParticipant)
+        .where(
+            CycleParticipant.character_id == character.id,
+            CycleParticipant.played_by_id.is_(None),
+            or_(
+                CycleParticipant.id.in_(sent),
+                and_(CycleParticipant.cycle_id.in_(over), CycleParticipant.id.not_in(ever_sent)),
+            ),
+        )
+        .values(played_by_id=player.id)
+    )
 
 
 def player_ids(db: Session, character: Character) -> list[uuid.UUID]:

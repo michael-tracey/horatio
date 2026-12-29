@@ -1614,6 +1614,8 @@ def submit(
     submission.status = "submitted"
     submission.submitted_at = now()
     submission.late = now() > cycle.closes_at
+    # Sent again once its character has a new player, it is theirs.
+    participant.played_by_id = None
     db.flush()
     responses.sync_responses(db, submission)
     audit.record(

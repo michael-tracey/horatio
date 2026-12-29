@@ -3,8 +3,10 @@
 A character belongs to its player through `characters.player_id`. Everything else
 about it hangs off the character: its sheet and accepted sheets, XP, downtimes,
 home troupe and visits, titles, status, Play View games, retainers and log. So a
-move sets that one column and changes nothing else. Columns naming who did
-something are history, and keep the old player. The player's own things (profile,
+move sets that one column and changes little else. Columns naming who did
+something are history, and keep the old player; the downtimes they sent as it, and
+those of cycles over, are marked as theirs (horatio.downtime_players), so staff still
+see who played them, though only the new player can open them. The player's own things (profile,
 pronouns, notification settings) stay with the person.
 
 Requests the old player made that are still waiting stay open: the new player is
@@ -12,7 +14,7 @@ the character's player now, so they see them and can withdraw them. A Play View
 game under way refuses the move, so one game is not split between two people.
 
 Undoing a move is another move, back. Merging two accounts (#272) moves each
-character with `move`.
+character with `move`, and leaves its downtimes unmarked: the same person played them.
 """
 
 from dataclasses import dataclass
@@ -20,7 +22,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, play
+from horatio import audit, downtime_players, play
 from horatio.models import Approval, Character, Troupe, User
 from horatio.notifications import approval_items, notify
 from horatio.permissions import Role, troupe_role
@@ -103,11 +105,13 @@ def move(
     reason: str,
     *,
     tell: bool = True,
+    merging: bool = False,
 ) -> None:
     """Give the character to `to_player`, as the custodian `actor`, for `reason`.
     Logged in each of its troupes (or once, if it is in none), and, if `tell`, the
-    old and new players and its home troupe's lead storyteller are told. Callers
-    check that `actor` is the custodian."""
+    old and new players and its home troupe's lead storyteller are told. With `merging`,
+    the two are one person's accounts (horatio.account_merges), so its past downtimes
+    aren't marked as someone else's. Callers check that `actor` is the custodian."""
     reason = reason.strip()
     if not reason:
         raise unprocessable("Give a reason for the move.")
@@ -116,6 +120,8 @@ def move(
     if why is not None:
         raise conflict(why)
     from_player = db.get_one(User, character.player_id)
+    if not merging:
+        downtime_players.keep_who_played(db, character, from_player)
     character.player_id = to_player.id
     db.flush()
     # A channel Horatio made for it on Discord lets the new player in instead (#856).
@@ -136,6 +142,7 @@ def move(
             to_player_id=to_player.id,
             to_handle=to_player.handle,
             reason=reason,
+            **({"merging": True} if merging else {}),
         )
     # Its old player may be a member of its troupes no longer: NPCs assigned to them as
     # one end (#1341).
