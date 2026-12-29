@@ -83,6 +83,11 @@ describe("two blocks with no blank line between them", () => {
     expect(kept(tallow!)).toEqual(["Dodge (If Exceptional, Fortitude, Auspex)", "Initiative 8+5 celerity, Attack 13 +5 Exceptional, 2/4 agg."]);
   });
 
+  it("are two whatever comes first under the second's name", () => {
+    const found = read("Finch (Stock 4 Vampire)", "Brawl 13", "Old Grusha - 3 Stock Mortal", "Never sleeps, and owes Tamsin 40 crowns.", "Health 3");
+    expect(found.map((n) => [n.name, n.rating, n.kind, n.health])).toEqual([["Finch", 4, "vampire", undefined], ["Old Grusha", 3, "mortal", 3]]);
+  });
+
   it("are two by a second health after other lines, even with no rating to say so", () => {
     const found = read("Finch", "Health 3", "Brawl 9", "Wren", "Health 2", "Stealth 7");
     expect(found.map((n) => [n.name, n.health])).toEqual([["Finch", 3], ["Wren", 2]]);
