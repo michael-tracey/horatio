@@ -6,7 +6,8 @@ import { Checkbox } from "../../components/Checkbox";
 import { useClanName } from "../../components/ClanNames";
 import { Dialog } from "../../components/Dialog";
 import { LinkButton } from "../../components/LinkButton";
-import { Button, ErrorText, Loading } from "../../components/ui";
+import { Button } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { BlockCard } from "./BlockCard";
 import { blockOf } from "./blocks";
 import { htmlBlocks, plainBlocks } from "./copies";
@@ -36,9 +37,11 @@ function NpcStatBlock({ troupeId, characterId }: { troupeId: string; characterId
     queryKey: key,
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/stat-blocks", { params: { path: { troupe_id: troupeId }, query: { characters: [characterId] } } })),
   });
-  if (source.isPending) return <Loading compact />;
-  const found = source.data?.[0];
-  if (!found) return <ErrorText error={source.error} />;
+  // A refresh that fails leaves a line being typed.
+  const loaded = useLoaded(source, { compact: true });
+  if (loaded.instead) return loaded.instead;
+  const found = loaded.data[0];
+  if (!found) return null;
   const block = blockOf(found, named);
   return (
     <div className="flex flex-col gap-3">

@@ -47618,6 +47618,7 @@ export interface components {
             name: string;
             /** Npc Kind Name */
             npc_kind_name: string | null;
+            numbers: components["schemas"]["NpcNumbersOut"];
             /** Powers */
             powers: components["schemas"]["BlockPowerOut"][];
             /** Quick */

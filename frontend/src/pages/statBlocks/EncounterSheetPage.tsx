@@ -7,8 +7,9 @@ import { atGameCrumbs, Breadcrumb } from "../../components/Breadcrumb";
 import { Checkbox } from "../../components/Checkbox";
 import { useClanName } from "../../components/ClanNames";
 import { LinkButton } from "../../components/LinkButton";
-import { Button, ErrorText, Field, Loading, Textarea } from "../../components/ui";
+import { Button, ErrorText, Field, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { useTitle } from "../../title";
 import { BlockCard, EditableLine, type Place } from "./BlockCard";
 import { encounterOf, type Turn } from "./blocks";
@@ -31,9 +32,11 @@ export function EncounterSheetPage() {
   const { troupeId = "", sceneId = "" } = useParams();
   const client = useQueryClient();
   const named = useClanName();
-  const sheet = useEncounterSheet(troupeId, sceneId);
+  // A refresh that fails leaves what is being typed.
+  const loaded = useLoaded(useEncounterSheet(troupeId, sceneId));
+  const sheet = loaded.data;
   const [notes, setNotes] = useState(false);
-  useTitle(sheet.data ? `Encounter sheet · ${sheet.data.scene_name}` : "Encounter sheet");
+  useTitle(sheet ? `Encounter sheet · ${sheet.scene_name}` : "Encounter sheet");
   const change = (next: (now: EncounterSheetOut) => EncounterSheetOut) =>
     client.setQueryData<EncounterSheetOut>(["encounter-sheet", troupeId, sceneId], (now) => now && next(now));
   const placeOf = (characterId: string): Place => ({
@@ -43,22 +46,18 @@ export function EncounterSheetPage() {
     onSaved: (source) => change((now) => ({ ...now, blocks: now.blocks.map((b) => (b.character_id === characterId ? source : b)) })),
   });
   const scene = `/play/troupes/${troupeId}/scenes/${sceneId}`;
-  const shown = sheet.data && encounterOf(sheet.data, named);
+  const shown = sheet && encounterOf(sheet, named);
 
   return (
     <div className="min-h-screen bg-night pb-safe-16 text-parchment">
       <header className="play-header">
         <div className="mx-auto max-w-6xl px-4 py-1">
-          <Breadcrumb crumbs={[...atGameCrumbs(troupeId, undefined), { label: "Scenes", to: `/play/troupes/${troupeId}/scenes` }, { label: sheet.data?.scene_name ?? "Scene", to: scene }]} />
+          <Breadcrumb crumbs={[...atGameCrumbs(troupeId, undefined), { label: "Scenes", to: `/play/troupes/${troupeId}/scenes` }, { label: sheet?.scene_name ?? "Scene", to: scene }]} />
         </div>
       </header>
       <main className="mx-auto flex max-w-6xl flex-col gap-4 px-4 pt-3">
-        {!shown || !sheet.data ? (
-          sheet.isPending ? (
-            <Loading />
-          ) : (
-            <ErrorText error={sheet.error} />
-          )
+        {!shown ? (
+          loaded.instead
         ) : (
           <>
             <h1 className="text-xl text-gold">Encounter sheet: {shown.name}</h1>
@@ -67,7 +66,7 @@ export function EncounterSheetPage() {
               <LinkButton to={`/print/troupes/${troupeId}/encounter-sheets/${sceneId}${notes ? "?notes=1" : ""}`} target="_blank" rel="noopener" variant="secondary">
                 Print
               </LinkButton>
-              {sheet.data.blocks.some((b) => b.stock?.notes.trim()) && <Checkbox label="Include staff notes" checked={notes} onChange={setNotes} />}
+              {sheet.blocks.some((b) => b.stock?.notes.trim()) && <Checkbox label="Include staff notes" checked={notes} onChange={setNotes} />}
             </div>
             <Tactics
               tactics={shown.tactics}

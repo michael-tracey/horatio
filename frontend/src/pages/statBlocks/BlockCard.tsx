@@ -5,7 +5,7 @@ import { Checkbox } from "../../components/Checkbox";
 import { RadioList } from "../../components/RadioList";
 import { Badge, Button, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
-import { isBlank, said, type Block, type BlockPower, type Line } from "./blocks";
+import { isBlank, isMember, said, type Block, type BlockPower, type Line } from "./blocks";
 import { LineWords } from "./Words";
 
 /** Beside each line, so small enough to sit on it. */
@@ -95,8 +95,8 @@ function LineForm({ line, place, who, onDone }: { line: Line; place: Place; who:
   const [text, setText] = useState(line.text);
   const [forGood, setForGood] = useState(place.sceneId ? !!line.changed?.forGood : true);
   const { save } = useLineChanges(place);
-  // A name beside the boxes, or a heading; the kind after its name has neither.
-  const headed = line.key !== "kind" && line.key !== "turn";
+  // A name beside the boxes, or a heading; the kind after its name has neither. A member's name is one of its own numbers.
+  const headed = line.key !== "kind" && line.key !== "turn" && !isMember(line.key);
   return (
     <form
       aria-label={`${line.about} for ${who}`}
@@ -111,7 +111,7 @@ function LineForm({ line, place, who, onDone }: { line: Line; place: Place; who:
           <Input value={label} maxLength={200} onChange={(e) => setLabel(e.target.value)} />
         </Field>
       )}
-      <Field label={line.own.tracks.length ? "Words after the boxes" : "Words"} hint={line.own.tracks.length ? "The boxes stay as they are." : "Leave it blank to leave the line out."}>
+      <Field label={line.own.tracks.length ? "Words after the boxes" : "Words"} hint={line.own.tracks.length ? isMember(line.key) ? "Its name and boxes are set under Its own numbers, on the NPC's page." : "The boxes are set under Its own numbers, on the NPC's page." : "Leave it blank to leave the line out."}>
         <Textarea rows={2} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} />
       </Field>
       {said(line.own) && line.changed && <p className="text-xs text-mist">Horatio's own: {said(line.own)}</p>}

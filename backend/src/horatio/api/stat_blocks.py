@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from horatio import audit, embrace, equipment, npcs, play, reference, sheets, stat_blocks
 from horatio.api.downtimes import staff_troupe
-from horatio.api.npcs import StockNpcOut, stock_out
+from horatio.api.npcs import NpcNumbersOut, StockNpcOut, numbers_out, stock_out
 from horatio.api.play import stock_items
 from horatio.api.printing import PrintedSheet, print_sheet
 from horatio.api.routing import APIRouter
@@ -95,6 +95,9 @@ class StatBlockSourceOut(BaseModel):
     # What a Stock NPC carries; a sheeted one's is in its sheet.
     items: list[EquipmentItemOut] = []
     sheet: PrintedSheet | None = None
+    # Its health levels, Willpower, resource and extra tracks, as its staff set them or as
+    # Horatio works them out (#1691); a group's are each member's.
+    numbers: NpcNumbersOut
     celerity_rounds: int = 0
     # The generation its Generation background gives; None without a dot, or for a Stock NPC.
     generation: int | None = None
@@ -221,6 +224,7 @@ def block_out(
         stock=stock,
         items=items,
         sheet=sheet,
+        numbers=numbers_out(play.numbers(db, npc)),
         celerity_rounds=celerity,
         generation=generation,
         powers=[

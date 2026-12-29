@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { fives } from "./copies";
 import type { BoxKind, Track, Words } from "./blocks";
 
@@ -18,13 +17,14 @@ function BoxRow({ track, print }: { track: Track; print: boolean }) {
     <span className="mr-3 inline-flex flex-wrap items-center gap-x-1.5">
       <b>{track.name}</b>
       <span role="img" aria-label={`${track.name}: ${track.boxes} boxes`} className="inline-flex flex-wrap items-center gap-0.5">
-        {fives(track.boxes).map((n, group) => (
-          <Fragment key={group}>
-            {group > 0 && <span className="px-px">/</span>}
+        {fives(track.boxes).map((n, group, all) => (
+          // A five stays together where a long row wraps.
+          <span key={group} className="inline-flex items-center gap-0.5">
             {Array.from({ length: n }, (_, i) => (
               <span key={i} className={print ? "inline-block h-3 w-3 border border-black bg-white" : `inline-block h-3 w-3 border border-black/40 ${FILL[track.kind]}`} />
             ))}
-          </Fragment>
+            {group < all.length - 1 && <span className="px-px">/</span>}
+          </span>
         ))}
       </span>
     </span>

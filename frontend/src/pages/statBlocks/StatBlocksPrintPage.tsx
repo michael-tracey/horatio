@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { useClanName } from "../../components/ClanNames";
 import { usePreferences } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { PAPERS } from "../../paper";
 import { useTitle } from "../../title";
 import { PrintShell } from "../PrintPage";
@@ -22,6 +23,11 @@ function Paper({ children }: { children: ReactNode }) {
       {children}
     </article>
   );
+}
+
+/** The loader, or why the sheet didn't load, on the site's own ground. */
+function Instead({ children }: { children: ReactNode }) {
+  return <main className="min-h-screen bg-night p-8 text-parchment">{children}</main>;
 }
 
 function PrintedBlocks({ blocks, notes }: { blocks: Block[]; notes: boolean }) {
@@ -78,11 +84,10 @@ export function EncounterSheetPrintPage() {
   const { troupeId = "", sceneId = "" } = useParams();
   const [params] = useSearchParams();
   const named = useClanName();
-  const sheet = useEncounterSheet(troupeId, sceneId);
-  useTitle(sheet.data ? `Print · ${sheet.data.scene_name}` : "Print");
-  if (sheet.isPending) return <p className="p-8 text-black">Loading…</p>;
-  if (sheet.error) return <p className="p-8 text-black">{sheet.error.message}</p>;
-  const shown = encounterOf(sheet.data, named);
+  const loaded = useLoaded(useEncounterSheet(troupeId, sceneId));
+  useTitle(loaded.data ? `Print · ${loaded.data.scene_name}` : "Print");
+  if (loaded.instead) return <Instead>{loaded.instead}</Instead>;
+  const shown = encounterOf(loaded.data, named);
   return (
     <PrintShell back={{ label: "Encounter sheet", to: `/play/troupes/${troupeId}/scenes/${sceneId}/encounter-sheet` }}>
       <Paper>
@@ -109,13 +114,13 @@ export function StatBlocksPrintPage() {
     queryKey: ["stat-blocks", troupeId, ids.join(",")],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/stat-blocks", { params: { path: { troupe_id: troupeId }, query: { characters: ids } } })),
   });
+  const loaded = useLoaded(blocks);
   useTitle("Print · Stat blocks");
-  if (blocks.isPending) return <p className="p-8 text-black">Loading…</p>;
-  if (blocks.error) return <p className="p-8 text-black">{blocks.error.message}</p>;
+  if (loaded.instead) return <Instead>{loaded.instead}</Instead>;
   return (
     <PrintShell back={{ label: "Characters", to: `/troupes/${troupeId}/roster` }}>
       <Paper>
-        <PrintedBlocks blocks={blocks.data.map((b) => blockOf(b, named))} notes={params.has("notes")} />
+        <PrintedBlocks blocks={loaded.data.map((b) => blockOf(b, named))} notes={params.has("notes")} />
       </Paper>
     </PrintShell>
   );

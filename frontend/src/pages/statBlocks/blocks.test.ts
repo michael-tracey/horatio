@@ -13,6 +13,27 @@ const pool = (key: string, name: string, parts: [string, number][], more: Partia
 
 const change = (line: string, text: string, more: Partial<Changed> = {}): Changed => ({ line, label: "", text, explained: false, replaced: "", for_good: true, ...more });
 
+type Numbers = StatBlockSourceOut["numbers"];
+type Set = { health?: Record<string, number>; willpower?: number; size?: number; perTurn?: number } & Partial<Pick<Numbers, "tracks" | "heals" | "resists" | "members">>;
+
+/** What an NPC has: Horatio's numbers, with those staff set in their place. */
+function numbered(health: Record<string, number>, willpower: number, resource: [string, number, number], own: Set = {}): Numbers {
+  const n = (book: number, set?: number) => ({ book, own: set ?? null, now: set ?? book });
+  return {
+    health: Object.entries(health).map(([name, book]) => ({ name, ...n(book, own.health?.[name]) })),
+    willpower: n(willpower, own.willpower),
+    resource_name: resource[0],
+    resource_size: n(resource[1], own.size),
+    resource_per_turn: n(resource[2], own.perTurn),
+    tracks: own.tracks ?? [],
+    heals: own.heals ?? "",
+    resists: own.resists ?? "",
+    members: own.members ?? {},
+  };
+}
+const ratNumbers = (own?: Set) => numbered({ "Health levels": 4 }, 0, ["Blood", 10, 1], own);
+const odileNumbers = (own?: Set) => numbered({ Healthy: 3, Injured: 3, Incapacitated: 3 }, 6, ["Blood", 12, 2], own);
+
 /** A group of two made-up Stock vampires. */
 function rats(more: Partial<StatBlockSourceOut> = {}, stock: Record<string, unknown> = {}): StatBlockSourceOut {
   return {
@@ -36,6 +57,7 @@ function rats(more: Partial<StatBlockSourceOut> = {}, stock: Record<string, unkn
       ...stock,
     } as unknown as StatBlockSourceOut["stock"],
     items: [],
+    numbers: ratNumbers(),
     sheet: null,
     celerity_rounds: 0,
     generation: null,
@@ -63,6 +85,7 @@ function odile(more: Partial<StatBlockSourceOut> = {}): StatBlockSourceOut {
     quick: false,
     stock: null,
     items: [],
+    numbers: odileNumbers(),
     celerity_rounds: 1,
     generation: 11,
     sheet: {
@@ -124,7 +147,7 @@ describe("a stat block", () => {
   it("sets out a Quick NPC with nothing it specialises in, and no damage Horatio can't work out", () => {
     const stock = rats({ name: "Bouncer", npc_kind_name: "Mortal", quick: true, powers: [] }, { count: 1, rating: 2, notes: "", specializations: [] });
     const stats = { ...stock.stock!.stats, rating: 2, pool: 4, skill_pools: [], powers: [], health: 2, resource: { ...stock.stock!.stats.resource, size: 5, per_turn: 0 } };
-    expect(plainBlock(blockOf({ ...stock, stock: { ...stock.stock!, stats } }))).toBe(
+    expect(plainBlock(blockOf({ ...stock, numbers: numbered({ "Health levels": 2 }, 0, ["Blood", 5, 0]), stock: { ...stock.stock!, stats } }))).toBe(
       ["Bouncer (Stock 2 Mortal)", "Health 🟥🟥   Blood 🔴🔴🔴🔴🔴", "Pools: 4", "Initiative 4. Attacks 4. Dodge 4."].join("\n"),
     );
   });
@@ -165,12 +188,69 @@ describe("a stat block", () => {
 
   it("shows staff's words for a line with the boxes kept, and says whether they are for good", () => {
     const horatio = said(blockOf(rats()).lines.find((l) => l.key === "member:1")!.own);
-    const block = blockOf(rats({ changes: [change("member:1", "limps", { label: "Rusty", replaced: horatio }), change("damage", "2 (3 exceptional)", { label: "Damage", for_good: false })] }));
+    const block = blockOf(rats({ changes: [change("member:1", "limps", { replaced: horatio }), change("damage", "2 (3 exceptional)", { label: "Damage", for_good: false })] }));
     const text = plainBlock(block);
-    expect(text).toContain("Rusty   Health 🟥🟥🟥🟥   Blood (1/round) 🔴🔴🔴🔴🔴/🔴🔴🔴🔴🔴   limps");
+    expect(text).toContain("Member 1   Health 🟥🟥🟥🟥   Blood (1/round) 🔴🔴🔴🔴🔴/🔴🔴🔴🔴🔴   limps");
     expect(text).toContain("Damage: 2 (3 exceptional)");
     expect(block.lines.find((l) => l.key === "member:1")!.changed).toEqual({ forGood: true, since: false });
     expect(block.lines.find((l) => l.key === "damage")!.changed).toEqual({ forGood: false, since: false });
+  });
+
+  it("has the numbers staff set on a group, each member by its name with its own extra tracks", () => {
+    const own = ratNumbers({
+      health: { "Health levels": 6 }, willpower: 2, size: 5, perTurn: 3, members: { 2: "Nettle" },
+      tracks: [{ id: "a", name: "Tarred coat", boxes: 3 }], heals: "1 normal a round", resists: "ignores 2 damage",
+    });
+    const knife = { id: "k", name: "Gutting knife", kind: "melee", qualities: [], modifiers: [], facts: {} } as unknown as StatBlockSourceOut["items"][number];
+    const boxes = "Health 🟥🟥🟥🟥🟥/🟥   Blood (3/round) 🔴🔴🔴🔴🔴   Willpower 🔵🔵   Tarred coat ⬜⬜⬜";
+    const text = plainBlock(blockOf(rats({ numbers: own, items: [knife] }, { item_members: { k: 2 } })));
+    expect(text.split("\n").slice(0, 6)).toEqual([
+      "Pier Rats × 2 (Stock 4 Vampire)",
+      `Member 1   ${boxes}`,
+      `Nettle   ${boxes}`,
+      "Heals: 1 normal a round",
+      "Resists: ignores 2 damage",
+      "Specialisations: Potence, Brawl, Dodge",
+    ]);
+    expect(text).toMatch(/^Carries: Gutting knife.*, Nettle$/m);
+  });
+
+  it("names a member only as its own numbers do, whatever a changed line called it", () => {
+    const block = blockOf(rats({ numbers: ratNumbers({ members: { 1: "Nettle" } }), changes: [change("member:1", "limps", { label: "Rusty" })] }));
+    expect(plainBlock(block)).toContain("Nettle   Health");
+    expect(plainBlock(block)).not.toContain("Rusty");
+  });
+
+  it("has the numbers staff set on a sheeted NPC, and its defences with that Willpower", () => {
+    const own = odileNumbers({ health: { Healthy: 1, Injured: 0 }, willpower: 8, size: 4, tracks: [{ id: "h", name: "Hound's health", boxes: 6 }], resists: "fire" });
+    const text = plainBlock(blockOf(odile({ numbers: own })));
+    expect(text).toContain(
+      [
+        "Health   Healthy 🟩   Incapacitated 🟥🟥🟥",
+        "Blood (2/round) 🔴🔴🔴🔴   Willpower 🔵🔵🔵🔵🔵/🔵🔵🔵   Hound's health ⬜⬜⬜⬜⬜/⬜",
+        "Resists: fire",
+        "Attributes: ",
+      ].join("\n"),
+    );
+    expect(text).toContain("Defences: Mental 11, at full Willpower");
+  });
+
+  it("gives a sheeted NPC's resource its own name, and none to one with nothing to spend", () => {
+    expect(plainBlock(blockOf(odile({ numbers: numbered({ Healthy: 3 }, 6, ["Rage", 10, 3]) })))).toContain("\nRage (3/round) 🔴");
+    expect(plainBlock(blockOf(odile({ numbers: numbered({ Healthy: 3 }, 6, ["", 0, 0]) })))).toContain("\nWillpower 🔵");
+  });
+
+  it("breaks a very long row of boxes in the formatted copy, and keeps it on one line in the plain one", () => {
+    const block = blockOf(rats({ numbers: ratNumbers({ tracks: [{ id: "a", name: "Hull", boxes: 100 }] }) }));
+    expect(htmlBlocks([block])).toContain(`${"☐☐☐☐☐/".repeat(8)}<br>${"☐☐☐☐☐/".repeat(8)}<br>${"☐☐☐☐☐/".repeat(3)}☐☐☐☐☐</span>`);
+    expect(plainBlock(block)).toContain(`Hull ${"⬜⬜⬜⬜⬜/".repeat(19)}⬜⬜⬜⬜⬜\n`);
+  });
+
+  it("escapes an extra track's name and the notes beside health in the formatted copy", () => {
+    const own = ratNumbers({ tracks: [{ id: "a", name: "<i>Hide", boxes: 1 }], heals: "<b>fast" });
+    const formatted = htmlBlocks([blockOf(rats({ numbers: own }))]);
+    expect(formatted).toContain("&lt;i&gt;Hide");
+    expect(formatted).toContain("&lt;b&gt;fast");
   });
 
   it("says when Horatio's line has changed since staff's words replaced it", () => {

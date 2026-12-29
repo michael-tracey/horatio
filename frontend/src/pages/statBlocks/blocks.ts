@@ -1,11 +1,9 @@
 import type { EncounterSheetOut, StatBlockSourceOut, TestPool, TurnOut } from "../../api/types";
-import { healthRows } from "../../health";
 import { ordinal } from "../character/embrace";
 import { itemPools, stockPools } from "../play/carried";
 import { equipmentModifiers } from "../play/equipped";
 import { damageShort, situations, switchedDamage, topAttacks, total, variantNow, variantsOn, type Modifier } from "../play/pools";
 import { byInitiative, stockRank, type Rank } from "../play/scene";
-import { memberName } from "../play/tracker";
 import { bracketed, specialtiesByParent, specialtyName } from "../printSpecialties";
 import { attacksText } from "../troupe/stockNpcs";
 import { pageText } from "../troupe/bookPage";
@@ -85,11 +83,14 @@ type Drafted = { key: string; about: string; own: Words; staffOnly?: boolean };
 
 const draft = (key: string, about: string, own: Words): Drafted => ({ key, about, own });
 
-/** A line with staff's words in place of Horatio's; its boxes stay the NPC's own. */
+/** A member of a group's line of boxes. Its name is set with the NPC's own numbers (#1691), and only there, so the Play View, scenes and this call it the same. */
+export const isMember = (key: string) => key.startsWith("member:");
+
+/** A line with staff's words in place of Horatio's; its boxes, and a member's name, stay the NPC's own. */
 function withChange(d: Drafted, source: Pick<StatBlockSourceOut, "changes">): Line {
   const change = source.changes.find((c) => c.line === d.key);
   if (!change) return { ...d, ...d.own, changed: null };
-  return { ...d, label: change.label, text: change.text, tracks: d.own.tracks, changed: { forGood: change.for_good, since: change.replaced !== said(d.own) } };
+  return { ...d, label: isMember(d.key) ? d.own.label : change.label, text: change.text, tracks: d.own.tracks, changed: { forGood: change.for_good, since: change.replaced !== said(d.own) } };
 }
 
 const attackName = (pool: TestPool) => {
@@ -123,6 +124,24 @@ function attackWords(pool: TestPool, counting: Counting): string {
   return `${poolText(pool, counting)}, ${usual}${fast.length ? `; with Celerity ${damageShort(pool.damage, fast)}` : ""}`;
 }
 
+type Numbers = StatBlockSourceOut["numbers"];
+
+/** A row of boxes for what it spends, "Blood (1/round)"; none for one with nothing to spend. */
+const resourceTrack = (n: Numbers): Track => ({
+  name: `${n.resource_name}${n.resource_per_turn.now ? ` (${n.resource_per_turn.now}/round)` : ""}`,
+  boxes: n.resource_name ? n.resource_size.now : 0,
+  kind: "blood",
+});
+const willpowerTrack = (n: Numbers): Track => ({ name: "Willpower", boxes: n.willpower.now, kind: "willpower" });
+/** Those staff gave it, such as armour. */
+const extraTracks = (n: Numbers): Track[] => n.tracks.map((t) => ({ name: t.name, boxes: t.boxes, kind: "other" }));
+
+/** Staff's reminders beside its health, for one that has them. */
+const besideHealth = (n: Numbers): Drafted[] => [
+  ...(n.heals ? [draft("heals", "How it heals", words("Heals", n.heals))] : []),
+  ...(n.resists ? [draft("resists", "What it resists", words("Resists", n.resists))] : []),
+];
+
 const HEALTH: Record<string, BoxKind> = { Healthy: "healthy", Injured: "injured", Incapacitated: "incapacitated" };
 
 /** Lines staff write if they like, blank until then. */
@@ -140,13 +159,15 @@ function stockAttacks(stock: Stock): string[] {
 
 function stockLines(source: StatBlockSourceOut, stock: Stock): Drafted[] {
   const { stats, count } = stock;
-  const resource = stats.resource;
+  const { numbers } = source;
+  const memberName = (n: number) => numbers.members[n] ?? `Member ${n}`;
   const tracks: Track[] = [
-    { name: "Health", boxes: stats.health, kind: "health" as const },
-    { name: `${resource.name}${resource.per_turn ? ` (${resource.per_turn}/round)` : ""}`, boxes: resource.name ? resource.size : 0, kind: "blood" as const },
-    { name: "Willpower", boxes: stats.willpower, kind: "willpower" as const },
+    { name: "Health", boxes: numbers.health.reduce((sum, h) => sum + h.now, 0), kind: "health" as const },
+    resourceTrack(numbers),
+    willpowerTrack(numbers),
     // Its kind's own counters (True Faith), kept for a single Stock NPC only.
     ...(count > 1 ? [] : stats.pools.map((p) => ({ name: p.name, boxes: p.most, kind: "other" as const }))),
+    ...extraTracks(numbers),
   ].filter((t) => t.boxes > 0);
   const members = Array.from({ length: count }, (_, i) => i + 1);
   const skill = stats.skill_pools[0]?.pool;
@@ -163,6 +184,7 @@ function stockLines(source: StatBlockSourceOut, stock: Stock): Drafted[] {
     ...(count > 1
       ? members.map((n) => draft(`member:${n}`, memberName(n), words(memberName(n), "", tracks)))
       : [draft("tracks", "Health and resources", words("", "", tracks))]),
+    ...besideHealth(numbers),
     draft(
       "specialisations",
       "Specialisations",
@@ -197,7 +219,8 @@ const of = (sheet: Sheet, category: string) => sheet.traits.filter((t) => t.cate
 const traitName = (t: Trait) => (t.specializes ? specialtyName(t) : t.detail ? `${t.name}: ${t.detail}` : t.name);
 
 function sheetLines(source: StatBlockSourceOut, sheet: Sheet, named: Named): Drafted[] {
-  const willpower = of(sheet, "willpower_sources").find((t) => t.name === "Willpower")?.rating ?? 0;
+  const { numbers } = source;
+  const willpower = numbers.willpower.now;
   const modifiers: Modifier[] = [...sheet.modifiers, ...equipmentModifiers(sheet.equipment, sheet.equipped)];
   const counting = { willpower, modifiers };
   // A power's own test is on the Play View only while the power is.
@@ -233,28 +256,24 @@ function sheetLines(source: StatBlockSourceOut, sheet: Sheet, named: Named): Dra
     draft(
       "health",
       "Health",
-      words("Health", "", healthRows(sheet.traits).filter((h) => h.boxes > 0).map((h) => ({ name: h.name, boxes: h.boxes, kind: HEALTH[h.name] ?? "health" }))),
+      words("Health", "", numbers.health.filter((h) => h.now > 0).map((h) => ({ name: h.name, boxes: h.now, kind: HEALTH[h.name] ?? "health" }))),
     ),
     draft(
       "tracks",
-      "Blood and Willpower",
+      "Resources and extra tracks",
       words(
         "",
         "",
-        (blood.pool
-          ? [
-              // A ghoul's: its vitae, and the human Blood it can't spend (MET: VtM core p. 297).
-              { name: `Vitae (${blood.per_turn}/round)`, boxes: blood.most, kind: "blood" as const },
-              { name: "Human Blood", boxes: blood.pool - blood.most, kind: "other" as const },
-              { name: "Willpower", boxes: willpower, kind: "willpower" as const },
-            ]
-          : [
-              { name: `Blood (${blood.per_turn}/round)`, boxes: blood.most, kind: "blood" as const },
-              { name: "Willpower", boxes: willpower, kind: "willpower" as const },
-            ]
-        ).filter((t) => t.boxes > 0),
+        [
+          resourceTrack(numbers),
+          // A ghoul's resource is its vitae; the rest is human Blood it can't spend (MET: VtM core p. 297).
+          ...(blood.pool ? [{ name: "Human Blood", boxes: blood.pool - numbers.resource_size.now, kind: "other" as const }] : []),
+          willpowerTrack(numbers),
+          ...extraTracks(numbers),
+        ].filter((t) => t.boxes > 0),
       ),
     ),
+    ...besideHealth(numbers),
     draft(
       "attributes",
       "Attributes",
@@ -294,7 +313,7 @@ export function blockOf(source: StatBlockSourceOut, named: Named = (t) => t): Bl
   // stay, saying so, rather than vanish. A member who is gone from the group goes.
   const known = new Set([...drafted.map((d) => d.key), TURN]);
   const left = source.changes
-    .filter((c) => !known.has(c.line) && !c.line.startsWith("power:") && !c.line.startsWith("member:") && c.text)
+    .filter((c) => !known.has(c.line) && !c.line.startsWith("power:") && !isMember(c.line) && c.text)
     .map((c) => draft(c.line, c.label || "A line Horatio no longer has", words("", "")));
   return {
     id: source.character_id,

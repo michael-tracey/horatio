@@ -287,7 +287,7 @@ Horatio works out an NPC's health, Willpower and resource (Blood, Rage and so on
 3. Note how it **Heals** ("1 normal a round") and what it **Resists** ("ignores 2 damage"). They're shown beside its health as reminders; Horatio doesn't apply them.
 4. Choose **Save its numbers**.
 
-Its Play View and its card in a scene use them at once: the boxes are there to tap, with Undo and the log, and work with no signal like any others. Your number shows with Horatio's beside it, such as **Health 12 (8 by the book)**. **Reset** fills every track again. If you lower a number below what's already marked, every box it has left is marked.
+Its Play View, its card in a scene and its [stat block](#an-encounter-sheet) use them at once. On the first two, the boxes are there to tap, with Undo and the log, and work with no signal like any others. Your number shows with Horatio's beside it, such as **Health 12 (8 by the book)**. **Reset** fills every track again. If you lower a number below what's already marked, every box it has left is marked.
 
 - **A sheeted NPC** has three health boxes, **Healthy**, **Injured** and **Incapacitated**: say how many levels are in each. Its sheet itself doesn't change.
 - **A Stock NPC made a full sheet** keeps its numbers, with its health levels shared out over those three.
@@ -1949,11 +1949,11 @@ A scene's **Encounter sheet**, linked at its top, sets out the fight to copy int
 
 - **Tactics**: how they fight, as you write it. **Save tactics** keeps it with the scene.
 - **Turn order**: everyone in the scene, players' characters too, highest initiative first, with their initiative with Celerity, best attack and Dodge. This line is all it shows of a player's character.
-- **Stat blocks**: one for each NPC, [Quick NPCs](#quick-npcs) too, with boxes for health, Blood or its like, and Willpower. A Stock NPC's has its specialisations, powers and pools, with a row of boxes for each member of a [group](#a-group-of-stock-npcs). A sheeted NPC's has its attributes with their focuses, skills, disciplines and other traits, then its initiative, attacks and defences.
+- **Stat blocks**: one for each NPC, [Quick NPCs](#quick-npcs) too, with boxes for health, Blood or its like, and Willpower. Where you [set its own numbers](#an-npcs-own-numbers), it has those, with its extra tracks, how it heals and what it resists. A Stock NPC's has its specialisations, powers and pools, with a line of boxes for each member of a [group](#a-group-of-stock-npcs), by its name. A sheeted NPC's has its attributes with their focuses, skills, disciplines and other traits, then its initiative, attacks and defences.
 
 An attack gives its damage, normal and exceptional, where Horatio works it out, and says when it's aggravated. It doesn't for a Stock NPC: choose **Damage** beside **Add** and write it. The pools count nothing switched on, and full Willpower for defences.
 
-**Change** any line to put it in your own words. Keep it **For this scene only**, or **For good, with the NPC**, so it shows wherever its stat block does. A line for this scene wins over one for good. A changed line is marked for you, never in the copy or the print. If Horatio's own line changes afterwards, it says so and shows it. **Put back** returns to Horatio's. Leave a line's words blank to leave it out. The boxes stay as Horatio counts them, but you can change the name beside them, to name each member of a group.
+**Change** any line to put it in your own words. Keep it **For this scene only**, or **For good, with the NPC**, so it shows wherever its stat block does. A line for this scene wins over one for good. A changed line is marked for you, never in the copy or the print. If Horatio's own line changes afterwards, it says so and shows it. **Put back** returns to Horatio's. Leave a line's words blank to leave it out. You can add words after a line of boxes, but the boxes and the names of a group's members are changed under [Its own numbers](#an-npcs-own-numbers), so its Play View and scenes have them too.
 
 Powers are names only. Open **Explain or note its powers** and tick one to add what it does, in Horatio's short summary with its page, or write a note of your own.
 

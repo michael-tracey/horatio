@@ -73112,6 +73112,9 @@
             ],
             "title": "Npc Kind Name"
           },
+          "numbers": {
+            "$ref": "#/components/schemas/NpcNumbersOut"
+          },
           "powers": {
             "items": {
               "$ref": "#/components/schemas/BlockPowerOut"
@@ -73149,6 +73152,7 @@
           "name",
           "npc_kind_name",
           "quick",
+          "numbers",
           "powers",
           "changes"
         ],

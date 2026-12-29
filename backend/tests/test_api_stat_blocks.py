@@ -279,3 +279,55 @@ def test_removing_the_scene_takes_its_changes_and_leaves_those_for_good(
     session.expire_all()
     assert session.get(Scene, uuid.UUID(scene_id)) is None
     assert [c.text for c in session.scalars(select(StatBlockLine))] == ["Kept."]
+
+
+def test_a_block_has_the_numbers_staff_set_on_the_npc(troupe: Troupe) -> None:
+    scene_id = new_scene(troupe)
+    rats = shovelheads(troupe)
+    odile = npc(troupe, "Odile")
+    rate(troupe, odile, "clan", "Toreador")
+    rate(troupe, odile, "attributes", "Mental", 4)
+    pin(troupe, scene_id, rats, odile)
+    staff = troupe.storyteller.client
+    ok(
+        staff.put(
+            f"/characters/{rats}/npc/numbers",
+            json={
+                "health": {"Health levels": 6},
+                "willpower": 2,
+                "resource_size": 15,
+                "resource_per_turn": 3,
+                "tracks": [{"name": "Tarred coats", "boxes": 3}],
+                "heals": "1 normal a round",
+                "resists": "ignores 2 damage",
+                "members": {"2": "Nettle"},
+            },
+        )
+    )
+    ok(
+        staff.put(
+            f"/characters/{odile}/npc/numbers",
+            json={"health": {"Healthy": 9}, "willpower": 11, "resource_size": 20},
+        )
+    )
+    group, sheeted = encounter(troupe, scene_id)["blocks"]
+
+    def now(block: dict[str, Any]) -> tuple[Any, ...]:
+        n = block["numbers"]
+        return (
+            [(h["name"], h["now"]) for h in n["health"]],
+            n["willpower"]["now"],
+            (n["resource_name"], n["resource_size"]["now"], n["resource_per_turn"]["now"]),
+        )
+
+    assert now(group) == ([("Health levels", 6)], 2, ("Blood", 15, 3))
+    n = group["numbers"]
+    assert [(t["name"], t["boxes"]) for t in n["tracks"]] == [("Tarred coats", 3)]
+    assert (n["heals"], n["resists"]) == ("1 normal a round", "ignores 2 damage")
+    assert n["members"] == {"2": "Nettle"}
+    health, willpower, resource = now(sheeted)
+    assert health[0] == ("Healthy", 9)
+    assert (willpower, resource[:2]) == (11, ("Blood", 20))
+    # Printed on their own, or from the NPC's page, they are the same.
+    alone = ok(staff.get(f"/troupes/{troupe.id}/stat-blocks", params={"characters": [rats, odile]}))
+    assert [b["numbers"] for b in alone] == [group["numbers"], sheeted["numbers"]]

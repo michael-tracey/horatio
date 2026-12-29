@@ -2,7 +2,7 @@
 (#1692): each line changed, for good or for one scene, with Horatio's line it replaced.
 
 Revision ID: 0365
-Revises: 0363
+Revises: 0364
 Create Date: 2026-12-28 12:00:00.000000
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0365"
-down_revision: str | None = "0363"
+down_revision: str | None = "0364"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

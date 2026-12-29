@@ -114,7 +114,7 @@ What a scene's running staff copy or print to run it from paper: their tactics, 
 _Avoid_: Encounter (alone), fight sheet
 
 **Stat block**:
-An NPC set out in a few lines to copy or print: its boxes, traits, pools and attacks. Staff can put any line in their own words, for good with the NPC or for one scene, and put it back.
+An NPC set out in a few lines to copy or print: its boxes, traits, pools and attacks, with **an NPC's own numbers** where staff set them. Staff can put any line in their own words, for good with the NPC or for one scene, and put it back.
 _Avoid_: Statblock, monster block, character sheet (that is the whole sheet)
 
 **Fight**:

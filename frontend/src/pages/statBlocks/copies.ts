@@ -11,6 +11,19 @@ import { kindOf, shownLines, type Block, type BoxKind, type Encounter, type Turn
  * - a line of boxes is its label, if any, then each row's name and boxes, all three
  *   spaces apart, five boxes to a group with "/" between;
  * - any other is "Label: text", or its text alone.
+ *
+ * What staff set on the NPC itself (#1691) comes in the same shapes:
+ * - its extra tracks are the last rows of a line of boxes, always ⬜: the line with
+ *   its resource and Willpower, or each member's in a group. Another ⬜ row comes
+ *   before them: a kind's own pool, such as True Faith, or a ghoul's Human Blood;
+ * - a member with a name has it as the line's label, in place of "Member 2";
+ * - "Heals: …" and "Resists: …" follow the lines of boxes, for one that has them.
+ *
+ *     Pier Rats × 2 (Stock 4 Vampire)
+ *     Member 1   Health 🟥🟥🟥🟥🟥/🟥   Blood (1/round) 🔴🔴🔴🔴🔴/🔴🔴🔴🔴🔴   Tarred coat ⬜⬜⬜
+ *     Nettle   Health 🟥🟥🟥🟥🟥/🟥   Blood (1/round) 🔴🔴🔴🔴🔴/🔴🔴🔴🔴🔴   Tarred coat ⬜⬜⬜
+ *     Heals: 1 normal a round
+ *     Resists: ignores 2 damage
  */
 
 const EMOJI: Record<BoxKind, string> = { health: "🟥", healthy: "🟩", injured: "🟨", incapacitated: "🟥", blood: "🔴", willpower: "🔵", other: "⬜" };
@@ -92,10 +105,13 @@ const P = '<p style="margin:0 0 3pt 0;font-family:Arial,sans-serif;font-size:10p
 const CELL = "border:1px solid #000000;padding:5pt;vertical-align:top";
 const TABLE = '<table width="100%" style="border-collapse:collapse;width:100%;border:1px solid #000000" border="1" cellspacing="0" cellpadding="6">';
 
+/** Its boxes, on a new line after each 40: LibreOffice widens the block past the page for a longer row, whatever else could break it. */
+const htmlRow = (boxes: number) => row(boxes, "☐").replace(/(?:☐{5}\/){8}/g, "$&<br>");
+
 function htmlLine(line: Words): string {
   const label = line.label ? bold(line.tracks.length ? line.label : `${line.label}:`) : "";
   // Spaces that hold, so a row of boxes stays apart from the name before it.
-  const tracks = line.tracks.map((t) => `<b>${html(t.name)}</b>&nbsp;<span style="color:${COLOURS[t.kind]};font-family:'Segoe UI Symbol','DejaVu Sans',Arial,sans-serif">${row(t.boxes, "☐")}</span>`);
+  const tracks = line.tracks.map((t) => `<b>${html(t.name)}</b>&nbsp;<span style="color:${COLOURS[t.kind]};font-family:'Segoe UI Symbol','DejaVu Sans',Arial,sans-serif">${htmlRow(t.boxes)}</span>`);
   return `${P}${[label, ...tracks, line.text && html(line.text)].filter(Boolean).join(line.tracks.length ? " &nbsp; " : " ")}</p>`;
 }
 
