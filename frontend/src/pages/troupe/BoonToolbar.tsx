@@ -6,13 +6,13 @@ import { DateInput } from "../../components/DateInput";
 import { Segmented } from "../../components/Segmented";
 import { Button, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
-import { everyBoon, GROUP_MOST, moreSet, narrowed, partyOf, type Direction, type LedgerGroup, type LedgerSearch, type LedgerSort } from "./boonSearch";
+import { everyBoon, GROUP_MOST, moreSet, narrowed, partyOf, type Direction, type LedgerChange, type LedgerGroup, type LedgerSearch, type LedgerSort } from "./boonSearch";
 import { WhoPicker } from "./WhoPicker";
 
 const count = new Intl.NumberFormat("en-GB");
 
 /** Who the search is narrowed to, a character or a name, as one value to compare. */
-function whoOf(s: LedgerSearch): string {
+function whoOf(s: Pick<LedgerSearch, "character" | "name">): string {
   return s.character ? `c:${s.character}` : s.name ? `name:${s.name}` : "";
 }
 
@@ -45,6 +45,10 @@ const ORDERS: { sort: LedgerSort; direction: Direction; label: string }[] = [
  * row of the view comes at once: not `groupable` (over GROUP_MOST boons), it waits
  * for a narrower search. On a party's own page (#980), where they are on every boon,
  * a side is the other side.
+ *
+ * `search` is as the page was last drawn, which can be behind what was last pressed: a
+ * choice that builds on what is already chosen gives `update` a function of the search as
+ * it now is, so two quick presses keep both (#1699).
  */
 export function BoonToolbar({
   search,
@@ -56,7 +60,7 @@ export function BoonToolbar({
   end,
 }: {
   search: LedgerSearch;
-  update: (change: Partial<LedgerSearch>) => void;
+  update: (change: LedgerChange) => void;
   counts: Partial<Record<BoonView, number>>;
   characters: CharacterChoice[];
   games: BoonGameOut[];
@@ -74,21 +78,29 @@ export function BoonToolbar({
   // Typing waits a moment before it searches.
   const [words, setWords] = useState(search.q);
   // What the search box and the character box last asked for. A search set from
-  // elsewhere, such as the totals strip (#977), is followed: the boxes show it.
+  // elsewhere, such as the totals strip (#977), is followed: the boxes show it. Only
+  // once it is drawn, though: until then the old search still shows, and following
+  // that would undo what is typed (#1699).
   const [asked, setAsked] = useState({ q: search.q, who: whoOf(search) });
-  if (search.q !== asked.q || whoOf(search) !== asked.who) {
-    setAsked({ q: search.q, who: whoOf(search) });
-    if (search.q !== asked.q) setWords(search.q);
-    if (whoOf(search) !== asked.who) setCleared(cleared + 1);
+  const [drawn, setDrawn] = useState(asked);
+  if (search.q !== drawn.q || whoOf(search) !== drawn.who) {
+    const now = { q: search.q, who: whoOf(search) };
+    setDrawn(now);
+    setAsked(now);
+    if (now.q !== asked.q) setWords(now.q);
+    if (now.who !== asked.who) setCleared(cleared + 1);
   }
-  const ask = (change: Partial<LedgerSearch>) => {
-    const next = { ...search, ...change };
-    setAsked({ q: next.q, who: whoOf(next) });
-    update(change);
+  const askWords = (q: string) => {
+    setAsked((now) => ({ ...now, q }));
+    update({ q });
+  };
+  const askWho = (who: Pick<LedgerSearch, "character" | "name">) => {
+    setAsked((now) => ({ ...now, who: whoOf(who) }));
+    update(who);
   };
   useEffect(() => {
     if (words === search.q) return;
-    const wait = setTimeout(() => ask({ q: words }), 300);
+    const wait = setTimeout(() => askWords(words), 300);
     return () => clearTimeout(wait);
   });
   // Counted within a search only: the strip above counts the whole ledger (#977).
@@ -98,14 +110,13 @@ export function BoonToolbar({
     label: v.label,
     count: counted ? (counts[v.value] ?? 0) : undefined,
   }));
-  const showKind = (kind: (typeof KINDS)[number]["value"]) => {
-    const on = search.kinds.includes(kind);
-    update({ kinds: on ? search.kinds.filter((k) => k !== kind) : [...search.kinds, kind] });
-  };
+  const showKind = (kind: (typeof KINDS)[number]["value"]) =>
+    update((now) => ({ kinds: now.kinds.includes(kind) ? now.kinds.filter((k) => k !== kind) : [...now.kinds, kind] }));
   const clear = () => {
     setWords("");
     setCleared(cleared + 1);
-    ask(everyBoon(search));
+    setAsked({ q: "", who: "" });
+    update(everyBoon);
   };
   const order = ORDERS.findIndex((o) => o.sort === search.sort && o.direction === search.direction);
   const party = partyOf(search) !== null;
@@ -227,7 +238,7 @@ export function BoonToolbar({
               characters={characters}
               who={search.character ? `c:${search.character}` : search.name ? "name" : ""}
               name={search.name}
-              onChange={(who, name) => ask(who.startsWith("c:") ? { character: who.slice(2), name: "" } : { character: "", name: who === "name" ? name : "" })}
+              onChange={(who, name) => askWho(who.startsWith("c:") ? { character: who.slice(2), name: "" } : { character: "", name: who === "name" ? name : "" })}
             />
           </Field>
           <Field label="Made from">
@@ -249,7 +260,7 @@ export function BoonToolbar({
               </Select>
             </Field>
           )}
-          <Checkbox label="Flagged only" hint="With a flag still waiting for a ruling." checked={search.flagged} onChange={(flagged) => update({ flagged })} className="self-end" />
+          <Checkbox label="Flagged only" hint="With a flag still waiting for a ruling." checked={search.flagged} onChange={() => update((now) => ({ flagged: !now.flagged }))} className="self-end" />
           {/* On a phone, where the column headings can't be pressed. */}
           <div className="lg:hidden">
             <Field label="Order">

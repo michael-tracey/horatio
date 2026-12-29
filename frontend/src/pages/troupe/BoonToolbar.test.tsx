@@ -1,14 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { use, useState } from "react";
+import { createBrowserRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CharacterChoice } from "../../api/types";
-import { readLedger, type LedgerSearch } from "./boonSearch";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
+import { changed, readLedger, writeLedger, type LedgerSearch } from "./boonSearch";
 import { BoonToolbar } from "./BoonToolbar";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  window.history.replaceState(null, "", "/");
 });
 
 const characters = [{ id: "c1", name: "Agnes Thorne", kind: "pc" }] as CharacterChoice[];
@@ -19,7 +23,7 @@ function Toolbar({ start = "", groupable }: { start?: string; groupable?: boolea
     <QueryClientProvider client={new QueryClient()}>
       <BoonToolbar
         search={search}
-        update={(change) => setSearch((now) => ({ ...now, ...change }))}
+        update={(change) => setSearch((now) => changed(now, change))}
         counts={{ open: 1234, departed: 1, settled: 2, void: 0, pending: 0, all: 1237 }}
         characters={characters}
         games={[]}
@@ -129,5 +133,102 @@ describe("BoonToolbar (#976)", () => {
     fireEvent.click(screen.getByRole("button", { name: "More filters" }));
     expect(screen.getByRole("group", { name: "More filters" })).toBeTruthy();
     expect(screen.queryByLabelText("At a game")).toBeNull();
+  });
+});
+
+/** The toolbar with its search in the address, as the ledger keeps it. A changed page waits to be drawn on `drawn`. */
+function InAddress({ drawn }: { drawn?: Promise<void> }) {
+  const [params, setParams] = useSearchParamsUpdate();
+  const [first] = useState(params.toString());
+  if (drawn && params.toString() !== first) use(drawn);
+  const search = readLedger(params);
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <BoonToolbar
+        search={search}
+        update={(change) => setParams((now) => writeLedger(now, changed(readLedger(now), change)), { replace: true })}
+        counts={{}}
+        characters={characters}
+        games={[]}
+      />
+    </QueryClientProvider>
+  );
+}
+
+describe("BoonToolbar, a second choice made before the page redraws (#1699)", () => {
+  const at = (start: string, drawn?: Promise<void>) => {
+    window.history.replaceState(null, "", `/ledger${start}`);
+    render(<RouterProvider router={createBrowserRouter([{ path: "/ledger", element: <InAddress drawn={drawn} /> }])} />);
+  };
+  const button = (name: string) => screen.getByRole("button", { name });
+  // Both in one act, so the page is still as it was drawn for the second.
+  const quickly = (...presses: (() => void)[]) => act(async () => presses.forEach((press) => press()));
+  const kept = () => readLedger(new URLSearchParams(window.location.search));
+
+  it("keeps both of two kinds", async () => {
+    at("");
+    await quickly(
+      () => button("Major").click(),
+      () => button("Trivial").click(),
+    );
+    expect(kept().kinds).toEqual(["trivial", "major"]);
+    expect(button("Major").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Trivial").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("takes a kind off again when it is pressed twice", async () => {
+    at("?kind=life");
+    await quickly(
+      () => button("Major").click(),
+      () => button("Major").click(),
+    );
+    expect(kept().kinds).toEqual(["life"]);
+  });
+
+  it("takes Flagged only off again when it is pressed twice", async () => {
+    at("?from=2026-01-01");
+    const flagged = screen.getByRole("checkbox", { name: "Flagged only" });
+    await quickly(
+      () => flagged.click(),
+      () => flagged.click(),
+    );
+    expect(kept().flagged).toBe(false);
+  });
+
+  it("keeps a view and a grouping chosen just before Show every boon", async () => {
+    at("?kind=life");
+    await quickly(
+      () => screen.getByRole("radio", { name: /^Settled/ }).click(),
+      () => fireEvent.change(screen.getByRole("combobox", { name: "Group by" }), { target: { value: "night" } }),
+      () => button("Show every boon").click(),
+    );
+    expect(kept()).toMatchObject({ view: "settled", group: "night", kinds: [] });
+  });
+
+  it("keeps what is typed in the search box while the page redraws", async () => {
+    vi.useFakeTimers();
+    let draw = () => {};
+    at("", new Promise<void>((done) => (draw = done)));
+    const box = () => screen.getByRole("searchbox", { name: "Search the ledger" }) as HTMLInputElement;
+    fireEvent.change(box(), { target: { value: "elys" } });
+    await act(async () => vi.advanceTimersByTime(300));
+    expect(kept().q).toBe("elys");
+    expect(box().value).toBe("elys");
+    fireEvent.change(box(), { target: { value: "elysium" } });
+    await act(async () => draw());
+    expect(box().value).toBe("elysium");
+    await act(async () => vi.advanceTimersByTime(300));
+    expect(kept().q).toBe("elysium");
+  });
+
+  it("keeps what is typed over a character picked before", async () => {
+    at("?character=c1");
+    const box = () => screen.getByRole("combobox", { name: "Character or name" }) as HTMLInputElement;
+    expect(box().value).toBe("Agnes Thorne");
+    await act(async () => {
+      fireEvent.change(box(), { target: { value: "Agnes" } });
+    });
+    expect(kept().character).toBe("");
+    expect(box().value).toBe("Agnes");
   });
 });
