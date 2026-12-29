@@ -722,6 +722,8 @@ function StockCard({
         ) : (
           <ErrorText error={view.error} />
         )}
+        {/* Its taps not yet saved, or refused with it (#1717). */}
+        {(sync.waiting > 0 || sync.error) && <SyncStatus sync={sync} />}
         <Button variant="secondary" className="self-start" onClick={onRemove} disabled={!onRemove}>
           Remove from the scene
         </Button>
@@ -910,6 +912,8 @@ function SceneCard({
         ) : (
           <ErrorText error={view.error} />
         )}
+        {/* Its taps not yet saved, or refused with it (#1717). */}
+        {(sync.waiting > 0 || sync.error) && <SyncStatus sync={sync} />}
         <Button variant="secondary" className="self-start" onClick={onRemove} disabled={!onRemove}>
           Remove from the scene
         </Button>

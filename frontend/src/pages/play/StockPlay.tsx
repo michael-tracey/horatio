@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Card, ErrorText, Loading } from "../../components/ui";
+import { Card } from "../../components/ui";
 import { usePreferences } from "../../hooks";
 import { kindPages, resourceText } from "../troupe/npcKinds";
 import { RulesCard, StatBlock } from "../troupe/StockNpcBuilder";
@@ -28,7 +28,7 @@ export function StockPlay({ characterId, play }: { characterId: string; play: Pl
   const [params] = useSearchParams();
   const prefs = usePreferences();
   const awake = useKeepAwake(prefs.keep_awake);
-  const { view, shown, sync, accept } = play;
+  const { instead, shown, sync, accept } = play;
   // Each tap says what it did in a toast, with Undo.
   const tap = useToldTap(play);
   // Opened from a Scene view's card: the way back is to that scene.
@@ -42,7 +42,7 @@ export function StockPlay({ characterId, play }: { characterId: string; play: Pl
   if (!shown || !stock) {
     return (
       <StockShell back={back} builder={builder} sync={sync} awake={awake}>
-        {view.isPending ? <Loading /> : <ErrorText error={view.error} />}
+        {instead}
       </StockShell>
     );
   }

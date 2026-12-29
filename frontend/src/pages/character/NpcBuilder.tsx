@@ -5,8 +5,9 @@ import { HouseMark } from "../../components/HouseMark";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CatalogueOut, CharacterOut, SheetOut, TraitOut } from "../../api/types";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input } from "../../components/ui";
 import { useAction, usePreferences, useUnavailable } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { PrintAndBadge } from "./Badge";
 import { NpcPicks } from "./NpcPicks";
 import { NpcNumbersCard } from "../troupe/NpcNumbers";
@@ -85,8 +86,10 @@ const SECTIONS: { title: string; categories: string[]; split?: boolean; powers?:
 export function NpcBuilder({ character }: { character: CharacterOut }) {
   const path = { params: { path: { character_id: character.id } } };
   const sheet = useQuery({ queryKey: ["sheet", character.id, null], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/sheet", path)) });
+  const sheetLoaded = useLoaded(sheet);
   const tally = useQuery({ queryKey: ["tally", character.id], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/npc/tally", path)) });
   const catalogue = useCharacterCatalogue(character);
+  const catalogueLoaded = useLoaded(catalogue);
   // What the NPC's kind leaves off the Vampire sheet: a mortal has no Generation or Humanity.
   const kinds = useQuery({ queryKey: ["npc-kinds"], queryFn: () => unwrap(api.GET("/api/npc-kinds")), staleTime: Infinity });
   const panels = kinds.data?.find((k) => k.key === character.npc_kind)?.panels;
@@ -105,8 +108,8 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
     return found;
   }, [tally.data]);
 
-  if (sheet.isPending || catalogue.isPending) return <Loading />;
-  if (!sheet.data || !catalogue.data) return <ErrorText error={sheet.error ?? catalogue.error} />;
+  if (sheetLoaded.instead) return sheetLoaded.instead;
+  if (catalogueLoaded.instead) return catalogueLoaded.instead;
   const broken = tally.data?.broken ?? [];
 
   return (
@@ -115,31 +118,31 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
       <div className="grid content-start gap-4 md:grid-cols-2">
         {hasDomitor && (
           <div className={WIDE}>
-            <DomitorCard character={character} sheet={sheet.data} catalogue={catalogue.data} canChange />
+            <DomitorCard character={character} sheet={sheetLoaded.data} catalogue={catalogueLoaded.data} canChange />
           </div>
         )}
         {/* Who it is and its Morality, small, side by side; then the long parts in sheet order. */}
         <Identity
-          sheet={sheet.data}
-          catalogue={catalogue.data}
+          sheet={sheetLoaded.data}
+          catalogue={catalogueLoaded.data}
           troupeId={rulesTroupe(character)}
           withoutClan={!!hasDomitor}
           wide={panels?.morality === false}
           onChange={(c) => set.mutate(c)}
         />
         {panels?.morality !== false && (
-          <Morality sheet={sheet.data} catalogue={catalogue.data} troupeId={rulesTroupe(character)} marks={marks} onChange={(c) => set.mutate(c)} />
+          <Morality sheet={sheetLoaded.data} catalogue={catalogueLoaded.data} troupeId={rulesTroupe(character)} marks={marks} onChange={(c) => set.mutate(c)} />
         )}
-        <Attributes sheet={sheet.data} catalogue={catalogue.data} troupeId={rulesTroupe(character)} marks={marks} onChange={(c) => set.mutate(c)} />
+        <Attributes sheet={sheetLoaded.data} catalogue={catalogueLoaded.data} troupeId={rulesTroupe(character)} marks={marks} onChange={(c) => set.mutate(c)} />
         {SECTIONS.map((section) => (
           <Section
             key={section.title}
             {...section}
             noGeneration={panels?.generation === false}
-            inClan={inClanOf(sheet.data, catalogue.data)}
+            inClan={inClanOf(sheetLoaded.data, catalogueLoaded.data)}
             character={character}
-            sheet={sheet.data}
-            catalogue={catalogue.data}
+            sheet={sheetLoaded.data}
+            catalogue={catalogueLoaded.data}
             marks={marks}
             onChange={(c) => set.mutate(c)}
             onRename={(r) => rename.mutate(r)}

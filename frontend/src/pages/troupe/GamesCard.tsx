@@ -7,7 +7,7 @@ import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { CardHeading, SectionLabel } from "../../components/Headings";
 import { AtHandle } from "../../components/PersonPicker";
-import { Button, Card, ErrorText, Loading } from "../../components/ui";
+import { Button, Card, ErrorText } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
@@ -35,6 +35,7 @@ export function GamesCard({ troupe, canAddGames, running }: { troupe: TroupeOut;
     queryKey: ["troupe-games", troupe.id],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/games", { params: { path: { troupe_id: troupe.id } } })),
   });
+  const loaded = useLoaded(games);
   return (
     <Card
       title="Games"
@@ -45,11 +46,9 @@ export function GamesCard({ troupe, canAddGames, running }: { troupe: TroupeOut;
         </Button>
       }
     >
-      {games.isPending ? (
-        <Loading />
-      ) : games.error ? (
-        <ErrorText error={games.error} />
-      ) : games.data.length === 0 ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length === 0 ? (
         <EmptyState
           title="No games planned yet."
           action={
@@ -63,7 +62,7 @@ export function GamesCard({ troupe, canAddGames, running }: { troupe: TroupeOut;
         </EmptyState>
       ) : (
         <ul className="flex flex-col divide-y divide-ash" aria-label="Games to come">
-          {games.data.map((g) => (
+          {loaded.data.map((g) => (
             <GameRow key={g.id} troupeId={troupe.id} game={g} running={running} />
           ))}
         </ul>

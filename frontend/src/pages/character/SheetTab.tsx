@@ -1145,9 +1145,9 @@ export function canRaise(trait: SheetTraitOut, sheet: { npc: boolean; retired: b
  * for only once the discipline is opened, from the Play View's reference of the saved sheet.
  */
 export function SheetPowers({ characterId, splat, discipline, next }: { characterId: string; splat: string; discipline: string; next: number | null }) {
-  const { reference, loading, error } = useReference(characterId);
+  const { reference, loading, instead } = useReference(characterId);
   if (loading) return <p>Loading its powers…</p>;
-  if (!reference) return <ErrorText error={error} />;
+  if (!reference) return instead;
   const found = reference.disciplines.find((d) => d.name === discipline);
   return (
     <>

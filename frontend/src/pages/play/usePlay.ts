@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
 import type { PlayView } from "../../api/types";
+import { useLoaded } from "../../loaded";
 import { afterSending, ITEM, loadQueue, saveQueue, withPending, type makeTap, type Shown, type Tap } from "./tracker";
 import { tapsFor } from "./flaws";
 import { USE } from "../../production";
@@ -25,16 +26,23 @@ export type Sync = {
  * A character's Play View with its taps: shown at once, kept on the device until
  * the server has them, and sent in the order they were made whenever there is a
  * connection. Other devices' taps arrive with each refresh.
+ *
+ * What it shows stays through a lost connection or a fault of the server's, and goes only
+ * once the server says the character is gone or no longer theirs (#1717): `refused`, with
+ * what to show `instead`. The taps go on being sent then, and `sync` says if they can't be.
  */
 export function usePlay(characterId: string) {
   const client = useQueryClient();
   const queryKey = useMemo(() => ["play", characterId], [characterId]);
-  const view = useQuery({
+  const asked = useQuery({
     queryKey,
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/play", { params: { path: { character_id: characterId } } })),
     refetchInterval: REFRESH,
     refetchOnWindowFocus: true,
   });
+  const loaded = useLoaded(asked);
+  const view = { data: loaded.data, isPending: asked.isPending, fetchStatus: asked.fetchStatus, error: asked.error };
+  const refused = !loaded.data && asked.data !== undefined;
   const [queue, setQueue] = useState<Tap[]>(() => loadQueue(characterId));
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [sending, setSending] = useState(false);
@@ -127,8 +135,8 @@ export function usePlay(characterId: string) {
   );
   const tap = useCallback((what: Parameters<typeof makeTap>[0]): Tap => taps(what)[0]!, [taps]);
 
-  const sync: Sync = { online, waiting: queue.length, sending, error, asOf: view.dataUpdatedAt || null };
-  return { view, shown, tap, taps, sync, accept };
+  const sync: Sync = { online, waiting: queue.length, sending, error, asOf: asked.dataUpdatedAt || null };
+  return { view, instead: loaded.instead, refused, shown, tap, taps, sync, accept };
 }
 
 /** What `usePlay` gives: a Play View, its taps and how they are syncing. */

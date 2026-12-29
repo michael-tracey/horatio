@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { EquipmentItemOut } from "../../api/types";
 import { pageLabel } from "../../components/TraitInfo";
-import { Badge, Button, ErrorText, Loader } from "../../components/ui";
+import { Badge, Button, Loader } from "../../components/ui";
 import { NO_EQUIPMENT } from "../character/EquipmentTab";
 import { ExpiryLine } from "../character/ExpiryLine";
 import { ItemActions } from "../character/ItemActions";
@@ -59,14 +59,9 @@ export function EquipmentTab({
   kept?: EquipmentItemOut[];
   empty?: ReactNode;
 }) {
-  const { equipment, error } = useEquipment(characterId);
+  const { equipment, instead, loading } = useEquipment(characterId);
   const held = equipment?.items ?? kept;
-  if (!held)
-    return error ? (
-      <ErrorText error={error} />
-    ) : (
-      <Loader />
-    );
+  if (!held) return loading ? <Loader /> : instead;
   const going = view ? itemsGoing(view.log) : new Set<string>();
   const items = combatFirst(held.filter((i) => !going.has(i.id)));
   // Giving and discarding need the tab's own answer: who may, and to whom.

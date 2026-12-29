@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { BoonbreakerOut, CharacterChoice } from "../../api/types";
 import { appealText, BREAKER_PAGE, kindName, owes, voidsText } from "../../boons";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
@@ -20,8 +20,9 @@ export function Boonbreakers({ troupeId, characters }: { troupeId: string; chara
     queryKey: ["boonbreakers", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/boonbreakers", { params: { path: { troupe_id: troupeId } } })),
   });
-  const standing = marks.data?.marks.filter((m) => !m.lifted_at) ?? [];
-  const lifted = marks.data?.marks.filter((m) => m.lifted_at) ?? [];
+  const loaded = useLoaded(marks);
+  const standing = loaded.data?.marks.filter((m) => !m.lifted_at) ?? [];
+  const lifted = loaded.data?.marks.filter((m) => m.lifted_at) ?? [];
   return (
     <Card
       title="Boonbreakers"
@@ -38,10 +39,8 @@ export function Boonbreakers({ troupeId, characters }: { troupeId: string; chara
         they hold Disgraced while the mark stands. Mercy lifts it.
       </p>
       {declaring && <DeclareForm troupeId={troupeId} characters={characters} onDone={() => setDeclaring(false)} />}
-      {marks.isPending ? (
-        <Loading />
-      ) : marks.error ? (
-        <ErrorText error={marks.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : standing.length === 0 && lifted.length === 0 ? (
         !declaring && <Empty>No Boonbreakers.</Empty>
       ) : (
@@ -80,7 +79,8 @@ function DeclareForm({ troupeId, characters, onDone }: { troupeId: string; chara
       ),
     enabled: Boolean(characterId),
   });
-  const owedByThem = preview.data?.boons.filter((b) => b.debtor.character_id === characterId) ?? [];
+  const loaded = useLoaded(preview);
+  const owedByThem = loaded.data?.boons.filter((b) => b.debtor.character_id === characterId) ?? [];
   const save = useAction(async () => {
     await unwrap(
       api.POST("/api/troupes/{troupe_id}/boonbreakers", {
@@ -116,18 +116,16 @@ function DeclareForm({ troupeId, characters, onDone }: { troupeId: string; chara
         </Select>
       </Field>
       {characterId &&
-        (preview.isPending ? (
-          <Loading />
-        ) : preview.error ? (
-          <ErrorText error={preview.error} />
+        (loaded.instead ? (
+          loaded.instead
         ) : (
           <>
             <p role="status" className="text-sm text-parchment">
-              {voidsText(preview.data)}
+              {voidsText(loaded.data)}
             </p>
-            {preview.data.boons.length > 0 && (
+            {loaded.data.boons.length > 0 && (
               <ul aria-label="Boons it makes void" className="ml-4 list-disc text-xs text-mist">
-                {preview.data.boons.map((b) => (
+                {loaded.data.boons.map((b) => (
                   <li key={b.id}>
                     {owes(b)}, {kindName(b.kind).toLowerCase()}
                     {b.reason && `: ${b.reason}`}

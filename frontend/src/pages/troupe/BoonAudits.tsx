@@ -4,9 +4,10 @@ import { Link, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BoonAuditSummaryOut } from "../../api/types";
 import { useToast } from "../../components/Toast";
-import { Button, Card, Empty, ErrorText, Field, Loading, Select } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 function useAudits(troupeId: string) {
   return useQuery({
@@ -24,12 +25,13 @@ function useAudits(troupeId: string) {
  */
 export function AuditsCard({ troupeId, inPlay = false }: { troupeId: string; inPlay?: boolean }) {
   const audits = useAudits(troupeId);
+  const loaded = useLoaded(audits, { compact: true });
   const toast = useToast();
   // A character's page of the ledger links here to audit them (#980): ?character=<id>.
   const [params] = useSearchParams();
   const [asked, setSubject] = useState(params.get("character") ?? "");
   // Only one they may audit: a link may name another.
-  const subject = audits.data?.subjects.some((s) => s.id === asked) ? asked : "";
+  const subject = loaded.data?.subjects.some((s) => s.id === asked) ? asked : "";
   const [givenTo, setGivenTo] = useState("");
   const make = useAction(
     async () => {
@@ -53,18 +55,16 @@ export function AuditsCard({ troupeId, inPlay = false }: { troupeId: string; inP
         shows who has left only as the court knows it (the Who&apos;s Who). Give it to a character, and their player reads it in the Play View.
         {inPlay && " What you do here is logged as your character."}
       </p>
-      {audits.isPending ? (
-        <Loading compact />
-      ) : audits.error ? (
-        <ErrorText error={audits.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : (
         <>
-          {audits.data.can_audit && (
+          {loaded.data.can_audit && (
             <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
               <Field label="Audit">
                 <Select value={subject} onChange={(e) => setSubject(e.target.value)}>
                   <option value="">Choose a character…</option>
-                  {audits.data.subjects.map((s) => (
+                  {loaded.data.subjects.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
@@ -74,7 +74,7 @@ export function AuditsCard({ troupeId, inPlay = false }: { troupeId: string; inP
               <Field label="Give it to">
                 <Select value={givenTo} onChange={(e) => setGivenTo(e.target.value)}>
                   <option value="">No one yet</option>
-                  {audits.data.recipients.map((r) => (
+                  {loaded.data.recipients.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name}
                     </option>
@@ -87,12 +87,12 @@ export function AuditsCard({ troupeId, inPlay = false }: { troupeId: string; inP
             </div>
           )}
           <ErrorText error={make.error} />
-          {audits.data.audits.length === 0 ? (
+          {loaded.data.audits.length === 0 ? (
             <Empty>No audits yet.</Empty>
           ) : (
             <ul aria-label="Audits" className="mt-3 flex flex-col divide-y divide-ash/60">
-              {audits.data.audits.map((a) => (
-                <AuditRow key={a.id} troupeId={troupeId} audit={a} recipients={audits.data.recipients} />
+              {loaded.data.audits.map((a) => (
+                <AuditRow key={a.id} troupeId={troupeId} audit={a} recipients={loaded.data.recipients} />
               ))}
             </ul>
           )}

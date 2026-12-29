@@ -9,6 +9,7 @@ import { useAction } from "../../hooks";
 import { lazyPart } from "../../staleBuild";
 import { ACCEPT, MAX_BYTES } from "../news/PostForm";
 import { useLoaded } from "../../loaded";
+import type { EditorBox } from "../character/RichEditor";
 import { CONVERSATION_REFRESH, SHOWN } from "./conversations";
 
 const RichEditor = lazyPart(() => import("../character/RichEditor"), <Loading compact />);
@@ -127,18 +128,37 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
   const draft = data.draft;
   const hintId = useId();
   const [text, setText] = useState(draft?.text ?? "");
-  // A fresh box after each message is sent or thrown away.
-  const [fresh, setFresh] = useState(0);
+  const box = useRef<EditorBox>(null);
+  // Sent or thrown away before the editor had loaded: it opens with nothing in it.
+  const [blank, setBlank] = useState(false);
   const [as, setAs] = useState(draft?.character_id ?? data.write_as[0]?.id ?? "");
   const [tooBig, setTooBig] = useState(false);
   const saved = useRef(draft?.text ?? "");
-  const sending = useRef(false);
+  // While the message is being sent or thrown away, no draft of it is kept; then what was typed since is.
+  const leaving = useRef(false);
+  const [left, setLeft] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const body = (written = text) => ({ text: written, character_id: as || null });
   // Kept quietly: the messages aren't asked for again for a draft only its writer sees.
   const keep = useMutation({ mutationFn: (written: string) => unwrap(api.PUT("/api/conversations/{conversation_id}/draft", { ...path, body: body(written) })) });
-  const throwAway = useAction(() => unwrap(api.DELETE("/api/conversations/{conversation_id}/draft", path)));
-  const send = useAction(() => unwrap(api.POST("/api/conversations/{conversation_id}/draft/send", { ...path, body: body() })));
+  /** Send or throw away what is written: it goes from the box as soon as the server has done so, and what was typed since stays (#1718). */
+  const letGo = async (go: () => Promise<unknown>) => {
+    leaving.current = true;
+    try {
+      await go();
+      saved.current = "";
+      if (box.current) box.current.emptyOf(text);
+      else {
+        setText("");
+        setBlank(true);
+      }
+    } finally {
+      leaving.current = false;
+      setLeft((n) => n + 1);
+    }
+  };
+  const throwAway = useAction(() => letGo(() => unwrap(api.DELETE("/api/conversations/{conversation_id}/draft", path))));
+  const send = useAction(() => letGo(() => unwrap(api.POST("/api/conversations/{conversation_id}/draft/send", { ...path, body: body() }))));
   const attach = useAction(async (file: File) => {
     // What is written so far is kept first, so the draft the picture starts keeps it.
     await unwrap(api.PUT("/api/conversations/{conversation_id}/draft", { ...path, body: body() }));
@@ -159,21 +179,15 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
   useEffect(() => {
     if (text === saved.current) return;
     const timer = setTimeout(() => {
-      if (sending.current) return;
+      if (leaving.current) return;
       saved.current = text;
       keep.mutate(text);
     }, DRAFT_KEPT_AFTER);
     return () => clearTimeout(timer);
-  }, [text]);
+  }, [text, left]);
   const files = draft?.files ?? [];
   const busy = keep.isPending || throwAway.isPending || send.isPending || attach.isPending || remove.isPending;
   const something = text.trim().length > 0 || files.length > 0;
-  const cleared = () => {
-    sending.current = false;
-    setText("");
-    saved.current = "";
-    setFresh((n) => n + 1);
-  };
   const label = data.write_as.length === 1 ? `Message, as ${data.write_as[0]!.name}` : "Message";
   return (
     <form
@@ -181,9 +195,7 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
       className="flex flex-col gap-2 border-t border-ash pt-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!something) return;
-        sending.current = true;
-        send.mutate(undefined, { onSuccess: cleared, onError: () => (sending.current = false) });
+        if (something) send.mutate(undefined);
       }}
     >
       {data.write_as.length > 1 && (
@@ -197,7 +209,7 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
           </Select>
         </Field>
       )}
-      <RichEditor key={fresh} initial={fresh === 0 ? (draft?.text ?? "") : ""} label={label} describedBy={hintId} placeholder="Write a message…" short onChange={setText} />
+      <RichEditor key={String(blank)} box={box} initial={blank ? "" : (draft?.text ?? "")} label={label} describedBy={hintId} placeholder="Write a message…" short onChange={setText} />
       <p id={hintId} className="text-xs text-mist">
         Up to {data.text_limit.toLocaleString("en-GB")} characters{text.length > data.text_limit * 0.8 ? ` (${text.length.toLocaleString("en-GB")} so far)` : ""}. Until you send it, only you see it,
         and you can change it or throw it away. Once sent, it can't be changed or deleted.
@@ -231,7 +243,7 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
           </Button>
         )}
         {(something || draft) && (
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => throwAway.mutate(undefined, { onSuccess: cleared })}>
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => throwAway.mutate(undefined)}>
             Throw it away
           </Button>
         )}

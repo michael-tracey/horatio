@@ -12,6 +12,7 @@ import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Card, ErrorText, Field, Input, Loading, PageTitle, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useReducedMotion } from "../../charts/hooks";
+import { sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
 import { goneOf, NeverLoaded, useLoaded } from "../../loaded";
@@ -278,8 +279,11 @@ function Burn({ letter: l }: { letter: LetterOut }) {
 /** What the troupe's staff do with a letter before it goes out: never edit it. */
 function StaffActions({ letter: l }: { letter: LetterOut }) {
   const [note, setNote] = useState("");
-  const act = useAction(({ action, withNote }: { action: StaffAction; withNote?: boolean }) => staffAct(l.id, action, withNote ? note : ""));
-  const run = (action: StaffAction, withNote = false) => act.mutate({ action, withNote }, { onSuccess: () => setNote("") });
+  const act = useAction(async ({ action, withNote }: { action: StaffAction; withNote?: boolean }) => {
+    await staffAct(l.id, action, withNote ? note : "");
+    if (withNote) setNote((now) => sinceSent(now, note));
+  });
+  const run = (action: StaffAction, withNote = false) => act.mutate({ action, withNote });
   const [changing, setChanging] = useState(false);
   const noted = l.can_decide || l.can_hold || l.can_stop || l.can_end;
   return (
@@ -357,8 +361,8 @@ function StoryActions({ letter: l }: { letter: LetterOut }) {
   const [takenBy, setTakenBy] = useState("");
   const path = { params: { path: { letter_id: l.id } } };
   const breakSeal = useAction(() => unwrap(api.POST("/api/letters/{letter_id}/break-seal", { ...path, body: { note: sealNote } })));
-  const waylay = useAction(() =>
-    unwrap(
+  const waylay = useAction(async () => {
+    await unwrap(
       api.POST("/api/letters/{letter_id}/waylay", {
         ...path,
         body: {
@@ -369,8 +373,9 @@ function StoryActions({ letter: l }: { letter: LetterOut }) {
           taken_by: taken === "taken" && takenBy ? takenBy : null,
         },
       }),
-    ),
-  );
+    );
+    setMessage((now) => sinceSent(now, message));
+  });
   return (
     <div className="flex flex-col gap-3 border-t border-ash/60 pt-3">
       <p className="text-mist">As story, not a hold.</p>
@@ -432,7 +437,7 @@ function StoryActions({ letter: l }: { letter: LetterOut }) {
             <Textarea value={message} rows={2} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />
           </Field>
           <div>
-            <Button type="button" variant="secondary" disabled={waylay.isPending} onClick={() => waylay.mutate(undefined, { onSuccess: () => setMessage("") })}>
+            <Button type="button" variant="secondary" disabled={waylay.isPending} onClick={() => waylay.mutate(undefined)}>
               Waylay the courier
             </Button>
           </div>

@@ -9,6 +9,7 @@ import { InfoButton } from "../../components/InfoButton";
 import { SettingForm, useSettingForm } from "../../components/SettingCard";
 import { useToast } from "../../components/Toast";
 import { Badge, Button, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { CharacterRequests } from "./ConversationRequests";
@@ -364,14 +365,16 @@ export function AddToConversation({ conversation }: { conversation: Conversation
     queryKey: ["conversations", "adding", conversation.id],
     queryFn: () => unwrap(api.GET("/api/conversations/{conversation_id}/choices", { params: { path: { conversation_id: conversation.id } } })),
   });
-  const add = useAction(() =>
-    unwrap(
+  const add = useAction(async () => {
+    await unwrap(
       api.POST("/api/conversations/{conversation_id}/characters", {
         params: { path: { conversation_id: conversation.id } },
         body: { character_id: picked!.id, name: conversation.needs_name_to_add ? name : null },
       }),
-    ),
-  );
+    );
+    setPicked((now) => kept(now, picked, null));
+    setName((now) => kept(now, name, ""));
+  });
   const slug = channelSlug(name);
   const duplicate = (add.error as { detail?: { conversation_id?: string } } | null)?.detail?.conversation_id;
   return (
@@ -380,16 +383,10 @@ export function AddToConversation({ conversation }: { conversation: Conversation
       className="flex flex-col gap-2 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
-        if (picked)
-          add.mutate(undefined, {
-            onSuccess: () => {
-              setPicked(null);
-              setName("");
-            },
-          });
+        if (picked) add.mutate(undefined);
       }}
     >
-      <CharacterPicker key={picked?.id ?? "none"} label="Add a character" listLabel="Characters" choices={choices.data ?? []} picked={picked?.id ?? null} onPick={setPicked} loading={choices.isPending} />
+      <CharacterPicker label="Add a character" listLabel="Characters" choices={choices.data ?? []} picked={picked?.id ?? null} onPick={setPicked} loading={choices.isPending} />
       {picked && conversation.needs_name_to_add && (
         <Field label="Name" hint={slug && conversation.place !== "horatio" ? `With three characters it needs a name. On Discord: #${slug}` : "With three characters it needs a name."}>
           <Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
