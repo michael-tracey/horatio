@@ -9,7 +9,7 @@ import { LinkButton } from "../../components/LinkButton";
 import { Button } from "../../components/ui";
 import { useLoaded } from "../../loaded";
 import { BlockCard } from "./BlockCard";
-import { blockOf } from "./blocks";
+import { blockOf, hasNotes } from "./blocks";
 import { htmlBlocks, plainBlocks } from "./copies";
 import { CopyButton } from "./CopyButton";
 
@@ -50,7 +50,7 @@ function NpcStatBlock({ troupeId, characterId }: { troupeId: string; characterId
         <LinkButton to={`/print/troupes/${troupeId}/stat-blocks?characters=${characterId}${notes ? "&notes=1" : ""}`} target="_blank" rel="noopener" variant="secondary">
           Print
         </LinkButton>
-        {!!found.stock?.notes.trim() && <Checkbox label="Include staff notes" checked={notes} onChange={setNotes} />}
+        {hasNotes(block) && <Checkbox label="Include staff notes" checked={notes} onChange={setNotes} />}
       </div>
       <BlockCard block={block} notes={notes} place={{ troupeId, characterId, onSaved: (saved) => client.setQueryData<StatBlockSourceOut[]>(key, [saved]) }} />
     </div>

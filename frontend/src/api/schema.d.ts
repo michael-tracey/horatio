@@ -16557,8 +16557,8 @@ export interface paths {
         /**
          * Make Pasted
          * @description Make the NPCs, or update those staff chose to, all of them or none. For a scene
-         *     they are Quick NPCs, pinned at its end in this order; one updated is pinned too, and
-         *     stays what it was.
+         *     they are pinned at its end in this order, the Stock NPCs made as Quick NPCs. A sheeted
+         *     one, or one updated, is one of the troupe's NPCs.
          */
         post: operations["make_pasted_api_troupes__troupe_id__npcs_pasted_post"];
         delete?: never;
@@ -40372,10 +40372,13 @@ export interface components {
              * @enum {string}
              */
             result: "made" | "updated";
+            /** Sheeted */
+            sheeted: boolean;
         };
         /**
          * PastedNpcIn
-         * @description A Stock NPC read from a stat block, as staff left it.
+         * @description An NPC read from a stat block, as staff left it: a Stock NPC, or a sheeted one if
+         *     it has `traits`.
          */
         PastedNpcIn: {
             /**
@@ -40418,7 +40421,10 @@ export interface components {
              * @default []
              */
             put_back: string[];
-            /** Rating */
+            /**
+             * Rating
+             * @default 1
+             */
             rating: number;
             /** Size */
             size?: ("alpha" | "beta" | "delta" | "omega") | null;
@@ -40427,6 +40433,8 @@ export interface components {
              * @default []
              */
             specializations: components["schemas"]["Specialization"][];
+            /** Traits */
+            traits?: components["schemas"]["PastedTraitIn"][] | null;
             /** Update */
             update?: string | null;
         };
@@ -40452,11 +40460,38 @@ export interface components {
          * @description What making one would do.
          */
         PastedReviewOut: {
+            /**
+             * Broken
+             * @default []
+             */
+            broken: string[];
             /** Error */
             error: string | null;
+            /**
+             * Refused
+             * @default []
+             */
+            refused: components["schemas"]["RefusedTraitOut"][];
             /** Same Name */
             same_name: components["schemas"]["SameNameOut"][];
             source: components["schemas"]["StatBlockSourceOut"] | null;
+        };
+        /**
+         * PastedTraitIn
+         * @description One of a sheeted NPC's traits, by its name in the troupe's rules.
+         */
+        PastedTraitIn: {
+            /** Category */
+            category: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Name */
+            name: string;
+            /** Rating */
+            rating?: number | null;
         };
         /**
          * PathStart
@@ -44142,6 +44177,16 @@ export interface components {
         RefusalOut: {
             /** Because */
             because: components["schemas"]["TraitRefOut"][];
+            /** Message */
+            message: string;
+        };
+        /**
+         * RefusedTraitOut
+         * @description A trait the troupe's rules don't let it have.
+         */
+        RefusedTraitOut: {
+            /** Index */
+            index: number;
             /** Message */
             message: string;
         };

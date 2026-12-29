@@ -298,6 +298,8 @@ function sheetLines(source: StatBlockSourceOut, sheet: Sheet, named: Named): Dra
       words("Defences", resisting.map((p) => `${p.key.slice("defense:".length)} ${poolText(p, counting)}`).join(", ") + (willpower && resisting.some((p) => p.adds_willpower) ? ", at full Willpower" : "")),
     ),
     draft("items", "What it carries", words("Carries", items.join(", "))),
+    // It has no notes of its own, as a Stock NPC does, so staff's are only here.
+    { ...draft("notes", "Staff notes", words("Staff notes", "")), staffOnly: true },
   ];
 }
 
@@ -335,6 +337,9 @@ export function blockOf(source: StatBlockSourceOut, named: Named = (t) => t): Bl
     }),
   };
 }
+
+/** Whether staff have notes on it, to leave in a copy or out. */
+export const hasNotes = (block: Block) => block.lines.some((l) => l.staffOnly && !isBlank(l));
 
 /** The words after its name: "Stock 4 Vampire". */
 export const kindOf = (block: Block) => block.lines.find((l) => l.key === "kind")?.text ?? "";

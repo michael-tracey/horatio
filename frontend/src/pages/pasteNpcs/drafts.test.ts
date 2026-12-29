@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { blockOf } from "../statBlocks/blocks";
 import { plainBlock } from "../statBlocks/copies";
 import { differences, linesOf, notesOf, problemOf, requestOf, UNCHANGED, wholeOf, type Changes, type Reviewed, type SameName } from "./drafts";
-import { readPaste } from "./reader";
+import { readPaste } from "./paste";
 import { BOOK, stockSource } from "./testBook";
 
 // Every NPC here is made up.
@@ -110,7 +110,7 @@ describe("one that updates an NPC the troupe has", () => {
 });
 
 it("says what stops one being made", () => {
-  const reviewed = (more: Partial<Reviewed> = {}): Reviewed => ({ error: null, source: null, same_name: [], ...more });
+  const reviewed = (more: Partial<Reviewed> = {}): Reviewed => ({ error: null, source: null, same_name: [], refused: [], broken: [], ...more });
   const npc = read("Rusty (Stock 4 Vampire)", "Health 4");
   const edit = (edits: Changes["edits"]) => ({ ...UNCHANGED, edits });
   expect(problemOf(npc, UNCHANGED, reviewed())).toBeNull();

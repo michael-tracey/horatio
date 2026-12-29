@@ -21,21 +21,35 @@ export type CustomKind = components["schemas"]["CustomKind"];
 export type Giant = (typeof SIZES)[number]["key"] | "";
 
 /** What names are read against: the troupe's kinds, and its rules' skills, disciplines and clans. */
-export type Book = { kinds: NpcKind[]; skills: string[]; disciplines: string[]; clans: string[] };
+export type Book = {
+  kinds: NpcKind[];
+  skills: string[];
+  disciplines: string[];
+  clans: string[];
+  /** Every trait of its rules, and their categories, for a sheeted NPC. */
+  traits: SheetTrait[];
+  categories: SheetCategory[];
+};
+
+/** A trait of the rules: its name there and as the troupe calls it, and its rating if it only has one. */
+export type SheetTrait = { category: string; name: string; shown: string; rated: boolean; fixed: number | null };
+/** A category of them, and the trait whose specialisations it holds, if it does. */
+export type SheetCategory = { key: string; name: string; specializes: { category: string; name: string } | null };
 
 /** What staff look over on an NPC, each of which may be a guess. */
-export type Part = "name" | "kind" | "rating" | "count" | "specializations" | "health" | "willpower" | "resource" | "perTurn" | "tracks" | "members" | "giant";
+export type Part = "name" | "kind" | "rating" | "count" | "specializations" | "health" | "willpower" | "resource" | "perTurn" | "tracks" | "members" | "giant" | "traits";
 
 /** A line that has a place on a stat block, in the paste's words, by its key there (blocks.ts). */
 export type SaidLine = { key: string; label: string; text: string };
 
 /** Where text with no place of its own goes. */
 export type Place = "notes" | "block" | "out";
-export type Extra = { text: string; to: Place };
+/** `unless` its stat block has the same anyway, which the server's answer says: its powers by their dots, or a row of boxes. */
+export type Extra = { text: string; to: Place; unless?: { of: string; powers: string[] } | { track: Track } };
 
 export type Track = { name: string; boxes: number };
 
-/** A Stock NPC as the paste has it. What it doesn't say is left out. */
+/** An NPC as the paste has it. What it doesn't say is left out. */
 export type ReadNpc = {
   id: number;
   /** Its text, as pasted. */
@@ -65,6 +79,10 @@ export type ReadNpc = {
   pools: { name: string; total: number }[];
   powers: { name: string; dots: number | null }[];
   extras: Extra[];
+  /** A sheeted NPC's traits, its health in its three parts, and its generation if said by number. */
+  traits?: components["schemas"]["PastedTraitIn"][];
+  parts?: Record<string, number>;
+  generation?: number;
   guesses: Partial<Record<Part, string>>;
   /** Parts it doesn't say, which are only Horatio's best guess. */
   unsaid: Part[];
@@ -77,13 +95,15 @@ export type Reading = { npcs: ReadNpc[]; leftOut: LeftOut[]; refused: string | n
 export const PASTE_MAX = 200_000;
 export const NPCS_MAX = 40;
 /** A line longer than this is prose: it is kept, but not searched for numbers. */
-const LINE_MAX = 600;
+export const LINE_MAX = 600;
 const HEADING_MAX = 260;
-const NOTE_MAX = 200;
-const TRACK_NAME_MAX = 40;
+export const NOTE_MAX = 200;
+export const TRACK_NAME_MAX = 40;
 /** The longest a line on a stat block is, as the server has it. */
 export const TEXT_MAX = 2000;
 export const HEALTH = "Health levels";
+/** What a stat block calls an attack with Athletics (blocks.ts). */
+export const ATTACK = "Thrown or bow";
 
 // --- tidying -----------------------------------------------------------------------------------
 
@@ -108,7 +128,7 @@ export function tidyLines(text: string): string[] {
 
 const SEPARATORS = " ,;:|–—-()[]";
 /** Without the punctuation left at its ends once a part of it is read. */
-function trimmed(text: string): string {
+export function trimmed(text: string): string {
   let from = 0;
   let to = text.length;
   while (from < to && SEPARATORS.includes(text[from]!)) from++;
@@ -138,6 +158,29 @@ export function pieces(line: string): string[] {
     else if (line.startsWith(GAP, i)) cut(i, i + GAP.length);
   }
   cut(line.length, line.length);
+  return found.map((p) => p.trim()).filter(Boolean);
+}
+
+/** Cut wherever `at` matches outside brackets: "Lore 2 (Harbour, Docks), Brawl 4" is two. */
+export function splitOutside(text: string, at: RegExp): string[] {
+  const here = new RegExp(at.source, "yu");
+  const found: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth = Math.max(0, depth - 1);
+    else if (!depth) {
+      here.lastIndex = i;
+      const cut = here.exec(text);
+      if (!cut) continue;
+      found.push(text.slice(from, i));
+      from = i + Math.max(1, cut[0].length);
+      i = from - 1;
+    }
+  }
+  found.push(text.slice(from));
   return found.map((p) => p.trim()).filter(Boolean);
 }
 
@@ -177,7 +220,7 @@ function labelMeant(words: string): Label | null {
 }
 
 /** "Carries: a cleaver" cut into its heading and its words; null for a line with no heading. */
-function labelled(line: string): Labelled | null {
+export function labelled(line: string): Labelled | null {
   const at = line.slice(0, 80).search(/[:=]/);
   if (at > 0) {
     const heading = line.slice(0, at).trim();
@@ -201,7 +244,7 @@ type KindFound = { key: string; how: "name" | "also" | "near" | "clan"; said: st
 const FILLER = new Set(["stock", "npc", "npcs", "rating", "rated", "a", "an", "the", "of", "kind", "type"]);
 
 /** The kind some words name, the longest name first, and the words that are left. */
-function kindIn(text: string, book: Book): KindFound | null {
+export function kindIn(text: string, book: Book): KindFound | null {
   const tokens = [...text.slice(0, HEADING_MAX).matchAll(/[\p{L}\d][\p{L}\d'’]*/gu)].slice(0, 14).map((m) => ({ word: m[0], at: m.index, end: m.index + m[0].length }));
   const names = book.kinds.filter((k) => !k.custom).flatMap((k) => [k.name, ...(k.vol2 ? [k.vol2.name] : [])].map((name) => ({ key: k.key, said: plain(name) })));
   const restOf = (from: number, to: number) => {
@@ -250,7 +293,7 @@ export function countIn(name: string): { name: string; count?: number; guess?: b
 }
 
 /** A line's words before its last brackets, and those in them: "Tom (the elder) (Stock 4 Vampire)". */
-function lastBrackets(line: string): { outside: string; inside: string } | null {
+export function lastBrackets(line: string): { outside: string; inside: string } | null {
   const close = line.at(-1);
   if (close !== ")" && close !== "]") return null;
   const open = close === ")" ? "(" : "[";
@@ -292,7 +335,14 @@ function headingOf(line: string, book: Book): Heading | null {
       return { name: last.outside, words: last.inside, rating: rated?.rating, stock: !!rated?.stock || /^stock\b/i.test(last.inside), sure: !!rated };
   }
   const rated = ratingIn(line);
-  if (!rated) return null;
+  if (!rated) {
+    // "Odile Marchetti - Toreador, 11th gen".
+    const cut = line.search(/,| [–—|-] /);
+    const [name, words] = cut > 0 ? [trimmed(line.slice(0, cut)), trimmed(line.slice(cut + (line[cut] === "," ? 1 : 3)))] : ["", ""];
+    if (!words || name.length > 100 || words.split(" ").length > 8 || /\d$/.test(name) || kindIn(name, book)?.rest === "") return null;
+    const kind = kindIn(words, book);
+    return (GENERATION.test(words) && /\d/.test(words)) || (kind && kind.how !== "near") ? { name, words, stock: false, sure: false } : null;
+  }
   const before = trimmed(rated.before);
   const after = trimmed(rated.after);
   if (before) {
@@ -330,7 +380,7 @@ const TRACKS: Record<string, TrackKind> = {
 const ARMOUR = new Set(["armour", "armor", "body armour", "body armor"]);
 
 /** What a row or a number counts, by its name; null for one with a name of its own. */
-function trackMeant(name: string, book: Book): { what: TrackKind; guess: boolean } | null {
+export function trackMeant(name: string, book: Book): { what: TrackKind; guess: boolean } | null {
   const said = plain(name);
   if (Object.hasOwn(TRACKS, said)) return { what: TRACKS[said]!, guess: false };
   if (book.kinds.some((k) => k.resource.name && plain(k.resource.name) === said)) return { what: "resource", guess: false };
@@ -342,7 +392,7 @@ function trackMeant(name: string, book: Book): { what: TrackKind; guess: boolean
 const PER_TURN = /[([]? {0,2}(?:(?:max|maximum|spends?|up to) {1,2}){0,2}(\d{1,2}) {0,2}(?:\/|per|a|an|each|every) {0,2}(?:round|rnd|rd|turn|trn)(?!\p{L}) {0,2}[)\]]?/iu;
 
 /** How much of it is spent a turn, "(2/round)" or "2 per turn", and the words without it. */
-function perTurnIn(text: string): { perTurn: number; rest: string } | null {
+export function perTurnIn(text: string): { perTurn: number; rest: string } | null {
   const found = PER_TURN.exec(text.slice(0, LINE_MAX));
   return found && { perTurn: Number(found[1]), rest: `${text.slice(0, found.index)} ${text.slice(found.index + found[0].length)}`.trim() };
 }
@@ -433,7 +483,7 @@ function looseLine(line: string, book: Book): { said: string; piece: Piece | nul
 
 // --- blocks ----------------------------------------------------------------------------------------
 
-type Block = { heading: Heading | null; lines: string[]; source: string[]; named: "clear" | "guess" | "none" };
+export type Block = { heading: Heading | null; lines: string[]; source: string[]; named: "clear" | "guess" | "none" };
 
 /** Whether a line is part of a stat block by itself: boxes, a known heading, or numbers it knows. */
 function isStat(line: string, book: Book): boolean {
@@ -445,7 +495,7 @@ function isStat(line: string, book: Book): boolean {
 const SECTIONS = new Set(["stats", "statistics", "combat", "attacks", "equipment", "gear", "skills", "disciplines", "powers", "notes", "health", "description", "background", "tactics", "abilities", "specialisations", "specializations"]);
 
 /** The text's stat blocks, each with its first line read, and what is part of none. */
-function blocksIn(lines: string[], book: Book): { blocks: Block[]; leftOut: LeftOut[] } {
+export function blocksIn(lines: string[], book: Book): { blocks: Block[]; leftOut: LeftOut[] } {
   const paragraphs: string[][] = [[]];
   for (const line of lines) {
     if (line) paragraphs.at(-1)!.push(line);
@@ -542,12 +592,12 @@ function trackAtEnd(words: string, book: Book): { name: string; before: string }
 }
 
 type SaidRow = { name: string; boxes: number; perTurn?: number; what: TrackKind | null; plainBox: boolean; guess: boolean };
-type SaidRows = { label: string; rows: SaidRow[]; text: string };
+export type SaidRows = { label: string; rows: SaidRow[]; text: string };
 
 const COPIED_TURN = /^(.*\S) \((\d{1,3})\/round\)$/;
 
 /** What each row of a line in Copy's layout counts: a box of its own colour, or ⬜ for the rest. */
-function copiedSaid(copied: CopiedRows, book: Book): SaidRows {
+export function copiedSaid(copied: CopiedRows, book: Book): SaidRows {
   const seen = new Set<TrackKind>();
   const rows = copied.tracks.map((t, i): SaidRow => {
     const turn = COPIED_TURN.exec(t.name);
@@ -562,6 +612,14 @@ function copiedSaid(copied: CopiedRows, book: Book): SaidRows {
     return { name: what ? name : t.name, boxes: t.boxes, perTurn: what === "resource" && turn ? Number(turn[2]) : undefined, what, plainBox: !what, guess: false };
   });
   return { label: copied.label, rows, text: copied.text };
+}
+
+/** "Health 5, Tarred coat ☐☐☐" as two lines: what is said in numbers, and what is drawn. */
+export function drawnApart(line: string): string[] {
+  if (line.length > LINE_MAX || !rowsIn(line)) return [line];
+  const parts = splitOutside(line, /[,;]/);
+  const said = parts.filter((p) => !rowsIn(p));
+  return said.length && said.length < parts.length && said.every((p) => /\d\)?$/.test(p)) ? [said.join(", "), ...parts.filter((p) => rowsIn(p))] : [line];
 }
 
 const NUMBERED = /^#?\d{1,2}[.):]?$/;
@@ -581,7 +639,7 @@ function nameAfter(found: Rows, book: Book) {
 }
 
 /** The rows of a line drawn by hand: which member's they are, and each one's name. */
-function drawnRows(line: string, book: Book): SaidRows | null {
+export function drawnRows(line: string, book: Book): SaidRows | null {
   const found = rowsIn(line, (w) => !!trackAtEnd(w, book));
   if (!found) return null;
   nameAfter(found, book);
@@ -635,7 +693,7 @@ function drawnRows(line: string, book: Book): SaidRows | null {
 
 const COMBAT = /^Initiative \d{1,3}\..*\bDodge \d{1,3}/;
 const GIANT = /^(alpha|beta|delta|omega)\b/i;
-const HITS = /\b(?:damage|dmg|agg|aggravated|lethal)\b/i;
+export const HITS = /\b(?:damage|dmg|agg|aggravated|lethal)\b/i;
 /** Copy's headings, and each line's key on a stat block. */
 const COPIED: Record<string, string> = { Specialisations: "specialisations", Powers: "powers", Pools: "pools", Damage: "damage", Carries: "items" };
 
@@ -690,7 +748,8 @@ function looksSheeted(block: Block, book: Book, stock: boolean): boolean {
   return attributes.size >= 2 || weak >= 2 || (!rated && dots.skills > 0 && dots.disciplines > 0);
 }
 
-function readBlock(block: Block, id: number, book: Book): ReadNpc {
+/** A Stock NPC's block, or only the name of a sheeted one, whose sheet sheetReader.ts reads. */
+export function readBlock(block: Block, id: number, book: Book): ReadNpc {
   const { heading } = block;
   const saysStock = !!heading?.stock || block.lines.some((l) => l.length <= HEADING_MAX && ratingIn(l)?.stock && !headingOf(l, book));
   const npc: ReadNpc = {
@@ -707,6 +766,9 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
   npc.name = counted.count === undefined ? counted.name : npc.name;
   if (npc.sheeted) {
     npc.name = counted.name;
+    if (counted.count !== undefined) npc.extras.push({ text: `${counted.count} of them`, to: "notes" });
+    if (block.named === "none") npc.guesses.name = "No name found: give it one";
+    else if (block.named === "guess") npc.guesses.name = "Its first line, taken for its name";
     return npc;
   }
   if (block.named === "none") guess("name", "No name found: give it one");
@@ -912,9 +974,11 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
       else if (!copiedLine(l)) extra(l);
       return;
     }
-    const drawn = drawnRows(l, book);
-    if (drawn) boxLines.push(drawn);
-    else looser(l);
+    for (const part of drawnApart(l)) {
+      const drawn = drawnRows(part, book);
+      if (drawn) boxLines.push(drawn);
+      else looser(part);
+    }
   });
 
   // Its kind: what it is called, what it spends, or what it can do.
@@ -1073,12 +1137,4 @@ function specialisedPools(npc: ReadNpc, guess: (part: Part, words: string) => vo
     npc.specializations = [...(npc.specializations ?? []), { type: "skill", name: p.name }];
     guess("specializations", `${p.name} ${p.total} is a specialised pool`);
   }
-}
-
-/** Everything in what was pasted. */
-export function readPaste(text: string, book: Book): Reading {
-  if (text.length > PASTE_MAX) return { npcs: [], leftOut: [], refused: `That's ${text.length.toLocaleString("en-GB")} letters: paste ${PASTE_MAX.toLocaleString("en-GB")} at most at once.` };
-  const { blocks, leftOut } = blocksIn(tidyLines(text), book);
-  if (blocks.length > NPCS_MAX) return { npcs: [], leftOut: [], refused: `That's ${blocks.length} stat blocks: paste ${NPCS_MAX} at most at once.` };
-  return { npcs: blocks.map((b, i) => readBlock(b, i + 1, book)), leftOut, refused: null };
 }

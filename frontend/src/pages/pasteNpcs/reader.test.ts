@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { blockOf } from "../statBlocks/blocks";
 import { plainBlocks, plainEncounter } from "../statBlocks/copies";
-import { PASTE_MAX, readPaste, type ReadNpc } from "./reader";
+import { readPaste } from "./paste";
+import { PASTE_MAX, type ReadNpc } from "./reader";
 import { BOOK, stockSource } from "./testBook";
 
 // Every NPC here is made up.
@@ -210,6 +211,10 @@ describe("a block typed by hand", () => {
     for (const line of ["Rusty | Vampire | Stock 4 | Health 5 | Blood 10", "Rusty, Stock 4 vampire, health 5, blood 10"]) expect(one(line, "Brawl 13")).toMatchObject({ name: "Rusty", kind: "vampire", rating: 4, health: 5, resource: 10, extras: [] });
   });
 
+  it("reads numbers and boxes on one line", () => {
+    expect(one("Rusty (Stock 4 Vampire)", "Health 5, Willpower 2, Tarred coat □□□")).toMatchObject({ health: 5, willpower: 2, tracks: [{ name: "Tarred coat", boxes: 3 }], extras: [] });
+  });
+
   it("knows a sheeted NPC, and doesn't take it for a Stock one", () => {
     const n = one("Odile Marchetti (Toreador, 11th generation)", "Health   Healthy 🟩🟩🟩   Injured 🟨🟨🟨   Incapacitated 🟥🟥🟥", "Attributes: Physical 7 (Dexterity), Social 5, Mental 3", "Skills: Brawl 4, Lore 2 (Harbour)");
     expect([n.name, n.sheeted]).toEqual(["Odile Marchetti", true]);
@@ -239,7 +244,8 @@ describe("what isn't a stat block", () => {
 it("reads any text quickly, however it is made up", () => {
   const nasty = ["(", "[ ", "( ) ", "O ", "O/", "x ", "■ ", "1 ", "a ", "Stock ", "Blood ", "2/", "a: ", "Brawl 13, ", ": ", "- ", "■ a   ", "× 2 ", "1 x ", "\u{1f534}/", "(1/round) ", "and ", ". ", "Physical (", "—", "**", "vampire "];
   for (const piece of nasty) {
-    for (const text of [piece.repeat(Math.floor(PASTE_MAX / piece.length)), (piece.repeat(Math.floor(240 / piece.length)) + "\n").repeat(500), (piece.repeat(Math.floor(590 / piece.length)) + "!\n").repeat(200)]) {
+    // The first is a sheeted NPC's, each line of it a list under a heading.
+    for (const text of ["Ives (Gangrel, 11th generation)\n" + ("Skills: " + piece.repeat(Math.floor(560 / piece.length)) + "\n" + piece.repeat(Math.floor(240 / piece.length)) + "!\n").repeat(240), piece.repeat(Math.floor(PASTE_MAX / piece.length)), (piece.repeat(Math.floor(240 / piece.length)) + "\n").repeat(500), (piece.repeat(Math.floor(590 / piece.length)) + "!\n").repeat(200)]) {
       const from = performance.now();
       readPaste(text, BOOK);
       expect(performance.now() - from, JSON.stringify(piece) + text.length).toBeLessThan(3000);

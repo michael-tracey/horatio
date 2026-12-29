@@ -255,6 +255,107 @@ def test_in_a_scene_they_are_quick_npcs_pinned_in_order(troupe: Troupe) -> None:
     assert send(troupe, rats(another=True), scene_id=str(uuid.uuid4())).status_code == 404
 
 
+# --- with a full sheet -----------------------------------------------------------------------
+
+
+def trait(category: str, name: str, rating: int | None = None, detail: str = "") -> dict[str, Any]:
+    return {"category": category, "name": name, "rating": rating, "detail": detail}
+
+
+def odile(*more: dict[str, Any], **body: Any) -> dict[str, Any]:
+    return {
+        "name": "Odile Marchetti",
+        "npc_kind": "vampire",
+        "traits": [
+            trait("clan", "Toreador"),
+            trait("attributes", "Physical", 7),
+            trait("focus_physicals", "Dexterity", 1),
+            trait("attributes", "Social", 5),
+            trait("skills", "Brawl", 4),
+            trait("skills", "Crafts", 2, "Boats"),
+            trait("skills", "Lore", 2),
+            trait("lore_specializations", "Custom", 1, "Harbour"),
+            trait("disciplines", "Celerity", 2),
+            trait("paths", "Humanity", 4),
+            trait("backgrounds", "Generation", 1),
+            *more,
+        ],
+        **body,
+    }
+
+
+def sheet_of(source: dict[str, Any]) -> set[tuple[str, str, str, int | None]]:
+    return {(t["category"], t["name"], t["detail"], t["rating"]) for t in source["sheet"]["traits"]}
+
+
+def test_a_sheeted_npc_is_reviewed_then_made_with_its_traits(troupe: Troupe) -> None:
+    notes = {"line": "notes", "label": "Staff notes", "text": "Keeps a tame heron."}
+    body = odile(numbers={"health": {"Healthy": 6, "Injured": 3}, "willpower": 9}, lines=[notes])
+    [review] = ok(send(troupe, body, review=True))["npcs"]
+    assert (review["error"], review["refused"]) == (None, [])
+    assert review["source"]["generation"] == 11
+    assert roster_names(troupe) == []
+
+    [made] = ok(send(troupe, body), 201)["npcs"]
+    assert (made["result"], made["sheeted"]) == ("made", True)
+    source = block(troupe, made["character_id"])
+    assert source["stock"] is None
+    # What was reviewed is what was made.
+    assert sheet_of(source) == sheet_of(review["source"])
+    assert {
+        ("clan", "Toreador", "", None),
+        ("attributes", "Physical", "", 7),
+        ("skills", "Crafts", "Boats", 2),
+        ("lore_specializations", "Custom", "Harbour", 1),
+        ("disciplines", "Celerity", "", 2),
+        ("paths", "Humanity", "", 4),
+    } <= sheet_of(source)
+    health = {h["name"]: h["own"] for h in source["numbers"]["health"]}
+    # Horatio's own number is left to follow the sheet.
+    assert health == {"Healthy": 6, "Injured": None, "Incapacitated": None}
+    assert source["numbers"]["willpower"]["own"] == 9
+    assert [(c["line"], c["text"]) for c in source["changes"]] == [("notes", "Keeps a tame heron.")]
+
+
+def test_rules_a_sheet_breaks_are_warned_of_and_never_stop_it(troupe: Troupe) -> None:
+    body = odile()
+    body["traits"] = [t for t in body["traits"] if t["name"] != "Generation"]
+    [review] = ok(send(troupe, body, review=True))["npcs"]
+    assert any("Generation" in b for b in review["broken"])
+    ok(send(troupe, body), 201)
+
+
+def test_a_trait_it_cannot_have_is_pointed_out_and_stops_it(troupe: Troupe) -> None:
+    body = odile(trait("skills", "Whittling", 2), trait("merits", "Ambidextrous", 1))
+    [review] = ok(send(troupe, rats(), body, review=True))["npcs"][1:]
+    # The rest of it is looked over as if they weren't there.
+    assert review["error"] is None
+    assert ("skills", "Brawl", "", 4) in sheet_of(review["source"])
+    assert [r["index"] for r in review["refused"]] == [11, 12]
+    assert "always rated 2" in review["refused"][1]["message"]
+    refused = send(troupe, rats(), body)
+    assert refused.status_code == 422
+    assert refused.json()["detail"].startswith("Odile Marchetti: ")
+    assert roster_names(troupe) == []
+
+
+def test_in_a_scene_a_sheeted_npc_is_one_of_the_troupes(troupe: Troupe) -> None:
+    scene_id = new_scene(troupe)
+    made = ok(send(troupe, odile(), rats(), scene_id=scene_id), 201)["npcs"]
+    scene = ok(troupe.storyteller.client.get(f"/troupes/{troupe.id}/scenes/{scene_id}"))
+    assert scene["characters"] == [m["character_id"] for m in made]
+    assert [q["name"] for q in quick_npcs(troupe)] == ["Pier Rats"]
+    assert roster_names(troupe) == ["Odile Marchetti"]
+
+
+def test_a_sheeted_npc_makes_another_but_updates_none(troupe: Troupe) -> None:
+    here = npc(troupe, "Odile Marchetti")
+    assert send(troupe, odile()).status_code == 409
+    assert send(troupe, odile(update=here)).status_code == 422
+    ok(send(troupe, odile(another=True)), 201)
+    assert roster_names(troupe) == ["Odile Marchetti", "Odile Marchetti"]
+
+
 # --- who may, and limits ---------------------------------------------------------------------
 
 

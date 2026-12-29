@@ -12,7 +12,7 @@ import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { useTitle } from "../../title";
 import { BlockCard, EditableLine, type Place } from "./BlockCard";
-import { encounterOf, type Turn } from "./blocks";
+import { encounterOf, hasNotes, type Turn } from "./blocks";
 import { celerityText, htmlEncounter, plainEncounter } from "./copies";
 import { CopyButton } from "./CopyButton";
 
@@ -66,7 +66,7 @@ export function EncounterSheetPage() {
               <LinkButton to={`/print/troupes/${troupeId}/encounter-sheets/${sceneId}${notes ? "?notes=1" : ""}`} target="_blank" rel="noopener" variant="secondary">
                 Print
               </LinkButton>
-              {sheet.blocks.some((b) => b.stock?.notes.trim()) && <Checkbox label="Include staff notes" checked={notes} onChange={setNotes} />}
+              {shown.blocks.some(hasNotes) && <Checkbox label="Include staff notes" checked={notes} onChange={setNotes} />}
             </div>
             <Tactics
               tactics={shown.tactics}

@@ -7,28 +7,28 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, ApiError } from "../../api/client";
 import type { PastedNpcIn, SameName } from "./drafts";
 import { PasteNpcsPage } from "./PasteNpcsPage";
-import { BOOK, stockSource } from "./testBook";
+import { BOOK, sheetSource, stockSource } from "./testBook";
 
 /** Pasting stat blocks (#1693): what staff see of each, and what is sent. Every NPC is made up. */
 
 let here: SameName[];
+let refusedHere: { index: number; message: string }[];
 let refuses: Error | null;
 let sent: { path: string; npcs: PastedNpcIn[] }[];
 
 beforeEach(() => {
-  [here, refuses, sent] = [[], null, []];
-  const traits = [["skills", BOOK.skills], ["disciplines", BOOK.disciplines], ["clan", BOOK.clans]] as const;
-  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  [here, refuses, sent, refusedHere] = [[], null, [], []];
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.spyOn(api, "GET").mockImplementation((async (path: string) => {
-    const data = path === "/api/npc-kinds" ? BOOK.kinds : { categories: [], traits: traits.flatMap(([category, names]) => names.map((name) => ({ category, name }))) };
+    const data = path === "/api/npc-kinds" ? BOOK.kinds : { categories: BOOK.categories.map((c) => ({ ...c, rated: !["clan", "sect", "archetype"].includes(c.key) })), traits: BOOK.traits.map((t) => ({ category: t.category, name: t.name, fixed_rating: t.fixed })) };
     return { data, response: new Response() };
   }) as unknown as typeof api.GET);
   vi.spyOn(api, "POST").mockImplementation((async (path: string, { body }: { body: { npcs: PastedNpcIn[] } }) => {
     if (refuses) throw refuses;
     sent.push({ path, npcs: body.npcs });
     const npcs = path.endsWith("/review")
-      ? body.npcs.map((n) => ({ error: n.rating > 5 ? "Vampire Stock NPCs are rated 1 to 5." : null, source: n.rating > 5 ? null : stockSource(n), same_name: here.filter((s) => s.name === n.name) }))
-      : body.npcs.map((n) => ({ character_id: n.name, name: n.name, result: n.update ? "updated" : "made" }));
+      ? body.npcs.map((n) => ({ error: n.rating > 5 ? "Vampire Stock NPCs are rated 1 to 5." : null, source: n.rating > 5 ? null : n.traits ? sheetSource(n) : stockSource(n), refused: refusedHere, broken: [], same_name: here.filter((s) => s.name === n.name) }))
+      : body.npcs.map((n) => ({ character_id: n.name, name: n.name, result: n.update ? "updated" : "made", sheeted: !!n.traits }));
     return { data: { npcs }, response: new Response() };
   }) as unknown as typeof api.POST);
 });
@@ -91,14 +91,37 @@ it("asks what to do with a name the troupe has, before making any", async () => 
   expect(made()).toMatchObject([{ update: "rusty", npc_kind: "ghoul", rating: 2, numbers: { health: { "Health levels": 5 } } }]);
 });
 
-it("says a sheeted NPC can't be made yet, and lists what is no NPC's", async () => {
-  await paste("The Drowned Vault", "", "Tactics", "Hold the door.", "", "Odile Marchetti (Toreador, 11th generation)", "Attributes: Physical 7, Social 5, Mental 3");
-  expect(card("Odile Marchetti").getByText(/Horatio can’t make a sheeted NPC from a stat block yet/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /^Make/ })).toBeNull();
+it("makes a sheeted NPC as staff left its sheet, and lists what is no NPC's", async () => {
+  await paste("The Drowned Vault", "", "Tactics", "Hold the door.", "", "Odile Marchetti (Toreador, 11th gen)", "Physical 7 (Dex), Social 5, Mental 3", "Skills: Brawl 4, Stealth 2", "Keeps a tame heron.");
+  const odile = card("Odile Marchetti");
+  expect(odile.getByLabelText<HTMLSelectElement>("Clan").value).toBe("Toreador");
+  expect(odile.getByLabelText<HTMLSelectElement>("Physical focus").value).toBe("Dexterity");
+  expect(odile.queryByLabelText("Rating")).toBeNull();
+  fireEvent.change(odile.getByLabelText("Brawl rating"), { target: { value: "5" } });
+  fireEvent.click(odile.getByRole("button", { name: "Remove Stealth" }));
+  fireEvent.change(odile.getByLabelText("Add to"), { target: { value: "disciplines" } });
+  fireEvent.change(odile.getByLabelText("Trait to add"), { target: { value: "Celerity" } });
+  fireEvent.change(odile.getByLabelText("Healthy"), { target: { value: "6" } });
   const out = within(screen.getByRole("list", { name: "Left out" }));
   expect(out.getByText("The Drowned Vault")).toBeTruthy();
   expect(out.getByText(/Hold the door/)).toBeTruthy();
-  expect(sent).toEqual([]);
+  fireEvent.click(await ready(/^Make 1 NPC$/));
+  await screen.findByText("Made 1 NPC.");
+  expect(screen.getByRole("link", { name: "Odile Marchetti" }).getAttribute("href")).toBe("/characters/Odile Marchetti");
+  const [npc] = made()!;
+  expect(npc!.traits!.map((t) => `${t.name} ${t.rating}`)).toEqual(["Toreador null", "Dexterity 1", "Physical 7", "Social 5", "Mental 3", "Brawl 5", "Generation 1", "Celerity 1"]);
+  expect(npc!.numbers!.health).toEqual({ Healthy: 6 });
+  expect(npc!.lines).toMatchObject([{ line: "notes", text: "Keeps a tame heron." }]);
+});
+
+it("won't make a sheeted NPC with a trait it can't have, until staff take it off", async () => {
+  refusedHere = [{ index: 4, message: "The troupe doesn't use Brawl." }];
+  await paste("Ives (Gangrel)", "Physical 4, Social 2, Mental 2", "Brawl 3");
+  expect(await card("Ives").findByText("The troupe doesn't use Brawl.")).toBeTruthy();
+  expect((await make(/^Make 1 NPC$/)).disabled).toBe(true);
+  refusedHere = [];
+  fireEvent.click(card("Ives").getByRole("button", { name: "Remove Brawl" }));
+  await ready(/^Make 1 NPC$/);
 });
 
 it("makes nothing of text that isn't a stat block", async () => {
