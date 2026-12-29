@@ -562,6 +562,26 @@ test("a Ventrue takes Royalty in the wizard, is sent to Backgrounds, and places 
   expect(dots).toMatchObject({ Allies: [4, 4], Haven: [3, 3], Herd: [2, 2] });
 });
 
+test("a wizard step says Saved once its save is answered, while what it greys is still worked out again (#1698)", async ({ browser }) => {
+  const { page: p } = await person(browser, "sayssaved-play");
+  const id = await creatingVampire(p, "Odalys Marchetti", "Brujah", []);
+  // The step has its first answers of what the rules refuse; the next, after the save, are kept waiting.
+  const first = ["as_if=empty", ""].map((as) => p.waitForResponse((r) => r.url().endsWith(`/refusals?category=merits${as && `&${as}`}`)));
+  await p.goto(`/characters/${id}/create/skills`);
+  await Promise.all(first);
+  let answer = () => {};
+  const held = new Promise<void>((go) => (answer = go));
+  await p.route("**/refusals?category=merits*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const again = p.waitForRequest(/\/refusals\?category=merits/);
+  await choosePick(p, "Skills", 4, "Brawl");
+  await again;
+  await expect(p.getByText(/^Saved \d/)).toBeVisible();
+  answer();
+});
+
 test("a Cappadocian takes Chosen of Cappadocius in the wizard and chooses its specialisations on Skills", async ({ browser }) => {
   const { page: p } = await person(browser, "wf-cappa");
   const id = await creatingVampire(p, "Grave Scholar", "Cappadocians", [], {
