@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useDraft } from "../draft";
 import { findPatrons, patronLabel } from "../pages/character/status";
 import { Input, Loading } from "./ui";
 
@@ -34,7 +35,8 @@ export function CharacterPicker<T extends CharacterChoice>({
   const chosen = choices.find((c) => c.id === picked);
   const listId = useId();
   const inputId = useId();
-  const [typed, setTyped] = useState(chosen ? patronLabel(chosen) : "");
+  // Who is picked, as the choices load or the page changes it, but for a search typed since.
+  const [typed, setTyped] = useDraft(chosen ? patronLabel(chosen) : "");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
