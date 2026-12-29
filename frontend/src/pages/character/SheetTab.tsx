@@ -29,6 +29,7 @@ import { houseLabels } from "../../houseTraits";
 import { TraitInfo } from "../../components/TraitInfo";
 import { useClanName } from "../../components/ClanNames";
 import { ConditionsCard, TemporaryFlaws } from "../../components/Conditions";
+import { TeachingCard } from "../../components/TeachingCard";
 import { HEALTH_RULE, healthRows } from "../../health";
 import { useAction } from "../../hooks";
 import { pipsOf } from "../../ratings";
@@ -746,6 +747,7 @@ export function SheetTab({
             <InfluenceEffects characterId={character.id} />
             <BackgroundChanges characterId={character.id} characterName={character.name} canLower={give} />
             <ConditionsCard characterId={character.id} name={character.name} />
+            <TeachingCard characterId={character.id} name={character.name} />
           </>
         )}
         <Card dense title="Experience">

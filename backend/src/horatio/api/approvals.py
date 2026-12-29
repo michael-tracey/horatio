@@ -80,7 +80,9 @@ class TeachingOut(BaseModel):
     actions: int
     willpower: int
     games: int
-    # not_needed | asked | spent | refused | given_back
+    months: int = 0
+    one_by_one: bool = False
+    # not_needed | asked | spent | refused | given_back | ended
     status: str
 
 
@@ -498,6 +500,8 @@ def teaching_out(db: DbSession, approval: Approval) -> TeachingOut | None:
         actions=found.actions,
         willpower=found.willpower,
         games=found.games,
+        months=found.months,
+        one_by_one=found.one_by_one,
         status=found.status,
     )
 

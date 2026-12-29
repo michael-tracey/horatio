@@ -24214,6 +24214,33 @@
         "title": "DisciplineRaise",
         "type": "object"
       },
+      "DisciplineTeachersIn": {
+        "properties": {
+          "games": {
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Games",
+            "type": "integer"
+          },
+          "months": {
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on",
+          "games",
+          "months"
+        ],
+        "title": "DisciplineTeachersIn",
+        "type": "object"
+      },
       "DisciplineTestOut": {
         "description": "A discipline's test pool and note, as the Play View's Pools tab shows them: its\npool \"against\" another (None where the book has no standard one).",
         "properties": {
@@ -76746,6 +76773,35 @@
         "title": "TargetOut",
         "type": "object"
       },
+      "TaughtOut": {
+        "description": "A discipline or elder power the character holds, and could have taught.",
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "detail",
+          "rating"
+        ],
+        "title": "TaughtOut",
+        "type": "object"
+      },
       "TeacherChoiceOut": {
         "properties": {
           "id": {
@@ -76775,6 +76831,11 @@
         "properties": {
           "games": {
             "title": "Games",
+            "type": "integer"
+          },
+          "months": {
+            "default": 0,
+            "title": "Months",
             "type": "integer"
           },
           "rating": {
@@ -76812,6 +76873,21 @@
           "games": {
             "title": "Games",
             "type": "integer"
+          },
+          "in_clan": {
+            "default": false,
+            "title": "In Clan",
+            "type": "boolean"
+          },
+          "months": {
+            "default": 0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "one_by_one": {
+            "default": false,
+            "title": "One By One",
+            "type": "boolean"
           },
           "rating": {
             "title": "Rating",
@@ -76929,6 +77005,13 @@
             "title": "Holds",
             "type": "string"
           },
+          "months": {
+            "default": 0,
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Months",
+            "type": "integer"
+          },
           "name_prefix": {
             "anyOf": [
               {
@@ -77032,6 +77115,13 @@
             ],
             "title": "Holds",
             "type": "string"
+          },
+          "months": {
+            "default": 0,
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Months",
+            "type": "integer"
           },
           "name_prefix": {
             "anyOf": [
@@ -77147,6 +77237,13 @@
             "title": "Id",
             "type": "string"
           },
+          "months": {
+            "default": 0,
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Months",
+            "type": "integer"
+          },
           "name_prefix": {
             "anyOf": [
               {
@@ -77254,6 +77351,16 @@
             "title": "Id",
             "type": "string"
           },
+          "months": {
+            "default": 0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "one_by_one": {
+            "default": false,
+            "title": "One By One",
+            "type": "boolean"
+          },
           "student": {
             "title": "Student",
             "type": "string"
@@ -77300,6 +77407,151 @@
           "games"
         ],
         "title": "TeachingAskOut",
+        "type": "object"
+      },
+      "TeachingChoicesOut": {
+        "description": "What staff choose from to record teaching by hand.",
+        "properties": {
+          "students": {
+            "items": {
+              "$ref": "#/components/schemas/TeacherChoiceOut"
+            },
+            "title": "Students",
+            "type": "array"
+          },
+          "traits": {
+            "items": {
+              "$ref": "#/components/schemas/TaughtOut"
+            },
+            "title": "Traits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "traits",
+          "students"
+        ],
+        "title": "TeachingChoicesOut",
+        "type": "object"
+      },
+      "TeachingIn": {
+        "description": "Teaching done another way, such as at a game.",
+        "properties": {
+          "category": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "detail": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "rating": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          },
+          "student_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Id"
+          },
+          "student_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Student Name",
+            "type": "string"
+          },
+          "willpower": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Willpower",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "rating",
+          "willpower"
+        ],
+        "title": "TeachingIn",
+        "type": "object"
+      },
+      "TeachingLentOut": {
+        "description": "Willpower out for one teaching.",
+        "properties": {
+          "back": {
+            "title": "Back",
+            "type": "string"
+          },
+          "games_left": {
+            "title": "Games Left",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before"
+          },
+          "out": {
+            "title": "Out",
+            "type": "integer"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          },
+          "spent_at": {
+            "format": "date-time",
+            "title": "Spent At",
+            "type": "string"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "what",
+          "out",
+          "spent",
+          "spent_at",
+          "back",
+          "games_left",
+          "not_before"
+        ],
+        "title": "TeachingLentOut",
         "type": "object"
       },
       "TemporaryDerangement": {
@@ -81227,6 +81479,21 @@
           "diablerie_flaws": {
             "title": "Diablerie Flaws",
             "type": "string"
+          },
+          "discipline_teacher_games": {
+            "default": 2,
+            "title": "Discipline Teacher Games",
+            "type": "integer"
+          },
+          "discipline_teacher_months": {
+            "default": 1,
+            "title": "Discipline Teacher Months",
+            "type": "integer"
+          },
+          "discipline_teachers": {
+            "default": true,
+            "title": "Discipline Teachers",
+            "type": "boolean"
           },
           "downtime_production": {
             "default": false,
@@ -86422,6 +86689,16 @@
             "title": "In Troupe",
             "type": "boolean"
           },
+          "months": {
+            "default": 0,
+            "title": "Months",
+            "type": "integer"
+          },
+          "one_by_one": {
+            "default": false,
+            "title": "One By One",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -86988,6 +87265,11 @@
             "title": "Asked",
             "type": "array"
           },
+          "can_manage": {
+            "default": false,
+            "title": "Can Manage",
+            "type": "boolean"
+          },
           "lent": {
             "anyOf": [
               {
@@ -86998,6 +87280,14 @@
               }
             ],
             "title": "Lent"
+          },
+          "out": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TeachingLentOut"
+            },
+            "title": "Out",
+            "type": "array"
           }
         },
         "required": [
@@ -103569,6 +103859,155 @@
           }
         },
         "summary": "Character Teaching",
+        "tags": [
+          "house rules"
+        ]
+      },
+      "post": {
+        "description": "Record teaching done another way: the teacher's Willpower is spent at once.",
+        "operationId": "record_teaching_api_characters__character_id__teaching_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeachingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/horatio__api__teachers__TeachingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Teaching",
+        "tags": [
+          "house rules"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/teaching/choices": {
+      "get": {
+        "operationId": "teaching_choices_api_characters__character_id__teaching_choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeachingChoicesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Teaching Choices",
+        "tags": [
+          "house rules"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/teaching/{teaching_id}/end": {
+      "post": {
+        "description": "Give back what is still out of one teaching now.",
+        "operationId": "end_teaching_api_characters__character_id__teaching__teaching_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "teaching_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Teaching Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/horatio__api__teachers__TeachingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Teaching",
         "tags": [
           "house rules"
         ]
@@ -128832,6 +129271,60 @@
           }
         },
         "summary": "Set Diablerie Flaws",
+        "tags": [
+          "house rules"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/discipline-teachers": {
+      "put": {
+        "description": "Switch the teachers of out-of-clan disciplines on or off, and set how long their\nWillpower stays out. What is asked or out already keeps the wait it had.",
+        "operationId": "set_discipline_teachers_api_troupes__troupe_id__discipline_teachers_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisciplineTeachersIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TroupeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Discipline Teachers",
         "tags": [
           "house rules"
         ]

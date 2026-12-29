@@ -538,6 +538,7 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
             "PUT /troupes/{troupe_id}/house-traits/{house_trait_id}/archived",
             "DELETE /troupes/{troupe_id}/house-traits/{house_trait_id}",
             "PUT /troupes/{troupe_id}/book-traits",
+            "PUT /troupes/{troupe_id}/discipline-teachers",
             "POST /troupes/{troupe_id}/teacher-rules",
             "PUT /troupes/{troupe_id}/teacher-rules/{rule_id}",
             "DELETE /troupes/{troupe_id}/teacher-rules/{rule_id}",
@@ -663,6 +664,9 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
             "POST /characters/{character_id}/house-traits/{house_trait_id}/remove",
             "POST /characters/{character_id}/backstory/feedback",
             "POST /characters/{character_id}/backstory/approve",
+            # Not its own player, though they are its troupe's staff.
+            "POST /characters/{character_id}/teaching",
+            "POST /characters/{character_id}/teaching/{teaching_id}/end",
         ),
     ),
     (

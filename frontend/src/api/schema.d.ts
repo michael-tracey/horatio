@@ -5847,7 +5847,48 @@ export interface paths {
          */
         get: operations["character_teaching_api_characters__character_id__teaching_get"];
         put?: never;
+        /**
+         * Record Teaching
+         * @description Record teaching done another way: the teacher's Willpower is spent at once.
+         */
+        post: operations["record_teaching_api_characters__character_id__teaching_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/teaching/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teaching Choices */
+        get: operations["teaching_choices_api_characters__character_id__teaching_choices_get"];
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/teaching/{teaching_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Teaching
+         * @description Give back what is still out of one teaching now.
+         */
+        post: operations["end_teaching_api_characters__character_id__teaching__teaching_id__end_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14382,6 +14423,27 @@ export interface paths {
          *     commits diablerie.
          */
         put: operations["set_diablerie_flaws_api_troupes__troupe_id__diablerie_flaws_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/discipline-teachers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Discipline Teachers
+         * @description Switch the teachers of out-of-clan disciplines on or off, and set how long their
+         *     Willpower stays out. What is asked or out already keeps the wait it had.
+         */
+        put: operations["set_discipline_teachers_api_troupes__troupe_id__discipline_teachers_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -28649,6 +28711,15 @@ export interface components {
              * @default 0
              */
             to: number;
+        };
+        /** DisciplineTeachersIn */
+        DisciplineTeachersIn: {
+            /** Games */
+            games: number;
+            /** Months */
+            months: number;
+            /** On */
+            on: boolean;
         };
         /**
          * DisciplineTestOut
@@ -49126,6 +49197,20 @@ export interface components {
             /** Own */
             own: components["schemas"]["PairOut"][];
         };
+        /**
+         * TaughtOut
+         * @description A discipline or elder power the character holds, and could have taught.
+         */
+        TaughtOut: {
+            /** Category */
+            category: string;
+            /** Detail */
+            detail: string;
+            /** Name */
+            name: string;
+            /** Rating */
+            rating: number;
+        };
         /** TeacherChoiceOut */
         TeacherChoiceOut: {
             /**
@@ -49145,6 +49230,11 @@ export interface components {
         TeacherNeedOut: {
             /** Games */
             games: number;
+            /**
+             * Months
+             * @default 0
+             */
+            months: number;
             /** Rating */
             rating: number;
             /** Rule */
@@ -49161,6 +49251,21 @@ export interface components {
             candidates: components["schemas"]["TeacherChoiceOut"][];
             /** Games */
             games: number;
+            /**
+             * In Clan
+             * @default false
+             */
+            in_clan: boolean;
+            /**
+             * Months
+             * @default 0
+             */
+            months: number;
+            /**
+             * One By One
+             * @default false
+             */
+            one_by_one: boolean;
             /** Rating */
             rating: number;
             /** Rule */
@@ -49216,6 +49321,11 @@ export interface components {
              * @enum {string}
              */
             holds: "same" | "rating";
+            /**
+             * Months
+             * @default 0
+             */
+            months: number;
             /** Name Prefix */
             name_prefix?: string | null;
             /** Names */
@@ -49265,6 +49375,11 @@ export interface components {
              * @enum {string}
              */
             holds: "same" | "rating";
+            /**
+             * Months
+             * @default 0
+             */
+            months: number;
             /** Name Prefix */
             name_prefix?: string | null;
             /**
@@ -49325,6 +49440,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Months
+             * @default 0
+             */
+            months: number;
             /** Name Prefix */
             name_prefix?: string | null;
             /** Names */
@@ -49365,6 +49485,16 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Months
+             * @default 0
+             */
+            months: number;
+            /**
+             * One By One
+             * @default false
+             */
+            one_by_one: boolean;
             /** Student */
             student: string;
             /** Student Player */
@@ -49375,6 +49505,70 @@ export interface components {
             what: string;
             /** Willpower */
             willpower: number;
+        };
+        /**
+         * TeachingChoicesOut
+         * @description What staff choose from to record teaching by hand.
+         */
+        TeachingChoicesOut: {
+            /** Students */
+            students: components["schemas"]["TeacherChoiceOut"][];
+            /** Traits */
+            traits: components["schemas"]["TaughtOut"][];
+        };
+        /**
+         * TeachingIn
+         * @description Teaching done another way, such as at a game.
+         */
+        TeachingIn: {
+            /** Category */
+            category: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Name */
+            name: string;
+            /** Rating */
+            rating: number;
+            /** Student Id */
+            student_id?: string | null;
+            /**
+             * Student Name
+             * @default
+             */
+            student_name: string;
+            /** Willpower */
+            willpower: number;
+        };
+        /**
+         * TeachingLentOut
+         * @description Willpower out for one teaching.
+         */
+        TeachingLentOut: {
+            /** Back */
+            back: string;
+            /** Games Left */
+            games_left: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Not Before */
+            not_before: string | null;
+            /** Out */
+            out: number;
+            /** Spent */
+            spent: number;
+            /**
+             * Spent At
+             * Format: date-time
+             */
+            spent_at: string;
+            /** What */
+            what: string;
         };
         /** TemporaryDerangement */
         TemporaryDerangement: {
@@ -50882,6 +51076,21 @@ export interface components {
             description: string;
             /** Diablerie Flaws */
             diablerie_flaws: string;
+            /**
+             * Discipline Teacher Games
+             * @default 2
+             */
+            discipline_teacher_games: number;
+            /**
+             * Discipline Teacher Months
+             * @default 1
+             */
+            discipline_teacher_months: number;
+            /**
+             * Discipline Teachers
+             * @default true
+             */
+            discipline_teachers: boolean;
             /**
              * Downtime Production
              * @default false
@@ -52968,6 +53177,16 @@ export interface components {
             games: number;
             /** In Troupe */
             in_troupe: boolean;
+            /**
+             * Months
+             * @default 0
+             */
+            months: number;
+            /**
+             * One By One
+             * @default false
+             */
+            one_by_one: boolean;
             /** Status */
             status: string;
             /** Teacher */
@@ -53237,8 +53456,18 @@ export interface components {
         horatio__api__teachers__TeachingOut: {
             /** Asked */
             asked: components["schemas"]["TeachingAskOut"][];
+            /**
+             * Can Manage
+             * @default false
+             */
+            can_manage: boolean;
             /** Lent */
             lent: string | null;
+            /**
+             * Out
+             * @default []
+             */
+            out: components["schemas"]["TeachingLentOut"][];
         };
         /** GiveIn */
         horatio__api__trait_exceptions__GiveIn: {
@@ -64012,6 +64241,104 @@ export interface operations {
             header?: never;
             path: {
                 character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["horatio__api__teachers__TeachingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_teaching_api_characters__character_id__teaching_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeachingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["horatio__api__teachers__TeachingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    teaching_choices_api_characters__character_id__teaching_choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingChoicesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_teaching_api_characters__character_id__teaching__teaching_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+                teaching_id: string;
             };
             cookie?: never;
         };
@@ -80141,6 +80468,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DiablerieFlaws"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TroupeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_discipline_teachers_api_troupes__troupe_id__discipline_teachers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisciplineTeachersIn"];
             };
         };
         responses: {

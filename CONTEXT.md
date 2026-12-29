@@ -429,6 +429,10 @@ _Avoid_: Subscriptions, alert settings, notification preferences
 A discipline dot bought once the character has a home troupe. The experience is spent at once and the dot shows as awaiting approval until the home troupe decides; declining, withdrawing or leaving the troupe takes the dot back and refunds the experience.
 _Avoid_: Discipline request, teaching
 
+**Teaching**:
+A character's lesson to another in a trait that needs a teacher: an out-of-clan discipline by the book, or what a troupe's teacher rule names. It costs the teacher Willpower, which their player confirms, or staff record by hand. The Willpower is **out** until it returns, for a discipline one at a time, each after two games or a month, whichever is longer; ended early, it returns at once.
+_Avoid_: Training, tutoring, loan
+
 **Merit or Flaw Change**:
 A merit or flaw added to or removed from a character's sheet once its home troupe has accepted it. The player asks, and nothing changes on the sheet until the home troupe approves: a merit's XP, or twice a flaw's points to buy it off, is held meanwhile and refunded if they decline or the player withdraws; removing a merit gives nothing back. Staff can answer with a quest instead, which approves it if completed and declines it if failed or closed. Merits and flaws that stand for the Embrace, clan or bloodline can't be removed.
 _Avoid_: Merit request, buy-off request

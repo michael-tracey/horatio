@@ -1,6 +1,7 @@
 import type { QueuedApproval } from "../../api/types";
 import { tabCrumbs, type Crumb } from "../../components/Breadcrumb";
 import { timeAgo } from "../../components/NotificationBell";
+import { willpowerText } from "./teacherRules";
 
 /** The trail to Approvals, above its Being built (#1344): the troupe, then Approvals. */
 export function approvalsCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
@@ -20,7 +21,7 @@ type Teaching = NonNullable<NonNullable<QueuedApproval["discipline"]>["teaching"
 /** Where a purchase a teacher rule asked a teacher for stands, for its card:
  * "Rook's player has not yet confirmed spending 1 Willpower (back after 2 games)." */
 export function teachingText(t: Teaching): string {
-  const back = `${t.willpower} Willpower (back after ${t.games} ${t.games === 1 ? "game" : "games"})`;
+  const back = willpowerText(t.willpower, t.games, t.months, t.one_by_one).replace(/, (back .*)$/, " ($1)");
   const who = t.in_troupe ? t.teacher : `${t.teacher}, an NPC named by the player`;
   const actions = t.actions ? ` Learning takes ${t.actions} downtime ${t.actions === 1 ? "action" : "actions"}, owed when approved.` : "";
   switch (t.status) {
@@ -31,6 +32,7 @@ export function teachingText(t: Teaching): string {
     case "refused":
       return `${t.teacher}'s player said no to teaching it: decline it, or the player can withdraw it.`;
     case "given_back":
+    case "ended":
       return `Taught by ${who}; the Willpower was given back.`;
     default:
       return `Taught by ${who}.${actions}`;

@@ -656,6 +656,81 @@ test("a teacher rule asks for a teacher, and a Lore specialisation is bought fro
   await expect(p.getByRole("list", { name: "Teacher rules" })).toContainText(rule);
 });
 
+test("an out-of-clan discipline is learned from a character who spends Willpower for it, and staff record and end teaching by hand (#1713)", async ({ browser }) => {
+  const custodian = await person(browser, "potency-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "potency-lead");
+  const mentor = await person(browser, "potency-mentor");
+  const pupil = await person(browser, "potency-pupil");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Oaths ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  await backstoryOptional(lead.page, troupeId);
+
+  // Osric, a Brujah, has Potence in-clan; for Linnet, a Toreador, it is out of clan. Both join.
+  const backgrounds: [string, number][] = [["Generation", 1], ["Herd", 2], ["Fame", 3]];
+  const osric = await builtVampire(mentor.page, "Osric Thorne", "Brujah", { ...ATTRIBUTES_AND_FOCUSES, backgrounds, disciplines: [["Potence", 2], ["Celerity", 1], ["Presence", 1]] });
+  const linnet = await builtVampire(pupil.page, "Linnet Ashby", "Toreador", { ...ATTRIBUTES_AND_FOCUSES, backgrounds, disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]] });
+  const l = lead.page;
+  for (const [who, id] of [[mentor, osric], [pupil, linnet]] as const) {
+    const asked = await who.page.request.post(`/api/characters/${id}/home-troupe`, { headers, data: { troupe_id: troupeId } });
+    expect(asked.status(), await asked.text()).toBe(201);
+    const approved = await l.request.post(`/api/approvals/${(await asked.json()).id}/approve`, { headers, data: {} });
+    expect(approved.status(), await approved.text()).toBe(200);
+  }
+
+  // Linnet adds Potence: it needs a teacher, chosen in the cart, and only Osric has it in-clan.
+  const p = pupil.page;
+  await p.goto(`/characters/${linnet}`);
+  await makeChanges(p);
+  await p.locator("section").filter({ has: p.getByRole("heading", { name: "Disciplines", exact: true }) }).getByRole("button", { name: "Add" }).click();
+  await (await addList(p, "Disciplines", "Potence")).getByRole("option", { name: /^Potence/ }).click();
+  await expect(p.getByText("It is out of clan, so it needs a teacher: choose one in the cart.")).toBeVisible();
+  await p.getByRole("button", { name: "Add to cart" }).click();
+  if (await p.getByRole("button", { name: / · Review$/ }).isVisible()) await p.getByRole("button", { name: / · Review$/ }).click();
+  await expect(p.getByText("Needs a teacher who holds it in-clan at 1 or more.")).toBeVisible();
+  await expect(p.getByText("Their player confirms spending 1 Willpower, back after 2 games or a month, whichever is longer.")).toBeVisible();
+  await p.getByLabel("Teacher for Add Potence 1").selectOption({ label: "Osric Thorne" });
+  await p.screenshot(shots("discipline-teacher"));
+  await p.getByRole("button", { name: "Spend XP" }).click();
+  await expect(p.getByText("Some of it waits for the home troupe's approval.")).toBeVisible();
+
+  // Osric's player confirms on the Play View, which spends the Willpower.
+  const m = mentor.page;
+  await m.goto(`/play/characters/${osric}`);
+  await m.getByRole("button", { name: "Teach, spending 1 Willpower" }).click();
+  await expect(m.getByRole("button", { name: "Teach, spending 1 Willpower" })).toHaveCount(0);
+
+  // Osric's sheet says how much is out, for what, and when it is back; his player can't end it.
+  await m.goto(`/characters/${osric}`);
+  const out = m.getByRole("region", { name: "Willpower Osric Thorne has out for teaching" });
+  await expect(out).toContainText("1 Willpower out");
+  await expect(out).toContainText("For teaching Potence 1 to Linnet Ashby.");
+  await expect(out).toContainText(/back after 2 more games, and not before /i);
+  await expect(m.getByRole("button", { name: /^End early/ })).toHaveCount(0);
+  await expect(m.getByRole("button", { name: "Record teaching" })).toHaveCount(0);
+  await out.scrollIntoViewIfNeeded();
+  await m.screenshot(shots("teaching-willpower-out"));
+  expect(await m.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(m.viewportSize()!.width);
+
+  // The lead records teaching done at a game, to someone not on Horatio, then ends it early.
+  await l.goto(`/characters/${osric}`);
+  await l.getByRole("button", { name: "Record teaching" }).click();
+  const dialog = l.getByRole("dialog", { name: "Teaching by Osric Thorne" });
+  await dialog.getByLabel("What was taught").selectOption({ label: "Celerity" });
+  await dialog.getByLabel("Taught to").selectOption({ label: "Someone else: name them" });
+  await dialog.getByLabel("Their name").fill("Ilse of the River");
+  await dialog.getByRole("button", { name: "Record it" }).click();
+  await expect(dialog).toBeHidden();
+  const kept = l.getByRole("region", { name: "Willpower Osric Thorne has out for teaching" });
+  await expect(kept.getByRole("listitem")).toHaveCount(2);
+  await l.getByRole("button", { name: "End early: Celerity 1 to Ilse of the River" }).click();
+  await l.getByRole("button", { name: "Give it back" }).click();
+  await expect(kept.getByRole("listitem")).toHaveCount(1);
+  await expect(kept).toContainText("Potence 1 to Linnet Ashby");
+});
+
 test("a troupe's players read its house rules: a price the lead changes shows there beside the book's", async ({ browser }) => {
   const custodian = await person(browser, "lantern-custodian");
   makeCustodian(custodian.email);
