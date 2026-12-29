@@ -1,17 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { createMemoryRouter, Route, Routes } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api/client";
-import type { CharacterOut, Me, PlayView } from "./api/types";
+import type { CharacterOut, Me, PlayView, SceneOut, TroupeOut } from "./api/types";
 import { ToastProvider } from "./components/Toast";
 import { DEFAULT_PREFERENCES } from "./hooks";
 import { WritePage } from "./pages/blog/WritePage";
 import { CharacterPage } from "./pages/character/CharacterPage";
 import { NpcBuilder } from "./pages/character/NpcBuilder";
 import { PlayPage } from "./pages/play/PlayPage";
+import { ScenePage } from "./pages/play/ScenePage";
 import { loadQueue } from "./pages/play/tracker";
 
 /**
@@ -27,6 +28,8 @@ const WRITER = "/api/blog/writer";
 const PLAY = "/api/characters/{character_id}/play";
 const REFERENCE = "/api/characters/{character_id}/play/reference";
 const TAPS = "/api/characters/{character_id}/play/taps";
+const SCENE = "/api/troupes/{troupe_id}/scenes/{scene_id}";
+const BOONS = "/api/characters/{character_id}/play-boons";
 const SHEET = "/api/characters/{character_id}/sheet";
 const TALLY = "/api/characters/{character_id}/npc/tally";
 const CHARACTER = "/api/characters/{character_id}";
@@ -43,7 +46,7 @@ const mara: PlayView = {
   blood_name: "Blood",
   panels: { beast: true, frenzy: true, morality: true, generation: true, feed: true },
   splat: "vampire",
-  tabs: ["sheet", "tracker", "pools", "status", "equipment"],
+  tabs: ["sheet", "tracker", "pools", "status", "equipment", "boons"],
   clan: "Brujah",
   sect: "Camarilla",
   generation: 1,
@@ -96,6 +99,24 @@ const answers: Record<string, unknown> = {
   },
   [SHEET]: { character_id: "nils", name: "Nils", kind: "npc", status: "active", home_troupe_id: "leeds", traits: [], troupes: [], problems: [], exceptions: [], limits: [], pending_approvals: [], pending_disciplines: [], primary_paths: [], weakness_details: [], xp: { earned: 0, spent: 0, available: 0 } },
   [TALLY]: { total: 42, broken: [] },
+  [BOONS]: { approver: "staff", boonbreaker: false, can_report: false, characters: [], harpy: [], owed: null, owes: [], reports: [], see: "owes", troupe_id: "leeds", troupe_name: "Leeds" },
+  "/api/troupes/{troupe_id}": { id: "leeds", name: "Leeds", my_role: "narrator" } as unknown as TroupeOut,
+  "/api/troupes/{troupe_id}/characters": [],
+  [SCENE]: {
+    id: "crypt",
+    name: "The crypt",
+    characters: ["mara", "gargoyle"],
+    stock: [{ character_id: "gargoyle", name: "The gargoyle", quick: false, count: 1, rating: 3 }],
+    count: 2,
+    can_change: true,
+    mine: true,
+    created_by_id: "u1",
+    created_by_name: "Wren",
+    created_at: "2026-12-28T12:00:00Z",
+    last_used_at: "2026-12-28T12:00:00Z",
+    fight: null,
+    tags: [],
+  } satisfies SceneOut,
   "/api/rules/{splat}": { categories: [], name: "Vampire", splat: "vampire", traits: [] },
   "/api/npc-kinds": [],
   [WRITER]: { can_write: true, troupes: [] },
@@ -261,6 +282,107 @@ describe("the Play View", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Sheet" }));
     expect(await screen.findByText("The server said 403.")).toBeTruthy();
     expect(screen.getByText("Mara")).toBeTruthy();
+  });
+});
+
+describe("the Play View's Boons tab", () => {
+  const opened = async () => {
+    const refresh = open(<Routes><Route path="/play/characters/:characterId" element={<PlayPage />} /></Routes>, "/play/characters/mara?tab=boons");
+    await screen.findByText("Mara owes no boons in the ledger.");
+    return refresh;
+  };
+
+  it.each([403, 404])("goes once its boons are no longer theirs to see: %s", async (status) => {
+    const refresh = await opened();
+    failing[BOONS] = status;
+    await refresh();
+    await waitFor(() => expect(screen.queryByText("Mara owes no boons in the ledger.")).toBeNull());
+    expect(screen.getByText(`The server said ${status}.`)).toBeTruthy();
+  });
+
+  it.each(PASSING)("stays through a refresh that fails: %s", async (fault) => {
+    const refresh = await opened();
+    failing[BOONS] = fault;
+    await refresh();
+    expect(screen.getByText("Mara owes no boons in the ledger.")).toBeTruthy();
+  });
+});
+
+describe("a scene", () => {
+  const opened = async () => {
+    const refresh = open(<Routes><Route path="/play/troupes/:troupeId/scenes/:sceneId" element={<ScenePage />} /></Routes>, "/play/troupes/leeds/scenes/crypt");
+    await screen.findByRole("article", { name: "Mara" });
+    return refresh;
+  };
+  const spend = () => within(screen.getByRole("article", { name: "Mara" })).getByRole("button", { name: "Spend Blood" });
+  const gone = async () => {
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "The crypt" })).toBeNull());
+    expect(document.body.textContent).not.toMatch(/Mara|gargoyle/);
+    expect(document.title).not.toContain("crypt");
+  };
+
+  it.each([403, 404])("goes, with who is in it, once it is no longer theirs: %s", async (status) => {
+    const refresh = await opened();
+    failing[SCENE] = status;
+    await refresh();
+    await gone();
+    expect(screen.getByText(`The server said ${status}.`)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to the troupe's scenes" })).toBeTruthy();
+    // Nor does a fault that follows bring it back.
+    failing[SCENE] = 500;
+    await refresh();
+    await gone();
+  });
+
+  it.each(PASSING)("stays, and takes taps, through a refresh that fails: %s", async (fault) => {
+    const refresh = await opened();
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    const name = screen.getByLabelText("Name of the scene") as HTMLInputElement;
+    fireEvent.change(name, { target: { value: "The deeper crypt" } });
+    for (const path of [SCENE, PLAY, TAPS]) failing[path] = fault;
+    await refresh();
+    fireEvent.click(spend());
+    await refresh();
+    expect(loadQueue("mara")).toHaveLength(1);
+    expect(screen.getByLabelText("Name of the scene")).toBe(name);
+    expect(name.value).toBe("The deeper crypt");
+  });
+
+  it("says when taps are lost with it", async () => {
+    const refresh = await opened();
+    failing[TAPS] = "no answer";
+    fireEvent.click(spend());
+    await refresh();
+    for (const path of [SCENE, PLAY, TAPS]) failing[path] = 403;
+    await refresh();
+    await gone();
+    act(() => void window.dispatchEvent(new Event("online")));
+    expect(await screen.findByText(/Some taps could not be saved: The server said 403\./)).toBeTruthy();
+    await gone();
+    expect(loadQueue("mara")).toHaveLength(0);
+  });
+
+  it("goes on saying that taps were lost just before it went", async () => {
+    const refresh = await opened();
+    failing[TAPS] = 403;
+    fireEvent.click(spend());
+    await screen.findByText(/Some taps could not be saved/);
+    failing[SCENE] = 403;
+    await refresh();
+    await gone();
+    expect(screen.getByText(/Some taps could not be saved: The server said 403\./)).toBeTruthy();
+  });
+
+  it("goes on trying to send taps that wait", async () => {
+    const refresh = await opened();
+    failing[TAPS] = "no answer";
+    fireEvent.click(spend());
+    await refresh();
+    failing[SCENE] = 404;
+    await refresh();
+    await gone();
+    expect(loadQueue("mara")).toHaveLength(1);
+    expect(screen.getByRole("status").textContent).toContain("1 tap waiting");
   });
 });
 
