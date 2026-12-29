@@ -10,10 +10,11 @@ import { EmptyState } from "../../components/EmptyState";
 import { SectionLabel } from "../../components/Headings";
 import { QrCode } from "../../components/QrCode";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useTitle } from "../../title";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { catchUpExtra, caughtUpLine, extraText } from "./catchUp";
 import { attendeeStatus, checkInUrl, names, spacedCode } from "./checkin";
 import { BOOK_MONTHLY, figureFor, NO_CHOICE, signed, usesLeft, type Choice } from "./gameXp";
@@ -46,9 +47,9 @@ export function GameNightPage({ troupeId }: { troupeId: string }) {
   });
   // Named from its heading once it's drawn, so the part sits after the troupe's.
   useTitle(night.data ? "Game night" : null, named);
-  if (night.isPending) return <Loading />;
-  if (night.error) return <ErrorText error={night.error} />;
-  const n = night.data;
+  const loaded = useLoaded(night);
+  if (loaded.instead) return loaded.instead;
+  const n = loaded.data;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">

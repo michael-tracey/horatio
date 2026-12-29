@@ -6,9 +6,10 @@ import type { CharacterFeedingOut, CycleOut, CycleFeedingOut, HumorOut } from ".
 import { EmptyState } from "../../components/EmptyState";
 import { useClanName } from "../../components/ClanNames";
 import { RadioList } from "../../components/RadioList";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Notice, Select } from "../../components/ui";
 import { staffTallyText } from "../../feeding";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { cardLine, PoachingControls, RackCard, RestrictionEditor, TerritoriesThisCycle } from "./FeedingRules";
 
 type Clan = CycleFeedingOut["clans"][number];
@@ -32,6 +33,7 @@ export function FeedingTab({ cycle }: { cycle: CycleOut }) {
     queryFn: () => unwrap(api.GET("/api/cycles/{cycle_id}/feeding", { params: { path: { cycle_id: cycle.id } } })),
     enabled: cycle.feeding !== false,
   });
+  const loaded = useLoaded(feeding);
   if (cycle.feeding === false)
     return (
       <EmptyState
@@ -45,17 +47,16 @@ export function FeedingTab({ cycle }: { cycle: CycleOut }) {
         Its storytellers can switch it on in Setup. What was recorded before is kept.
       </EmptyState>
     );
-  if (feeding.isPending) return <Loading />;
-  if (feeding.error) return <ErrorText error={feeding.error} />;
-  const { clans, characters, rack } = feeding.data;
+  if (loaded.instead) return loaded.instead;
+  const { clans, characters, rack } = loaded.data;
   const inPlay = clans.filter((c) => c.characters > 0 || c.amount !== 1 || c.reason);
   const others = clans.filter((c) => !inPlay.includes(c));
   const editable = cycle.status !== "complete";
 
   return (
     <div className="flex flex-col gap-6">
-      {rack && <RackCard cycle={cycle} rack={rack} humors={feeding.data.humors ?? []} />}
-      <TerritoriesThisCycle cycle={cycle} territories={feeding.data.territories ?? []} />
+      {rack && <RackCard cycle={cycle} rack={rack} humors={loaded.data.humors ?? []} />}
+      <TerritoriesThisCycle cycle={cycle} territories={loaded.data.territories ?? []} />
       {/* With the Rack, a vessel stands in for feeding actions (p. 298). */}
       {!rack && (
         <Card title="Feeding by clan">
@@ -76,7 +77,7 @@ export function FeedingTab({ cycle }: { cycle: CycleOut }) {
       ) : characters.length === 0 ? (
         <Empty>No one taking part feeds.</Empty>
       ) : (
-        characters.map((c) => <CharacterFeeding key={c.participant_id} cycle={cycle} character={c} humors={feeding.data.humors ?? []} rack={!!rack} />)
+        characters.map((c) => <CharacterFeeding key={c.participant_id} cycle={cycle} character={c} humors={loaded.data.humors ?? []} rack={!!rack} />)
       )}
     </div>
   );

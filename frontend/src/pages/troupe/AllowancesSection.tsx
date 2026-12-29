@@ -4,11 +4,12 @@ import { api, unwrap } from "../../api/client";
 import type { AllowanceOut, AllowancesOut } from "../../api/types";
 import { Explainer } from "../../components/Explainer";
 import { RowEditor, useRowEditor } from "../../components/RowEditor";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
 import { useHouseSplat } from "./HouseSplat";
 import { useCatalogue } from "../../catalogue";
 import { CardHeading, SectionLabel } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 
 type Scheme = AllowanceOut["scheme"];
 
@@ -37,12 +38,12 @@ export function AllowancesSection({ troupeId, canEdit }: { troupeId: string; can
   const remove = useRulesAction((id: string) =>
     unwrap(api.DELETE("/api/troupes/{troupe_id}/allowances/{rule_id}", { params: { path: { troupe_id: troupeId, rule_id: id }, query: { splat } } })),
   );
-  if (allowances.isPending) return <Loading />;
-  if (allowances.error) return <ErrorText error={allowances.error} />;
+  const loaded = useLoaded(allowances);
+  if (loaded.instead) return loaded.instead;
 
   const groups = new Map<string, AllowanceOut[]>();
-  for (const r of allowances.data.rules) groups.set(r.action_kind, [...(groups.get(r.action_kind) ?? []), r]);
-  const kindName = (key: string) => allowances.data.action_kinds.find((k) => k.key === key)?.name ?? key;
+  for (const r of loaded.data.rules) groups.set(r.action_kind, [...(groups.get(r.action_kind) ?? []), r]);
+  const kindName = (key: string) => loaded.data.action_kinds.find((k) => k.key === key)?.name ?? key;
 
   return (
     <div className="flex flex-col gap-6">
@@ -71,7 +72,7 @@ export function AllowancesSection({ troupeId, canEdit }: { troupeId: string; can
       >
         {editing?.kind === "new" && (
           <RowEditor className="mb-4">
-            <AllowanceEditor troupeId={troupeId} splat={splat} data={allowances.data} editing={editing} onClose={editor.close} />
+            <AllowanceEditor troupeId={troupeId} splat={splat} data={loaded.data} editing={editing} onClose={editor.close} />
           </RowEditor>
         )}
         <div className="flex flex-col gap-5">
@@ -122,7 +123,7 @@ export function AllowancesSection({ troupeId, canEdit }: { troupeId: string; can
                       </div>
                       {open && (
                         <RowEditor className="pb-3">
-                          <AllowanceEditor troupeId={troupeId} splat={splat} data={allowances.data} editing={change} onClose={editor.close} />
+                          <AllowanceEditor troupeId={troupeId} splat={splat} data={loaded.data} editing={change} onClose={editor.close} />
                         </RowEditor>
                       )}
                     </li>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import type { LowerIn } from "../api/types";
 import { backgroundName } from "../backgroundChanges";
+import { useLoaded } from "../loaded";
 import { Checkbox } from "./Checkbox";
 import { DateInput } from "./DateInput";
 import { Button, ErrorText, Field, Input, Select } from "./ui";
@@ -65,7 +66,9 @@ export function LowerBackgroundForm({
   const most = picked?.now ?? 1;
   const body = loweringBody({ picked, dots: Math.min(dots, most), recovery, until, reason, shown });
 
-  if (choices.error) return <ErrorText error={choices.error} />;
+  const loaded = useLoaded(choices);
+  // The form shows while its backgrounds load.
+  if (loaded.instead && !choices.isPending) return loaded.instead;
   if (choices.data && !list.length) return <p className="text-sm text-mist">{characterName} has no backgrounds to lower.</p>;
   return (
     <form

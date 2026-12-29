@@ -3,8 +3,9 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { ProjectIn, ProjectOut } from "../../api/types";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
 import { projectLine, PROJECT_KINDS, projectStatus } from "./projectText";
 
@@ -20,9 +21,9 @@ export function ProjectsCard({ characterId }: { characterId: string }) {
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/projects", { params: { path: { character_id: characterId } } })),
   });
   const [starting, setStarting] = useState(false);
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const { projects, paths, staff, quests, troupe_id } = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const { projects, paths, staff, quests, troupe_id } = loaded.data;
   // While its troupe runs quests: where a goal that is a quest is asked for, or built.
   const questsAt = !quests ? null : !staff ? `/characters/${characterId}/quests` : troupe_id ? `/troupes/${troupe_id}/quests` : null;
   return (

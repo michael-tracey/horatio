@@ -4,9 +4,10 @@ import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { AtHandle, PersonPicker } from "../../components/PersonPicker";
 import { useToast } from "../../components/Toast";
-import { Button, ErrorText, Field, Input, Loading, Notice } from "../../components/ui";
+import { Button, ErrorText, Field, Input, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 type GivePreview = components["schemas"]["GivePreview"];
 
@@ -152,9 +153,11 @@ export function ClaimLink({ npcId }: { npcId: string }) {
     make.reset();
   });
 
-  if (preview.isPending || link.isPending) return <Loading />;
-  if (preview.error || link.error) return <ErrorText error={preview.error ?? link.error} />;
-  const open = link.data;
+  const previewLoaded = useLoaded(preview);
+  const linkLoaded = useLoaded(link);
+  if (previewLoaded.instead) return previewLoaded.instead;
+  if (linkLoaded.instead) return linkLoaded.instead;
+  const open = linkLoaded.data;
   return (
     <div className="flex flex-col gap-3 text-sm">
       {make.data ? (
@@ -180,13 +183,13 @@ export function ClaimLink({ npcId }: { npcId: string }) {
           {open.carried_xp > 0 && <>, carrying over {open.carried_xp} XP</>}. Making a new one stops it working.
         </p>
       ) : (
-        <p>Whoever opens the link is shown {preview.data.character_name} and asked to claim it, signing up first if they need to.</p>
+        <p>Whoever opens the link is shown {previewLoaded.data.character_name} and asked to claim it, signing up first if they need to.</p>
       )}
-      {!preview.data.refusal && <WhatHappens preview={preview.data} carried={xp} />}
-      <ErrorText error={preview.data.refusal} />
-      {!preview.data.refusal && !make.data && <CarriedFields xp={xp} reason={reason} onXp={setXp} onReason={setReason} />}
+      {!previewLoaded.data.refusal && <WhatHappens preview={previewLoaded.data} carried={xp} />}
+      <ErrorText error={previewLoaded.data.refusal} />
+      {!previewLoaded.data.refusal && !make.data && <CarriedFields xp={xp} reason={reason} onXp={setXp} onReason={setReason} />}
       <ErrorText error={make.error ?? cancel.error} />
-      {!preview.data.refusal && (
+      {!previewLoaded.data.refusal && (
         <div className="flex flex-wrap justify-end gap-2">
           {(open || make.data) && (
             <Button type="button" variant="ghost" disabled={cancel.isPending} onClick={() => cancel.mutate(undefined)}>

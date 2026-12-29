@@ -8,8 +8,9 @@ import { Dialog } from "../../components/Dialog";
 import { InfoButton } from "../../components/InfoButton";
 import { SettingForm, useSettingForm } from "../../components/SettingCard";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { CharacterRequests } from "./ConversationRequests";
 import { askingTroupes, channelSlug, listed, stateLabel } from "./conversations";
 
@@ -213,10 +214,10 @@ export function ConversationRow({ conversation, dates, activity = false }: { con
 /** A character's private conversations, on its page: a way to ask for one, and each it is in. */
 export function CharacterConversations({ characterId, characterName }: { characterId: string; characterName: string }) {
   const found = useCharacterConversations(characterId);
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const live = found.data.conversations.filter((c) => c.state !== "closed");
-  const closed = found.data.conversations.filter((c) => c.state === "closed");
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const live = loaded.data.conversations.filter((c) => c.state !== "closed");
+  const closed = loaded.data.conversations.filter((c) => c.state === "closed");
   return (
     <section aria-label="Private conversations" className="flex flex-col gap-3 rounded-lg border border-ash bg-dusk p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -224,7 +225,7 @@ export function CharacterConversations({ characterId, characterName }: { charact
         <TalkPrivatelyButton characterId={characterId} characterName={characterName} />
       </div>
       <p className="text-sm text-mist">
-        {found.data.troupes.length > 0 && found.data.troupes.every((t) => t.place === "horatio")
+        {loaded.data.troupes.length > 0 && loaded.data.troupes.every((t) => t.place === "horatio")
           ? `Private conversations in Horatio between ${characterName} and other characters.`
           : `Private channels on the troupe's Discord between ${characterName} and other characters.`}{" "}
         Each is its own set of characters: asking for the same ones again takes you to theirs.
@@ -249,7 +250,7 @@ export function CharacterConversations({ characterId, characterName }: { charact
         </details>
       )}
       <CharacterRequests characterId={characterId} characterName={characterName} />
-      {found.data.troupes.map((t) => t.limits && <OwnLimits key={t.troupe_id} characterId={characterId} characterName={characterName} troupe={t} limits={t.limits} many={found.data.troupes.length > 1} />)}
+      {loaded.data.troupes.map((t) => t.limits && <OwnLimits key={t.troupe_id} characterId={characterId} characterName={characterName} troupe={t} limits={t.limits} many={loaded.data.troupes.length > 1} />)}
     </section>
   );
 }

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "../../api/client";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
-import { ErrorText, Field, Input, Loading } from "../../components/ui";
+import { Field, Input } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { SETTINGS } from "./setupRegistry";
 
 /**
@@ -14,9 +15,9 @@ export function QuestSettings({ troupeId, canEdit }: { troupeId: string; canEdit
   const form = useSettingForm({ perCycle: troupe.data?.quest_requests_per_cycle ?? 0 }, ({ perCycle }) =>
     unwrap(api.PUT("/api/troupes/{troupe_id}/quest-settings", { ...path, body: { enabled: troupe.data?.quests_enabled ?? false, requests_per_cycle: perCycle } })),
   );
-  if (troupe.isPending) return <Loading />;
-  if (troupe.error) return <ErrorText error={troupe.error} />;
-  const now = troupe.data.quest_requests_per_cycle;
+  const loaded = useLoaded(troupe);
+  if (loaded.instead) return loaded.instead;
+  const now = loaded.data.quest_requests_per_cycle;
   const requests = (n: number) => (n === 1 ? "1 request" : `${n} requests`);
 
   return (

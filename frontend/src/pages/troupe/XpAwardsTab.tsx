@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
-import { Button, Card, Empty, ErrorText, Field, Input, Loading } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Input } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { catchUpExtra, caughtUpLine, extraText } from "./catchUp";
 import { names } from "./checkin";
 import { capAll, everyone, heldLine, nudge, totals, type Amounts } from "./xpAwards";
@@ -57,8 +58,8 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
     setAmounts(everyone(ids, set));
   });
 
-  if (list.isPending) return <Loading />;
-  if (list.error) return <ErrorText error={list.error} />;
+  const loaded = useLoaded(list);
+  if (loaded.instead) return loaded.instead;
   if (!characters.length) {
     return (
       <Card title="Award XP">
@@ -67,14 +68,14 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
     );
   }
   // The game's XP raises the ceiling first, then each award is held to it.
-  const ceiling = list.data.ceiling === null ? null : list.data.ceiling + (toRange ? set : 0);
+  const ceiling = loaded.data.ceiling === null ? null : loaded.data.ceiling + (toRange ? set : 0);
   const given = Object.fromEntries(characters.map((c) => [c.character_id, c.given]));
   const capped = capAll(amounts, given, ceiling);
   const sum = totals(capped.gets);
   const asked = totals(amounts);
   const heldBack = Object.values(capped.held).reduce((a, b) => a + b, 0);
   // Catch-up XP, from what each gets once held to the ceiling, so the cap still holds.
-  const catchUp = list.data.catch_up ?? null;
+  const catchUp = loaded.data.catch_up ?? null;
   const caughtUp: Amounts = Object.fromEntries(
     characters.map((c) => [c.character_id, catchUpExtra(catchUp, c.given, capped.gets[c.character_id] ?? 0, ceiling)]).filter(([, n]) => Number(n) > 0),
   );
@@ -127,7 +128,7 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
             </>
           ) : (
             `No character's award takes it past the troupe's XP ceiling of ${ceiling}` +
-            (toRange && set > 0 ? ` (${list.data.ceiling} now, and the ${set} this award adds).` : ".")
+            (toRange && set > 0 ? ` (${loaded.data.ceiling} now, and the ${set} this award adds).` : ".")
           )}
           {catchUp && ceiling !== null && (
             <>

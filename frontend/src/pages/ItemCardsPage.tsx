@@ -6,6 +6,7 @@ import type { EquipmentItemOut } from "../api/types";
 import { BackLink } from "../components/BackLink";
 import { useDates } from "../dates";
 import { usePreferences } from "../hooks";
+import { useLoaded } from "../loaded";
 import { PAPERS, pageRule } from "../paper";
 import { useTitle } from "../title";
 import { pages, perPageText } from "./badgeLayout";
@@ -22,17 +23,18 @@ export function CharacterItemCardsPage() {
     queryKey: ["character-equipment", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/equipment", { params: { path: { character_id: characterId } } })),
   });
+  const loaded = useLoaded(held);
   if (held.isPending) return <p className="p-8 text-black">Loading…</p>;
-  if (held.error) return <p className="p-8 text-black">{held.error.message}</p>;
-  const name = held.data.items[0]?.character_name;
+  if (loaded.instead) return <p className="p-8 text-black">{held.error?.message}</p>;
+  const name = loaded.data.items[0]?.character_name;
   return (
     <Cards
       key={`${characterId}/${only ?? ""}`}
       back={{ label: name ?? "The character", to: `/characters/${characterId}/equipment` }}
       characterId={characterId}
       title={name}
-      troupe={held.data.home_troupe_name ?? null}
-      items={held.data.items}
+      troupe={loaded.data.home_troupe_name ?? null}
+      items={loaded.data.items}
       chosen={only?.split(",").filter(Boolean)}
     />
   );
@@ -48,15 +50,16 @@ export function TroupeItemCardsPage() {
     queryFn: () =>
       unwrap(api.GET("/api/troupes/{troupe_id}/equipment", { params: { path: { troupe_id: troupeId }, query: { character_id: ids } } })),
   });
+  const loaded = useLoaded(held);
   if (held.isPending) return <p className="p-8 text-black">Loading…</p>;
-  if (held.error) return <p className="p-8 text-black">{held.error.message}</p>;
+  if (loaded.instead) return <p className="p-8 text-black">{held.error?.message}</p>;
   return (
     <Cards
       key={`${troupeId}/${ids?.join(",") ?? ""}`}
       back={{ label: "Characters", to: `/troupes/${troupeId}/roster` }}
-      title={held.data.troupe_name}
-      troupe={held.data.troupe_name}
-      items={held.data.items}
+      title={loaded.data.troupe_name}
+      troupe={loaded.data.troupe_name}
+      items={loaded.data.items}
     />
   );
 }

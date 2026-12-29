@@ -8,8 +8,9 @@ import { Dialog } from "../../components/Dialog";
 import { useToast } from "../../components/Toast";
 import { Checkbox } from "../../components/Checkbox";
 import { SectionLabel } from "../../components/Headings";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
 import { keywordFields, keywordKinds, moved } from "./keywordRules";
 
@@ -47,9 +48,9 @@ export function KeywordsSection({ troupeId, canEdit }: { troupeId: string; canEd
     setResetting(false);
   });
 
-  if (listed.isPending) return <Loading />;
-  if (listed.error) return <ErrorText error={listed.error} />;
-  const data = listed.data;
+  const loaded = useLoaded(listed);
+  if (loaded.instead) return loaded.instead;
+  const data = loaded.data;
   const keys = data.keywords.map((k) => k.key);
 
   return (

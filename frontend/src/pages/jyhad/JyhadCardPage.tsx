@@ -5,6 +5,7 @@ import { api, unwrap } from "../../api/client";
 import { useClanName } from "../../components/ClanNames";
 import { useToast } from "../../components/Toast";
 import { usePreferences } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { pageRule } from "../../paper";
 import { downloadCard } from "./draw";
 import { JyhadCard } from "./JyhadCard";
@@ -59,9 +60,9 @@ export function JyhadCardPage() {
   const back = troupeId ? `/troupes/${troupeId}/roster` : `/characters/${characterId}`;
 
   useTitle(card.data ? `Print · ${card.data.name}` : "Print");
-  if (card.isPending) return <p className="p-8">Loading…</p>;
-  if (card.error) return <p className="p-8">{card.error.message}</p>;
-  const c = card.data;
+  const loaded = useLoaded(card);
+  if (loaded.instead) return <div className="p-8">{loaded.instead}</div>;
+  const c = loaded.data;
   const words = typed ?? { text: c.text, flavour: c.flavour };
   const clanName = named(c.clan);
 
