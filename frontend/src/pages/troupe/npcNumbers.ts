@@ -31,6 +31,34 @@ export function formOf(numbers: NpcNumbers): NumbersForm {
   };
 }
 
+/** The id of a track not saved yet, by which it is known until the server gives it one. */
+export const newTrack = () => `new-${++made}`;
+let made = 0;
+const isNew = (id: string) => id.startsWith("new-");
+
+/**
+ * The form once the NPC's numbers are read again: `now` is what they are, and `was` what the
+ * form last held of them, as read or as saved. What was changed since stays as it is typed;
+ * the rest is what the server has (#1704).
+ */
+export function takeIn(form: NumbersForm, was: NumbersForm, now: NumbersForm): NumbersForm {
+  const kept = <T>(mine: T, before: T, theirs: T): T => (JSON.stringify(mine) === JSON.stringify(before) ? theirs : mine);
+  const each = <K extends string | number>(mine: Record<K, string>, before: Record<K, string>, theirs: Record<K, string>, names: K[]) =>
+    Object.fromEntries(names.map((n) => [n, kept(mine[n] ?? "", before[n] ?? "", theirs[n] ?? "")]).filter(([n, text]) => text !== "" || n! in theirs)) as Record<K, string>;
+  // A track just saved has the id it was given, so that saving it again doesn't make another of it.
+  const given = new Map(was.tracks.flatMap((t, i) => (isNew(t.id) && now.tracks[i]?.name === t.name.trim() ? [[t.id, now.tracks[i].id]] : [])));
+  return {
+    health: each(form.health, was.health, now.health, Object.keys(now.health)),
+    willpower: kept(form.willpower, was.willpower, now.willpower),
+    size: kept(form.size, was.size, now.size),
+    perTurn: kept(form.perTurn, was.perTurn, now.perTurn),
+    tracks: kept(form.tracks, was.tracks, now.tracks).map((t) => ({ ...t, id: given.get(t.id) ?? t.id })),
+    heals: kept(form.heals, was.heals, now.heals),
+    resists: kept(form.resists, was.resists, now.resists),
+    members: each(form.members, was.members, now.members, [...new Set([...Object.keys(form.members), ...Object.keys(now.members)])].map(Number)),
+  };
+}
+
 const read = (text: string) => (text.trim() === "" ? null : Number(text));
 
 /** What the form saves: a box left empty goes back to Horatio's number. */
@@ -40,7 +68,7 @@ export function bodyOf(form: NumbersForm): NpcNumbersIn {
     willpower: read(form.willpower),
     resource_size: read(form.size),
     resource_per_turn: read(form.perTurn),
-    tracks: form.tracks.map((t) => ({ id: t.id, name: t.name.trim(), boxes: Number(t.boxes) })),
+    tracks: form.tracks.map((t) => ({ id: isNew(t.id) ? "" : t.id, name: t.name.trim(), boxes: Number(t.boxes) })),
     heals: form.heals.trim(),
     resists: form.resists.trim(),
     members: Object.fromEntries(Object.entries(form.members).filter(([, name]) => name.trim())),

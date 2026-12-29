@@ -547,6 +547,9 @@ function StepView({
     );
   const client = useQueryClient();
   const [savedAt, setSavedAt] = useState<Date>();
+  // Whether the server has answered the save. The step says Saved then: `save` goes on until
+  // the page is read again, what the rules refuse with it, which can take seconds (#1698).
+  const [answered, setAnswered] = useState(false);
   // One save after another, each on what the last left.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   /** Someone else changed the category first: take theirs, and say so. */
@@ -564,6 +567,7 @@ function StepView({
   const save = useAction(async () => {
     const sent = changed.map((c) => [c, picks[c] ?? {}, trimmed(c)] as const);
     if (!sent.length) return needs;
+    setAnswered(false);
     const saveAll = async () => {
       let now: CreationOut | undefined;
       for (const [category] of sent) {
@@ -590,6 +594,7 @@ function StepView({
     // not once every query on the page has been asked again.
     client.setQueryData(["creation", character.id], now);
     setSavedAt(new Date());
+    setAnswered(true);
     return now!.needs.filter((n) => step.categories.includes(n.step));
   });
   const needs = creation.needs.filter((n) => step.categories.includes(n.step));
@@ -912,7 +917,7 @@ function StepView({
         </Button>
         {step.categories.length > 0 && (
           <p className="ml-auto text-xs text-mist" aria-live="polite">
-            {save.isPending ? "Saving…" : savedAt && !changed.length ? `Saved ${savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}
+            {save.isPending && !answered ? "Saving…" : savedAt && !changed.length ? `Saved ${savedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}
           </p>
         )}
         {onNext && (

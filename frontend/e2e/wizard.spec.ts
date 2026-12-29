@@ -549,10 +549,12 @@ test("a Ventrue takes Royalty in the wizard, is sent to Backgrounds, and places 
   const there = p.getByRole("group", { name: "Free traits from Ventrue Royalty" });
   await expect(there.getByLabel("4 dots in")).toHaveValue("Contacts");
   await there.getByLabel("4 dots in").selectOption("Allies");
+  const answered = p.waitForResponse((r) => r.url().endsWith(`/api/characters/${id}/traits/choices`) && r.ok());
   await there.getByRole("button", { name: "Save changes" }).click();
-  await expect(p.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await answered;
 
   await p.goto(`/characters/${id}/create/review`);
+  await expect(p.getByRole("button", { name: "Finish creation" })).toBeVisible();
   await expect(p.getByRole("region", { name: "Still to settle" })).toHaveCount(0);
   await p.getByRole("button", { name: "Finish creation" }).click();
   await p.getByRole("button", { name: "Yes, finish creation" }).click();
@@ -560,6 +562,47 @@ test("a Ventrue takes Royalty in the wizard, is sent to Backgrounds, and places 
   const sheet = await (await p.request.get(`/api/characters/${id}/sheet`)).json();
   const dots = Object.fromEntries(sheet.traits.filter((t: { category: string }) => t.category === "backgrounds").map((t: { name: string; rating: number; free_rating: number }) => [t.name, [t.rating, t.free_rating]]));
   expect(dots).toMatchObject({ Allies: [4, 4], Haven: [3, 3], Herd: [2, 2] });
+});
+
+test("a wizard step says Saved once its save is answered, while what it greys is still worked out again (#1698)", async ({ browser }) => {
+  const { page: p } = await person(browser, "sayssaved-play");
+  const id = await creatingVampire(p, "Odalys Marchetti", "Brujah", []);
+  // The step has its first answers of what the rules refuse; the next, after the save, are kept waiting.
+  const first = ["as_if=empty", ""].map((as) => p.waitForResponse((r) => r.url().endsWith(`/refusals?category=merits${as && `&${as}`}`)));
+  await p.goto(`/characters/${id}/create/skills`);
+  await Promise.all(first);
+  let answer = () => {};
+  const held = new Promise<void>((go) => (answer = go));
+  await p.route("**/refusals?category=merits*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const again = p.waitForRequest(/\/refusals\?category=merits/);
+  await choosePick(p, "Skills", 4, "Brawl");
+  await again;
+  await expect(p.getByText(/^Saved \d/)).toBeVisible();
+  answer();
+});
+
+test("a derangement saved just before its page goes is kept, however slow the connection (#1701)", async ({ browser }) => {
+  const { page: p } = await person(browser, "quicksave-play");
+  const id = await creatingVampire(p, "Sunniva Aldane", "Malkavian", [], {}, "");
+  await p.goto(`/characters/${id}/create/concept`);
+  await p.getByLabel("Your derangement").fill("Phobia: deep water");
+  // The page is still being sent six files, as many as a browser asks one server for at once: the save waits its turn.
+  const slow = await p.context().newCDPSession(p);
+  await slow.send("Network.enable");
+  await slow.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: 2_000, uploadThroughput: -1 });
+  await p.evaluate(async () => {
+    const script = document.querySelector<HTMLScriptElement>("script[type=module][src]")!.src;
+    await Promise.all(Array.from({ length: 6 }, () => fetch(script, { cache: "no-store" })));
+  });
+  await p.getByRole("button", { name: "Save derangement" }).click();
+  await expect(p.getByRole("button", { name: "Save derangement" })).toBeDisabled();
+  await p.goto("about:blank");
+  await expect
+    .poll(async () => (await (await p.request.get(`/api/characters/${id}/sheet`)).json()).weakness_details.map((d: { asked: { answer: string } }) => d.asked.answer))
+    .toEqual(["Phobia: deep water"]);
 });
 
 test("a Cappadocian takes Chosen of Cappadocius in the wizard and chooses its specialisations on Skills", async ({ browser }) => {

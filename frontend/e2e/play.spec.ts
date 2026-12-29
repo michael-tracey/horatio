@@ -3517,9 +3517,12 @@ test("a Malkavian names her derangement with the clan: the wizard asks, her shee
   const named = p.getByLabel("Your derangement");
   await expect(p.getByText("Malkavian weakness (p. 57): Any kind, with what sets it off")).toBeVisible();
   await named.fill("Phobia: mirrors");
+  // The button is off while the save is on its way too, so its answer is what to wait for (#1701).
+  const answered = p.waitForResponse((r) => r.url().endsWith(`/api/characters/${id}/weakness-detail`) && r.ok());
   await p.getByRole("button", { name: "Save derangement" }).click();
-  await expect(p.getByRole("button", { name: "Save derangement" })).toBeDisabled();
+  await answered;
   await p.goto(`/characters/${id}/create/review`);
+  await expect(p.getByRole("button", { name: "Finish creation" })).toBeVisible();
   await expect(p.getByText("Name your derangement")).toHaveCount(0);
   await send(p, "POST", `/api/characters/${id}/creation/complete`);
   const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });

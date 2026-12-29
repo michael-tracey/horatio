@@ -844,10 +844,26 @@ test("staff give a Stock NPC its own health and armour on its page, and tap them
   await form.getByLabel("Track", { exact: true }).fill("Armour");
   await form.getByLabel("Boxes", { exact: true }).fill("2");
   await form.getByLabel("Heals").fill("1 normal a round");
+  // What is typed while the page is read again after the save stays, and saves in its turn (#1704).
+  let readAgain = () => {};
+  const held = new Promise<void>((go) => (readAgain = go));
+  await p.route(`**/api/characters/${npcId}/npc/numbers`, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  const reading = p.waitForRequest((r) => r.url().endsWith(`/api/characters/${npcId}/npc/numbers`) && r.method() === "GET");
   await form.getByRole("button", { name: "Save its numbers" }).click();
+  await reading;
+  await form.getByLabel("Resists").fill("ignores 1 damage");
   const block = p.getByRole("list", { name: "Stat block" });
   await expect(block.getByText("12 health (8 by the book)")).toBeVisible();
   await expect(block.getByText("Armour 2")).toBeVisible();
+  readAgain();
+  await expect(form.getByRole("button", { name: "Save its numbers" })).toBeEnabled();
+  await expect(form.getByLabel("Resists")).toHaveValue("ignores 1 damage");
+  await expect(form.getByLabel("Heals")).toHaveValue("1 normal a round");
+  await form.getByRole("button", { name: "Save its numbers" }).click();
+  await expect(block.getByText(/ignores 1 damage/)).toBeVisible();
   await expect(form.getByRole("button", { name: "Save its numbers" })).toBeDisabled();
   await form.scrollIntoViewIfNeeded();
   await p.screenshot(shots("npc-own-numbers"));

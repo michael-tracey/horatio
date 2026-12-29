@@ -1361,7 +1361,9 @@ test("staff write the setting: a theme from the book, a mood of their own, put i
   const scope = theirs.filter({ has: a.getByRole("heading", { name: "Scope", exact: true }) });
   await scope.getByLabel("Power").fill("Neonates and ancillae.");
   await expect(scope.getByText("Not saved yet")).toBeVisible();
+  const answered = a.waitForResponse((r) => r.url().endsWith(`/api/troupes/${troupeId}/setting`) && r.request().method() === "PUT" && r.ok());
   await scope.getByRole("button", { name: "Save", exact: true }).click();
+  await answered;
   await expect(scope.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await l.reload();
   await expect(card("Scope").getByLabel("Power")).toHaveValue("Neonates and ancillae.");
