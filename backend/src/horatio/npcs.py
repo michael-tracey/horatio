@@ -14,7 +14,7 @@ above, or stock, with only an NPC rating and specializations (horatio.rules.stoc
 
 import uuid
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -37,6 +37,7 @@ from horatio.rules import stock
 from horatio.rules.grants import raised_by
 from horatio.rules.model import TroupeRules
 from horatio.rules.npc_kinds import NpcKind, Resource, custom_kind, kinds_for, vol2_variants
+from horatio.rules.npc_numbers import Own, to_sheet, with_own
 from horatio.rules.pricing import NotAllowed, PricingError, trait_cost
 from horatio.rules.store import read_troupe_rules
 from horatio.sheets import (
@@ -214,7 +215,20 @@ def specializations_of(row: StockNpc) -> list[stock.Specialization]:
     return [stock.Specialization(s["type"], s["name"]) for s in row.specializations]
 
 
+def own_numbers(npc: Character) -> Own:
+    """The numbers staff set on the NPC in place of Horatio's (#1691). What it has with
+    them is horatio.play.numbers, for any NPC."""
+    return Own.read(npc.npc_numbers)
+
+
 def stat_block(db: Session, npc: Character) -> tuple[StockNpc, stock.StatBlock]:
+    """Its row and its stat block, with the numbers staff set on it in place of the book's."""
+    row, block = book_block(db, npc)
+    return row, with_own(block, own_numbers(npc))
+
+
+def book_block(db: Session, npc: Character) -> tuple[StockNpc, stock.StatBlock]:
+    """Its row and its stat block as the book works it out, whatever staff set on it."""
     row = stock_of(db, npc)
     specializations = specializations_of(row)
     elder = stock.Specialization("power", stock.ELDER) in specializations
@@ -275,6 +289,11 @@ def set_stock(
     row.count = count
     row.size = size
     row.item_members = {k: n for k, n in row.item_members.items() if n <= count}
+    own = own_numbers(npc)
+    if own.members:
+        # A single one has its own name, and a member gone takes theirs.
+        named = {n: name for n, name in own.members.items() if count > 1 and n <= count}
+        npc.npc_numbers = replace(own, members=named).kept()
     db.flush()
     audit.record(db, staff, "npc.stock_changed", troupe_id=npc.owner_troupe_id, character_id=npc.id)
 
@@ -304,8 +323,16 @@ def pool_key(name: str) -> str:
     return POOL + name
 
 
+# An extra track staff gave an NPC (#1691), as a tracker: "track:<id>".
+TRACK = "track:"
+
+
+def track_key(track_id: str) -> str:
+    return TRACK + track_id
+
+
 def member_name(number: int) -> str:
-    """A member of a group of Stock NPCs, as the Play View and log name it."""
+    """A member of a group of Stock NPCs with no name of its own (`Own.member_name`)."""
     return f"Member {number}"
 
 
@@ -347,7 +374,7 @@ def set_item_member(
         troupe_id=npc.owner_troupe_id,
         character_id=npc.id,
         item=item.name,
-        member=member_name(member) if member is not None else "the whole group",
+        member=own_numbers(npc).member_name(member) if member is not None else "the whole group",
     )
 
 
@@ -669,7 +696,8 @@ def make_sheeted(db: Session, staff: User, npc: Character) -> Conversion:
     memberships; its sheet starts with the kind's starting traits and what
     `conversion` makes of its rating and specializations. Its Stock row goes, as
     a sheeted NPC has no use for it, and its notes, rating and specializations are
-    kept in the log entry. It cannot be turned back."""
+    kept in the log entry. Numbers staff set on it stay, its health levels shared out
+    over the sheet's three (#1691). It cannot be turned back."""
     row, block = stat_block(db, npc)
     if row.count > 1:
         raise conflict(
@@ -681,6 +709,7 @@ def make_sheeted(db: Session, staff: User, npc: Character) -> Conversion:
     made = conversion(block, specializations, set(rules.rule_set.traits))
     notes, rating = row.notes, row.rating
     npc.npc_form = "sheeted"
+    npc.npc_numbers = to_sheet(own_numbers(npc)).kept()
     npc.creation_completed_at = npc.creation_completed_at or datetime.now(UTC)
     # Its ratings are set straight, so its creation picks are fitted to them (#527).
     npc.fits_picks = True

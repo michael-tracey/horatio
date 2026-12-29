@@ -3,9 +3,10 @@ import { Link, Navigate, useLocation, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { EmptyState } from "../../components/EmptyState";
 import { ResponseEditor } from "../../components/ResponseEditor";
-import { Badge, Button, Card, Empty, ErrorText, Loading } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction, useMe } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { npcNote } from "./responsesList";
 import { cyclePath, cycleStatus, workLine } from "./cycles";
 
@@ -21,9 +22,9 @@ export function useWorkCycles(troupeId: string) {
 export function WorkTab({ troupeId }: { troupeId: string }) {
   const dates = useDates();
   const cycles = useWorkCycles(troupeId);
-  if (cycles.isPending) return <Loading />;
-  if (cycles.error) return <ErrorText error={cycles.error} />;
-  if (!cycles.data.length)
+  const loaded = useLoaded(cycles);
+  if (loaded.instead) return loaded.instead;
+  if (!loaded.data.length)
     return (
       <Card title="Downtimes to answer">
         <EmptyState title="No downtimes to answer yet.">
@@ -34,7 +35,7 @@ export function WorkTab({ troupeId }: { troupeId: string }) {
   return (
     <Card title="Downtimes to answer">
       <ul className="divide-y divide-ash">
-        {cycles.data.map((c) => (
+        {loaded.data.map((c) => (
           <li key={c.id}>
             <Link to={cyclePath(troupeId, c.id, "work")} className="group flex items-center justify-between gap-2 py-3">
               <span className="min-w-0">
@@ -73,10 +74,10 @@ export function MyWork({ troupeId, canLog = false }: { troupeId: string; canLog?
   const accept = useAction((id: string) => unwrap(api.POST("/api/responses/{response_id}/accept", { params: { path: { response_id: id } } })));
   const decline = useAction((id: string) => unwrap(api.POST("/api/responses/{response_id}/decline", { params: { path: { response_id: id } } })));
 
-  if (items.isPending) return <Loading />;
-  if (items.error) return <ErrorText error={items.error} />;
-  const assigned = items.data.filter((i) => i.assigned_to_user_id === me.data?.id);
-  const pool = items.data.filter((i) => i.assigned_to_any_narrator);
+  const loaded = useLoaded(items);
+  if (loaded.instead) return loaded.instead;
+  const assigned = loaded.data.filter((i) => i.assigned_to_user_id === me.data?.id);
+  const pool = loaded.data.filter((i) => i.assigned_to_any_narrator);
 
   return (
     <div className="flex flex-col gap-6">

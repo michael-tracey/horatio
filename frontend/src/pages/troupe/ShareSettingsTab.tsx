@@ -8,6 +8,7 @@ import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
 import { manualLink } from "../../manualLink";
+import { useLoaded } from "../../loaded";
 import { abilities } from "./roles";
 import {
   counts,
@@ -99,9 +100,9 @@ function TriState({ checked, some, label, disabled, onChange }: { checked: boole
 function ExportCard({ troupe }: { troupe: TroupeOut }) {
   const found = useExport(troupe.id);
   const [unticked, setUnticked] = useState<Set<string>>(new Set());
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const sections = found.data.sections.filter((s) => s.count > 0);
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const sections = loaded.data.sections.filter((s) => s.count > 0);
   const chosen = new Set(sections.filter((s) => !unticked.has(s.key)).map((s) => s.key));
   const set = (keys: string[], on: boolean) =>
     setUnticked((now) => {
@@ -125,7 +126,7 @@ function ExportCard({ troupe }: { troupe: TroupeOut }) {
           </p>
           <ExportChecklist sections={sections} chosen={chosen} onChange={set} />
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button onClick={() => download(withSections(found.data.document, chosen), troupe.name)} disabled={chosen.size === 0}>
+            <Button onClick={() => download(withSections(loaded.data.document, chosen), troupe.name)} disabled={chosen.size === 0}>
               Export
             </Button>
             <span className="text-sm text-mist">{fileName(troupe.name, new Date())}</span>

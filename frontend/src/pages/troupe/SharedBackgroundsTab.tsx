@@ -4,10 +4,11 @@ import { Link, Route, Routes, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { SharedChoicesOut } from "../../api/types";
 import { Afresh } from "../../components/Afresh";
-import { Button, Card, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
+import { Button, Card, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { EmptyState } from "../../components/EmptyState";
 import { BackLink } from "../../components/BackLink";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { RECORD_ONLY, SharedBackgroundView } from "./SharedBackground";
 import { sharersText, totalText } from "./sharedBackgrounds";
 
@@ -35,8 +36,10 @@ function List({ troupeId }: { troupeId: string }) {
     queryKey: ["shared-choices", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/shared-backgrounds/choices", path)),
   });
-  if (shared.isPending || choices.isPending) return <Loading />;
-  if (shared.error || choices.error) return <ErrorText error={shared.error ?? choices.error} />;
+  const sharedLoaded = useLoaded(shared);
+  const choicesLoaded = useLoaded(choices);
+  if (sharedLoaded.instead) return sharedLoaded.instead;
+  if (choicesLoaded.instead) return choicesLoaded.instead;
 
   return (
     <div className="flex flex-col gap-4">
@@ -51,17 +54,17 @@ function List({ troupeId }: { troupeId: string }) {
         }
       >
         <p className="mb-3 text-sm text-mist">
-          A {choices.data.backgrounds.join(", ")} that a coterie, pack or gang pools together, each putting in dots of their own; the group's is never more than{" "}
-          {choices.data.most} ({choices.data.page}). The players of the characters sharing one see it and log their uses. {RECORD_ONLY}
+          A {choicesLoaded.data.backgrounds.join(", ")} that a coterie, pack or gang pools together, each putting in dots of their own; the group's is never more than{" "}
+          {choicesLoaded.data.most} ({choicesLoaded.data.page}). The players of the characters sharing one see it and log their uses. {RECORD_ONLY}
         </p>
-        {adding && <SetUpForm troupeId={troupeId} choices={choices.data} onDone={() => setAdding(false)} />}
-        {!adding && shared.data.length === 0 && (
+        {adding && <SetUpForm troupeId={troupeId} choices={choicesLoaded.data} onDone={() => setAdding(false)} />}
+        {!adding && sharedLoaded.data.length === 0 && (
           <EmptyState title="No shared backgrounds yet.">Each one shows here once set up, with who shares it and its log. Start with Set up a shared background, above.</EmptyState>
         )}
       </Card>
-      {shared.data.length > 0 && (
+      {sharedLoaded.data.length > 0 && (
         <ul className="flex flex-col gap-2">
-          {shared.data.map((s) => (
+          {sharedLoaded.data.map((s) => (
             <li key={s.id} className="rounded-md border border-ash bg-dusk p-3 text-sm">
               <Link to={s.id} className="text-gold hover:text-parchment">
                 {s.name}
@@ -85,11 +88,12 @@ function One({ troupeId }: { troupeId: string }) {
     queryKey: ["shared", sharedId],
     queryFn: () => unwrap(api.GET("/api/shared-backgrounds/{shared_id}", { params: { path: { shared_id: sharedId } } })),
   });
+  const loaded = useLoaded(shared);
   const back = `/troupes/${troupeId}/shared-backgrounds`;
   return (
     <div className="flex flex-col gap-4">
       <BackLink label="All shared backgrounds" to={back} className="self-start" />
-      {shared.isPending ? <Loading /> : shared.error ? <ErrorText error={shared.error} /> : <SharedBackgroundView shared={shared.data} onDeleted={() => navigate(back)} />}
+      {loaded.instead ?? <SharedBackgroundView shared={loaded.data} onDeleted={() => navigate(back)} />}
     </div>
   );
 }

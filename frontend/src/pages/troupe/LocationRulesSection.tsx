@@ -7,8 +7,9 @@ import { EmptyState } from "../../components/EmptyState";
 import { RadioList } from "../../components/RadioList";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { Toggle } from "../../components/Toggle";
-import { Badge, Button, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
+import { Badge, Button, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { fullSuggestion, parseSuggestions, suggestionLines, suggestionText } from "./locations";
 import { SETTINGS } from "./setupRegistry";
 
@@ -39,9 +40,9 @@ export function LocationRulesSection({ troupeId, canEdit }: { troupeId: string; 
     unwrap(api.PUT("/api/troupes/{troupe_id}/location-options/{key}", { params: { path: { troupe_id: troupeId, key: body.key } }, body: { on: body.on } })),
   );
   const limit = useSaveOnChange((strength: "refuse" | "note") => unwrap(api.PUT("/api/troupes/{troupe_id}/location-limit", { ...path, body: { strength } })));
-  if (catalogue.isPending) return <Loading />;
-  if (catalogue.error) return <ErrorText error={catalogue.error} />;
-  const c = catalogue.data;
+  const loaded = useLoaded(catalogue);
+  if (loaded.instead) return loaded.instead;
+  const c = loaded.data;
 
   // Each its own card in the section's grid (#1551).
   return (

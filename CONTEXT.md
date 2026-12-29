@@ -129,6 +129,10 @@ _Avoid_: Move, special attack
 A Stock NPC a troupe's storytellers or assistant storytellers make straight from a scene, pinned there at once. It is left out of the troupe's lists of NPCs and its pickers, found under Quick NPCs on its roster, until staff **Keep** it as one of the troupe's NPCs. When the scene it goes with is removed, it goes with another scene it is in, or is retired.
 _Avoid_: Temporary NPC, scene NPC (in names), extra
 
+**An NPC's own numbers**:
+What staff set on an NPC in place of what Horatio works out from its rating or sheet: health levels, Willpower, its resource and how much it spends a turn, with **extra tracks** (armour, a tough hide) and notes on how it heals and what it resists. Never a player character's: an NPC given to a player loses them.
+_Avoid_: Overrides, custom stats
+
 **Epic Stock NPC**:
 A Stock NPC rated 6 to 10, in a troupe that plays the optional Epic Stock NPC rules (Vol. 2 p. 315). It has Willpower equal to its rating, to retest with, which no other Stock NPC has.
 _Avoid_: Boss, elite NPC

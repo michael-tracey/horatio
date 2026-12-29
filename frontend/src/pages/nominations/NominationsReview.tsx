@@ -7,9 +7,10 @@ import { Avatar } from "../../components/Avatar";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { excerpt, publishedWhat } from "./nominations";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -31,9 +32,9 @@ export function NominationsReview({ cycle }: { cycle: CycleOut }) {
     queryKey: key,
     queryFn: () => unwrap(api.GET("/api/cycles/{cycle_id}/nominations", { params: { path: { cycle_id: cycle.id } } })),
   });
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const n = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const n = loaded.data;
   return (
     <div className="flex flex-col gap-6">
       <PublishCard cycle={cycle} found={n} />

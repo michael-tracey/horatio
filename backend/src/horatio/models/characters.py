@@ -25,6 +25,7 @@ class Character(Imported, Record):
             "left_reason in ('final_death', 'off_field', 'inactive')", name="left_reason"
         ),
         CheckConstraint("archived_at is null or kind = 'npc'", name="archived_npc"),
+        CheckConstraint("npc_numbers is null or kind = 'npc'", name="npc_numbers"),
     )
 
     # For a PC, its player. For an NPC, the staff member who made it; the NPC
@@ -124,6 +125,9 @@ class Character(Imported, Record):
     # A custom kind as staff set it up for this NPC: {"name", "nature", "resource":
     # {"name", "size", "per_turn", "regains"}}. Null for every other kind.
     npc_custom_kind: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Numbers staff set on an NPC in place of what Horatio works out, its extra tracks,
+    # and its notes beside health (horatio.rules.npc_numbers.Own, #1691). Null for none.
+    npc_numbers: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     # A Quick NPC (horatio.quick_npcs, #1299): a Stock NPC staff made straight from a
     # scene, left out of the troupe's lists of NPCs until they Keep it, which clears
     # this. It stays marked once retired with its scene.

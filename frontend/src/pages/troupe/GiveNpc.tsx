@@ -48,6 +48,7 @@ function WhatHappens({ preview: p, carried }: { preview: GivePreview; carried: n
         {carried > 0 && <> Then {carried} XP carried over, as its own entry.</>}
       </li>
       {p.free.length > 0 && <li>Kept as free dots, as the troupe's costs don't price them: {p.free.join(", ")}.</li>}
+      {(p.numbers ?? []).length > 0 && <li>It loses the numbers you set on it as an NPC ({p.numbers.join("; ")}): a player's character has what its sheet gives it.</li>}
       {p.retainers.map((r) => (
         <li key={`${r.character_name}/${r.name}`}>
           {r.character_name}'s Retainer {r.name} is no longer linked to it.

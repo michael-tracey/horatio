@@ -5,7 +5,8 @@ player as that person signs up, directly or through a claim link.
 The NPC becomes the player's PC, at home in the same troupe and already accepted:
 its sheet as it stands is frozen as the accepted sheet, so later changes go
 through the troupe's approvals and free changes as any new character's do. Its
-NPC-only fields go (kind, form, its own Who's Who listing); its name, picture,
+NPC-only fields go (kind, form, its own Who's Who listing, the numbers staff set on
+it, #1691); its name, picture,
 pronouns, sheet, titles, status, equipment, backstory and history stay. Retainers
 staff linked to it are unlinked, with a line in their owner's log.
 
@@ -42,11 +43,12 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, creation_xp, npc_picks, play
+from horatio import audit, creation_xp, npc_picks, npcs, play
 from horatio.auth.sessions import hash_token
 from horatio.config import get_settings
 from horatio.models import Character, NpcClaim, Retainer, Troupe, User, XpEntry
 from horatio.notifications import notify
+from horatio.rules.npc_numbers import told
 from horatio.rules.pricing import PricingError, Quote, trait_cost
 from horatio.sheets import (
     SheetRow,
@@ -142,6 +144,8 @@ class Preview:
     free: list[str]
     # Retainers linked to it, as (whose, the Retainer's name), to be unlinked.
     retainers: list[tuple[str, str]]
+    # The numbers staff set on it (#1691), in words, which it loses.
+    numbers: list[str]
     refusal: str | None
 
 
@@ -169,6 +173,7 @@ def preview(db: Session, npc: Character, to_player: User | None) -> Preview:
         xp=sum(p.quote.cost for p in found if p.quote is not None) + creation,
         free=[label(p.row) for p in found if p.quote is None],
         retainers=[(owner, name) for owner, name in linked],
+        numbers=told(npcs.own_numbers(npc)),
         refusal=refusal(db, npc, to_player) if to_player is not None else npc_refusal(npc),
     )
 
@@ -263,6 +268,8 @@ def give(
     npc.npc_kind = None
     npc.npc_form = None
     npc.npc_custom_kind = None
+    # A player's character has what its sheet gives it (#1691).
+    npc.npc_numbers = None
     npc.on_whos_who = False
     # Its picks are its own now, as a wizard-built character's are, and so are the
     # places its merits give (#566).

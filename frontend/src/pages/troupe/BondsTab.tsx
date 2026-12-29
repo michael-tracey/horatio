@@ -34,12 +34,12 @@ import {
   ErrorText,
   Field,
   Input,
-  Loading,
   Select,
   Textarea,
 } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { VinculumSection } from "./VinculumSection";
 import { WhoPicker } from "./WhoPicker";
 
@@ -72,11 +72,11 @@ export function BondsTab({ troupeId }: { troupeId: string }) {
         }),
       ),
   });
-  if (bonds.isPending) return <Loading />;
-  if (bonds.error) return <ErrorText error={bonds.error} />;
+  const loaded = useLoaded(bonds);
+  if (loaded.instead) return loaded.instead;
   const theirs = who
-    ? bonds.data.bonds.filter((b) => partyKey(b.thrall) === who || partyKey(b.regnant) === who)
-    : bonds.data.bonds;
+    ? loaded.data.bonds.filter((b) => partyKey(b.thrall) === who || partyKey(b.regnant) === who)
+    : loaded.data.bonds;
   const named = who ? theirs.flatMap((b) => [b.thrall, b.regnant]).find((p) => partyKey(p) === who)?.name : undefined;
   const shown = past ? theirs : theirs.filter(watched);
   const closed = theirs.length - theirs.filter(watched).length;
@@ -114,20 +114,20 @@ export function BondsTab({ troupeId }: { troupeId: string }) {
           thrall&apos;s player learns of a change with the next downtime
           results.
         </p>
-        {bonds.data.tremere && (
-          <p className="mb-3 text-sm text-mist">{bonds.data.tremere}</p>
+        {loaded.data.tremere && (
+          <p className="mb-3 text-sm text-mist">{loaded.data.tremere}</p>
         )}
         {adding === "drink" && (
           <NewDrinkForm
             troupeId={troupeId}
-            characters={bonds.data.characters}
+            characters={loaded.data.characters}
             onDone={() => setAdding(null)}
           />
         )}
         {adding === "enter" && (
           <EnterForm
             troupeId={troupeId}
-            characters={bonds.data.characters}
+            characters={loaded.data.characters}
             onDone={() => setAdding(null)}
           />
         )}
@@ -141,10 +141,10 @@ export function BondsTab({ troupeId }: { troupeId: string }) {
           </Button>
         </p>
       )}
-      {(bonds.data.reports ?? []).length > 0 && (
+      {(loaded.data.reports ?? []).length > 0 && (
         <WaitingReports
           troupeId={troupeId}
-          reports={bonds.data.reports ?? []}
+          reports={loaded.data.reports ?? []}
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -193,7 +193,7 @@ export function BondsTab({ troupeId }: { troupeId: string }) {
           </section>
         ))
       )}
-      {bonds.data.vinculum && <VinculumSection troupeId={troupeId} />}
+      {loaded.data.vinculum && <VinculumSection troupeId={troupeId} />}
     </div>
   );
 }

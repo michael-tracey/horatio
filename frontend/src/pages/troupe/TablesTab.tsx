@@ -2,22 +2,23 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { TableOut } from "../../api/types";
-import { Button, Card, Empty, ErrorText, Field, Input, Loading, Textarea } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 export function TablesTab({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
   const path = { params: { path: { troupe_id: troupeId } } };
   const tables = useQuery({ queryKey: ["tables", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/random-tables", path)) });
-  if (tables.isPending) return <Loading />;
-  if (tables.error) return <ErrorText error={tables.error} />;
+  const loaded = useLoaded(tables);
+  if (loaded.instead) return loaded.instead;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-mist">
         Fill tables give random results for common actions. An entry can name another table in square brackets —
         "You hunt near [Location]." — to fill that part from it.
       </p>
-      {tables.data.length === 0 && <Empty>No fill tables yet.</Empty>}
-      {tables.data.map((t) => (
+      {loaded.data.length === 0 && <Empty>No fill tables yet.</Empty>}
+      {loaded.data.map((t) => (
         <TableCard key={t.id} troupeId={troupeId} table={t} canEdit={canEdit} />
       ))}
       {canEdit && <TableCard troupeId={troupeId} canEdit />}

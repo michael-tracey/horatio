@@ -5239,6 +5239,95 @@
         "title": "BackupLetter",
         "type": "object"
       },
+      "BackupNumbers": {
+        "additionalProperties": false,
+        "description": "What staff set on an NPC in place of what Horatio works out (issue #1691).",
+        "properties": {
+          "heals": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Heals",
+            "type": "string"
+          },
+          "health": {
+            "additionalProperties": {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "default": {},
+            "maxProperties": 3,
+            "title": "Health",
+            "type": "object"
+          },
+          "members": {
+            "additionalProperties": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "default": {},
+            "maxProperties": 20,
+            "title": "Members",
+            "type": "object"
+          },
+          "resists": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Resists",
+            "type": "string"
+          },
+          "resource_per_turn": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Per Turn"
+          },
+          "resource_size": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Size"
+          },
+          "tracks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BackupTrack"
+            },
+            "maxItems": 10,
+            "title": "Tracks",
+            "type": "array"
+          },
+          "willpower": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Willpower"
+          }
+        },
+        "title": "BackupNumbers",
+        "type": "object"
+      },
       "BackupOut": {
         "properties": {
           "made_at": {
@@ -5643,6 +5732,29 @@
           "name"
         ],
         "title": "BackupTitle",
+        "type": "object"
+      },
+      "BackupTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "boxes": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Boxes",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "boxes"
+        ],
+        "title": "BackupTrack",
         "type": "object"
       },
       "BackupTrait": {
@@ -14954,6 +15066,16 @@
             "maxItems": 20000,
             "title": "Letters",
             "type": "array"
+          },
+          "npc_numbers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupNumbers"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "picture": {
             "anyOf": [
@@ -32668,6 +32790,14 @@
             "title": "Free",
             "type": "array"
           },
+          "numbers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Numbers",
+            "type": "array"
+          },
           "refusal": {
             "anyOf": [
               {
@@ -33359,6 +33489,41 @@
           "boxes"
         ],
         "title": "HealthLevel",
+        "type": "object"
+      },
+      "HealthNumberOut": {
+        "properties": {
+          "book": {
+            "title": "Book",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "now": {
+            "title": "Now",
+            "type": "integer"
+          },
+          "own": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own"
+          }
+        },
+        "required": [
+          "now",
+          "book",
+          "own",
+          "name"
+        ],
+        "title": "HealthNumberOut",
         "type": "object"
       },
       "HeldBack": {
@@ -47415,6 +47580,39 @@
         "title": "MemberOut",
         "type": "object"
       },
+      "MemberTrackOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "most": {
+            "title": "Most",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "most",
+          "start",
+          "key",
+          "name"
+        ],
+        "title": "MemberTrackOut",
+        "type": "object"
+      },
       "MembersIn": {
         "properties": {
           "character_ids": {
@@ -51042,6 +51240,154 @@
         "title": "NpcKindOut",
         "type": "object"
       },
+      "NpcNumbersIn": {
+        "description": "An NPC's own numbers, all of them: one left out goes back to Horatio's.",
+        "properties": {
+          "heals": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Heals",
+            "type": "string"
+          },
+          "health": {
+            "additionalProperties": {
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "default": {},
+            "maxProperties": 3,
+            "title": "Health",
+            "type": "object"
+          },
+          "members": {
+            "additionalProperties": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "default": {},
+            "maxProperties": 20,
+            "title": "Members",
+            "type": "object"
+          },
+          "resists": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Resists",
+            "type": "string"
+          },
+          "resource_per_turn": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Per Turn"
+          },
+          "resource_size": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Size"
+          },
+          "tracks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TrackIn"
+            },
+            "maxItems": 10,
+            "title": "Tracks",
+            "type": "array"
+          },
+          "willpower": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Willpower"
+          }
+        },
+        "title": "NpcNumbersIn",
+        "type": "object"
+      },
+      "NpcNumbersOut": {
+        "description": "What an NPC has, with Horatio's own numbers beside those its staff set (#1691).\nA group of Stock NPCs' are each member's.",
+        "properties": {
+          "heals": {
+            "title": "Heals",
+            "type": "string"
+          },
+          "health": {
+            "items": {
+              "$ref": "#/components/schemas/HealthNumberOut"
+            },
+            "title": "Health",
+            "type": "array"
+          },
+          "members": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Members",
+            "type": "object"
+          },
+          "resists": {
+            "title": "Resists",
+            "type": "string"
+          },
+          "resource_name": {
+            "title": "Resource Name",
+            "type": "string"
+          },
+          "resource_per_turn": {
+            "$ref": "#/components/schemas/NumberOut"
+          },
+          "resource_size": {
+            "$ref": "#/components/schemas/NumberOut"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/TrackOut"
+            },
+            "title": "Tracks",
+            "type": "array"
+          },
+          "willpower": {
+            "$ref": "#/components/schemas/NumberOut"
+          }
+        },
+        "required": [
+          "health",
+          "willpower",
+          "resource_name",
+          "resource_size",
+          "resource_per_turn",
+          "tracks",
+          "heals",
+          "resists",
+          "members"
+        ],
+        "title": "NpcNumbersOut",
+        "type": "object"
+      },
       "NpcOut": {
         "properties": {
           "archived_at": {
@@ -51816,6 +52162,37 @@
           "logged"
         ],
         "title": "NpcTypeOut",
+        "type": "object"
+      },
+      "NumberOut": {
+        "description": "One of an NPC's numbers (#1691).",
+        "properties": {
+          "book": {
+            "title": "Book",
+            "type": "integer"
+          },
+          "now": {
+            "title": "Now",
+            "type": "integer"
+          },
+          "own": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own"
+          }
+        },
+        "required": [
+          "now",
+          "book",
+          "own"
+        ],
+        "title": "NumberOut",
         "type": "object"
       },
       "NuminaOut": {
@@ -56401,6 +56778,16 @@
               }
             ],
             "title": "Npc Kind Name"
+          },
+          "numbers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NpcNumbersOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "panels": {
             "$ref": "#/components/schemas/PanelsOut",
@@ -73700,6 +74087,24 @@
             "default": false,
             "title": "Struck",
             "type": "boolean"
+          },
+          "tracks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MemberTrackOut"
+            },
+            "title": "Tracks",
+            "type": "array"
+          },
+          "willpower": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tracker"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -73774,6 +74179,9 @@
             "title": "Npc Kind",
             "type": "string"
           },
+          "numbers": {
+            "$ref": "#/components/schemas/NpcNumbersOut"
+          },
           "rating": {
             "title": "Rating",
             "type": "integer"
@@ -73821,7 +74229,8 @@
           "rating",
           "specializations",
           "notes",
-          "stats"
+          "stats",
+          "numbers"
         ],
         "title": "StockNpcOut",
         "type": "object"
@@ -78294,6 +78703,58 @@
           "court_order"
         ],
         "title": "TitlesOut",
+        "type": "object"
+      },
+      "TrackIn": {
+        "properties": {
+          "boxes": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Boxes",
+            "type": "integer"
+          },
+          "id": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "boxes"
+        ],
+        "title": "TrackIn",
+        "type": "object"
+      },
+      "TrackOut": {
+        "description": "An extra track staff gave an NPC: armour, an animal companion's health.",
+        "properties": {
+          "boxes": {
+            "title": "Boxes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "boxes"
+        ],
+        "title": "TrackOut",
         "type": "object"
       },
       "TrackedPart": {
@@ -97488,6 +97949,102 @@
           }
         },
         "summary": "Set Detail",
+        "tags": [
+          "npcs"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/npc/numbers": {
+      "get": {
+        "description": "An NPC's health levels, Willpower, resource and extra tracks (#1691), for its\nstaff and the person it is assigned to.",
+        "operationId": "read_numbers_api_characters__character_id__npc_numbers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NpcNumbersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Numbers",
+        "tags": [
+          "npcs"
+        ]
+      },
+      "put": {
+        "description": "Set an NPC's own numbers in place of what Horatio works out (#1691), all at once:\none left out goes back to Horatio's. Never for a player's character.",
+        "operationId": "set_numbers_api_characters__character_id__npc_numbers_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NpcNumbersIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NpcNumbersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Numbers",
         "tags": [
           "npcs"
         ]

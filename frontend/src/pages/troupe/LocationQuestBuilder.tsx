@@ -8,6 +8,7 @@ import { Button, Card, ErrorText, Field, Input, Loading, Notice, Select, Textare
 import { useAction } from "../../hooks";
 import { CHANGE_KINDS, emptyChange, modifiersText, NEGATIVES, questName, type ChangeKind } from "../quests/locationQuests";
 import { NewRequirements, useNewRequirements } from "../quests/NewRequirements";
+import { useLoaded } from "../../loaded";
 
 type Category = "simple" | "complex" | "epic";
 
@@ -73,9 +74,11 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
     );
     navigate(`/troupes/${troupeId}/quests/${made.id}`);
   });
-  if (location.isPending || catalogue.isPending) return <Loading />;
-  if (location.error || catalogue.error) return <ErrorText error={location.error ?? catalogue.error} />;
-  const l = location.data;
+  const locationLoaded = useLoaded(location);
+  const catalogueLoaded = useLoaded(catalogue);
+  if (locationLoaded.instead) return locationLoaded.instead;
+  if (catalogueLoaded.instead) return catalogueLoaded.instead;
+  const l = locationLoaded.data;
   const set = (c: Partial<Change>) => {
     setChange({ ...change, ...c });
     setCategory(null);
@@ -86,7 +89,7 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
   const picked = p?.suggestions.filter((_, i) => !dropped.includes(i)).length ?? 0;
   const shownCategory = category ?? p?.category ?? "simple";
   const shownDifficulty = difficulty ?? p?.difficulty ?? l.rating;
-  const qualities = catalogue.data.qualities.filter((q) => q.kind !== "elysium" && (q.kind !== "iconic" || l.kind === "iconic"));
+  const qualities = catalogueLoaded.data.qualities.filter((q) => q.kind !== "elysium" && (q.kind !== "iconic" || l.kind === "iconic"));
 
   return (
     <Card title={request ? `A location quest for ${request.character_name}` : `A quest for ${l.name}`}>

@@ -12,6 +12,7 @@ import { useWidePage } from "../../components/widePage";
 import { lazyPart } from "../../staleBuild";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { setupLink } from "../troupe/setupRegistry";
+import { useLoaded } from "../../loaded";
 import { asPlayer, AsPlayerBar, SeeAsPlayer, useMapAsPlayer } from "./AsPlayer";
 import { AreaFeeding, ChooseCycle, FeedingBar, NotOnTheMap, useCycleFeeding } from "./CycleFeeding";
 import { feedingMarks } from "./feedingMarks";
@@ -69,8 +70,9 @@ export function MapPage({ troupeId, running, territories = false }: { troupeId: 
   const theirs = useMapAsPlayer(summary?.id, as);
   const one = as ? theirs : own;
 
-  if (list.isPending) return <Loading />;
-  if (list.error) return <ErrorText error={list.error} />;
+  const oneLoaded = useLoaded(one);
+  const loaded = useLoaded(list);
+  if (loaded.instead) return loaded.instead;
   if (!summary)
     return (
       <Card title="Map">
@@ -94,9 +96,9 @@ export function MapPage({ troupeId, running, territories = false }: { troupeId: 
     });
   return (
     <div className="flex flex-col gap-3">
-      <MapHeader maps={list.data} current={summary} onChoose={choose} />
+      <MapHeader maps={loaded.data} current={summary} onChoose={choose} />
       {as && <AsPlayerBar troupeId={troupeId} userId={as} onBack={() => update(asPlayer(null))} />}
-      {one.isPending ? <Loading /> : one.error ? <ErrorText error={one.error} /> : <OneMap key={`${one.data.id} ${as}`} map={one.data} troupeId={troupeId} as={as} feeds={running && territories && !as} />}
+      {oneLoaded.instead ?? <OneMap key={`${oneLoaded.data.id} ${as}`} map={oneLoaded.data} troupeId={troupeId} as={as} feeds={running && territories && !as} />}
     </div>
   );
 }

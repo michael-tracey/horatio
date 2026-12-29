@@ -89,6 +89,7 @@ from horatio.models import (
     XpEntry,
 )
 from horatio.npc_gifts import PLAYABLE_KINDS
+from horatio.rules import npc_numbers
 from horatio.rules.pricing import PricingError, trait_cost
 from horatio.rules.splats import SPLATS
 from horatio.sheets import (
@@ -120,6 +121,7 @@ SECTIONS: dict[Section, str] = {
 
 Name = Annotated[str, Field(max_length=200)]
 Text = Annotated[str, Field(max_length=10_000)]
+BackupBoxes = Annotated[int, Field(ge=0, le=npc_numbers.BOXES_MAX)]
 XpKind = Literal[
     "award",
     "purchase",
@@ -271,6 +273,27 @@ class BackupStock(Strict):
     size: Literal["alpha", "beta", "delta", "omega"] | None = None
 
 
+class BackupTrack(Strict):
+    name: str = Field(min_length=1, max_length=npc_numbers.NAME_MAX)
+    boxes: int = Field(ge=1, le=npc_numbers.BOXES_MAX)
+
+
+class BackupNumbers(Strict):
+    """What staff set on an NPC in place of what Horatio works out (issue #1691)."""
+
+    health: dict[str, BackupBoxes] = Field(default={}, max_length=3)
+    willpower: BackupBoxes | None = None
+    resource_size: BackupBoxes | None = None
+    resource_per_turn: BackupBoxes | None = None
+    tracks: list[BackupTrack] = Field(default=[], max_length=npc_numbers.TRACKS_MAX)
+    heals: Annotated[str, Field(max_length=npc_numbers.NOTE_MAX)] = ""
+    resists: Annotated[str, Field(max_length=npc_numbers.NOTE_MAX)] = ""
+    # In a group of Stock NPCs, the members named, by number.
+    members: dict[int, Annotated[str, Field(max_length=npc_numbers.NAME_MAX)]] = Field(
+        default={}, max_length=20
+    )
+
+
 class BackupPlayer(Strict):
     """Whose character it is, in a troupe's bulk export: to match it on import."""
 
@@ -375,6 +398,7 @@ class CharacterDocument(Strict):
     player: BackupPlayer | None = None
     character: BackupIdentity
     stock: BackupStock | None = None
+    npc_numbers: BackupNumbers | None = None
     picture: BackupPicture | None = None
     traits: list[BackupTrait] = Field(default=[], max_length=1000)
     xp: list[BackupXpLine] = Field(default=[], max_length=20_000)
@@ -575,6 +599,23 @@ def stock_of(db: Session, character: Character) -> BackupStock | None:
     )
 
 
+def numbers_of(character: Character) -> BackupNumbers | None:
+    """What staff set on an NPC in place of Horatio's numbers, or None for nothing."""
+    own = npc_numbers.Own.read(character.npc_numbers)
+    if not npc_numbers.told(own):
+        return None
+    return BackupNumbers(
+        health=dict(own.health),
+        willpower=own.willpower,
+        resource_size=own.resource_size,
+        resource_per_turn=own.resource_per_turn,
+        tracks=[BackupTrack(name=t.name, boxes=t.boxes) for t in own.tracks],
+        heals=own.heals,
+        resists=own.resists,
+        members=dict(own.members),
+    )
+
+
 def equipment_of(db: Session, character: Character) -> list[BackupEquipment]:
     names = dict(db.execute(select(Troupe.id, Troupe.name)).all())
     # A group of Stock NPCs' items, each with the member who carries it (issue #1075).
@@ -764,6 +805,7 @@ def export(
             on_whos_who=character.on_whos_who,
         ),
         stock=stock_of(db, character),
+        npc_numbers=numbers_of(character),
         picture=picture_of(character, root, embed=picture_file is None, file=picture_file),
         traits=traits_of(db, character),
         xp=xp_of(db, character),
@@ -1222,6 +1264,15 @@ def shown_only(
     """What a home troupe's storytellers give, shown and never imported. For `staff`
     importing their troupe's own, it says where to give it. Without `items`, its
     equipment, imported already (an NPC's, horatio.troupe_import), isn't listed."""
+    if document.npc_numbers is not None and not staff:
+        found.items.append(
+            Reviewed(
+                "character",
+                "Its own numbers as an NPC",
+                "info",
+                reason="Shown only: a player's character has what its sheet gives it.",
+            )
+        )
     given = (
         "Give it from the troupe's equipment."
         if staff

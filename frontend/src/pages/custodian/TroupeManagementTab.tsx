@@ -6,10 +6,11 @@ import type { TroupeOut } from "../../api/types";
 import { NeedsAccess } from "../../components/CustodianAccess";
 import { Dialog } from "../../components/Dialog";
 import { PersonPicker } from "../../components/PersonPicker";
-import { Button, Card, Empty, ErrorText, Field, Input, Loading, Textarea } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { RenameTroupe } from "../troupe/RenameTroupe";
+import { useLoaded } from "../../loaded";
 import { ArchivedTroupesTab } from "./ArchivedTroupesTab";
 import { TroupeRequestsTab } from "./TroupeRequestsTab";
 
@@ -100,13 +101,13 @@ function NewTroupe() {
 /** The troupes still running, each with a way to rename it and to appoint a new lead storyteller. */
 function RunningTroupes() {
   const troupes = useQuery({ queryKey: ["troupes", "management"], queryFn: () => unwrap(api.GET("/api/troupes")) });
-  if (troupes.isPending) return <Loading />;
-  if (troupes.error) return <ErrorText error={troupes.error} />;
-  if (!troupes.data.length) return <Empty>No troupes yet.</Empty>;
+  const loaded = useLoaded(troupes);
+  if (loaded.instead) return loaded.instead;
+  if (!loaded.data.length) return <Empty>No troupes yet.</Empty>;
   return (
     <Card>
       <ul className="divide-y divide-ash" aria-label="Troupes">
-        {troupes.data.map((t) => (
+        {loaded.data.map((t) => (
           <RunningTroupe key={t.id} troupe={t} />
         ))}
       </ul>

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { EquipmentItemOut, PlayView } from "../../api/types";
 import { Button } from "../../components/ui";
 import { CarriedItems } from "./Equipment";
+import { OwnNumbersNote } from "./ownNumbers";
 import { MEMBER, memberDown, memberHealth, type Damage } from "./tracker";
 
 function cx(...classes: (string | false | null | undefined)[]): string {
@@ -39,6 +40,7 @@ export function StockMembers({ view, change, big, uses }: { view: PlayView; chan
           {standing} of {members.length} standing
         </span>
       </p>
+      <OwnNumbersNote view={view} />
       <ul className={cx("grid gap-3", big && "md:grid-cols-2")}>
         {members.map((m) => (
           <MemberRow key={m.number} view={view} member={m} change={change} big={big} carries={items.of(m.number)} uses={uses} />
@@ -117,21 +119,33 @@ function MemberRow({
           {member.struck ? "Bring back" : "Strike off"}
         </Button>
       </div>
-      <div className="flex items-center gap-2 text-sm">
-        <span className="flex-1 text-gold">{view.blood_name}</span>
-        <span className="font-display text-lg" aria-label={`${view.blood_name}: ${member.blood.value} of ${member.blood.most}`}>
-          {member.blood.value}
-          <span className="text-sm text-mist"> / {member.blood.most}</span>
-        </span>
-        <Step label={`Spend ${view.blood_name}`} tone="blood" disabled={member.blood.value <= 0} onClick={() => change(blood, -1)}>
-          −
-        </Step>
-        <Step label={`Restore ${view.blood_name}`} disabled={member.blood.value >= member.blood.most} onClick={() => change(blood, 1)}>
-          +
-        </Step>
-      </div>
+      {/* Its extra tracks, such as armour, and the Willpower staff gave the group (#1691). */}
+      {(member.tracks ?? []).map((t) => (
+        <Track key={t.key} name={t.name} track={t} change={(n) => change(`${MEMBER}${member.number}/${t.key}`, n)} />
+      ))}
+      <Track name={view.blood_name} track={member.blood} change={(n) => change(blood, n)} />
+      {member.willpower && <Track name="Willpower" track={member.willpower} change={(n) => change(`${MEMBER}${member.number}/willpower`, n)} />}
       <CarriedItems items={carries} uses={uses} />
     </li>
+  );
+}
+
+/** One of a member's trackers in a row: what is left of it, − and +. */
+function Track({ name, track, change }: { name: string; track: { value: number; most: number }; change: (amount: number) => void }) {
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="min-w-0 flex-1 text-gold">{name}</span>
+      <span className="font-display text-lg" aria-label={`${name}: ${track.value} of ${track.most}`}>
+        {track.value}
+        <span className="text-sm text-mist"> / {track.most}</span>
+      </span>
+      <Step label={`Spend ${name}`} tone="blood" disabled={track.value <= 0} onClick={() => change(-1)}>
+        −
+      </Step>
+      <Step label={`Restore ${name}`} disabled={track.value >= track.most} onClick={() => change(1)}>
+        +
+      </Step>
+    </div>
   );
 }
 

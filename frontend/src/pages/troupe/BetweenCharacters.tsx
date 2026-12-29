@@ -7,11 +7,12 @@ import { Checkbox } from "../../components/Checkbox";
 import { InfoButton } from "../../components/InfoButton";
 import { RadioList } from "../../components/RadioList";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
-import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
+import { Button, Empty, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { LETTER_INFO, type LetterOption } from "../letters/letterInfo";
 import { allowanceWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_PACKAGES, LETTER_TOUCHES } from "../letters/letters";
+import { useLoaded } from "../../loaded";
 import { SETTINGS } from "./setupRegistry";
 
 export function useBetweenCharacters(troupeId: string) {
@@ -30,14 +31,14 @@ export function useBetweenCharacters(troupeId: string) {
  */
 export function BetweenCharacters({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
   const found = useBetweenCharacters(troupeId);
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const edit = canEdit && found.data.can_decide;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const edit = canEdit && loaded.data.can_decide;
   return (
     <>
-      <ConversationsCard troupeId={troupeId} data={found.data} canEdit={edit} />
-      <LettersCard troupeId={troupeId} data={found.data} canEdit={edit} />
-      <StoppedCard troupeId={troupeId} data={found.data} canEdit={edit} />
+      <ConversationsCard troupeId={troupeId} data={loaded.data} canEdit={edit} />
+      <LettersCard troupeId={troupeId} data={loaded.data} canEdit={edit} />
+      <StoppedCard troupeId={troupeId} data={loaded.data} canEdit={edit} />
     </>
   );
 }

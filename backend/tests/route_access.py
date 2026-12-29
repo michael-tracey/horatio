@@ -632,6 +632,7 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
             "POST /characters/{character_id}/unarchive",
             "PUT /characters/{character_id}/npc/stock",
             "PUT /characters/{character_id}/npc/stock/items/{item_id}",
+            "PUT /characters/{character_id}/npc/numbers",
             "POST /characters/{character_id}/npc/sheeted",
             "PUT /characters/{character_id}/npc/ratings",
             "PUT /characters/{character_id}/npc/detail",

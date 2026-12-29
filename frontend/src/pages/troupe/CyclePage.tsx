@@ -7,7 +7,7 @@ import { Breadcrumb } from "../../components/Breadcrumb";
 import { ClanNames } from "../../components/ClanNames";
 import type { CycleOut, QuestionIn } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
 import { PartPicker } from "../../components/PartPicker";
 import { useDates } from "../../dates";
@@ -21,6 +21,7 @@ import { DeliveryTab } from "./DeliveryTab";
 import { ExportCard } from "./CycleExport";
 import { FeedingTab } from "./FeedingTab";
 import { NominationsReview } from "../nominations/NominationsReview";
+import { useLoaded } from "../../loaded";
 import { ParticipantsTab } from "./ParticipantsTab";
 import { ResponsesTab } from "./ResponsesTab";
 import { MyWork, useWorkCycles } from "./WorkTab";
@@ -42,9 +43,9 @@ function RunCycle({ troupeId, troupeName, clanName }: { troupeId: string; troupe
   // "Responses · Harvest Moon · Downtimes · ‹troupe› · Horatio".
   const named = useRef<HTMLHeadingElement>(null);
   useTitle(cycle.data?.troupe_id === troupeId ? cycle.data.name : null, named);
-  if (cycle.isPending) return <Loading />;
-  if (cycle.error) return <ErrorText error={cycle.error} />;
-  const c = cycle.data;
+  const loaded = useLoaded(cycle);
+  if (loaded.instead) return loaded.instead;
+  const c = loaded.data;
   // A cycle is only ever shown under its own troupe.
   if (c.troupe_id !== troupeId) return <Navigate to={`${cyclePath(c.troupe_id, c.id, rest)}${search}${hash}`} replace />;
   const base = cyclePath(troupeId, c.id);
@@ -110,8 +111,8 @@ function NarratorCycle({ troupeId, troupeName }: { troupeId: string; troupeName:
   const cycles = useWorkCycles(troupeId);
   const c = cycles.data?.find((w) => w.id === cycleId);
   useTitle(c?.name, named);
-  if (cycles.isPending) return <Loading />;
-  if (cycles.error) return <ErrorText error={cycles.error} />;
+  const loaded = useLoaded(cycles);
+  if (loaded.instead) return loaded.instead;
   if (!c) return <Empty>Nothing in this cycle is for you to answer.</Empty>;
   // Their work is all of the cycle a narrator sees, so any other page of it opens there.
   if (rest !== "work") return <Navigate to={`${cyclePath(troupeId, c.id, "work")}${search}${hash}`} replace />;
@@ -135,9 +136,9 @@ export function OldCycleLink() {
   const { cycleId = "", "*": rest = "" } = useParams();
   const { search, hash } = useLocation();
   const cycle = useCycle(cycleId);
-  if (cycle.isPending) return <Loading />;
-  if (cycle.error) return <ErrorText error={cycle.error} />;
-  return <Navigate to={`${cyclePath(cycle.data.troupe_id, cycle.data.id, rest)}${search}${hash}`} replace />;
+  const loaded = useLoaded(cycle);
+  if (loaded.instead) return loaded.instead;
+  return <Navigate to={`${cyclePath(loaded.data.troupe_id, loaded.data.id, rest)}${search}${hash}`} replace />;
 }
 
 function useCycle(cycleId: string) {

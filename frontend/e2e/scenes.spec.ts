@@ -819,6 +819,80 @@ test("a Stock werewolf in a scene: Rage and health tapped on its card and undone
   await expect(p.getByRole("article", { name: "Snarls-at-Dusk" }).getByLabel("Rage: 7 of 10")).toBeVisible();
 });
 
+test("staff give a Stock NPC its own health and armour on its page, and tap them in a scene and its Play View (#1691)", async ({ browser }) => {
+  const custodian = await person(browser, "ownnumbers-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "ownnumbers-lead");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Bracken ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  const p = lead.page;
+  const wolf = await p.request.post(`/api/troupes/${troupeId}/npcs`, {
+    headers,
+    data: { name: "Old Bracken", npc_kind: "werewolf", npc_form: "stock", stock: { rating: 4 } },
+  });
+  expect(wolf.status(), await wolf.text()).toBe(201);
+  const npcId = (await wolf.json()).id;
+
+  // On its page: 12 health in place of the book's 8, armour, and what it heals.
+  await p.goto(`/troupes/${troupeId}/npcs/${npcId}`);
+  const form = p.getByRole("form", { name: "Its own numbers" });
+  await expect(form.getByLabel("Health levels")).toHaveAccessibleDescription("8 by the book");
+  await form.getByLabel("Health levels").fill("12");
+  await form.getByRole("button", { name: "Add a track" }).click();
+  await form.getByLabel("Track", { exact: true }).fill("Armour");
+  await form.getByLabel("Boxes", { exact: true }).fill("2");
+  await form.getByLabel("Heals").fill("1 normal a round");
+  await form.getByRole("button", { name: "Save its numbers" }).click();
+  const block = p.getByRole("list", { name: "Stat block" });
+  await expect(block.getByText("12 health (8 by the book)")).toBeVisible();
+  await expect(block.getByText("Armour 2")).toBeVisible();
+  await expect(form.getByRole("button", { name: "Save its numbers" })).toBeDisabled();
+  await form.scrollIntoViewIfNeeded();
+  await p.screenshot(shots("npc-own-numbers"));
+
+  // In a scene, its card has them to tap, with Undo and the log.
+  await p.goto(`/play/troupes/${troupeId}/scenes`);
+  await p.getByLabel("Name of a new scene").fill("The old wood");
+  await p.getByRole("button", { name: "New scene" }).click();
+  await expect(p.getByRole("heading", { name: "The old wood", exact: true })).toBeVisible();
+  await p.getByRole("combobox", { name: "Add to the scene" }).fill("Bracken");
+  await p.getByRole("option", { name: /Old Bracken/ }).click();
+  const card = p.getByRole("article", { name: "Old Bracken" });
+  await expect(card.getByLabel("Health: 0 of 12 marked")).toBeVisible();
+  await expect(card).toContainText("Heals 1 normal a round");
+  await expect(card).toContainText("Health 12 (8 by the book)");
+  await card.getByRole("button", { name: "Spend Armour", exact: true }).click();
+  await card.getByRole("button", { name: "Spend Armour", exact: true }).click();
+  await expect(card.getByLabel("Armour: 0 of 2")).toBeVisible();
+  await expect(card.getByRole("status")).toHaveText("Saved");
+  await card.getByRole("button", { name: "Undo Armour 1 → 0" }).click();
+  await expect(card.getByLabel("Armour: 1 of 2")).toBeVisible();
+  await card.getByRole("button", { name: "+ Normal" }).click();
+  await expect(card.getByLabel("Health: 1 of 12 marked")).toBeVisible();
+  await expect(card.getByRole("status")).toHaveText("Saved");
+
+  // With no signal its taps wait, as any others do, and are saved after.
+  await p.context().setOffline(true);
+  await card.getByRole("button", { name: "Spend Armour", exact: true }).click();
+  await expect(card.getByLabel("Armour: 0 of 2")).toBeVisible();
+  await p.context().setOffline(false);
+  await expect(card.getByRole("status")).toHaveText("Saved");
+  await card.getByRole("button", { name: /^Log/ }).click();
+  await expect(card).toContainText("Armour 1 → 0");
+  await p.screenshot(shots("own-numbers-scene-card"));
+
+  // Its Play View agrees.
+  await card.getByRole("link", { name: "Open the full Play View of Old Bracken" }).click();
+  await expect(p.getByRole("heading", { name: "Old Bracken" })).toBeVisible();
+  await expect(p.getByLabel("Armour: 0 of 2")).toBeVisible();
+  await expect(p.getByLabel("unmarked")).toHaveCount(11);
+  await p.getByRole("button", { name: "Restore Armour", exact: true }).click();
+  await expect(p.getByLabel("Armour: 1 of 2")).toBeVisible();
+  await expect(p.getByRole("status")).toHaveText("Saved");
+});
+
 test("a Quick NPC made by typing its name in a scene: its card at once, kept off the roster's NPCs but under Quick NPCs, Keep moves it, and removing the scene retires the rest (#1299)", async ({ browser }) => {
   const custodian = await person(browser, "quickstock-cust");
   makeCustodian(custodian.email);

@@ -25,10 +25,11 @@ import { ActionMenu, MenuGroup, MenuItem } from "../../components/ActionMenu";
 import { DateInput } from "../../components/DateInput";
 import { SectionLabel } from "../../components/Headings";
 import { RadioList } from "../../components/RadioList";
-import { Badge, Button, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
+import { Badge, Button, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useOnline } from "../../offline/connection";
+import { useLoaded } from "../../loaded";
 import { ReviewPanel } from "./BoonReview";
 import { HarpyMode, useAnyText } from "./boonKeeper";
 import { WhoPicker } from "./WhoPicker";
@@ -120,9 +121,9 @@ export function BoonDetail({
         }),
       ),
   });
-  if (boon.isPending) return frame("Boon", null, <Loading />);
-  if (boon.error) return frame("Boon", null, <ErrorText error={boon.error} />);
-  const b = boon.data;
+  const loaded = useLoaded(boon);
+  if (loaded.instead) return frame("Boon", null, loaded.instead);
+  const b = loaded.data;
   const done = () => setDoing(null);
   // A Lesser Harpy sees only what the Harpy let them do (#984).
   const actions = actionsFor(b.state).filter((a) => !harpy || (a === "edit" ? harpy.edit : harpy.settle));

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useId, useReducer, useRef, useState } from "react";
+import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { BackstoryOut } from "../../api/types";
 import { CouldntSave } from "../../components/CouldntSave";
@@ -8,11 +8,12 @@ import { Segmented } from "../../components/Segmented";
 import { Badge, Button, Card, ErrorText, Field, Loading, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useLeaveWarning } from "../../hooks";
+import { lazyPart } from "../../staleBuild";
 import { behind, opened, unsaved, writingReducer, type Writing } from "./backstoryDraft";
 import { Differences } from "./BackstoryDifferences";
 
 // Tiptap and ProseMirror come only with the editor, not with every character page.
-const RichEditor = lazy(() => import("./RichEditor"));
+const RichEditor = lazyPart(() => import("./RichEditor"));
 
 /** The most a backstory holds (the API's cap), and how near it the editor starts counting down. */
 export const MAX_LENGTH = 500_000;
@@ -210,9 +211,7 @@ export function BackstoryEditor({ characterId, backstory, onDone }: { characterI
           <span className="text-mist" aria-hidden>
             Your backstory
           </span>
-          <Suspense fallback={<Loading />}>
-            <RichEditor key={w.loads} initial={w.text} label="Your backstory" describedBy={hintId} onChange={(text) => change({ type: "edit", text })} />
-          </Suspense>
+          <RichEditor key={w.loads} initial={w.text} label="Your backstory" describedBy={hintId} onChange={(text) => change({ type: "edit", text })} />
           <span id={hintId} className="text-xs text-mist">
             {hint}
           </span>

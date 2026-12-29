@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { AboutOut, MyNominationOut, MyNominationsOut } from "../../api/types";
-import { Badge, Button, Card, ErrorText, Field, Loading, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Select, Textarea } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 
 /** An about choice as a select's value: "c:<id>" for a character, "u:<id>" for staff, "" for no one. */
 const aboutValue = (a: Pick<AboutOut, "character_id" | "user_id"> | null | undefined) =>
@@ -38,9 +39,9 @@ export function NominationsForm({ characterId }: { characterId: string }) {
   });
   const [draft, setDraft] = useState<Draft>({ text: "", about: "" });
 
-  if (mine.isPending) return <Loading />;
-  if (mine.error) return <ErrorText error={mine.error} />;
-  const m = mine.data;
+  const loaded = useLoaded(mine);
+  if (loaded.instead) return loaded.instead;
+  const m = loaded.data;
   return (
     <Card title="Player Nominations">
       <p className="text-sm text-mist">

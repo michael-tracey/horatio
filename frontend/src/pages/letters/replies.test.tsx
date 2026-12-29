@@ -27,6 +27,22 @@ vi.mock("../character/RichEditor", () => ({
   },
 }));
 
+// While `lost`, its file doesn't load (#1687). Once loaded it stays so, so each `visit` starts without it.
+const editor = vi.hoisted(() => ({ lost: false, visit: 0 }));
+vi.mock("../../staleBuild", async (original) => {
+  const actual = await original<typeof import("../../staleBuild")>();
+  const lost = () => Promise.reject(new TypeError("Failed to fetch dynamically imported module: http://localhost/assets/RichEditor.js"));
+  const lazyPart: typeof actual.lazyPart = (load, loading) => {
+    const fresh = () => ({ visit: editor.visit, Part: actual.lazyPart(() => (editor.lost ? lost() : load()), loading) });
+    let now = fresh();
+    return (props) => {
+      if (now.visit !== editor.visit) now = fresh();
+      return <now.Part {...props} />;
+    };
+  };
+  return { ...actual, lazyPart };
+});
+
 type Init = { params?: { path?: Record<string, string> }; body?: unknown } | undefined;
 type Body = { to: string[]; subject: string; body: string; reply_to_id: string | null; send: boolean };
 
@@ -105,6 +121,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   sent = [];
+  editor.lost = false;
+  editor.visit += 1;
   held = null;
   lessMotion = true;
   failing = {};
@@ -626,5 +644,61 @@ describe("when the character's page behind the form is asked again", () => {
     await comeBack();
     expect(page()).not.toContain("Mara");
     expect(screen.getByRole("alert").textContent).toBe("No such thing.");
+  });
+});
+
+describe("when the text editor's file is lost (#1687)", () => {
+  const CHARACTER = "/api/characters/{character_id}";
+  const LOST = "This part of the page couldn't load. Check your connection, then try again.";
+  beforeEach(() => {
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
+    // React says what it caught.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Horatio at `address`, its editor's file lost. */
+  async function openWithout(address: string) {
+    editor.lost = true;
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <RouterProvider router={createMemoryRouter(routes, { initialEntries: [address] })} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText(LOST, {}, { timeout: 10_000 });
+  }
+
+  it.each([
+    ["a new letter", WRITE, [], ""],
+    ["a reply", replying("ball"), ["Nils"], "Will you come?"],
+  ])("says so in the editor's place in %s, and keeps the rest", { timeout: 20_000 }, async (_what, address, to, quote) => {
+    await openWithout(address);
+    type("Subject", "Yes, gladly");
+    await click("Try again");
+    await screen.findByText(/still couldn't load/);
+    expect(box("Subject").value).toBe("Yes, gladly");
+    editor.lost = false;
+    await click("Try again");
+    await screen.findByLabelText("The letter");
+    expect(shown()).toEqual({ to, subject: "Yes, gladly", words: expect.stringContaining(quote) });
+    expect(sent).toEqual([]);
+  });
+
+  it("keeps what was typed when the character goes and comes back meanwhile (#1678)", { timeout: 20_000 }, async () => {
+    await openWithout(WRITE);
+    type("Subject", "Yes, gladly");
+    failing[CHARACTER] = none;
+    await comeBack();
+    expect(box("Subject").value).toBe("Yes, gladly");
+    expect(box("Subject").readOnly).toBe(true);
+    expect(screen.queryByText(LOST)).toBeNull();
+    failing = {};
+    await click("Try again");
+    await screen.findByText(LOST);
+    expect(box("Subject").value).toBe("Yes, gladly");
+    editor.lost = false;
+    await click("Try again");
+    await screen.findByLabelText("The letter");
+    expect(shown()).toEqual({ to: [], subject: "Yes, gladly", words: "" });
   });
 });

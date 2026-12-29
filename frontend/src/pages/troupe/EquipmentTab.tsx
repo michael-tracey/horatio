@@ -14,6 +14,7 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { DiscardForm, GiveForm } from "../character/ItemActions";
+import { useLoaded } from "../../loaded";
 import { BloodHeld } from "./BloodHeld";
 import { cyclePath } from "./cycles";
 import { EquipmentEditor, useEquipmentRules, useTroupeTemplates } from "./EquipmentEditor";
@@ -61,9 +62,9 @@ export function EquipmentTab({ troupeId, troupeName }: { troupeId: string; troup
     placeholderData: (previous) => previous,
   });
   const rules = useEquipmentRules("vampire");
-  if (list.isPending) return <Loading />;
-  if (list.error) return <ErrorText error={list.error} />;
-  const { items, characters, givers, not_shown } = list.data;
+  const loaded = useLoaded(list);
+  if (loaded.instead) return loaded.instead;
+  const { items, characters, givers, not_shown } = loaded.data;
   // Nothing ever given here (held, taken back, discarded or a retired character's), and no search set: nothing to find yet.
   const ever = items.length + givers.length + Object.values(not_shown).reduce((sum, n) => sum + n, 0);
   const none = !showFilters(ever, writeSearch(search).toString() !== "");

@@ -8,6 +8,7 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { lazyPart } from "../../staleBuild";
 import { ACCEPT, MAX_BYTES } from "../news/PostForm";
+import { useLoaded } from "../../loaded";
 import { CONVERSATION_REFRESH, SHOWN } from "./conversations";
 
 const RichEditor = lazyPart(() => import("../character/RichEditor"), <Loading compact />);
@@ -29,9 +30,9 @@ export function ConversationMessages({ conversation: c }: { conversation: Conver
     queryFn: () => unwrap(api.GET("/api/conversations/{conversation_id}/messages", { params: { path: { conversation_id: c.id }, query: { shown } } })),
     refetchInterval: CONVERSATION_REFRESH,
   });
-  if (found.isPending) return <Loading compact />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const data = found.data;
+  const loaded = useLoaded(found, { compact: true });
+  if (loaded.instead) return loaded.instead;
+  const data = loaded.data;
   return (
     <div role="region" aria-label="Messages">
       <Card title="Messages">

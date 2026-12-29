@@ -5,10 +5,11 @@ import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { TroupeOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
-import { Button, ErrorText, Field, Loading, Textarea } from "../../components/ui";
+import { Button, ErrorText, Field, Textarea } from "../../components/ui";
 import { SettingCard } from "../../components/SettingCard";
 import { useAction } from "../../hooks";
 import { useCustodianOn } from "../../custodianAccess";
+import { useLoaded } from "../../loaded";
 import { SETTINGS } from "./setupRegistry";
 
 type ClosingCharacter = components["schemas"]["ClosingCharacter"];
@@ -49,9 +50,9 @@ function Confirm({ troupe, onCancel }: { troupe: TroupeOut; onCancel: () => void
     await unwrap(api.POST("/api/troupes/{troupe_id}/archive", { params: { path: { troupe_id: troupe.id } }, body: { reason: reason.trim() } }));
     navigate(custodianOn ? "/custodian/troupe-management#archived" : "/troupes");
   });
-  if (closing.isPending) return <Loading />;
-  if (closing.error) return <ErrorText error={closing.error} />;
-  const c = closing.data;
+  const loaded = useLoaded(closing);
+  if (loaded.instead) return loaded.instead;
+  const c = loaded.data;
 
   return (
     <form

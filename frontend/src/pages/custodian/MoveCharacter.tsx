@@ -7,10 +7,11 @@ import { Avatar } from "../../components/Avatar";
 import { Dialog } from "../../components/Dialog";
 import { SectionLabel } from "../../components/Headings";
 import { AtHandle, PersonPicker } from "../../components/PersonPicker";
-import { Badge, Button, Empty, ErrorText, Field, Loading, Textarea } from "../../components/ui";
+import { Badge, Button, Empty, ErrorText, Field, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useRulesAction } from "../../hooks";
 import { roleLabel } from "../troupe/roles";
+import { useLoaded } from "../../loaded";
 import { characterLink, characterNotes, characterTroupe } from "./personCharacters";
 
 type MovePreview = components["schemas"]["MovePreview"];
@@ -185,13 +186,13 @@ export function PersonCharacters({ playerId }: { playerId: string }) {
     queryKey: ["player", playerId],
     queryFn: () => unwrap(api.GET("/api/players/{user_id}", { params: { path: { user_id: playerId } } })),
   });
-  if (player.isPending) return <Loading />;
-  if (player.error) return <ErrorText error={player.error} />;
+  const loaded = useLoaded(player);
+  if (loaded.instead) return loaded.instead;
   return (
     <>
-      {player.data.characters.length ? (
+      {loaded.data.characters.length ? (
         <ul className="divide-y divide-ash/50 text-sm">
-          {player.data.characters.map((c) => (
+          {loaded.data.characters.map((c) => (
             <li key={c.id} className="flex items-center gap-3 py-1.5">
               <Avatar name={c.name} picture={c.picture} clan={c.clan} />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -226,10 +227,10 @@ export function PersonCharacters({ playerId }: { playerId: string }) {
       ) : (
         <Empty>No characters.</Empty>
       )}
-      {player.data.deleted_characters.length > 0 && (
+      {loaded.data.deleted_characters.length > 0 && (
         <p className="mt-2 text-xs text-mist">
           Deleted:{" "}
-          {player.data.deleted_characters.map((d, i) => (
+          {loaded.data.deleted_characters.map((d, i) => (
             <span key={`${d.name} ${d.deleted_at}`}>
               {i > 0 && ", "}
               <Link to={`/custodian/audit?${new URLSearchParams({ words: d.name })}`} className="underline hover:text-parchment pointer-coarse:inline-flex pointer-coarse:min-h-10 pointer-coarse:items-center">
