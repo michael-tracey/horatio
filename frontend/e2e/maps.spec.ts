@@ -3117,7 +3117,10 @@ test("maps: a news story's address is looked up on a real-world map, said plainl
   await l.goto(`/troupes/${troupe.id}/news/write`);
   await l.getByLabel("Headline").fill("Theft on Front Street");
   const where = l.getByRole("region", { name: "Where it happened" });
+  const small = where.getByRole("region", { name: "Map: Gazette Wards" });
+  const smallTiles = tilesFrom(l);
   await tap(where.getByRole("button", { name: "Put it on the map" }));
+  await expectStreets(small, smallTiles);
   const address = where.getByLabel("Or find an address");
   await address.fill("1 Nowhere Lane");
   await tap(where.getByRole("button", { name: "Find it" }));
@@ -3126,8 +3129,13 @@ test("maps: a news story's address is looked up on a real-world map, said plainl
   await address.fill("111 Front Street");
   await tap(where.getByRole("button", { name: "Find it" }));
   await expect(where.getByText(/Found: 111 Front Street/)).toBeVisible();
+  // The map flies there and draws new streets, and with no graphics card the page answers nothing meanwhile (#1696).
+  await atRest(small);
   await l.screenshot(shots("map-news-address"));
+  // Published, the page is read again, and the map drawn again with the story on it, before the story opens and is asked for.
+  const opened = l.waitForResponse((r) => /\/api\/posts\/[0-9a-f-]{36}$/.test(r.url()) && r.request().method() === "GET" && r.ok());
   await tap(l.getByRole("button", { name: "Publish now" }));
+  await opened;
   await expect(l.getByRole("heading", { name: "Theft on Front Street" })).toBeVisible();
   const [story] = (await send(p, "GET", `/api/maps/${map.id}`)).stories;
   expect(story).toMatchObject({ title: "Theft on Front Street", agency: "The Night Wire", colour: "#204080" });
