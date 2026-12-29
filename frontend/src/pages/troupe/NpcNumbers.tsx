@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import { Button, Card, ErrorText, Field, Input, Loading } from "../../components/ui";
 import { useAction } from "../../hooks";
-import { bodyOf, bookHint, formOf, type NpcNumbers, type Source } from "./npcNumbers";
+import { bodyOf, bookHint, formOf, newTrack, takeIn, type NpcNumbers, type Source } from "./npcNumbers";
 
 const BOXES_MAX = 100;
 const TRACKS_MAX = 10;
@@ -29,8 +29,7 @@ export function NpcNumbersCard({ characterId, source, members = 1 }: { character
         {source === "sheet" && " They go if you give it to a player."}
       </p>
       {numbers.data ? (
-        // Afresh once saved, as the server has them.
-        <NumbersForm key={JSON.stringify([numbers.data, members])} characterId={characterId} numbers={numbers.data} source={source} members={members} />
+        <NumbersForm key={characterId} characterId={characterId} numbers={numbers.data} source={source} members={members} />
       ) : numbers.error ? (
         <ErrorText error={numbers.error} />
       ) : (
@@ -43,10 +42,21 @@ export function NpcNumbersCard({ characterId, source, members = 1 }: { character
 function NumbersForm({ characterId, numbers, source, members }: { characterId: string; numbers: NpcNumbers; source: Source; members: number }) {
   const saved = formOf(numbers);
   const [form, setForm] = useState(saved);
+  // Read again, after a save or behind it, the form takes in what the server has, but for what
+  // was typed since: it is never made afresh, which lost that (#1704).
+  const [was, setWas] = useState(saved);
+  const [seen, setSeen] = useState(numbers);
+  if (numbers !== seen) {
+    setSeen(numbers);
+    setWas(saved);
+    setForm(takeIn(form, was, saved));
+  }
   const change = (part: Partial<typeof form>) => setForm((now) => ({ ...now, ...part }));
-  const save = useAction(() =>
-    unwrap(api.PUT("/api/characters/{character_id}/npc/numbers", { params: { path: { character_id: characterId } }, body: bodyOf(form) })),
-  );
+  const save = useAction(async () => {
+    const sent = form;
+    await unwrap(api.PUT("/api/characters/{character_id}/npc/numbers", { params: { path: { character_id: characterId } }, body: bodyOf(sent) }));
+    setWas(sent);
+  });
   const box = (label: string, n: NpcNumbers["willpower"], value: string, set: (text: string) => void) => (
     <Field label={label} hint={bookHint(n, source)}>
       <Input type="number" inputMode="numeric" min={0} max={BOXES_MAX} placeholder={String(n.book)} value={value} onChange={(e) => set(e.target.value)} />
@@ -90,7 +100,7 @@ function NumbersForm({ characterId, numbers, source, members }: { characterId: s
           </div>
         ))}
         {form.tracks.length < TRACKS_MAX && (
-          <Button type="button" variant="secondary" className="self-start" onClick={() => change({ tracks: [...form.tracks, { id: "", name: "", boxes: "3" }] })}>
+          <Button type="button" variant="secondary" className="self-start" onClick={() => change({ tracks: [...form.tracks, { id: newTrack(), name: "", boxes: "3" }] })}>
             Add a track
           </Button>
         )}

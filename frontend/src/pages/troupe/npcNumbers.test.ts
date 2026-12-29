@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { besideBook, bodyOf, changedNumbers, formOf, type NpcNumbers } from "./npcNumbers";
+import { besideBook, bodyOf, changedNumbers, formOf, takeIn, type NpcNumbers } from "./npcNumbers";
 
 const numbers: NpcNumbers = {
   health: [{ name: "Health levels", now: 12, book: 8, own: 12 }],
@@ -28,6 +28,39 @@ describe("an NPC's own numbers", () => {
       resists: "",
       members: { 2: "Rook" },
     });
+  });
+
+  it("keeps what was typed since the save when the numbers are read again, and takes in the rest (#1704)", () => {
+    const sent = { ...formOf(numbers), willpower: "4 ", tracks: [...formOf(numbers).tracks, { id: "new-1", name: "Hide ", boxes: "2" }] };
+    const typed = {
+      ...sent,
+      resists: "ignores 2 damage",
+      members: { 2: "Rook", 3: "Wren" },
+      tracks: [...sent.tracks.slice(0, 1), { ...sent.tracks[1]!, boxes: "4" }, { id: "new-2", name: "Ward", boxes: "1" }],
+    };
+    const now = formOf({
+      ...numbers,
+      willpower: { now: 4, book: 0, own: 4 },
+      heals: "2 normal a round",
+      tracks: [...numbers.tracks, { id: "b2", name: "Hide", boxes: 2 }],
+    });
+    expect(takeIn(sent, sent, now)).toEqual(now);
+    const form = takeIn(typed, sent, now);
+    expect(form).toEqual({
+      ...now,
+      resists: "ignores 2 damage",
+      members: { 2: "Rook", 3: "Wren" },
+      tracks: [now.tracks[0], { id: "b2", name: "Hide ", boxes: "4" }, { id: "new-2", name: "Ward", boxes: "1" }],
+    });
+    // The server gives a new track its id.
+    expect(bodyOf(form).tracks!.map((t) => t.id)).toEqual(["a1", "b2", ""]);
+  });
+
+  it("takes in a name taken off meanwhile, and one emptied here stays empty", () => {
+    const was = { ...formOf(numbers), members: { 2: "Rook", 3: "Wren" } };
+    const now = { ...formOf(numbers), members: { 3: "Wren" } };
+    expect(takeIn(was, was, now).members).toEqual({ 3: "Wren" });
+    expect(takeIn({ ...was, members: { 2: "Rook", 3: "" } }, was, now).members).toEqual({ 3: "" });
   });
 
   it("goes back to Horatio's number when a box is emptied", () => {
