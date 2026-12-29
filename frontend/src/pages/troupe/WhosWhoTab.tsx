@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { WhosWhoEntry } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
@@ -11,6 +11,7 @@ import { SubPageTrail } from "../../components/Breadcrumb";
 import { Badge, Empty, Input, Loading, PageTabs, Select } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
 import { useLoaded } from "../../loaded";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { RemembrancesPanel } from "../nominations/Remembrances";
 import { RepresentedBy } from "./RepresentedBy";
 import {
@@ -66,7 +67,7 @@ export function WhosWhoTab({ troupeId, view = "characters", home = true }: { tro
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/whos-who", { params: { path: { troupe_id: troupeId } } })),
   });
   // The clan and sect are in the address, so they go with the View links; the search is typed, so it stays here.
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParamsUpdate();
   const [query, setQuery] = useState("");
   const filter: WhosWhoFilter = { query, clan: params.get("clan") ?? "", sect: params.get("sect") ?? "" };
   const setParam = (key: "clan" | "sect", value: string) =>

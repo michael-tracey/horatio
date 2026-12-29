@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksEquipment, charactersFilter, columns, complete, decode, DEFAULT_FILTER, encode, filterLabel, ready, sentence, type Group } from "./filters";
+import { asksEquipment, charactersFilter, columns, complete, decode, DEFAULT_FILTER, encode, filterLabel, ready, sentence, withItem, type Group } from "./filters";
 
 const names = {
   category: (key: string) => ({ clan: "Clan", merits: "Merits" })[key] ?? key,
@@ -95,6 +95,26 @@ describe("columns", () => {
       OCCULT,
       { what: "xp", which: "earned", op: "gte", value: 1 },
     ]);
+  });
+});
+
+describe("withItem, on a filter changed since it was drawn (#1715)", () => {
+  const LESS = { ...OCCULT, value: 2 };
+  const drawn: Group = { match: "all", items: [OCCULT, CLANS] };
+  const less = () => LESS;
+
+  it("changes an item in its place, though it has changed already", () => {
+    expect(withItem(drawn, drawn, 0, less).items).toEqual([LESS, CLANS]);
+    expect(withItem({ match: "all", items: [{ ...OCCULT, op: "gt" }, CLANS, OCCULT] }, drawn, 0, less).items).toEqual([LESS, CLANS, OCCULT]);
+  });
+
+  it("finds one moved up as another was taken off", () => {
+    expect(withItem({ match: "any", items: [CLANS] }, drawn, 1, null)).toEqual({ match: "any", items: [] });
+  });
+
+  it("leaves the rest alone when it is off already", () => {
+    expect(withItem({ match: "all", items: [CLANS] }, drawn, 0, null).items).toEqual([CLANS]);
+    expect(withItem({ match: "all", items: [CLANS] }, drawn, 0, less).items).toEqual([CLANS]);
   });
 });
 
