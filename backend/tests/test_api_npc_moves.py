@@ -133,6 +133,20 @@ def test_the_same_character_becomes_an_npc_of_its_home_troupe(troupe: Troupe) ->
     assert line in troupe_log(troupe.lead, troupe.id)
 
 
+def test_the_chronicle_still_says_it_was_accepted_as_home(troupe: Troupe) -> None:
+    agnes = at_home(troupe)
+
+    def arrival() -> list[str]:
+        response = troupe.lead.client.get(f"/troupes/{troupe.id}/chronicle")
+        assert response.status_code == 200, response.text
+        events = response.json()["events"]
+        return [e["label"] for e in events if e["kind"] == "arrival" and e["character_id"] == agnes]
+
+    assert arrival() == ["Accepted as home"]
+    moved(troupe, agnes)
+    assert arrival() == ["Accepted as home"]
+
+
 def test_its_boons_titles_and_status_stay_with_it(ledger: Ledger) -> None:
     troupe = ledger.troupe
     made = ledger.register(row(ledger.agnes, ledger.bram, kind="major"))
