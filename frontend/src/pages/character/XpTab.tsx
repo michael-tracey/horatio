@@ -3,9 +3,10 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut, XpEntryOut } from "../../api/types";
 import { DataTable } from "../../components/DataTable";
-import { Button, Card, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { XpPlan } from "./XpPlan";
 
 const KINDS: Record<string, string> = { self_entered: "self-entered", cap: "above a ceiling", reprice: "repriced", debt: "XP debt" };
@@ -23,11 +24,11 @@ export function XpTab({ character, mine = false, selfEntering = false }: { chara
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/xp", { params: { path: { character_id: characterId } } })),
   });
   const dates = useDates();
-  if (history.isPending) return <Loading />;
-  if (history.error) return <ErrorText error={history.error} />;
+  const loaded = useLoaded(history);
+  if (loaded.instead) return loaded.instead;
   let balance = 0;
-  const rows = history.data.map((e) => ({ ...e, balance: (balance += e.amount) }));
-  const reasons = new Map(history.data.map((e) => [e.id, e.reason]));
+  const rows = loaded.data.map((e) => ({ ...e, balance: (balance += e.amount) }));
+  const reasons = new Map(loaded.data.map((e) => [e.id, e.reason]));
   return (
     <div className="flex flex-col gap-6">
       {selfEntering && <SelfEntered characterId={characterId} />}

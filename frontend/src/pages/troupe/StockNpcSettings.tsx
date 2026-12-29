@@ -3,7 +3,7 @@ import { api, unwrap } from "../../api/client";
 import type { TroupeOut } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
-import { ErrorText, Loading } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { kindPages } from "./npcKinds";
 import { SETTINGS } from "./setupRegistry";
 
@@ -19,19 +19,21 @@ export function StockNpcSettings({ troupeId, canEdit }: { troupeId: string; canE
   const path = { params: { path: { troupe_id: troupeId } } };
   const troupe = useQuery({ queryKey: ["troupe", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", path)) });
   const kinds = useQuery({ queryKey: ["npc-kinds"], queryFn: () => unwrap(api.GET("/api/npc-kinds")), staleTime: Infinity });
-  if (troupe.isPending || kinds.isPending) return <Loading />;
-  if (troupe.error || kinds.error) return <ErrorText error={troupe.error ?? kinds.error} />;
-  const rewritten = kinds.data.filter((k) => k.vol2);
+  const troupeLoaded = useLoaded(troupe);
+  const kindsLoaded = useLoaded(kinds);
+  if (troupeLoaded.instead) return troupeLoaded.instead;
+  if (kindsLoaded.instead) return kindsLoaded.instead;
+  const rewritten = kindsLoaded.data.filter((k) => k.vol2);
   return (
     <SettingCard setting={SETTINGS.stockNpcs} readOnly={!canEdit}>
       {canEdit ? (
-        <OptionsForm troupe={troupe.data} rewritten={rewritten} />
+        <OptionsForm troupe={troupeLoaded.data} rewritten={rewritten} />
       ) : (
         <ul className="flex flex-col gap-1 text-sm">
-          <li>{troupe.data.stock_epic ? "Epic Stock NPCs: rated up to 10, with Willpower from 6." : "Stock NPCs are rated 1 to 5, as the core book has them."}</li>
+          <li>{troupeLoaded.data.stock_epic ? "Epic Stock NPCs: rated up to 10, with Willpower from 6." : "Stock NPCs are rated 1 to 5, as the core book has them."}</li>
           {rewritten.map((k) => (
             <li key={k.key}>
-              {k.name}: {troupe.data.vol2_npc_kinds.includes(k.key) ? `Volume 2's, ${k.vol2?.name}` : "the core book's"}
+              {k.name}: {troupeLoaded.data.vol2_npc_kinds.includes(k.key) ? `Volume 2's, ${k.vol2?.name}` : "the core book's"}
             </li>
           ))}
         </ul>

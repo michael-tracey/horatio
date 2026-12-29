@@ -2,9 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { LinkButton } from "../../components/LinkButton";
-import { Badge, Button, Card, Empty, ErrorText, Loading, Notice } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { closingWhy } from "./conversations";
 import { counted, fullness, nearlyFull, size } from "./history";
 
@@ -22,9 +23,9 @@ export function TroupeHistories({ troupeId }: { troupeId: string }) {
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/conversations/histories", { params: { path: { troupe_id: troupeId } } })),
   });
   const ask = useAction(() => unwrap(api.POST("/api/troupes/{troupe_id}/conversations/histories/exports", { params: { path: { troupe_id: troupeId } } })));
-  if (found.isPending) return <Loading compact />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const data = found.data;
+  const loaded = useLoaded(found, { compact: true });
+  if (loaded.instead) return loaded.instead;
+  const data = loaded.data;
   const withHistory = data.closed.filter((c) => c.histories > 0);
   const waiting = data.exports.some((e) => e.state === "queued");
   return (

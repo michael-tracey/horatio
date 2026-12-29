@@ -6,8 +6,9 @@ import type { Progress } from "../../api/types";
 import { ChartFrame, Legend, series, useMarks, type ChartTable } from "../../charts";
 import { EmptyState } from "../../components/EmptyState";
 import { Segmented } from "../../components/Segmented";
-import { Badge, ErrorText, Loading, Notice } from "../../components/ui";
+import { Badge, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
+import { useLoaded } from "../../loaded";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { cyclePath, cycleStatus, kindLabels, timeLeft } from "./cycles";
 import { deliveryPlan } from "./delivery";
@@ -50,11 +51,11 @@ export function DowntimeDashboard({ troupeId }: { troupeId: string }) {
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/cycles", { params: { path: { troupe_id: troupeId } } })),
   });
   const [params, updateParams] = useSearchParamsUpdate();
-  if (cycles.isPending) return <Loading />;
-  if (cycles.error) return <ErrorText error={cycles.error} />;
-  const shown = dashboardCycles(cycles.data);
-  const current = currentCycle(cycles.data, params.get("cycle"));
-  const draft = cycles.data.find((c) => c.status === "draft");
+  const loaded = useLoaded(cycles);
+  if (loaded.instead) return loaded.instead;
+  const shown = dashboardCycles(loaded.data);
+  const current = currentCycle(loaded.data, params.get("cycle"));
+  const draft = loaded.data.find((c) => c.status === "draft");
   return (
     <>
       <section aria-labelledby={heading} className="flex flex-col gap-4">
@@ -128,9 +129,9 @@ function CurrentCycle({ troupeId, cycle }: { troupeId: string; cycle: CycleSumma
     queryFn: () => unwrap(api.GET("/api/cycles/{cycle_id}/deliveries", path)),
     enabled: cycle.status === "closed",
   });
-  if (progress.isPending) return <Loading />;
-  if (progress.error) return <ErrorText error={progress.error} />;
-  const p = progress.data;
+  const loaded = useLoaded(progress);
+  if (loaded.instead) return loaded.instead;
+  const p = loaded.data;
   const labels = kindLabels(
     p.kinds.map((k) => k.kind),
     detail.data?.action_kinds ?? {},

@@ -3,7 +3,8 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { ClanDerangementOut } from "../../api/types";
 import { useClanName } from "../../components/ClanNames";
-import { Card, ErrorText } from "../../components/ui";
+import { Card } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 
 /** "Named for the Malkavian weakness: Phobia: water.", or that it isn't yet. */
 export function namedLine(c: Pick<ClanDerangementOut, "weakness" | "named">): string {
@@ -23,15 +24,16 @@ export function ClanDerangements({ troupeId }: { troupeId: string }) {
     queryKey: ["clan-derangements", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/clan-derangements", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (found.error) return <ErrorText error={found.error} />;
-  if (!found.data?.length) return null;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return found.isPending ? null : loaded.instead;
+  if (!loaded.data.length) return null;
   return (
     <Card title="Derangement flaws to check" className="mb-4">
       <p className="mb-2 text-sm text-mist">
         Their clan weakness gives them a derangement with no flaw XP (pp. 57, 76). If their Derangement flaw is that one, it gave them XP it shouldn't have.
       </p>
       <ul aria-label="Derangement flaws to check" className="flex flex-col divide-y divide-ash text-sm">
-        {found.data.map((c) => (
+        {loaded.data.map((c) => (
           <li key={c.character_id} className="py-2">
             <Link to={`/characters/${c.character_id}`} className="text-parchment hover:underline">
               {c.character_name}

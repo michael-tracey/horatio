@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut, DeletionLinkOut, DeletionPreviewOut } from "../../api/types";
-import { Button, Card, ErrorText, Loading } from "../../components/ui";
+import { Button, Card, ErrorText } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { npcsLink } from "../troupe/roster";
 
 /**
@@ -156,12 +157,12 @@ export function DeleteNpc({ character, onCancel }: { character: CharacterOut; on
     await unwrap(api.DELETE("/api/characters/{character_id}", path(character)));
     navigate(character.owner_troupe_id ? npcsLink(character.owner_troupe_id) : "/characters");
   });
-  if (preview.isPending) return <Loading />;
-  if (preview.error) return <ErrorText error={preview.error} />;
+  const loaded = useLoaded(preview);
+  if (loaded.instead) return loaded.instead;
   return (
     <DeletionChoices
       name={character.name}
-      preview={preview.data}
+      preview={loaded.data}
       pending={archive.isPending || remove.isPending}
       error={archive.error ?? remove.error}
       onArchive={() => archive.mutate(undefined, { onSuccess: onCancel })}

@@ -3,8 +3,9 @@ import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import type { MapOut } from "../../api/types";
 import { useReducedMotion } from "../../charts/hooks";
-import { Button, ErrorText, Input, Loading } from "../../components/ui";
+import { Button, Input } from "../../components/ui";
 import { useDates } from "../../dates";
+import { useLoaded } from "../../loaded";
 import { ToolIcon } from "./mapParts";
 import { mapOn, pace, stopAt, stops } from "./mapPast";
 
@@ -109,9 +110,9 @@ export function TimeBar({ time, staff }: { time: ThroughTime; staff: boolean }) 
   const dateId = useId();
   const { said, setSaid } = time;
 
-  if (past.isPending) return <Loading compact />;
-  if (past.error) return <ErrorText error={past.error} />;
-  const { earliest, today } = past.data;
+  const loaded = useLoaded(past, { compact: true });
+  if (loaded.instead) return loaded.instead;
+  const { earliest, today } = loaded.data;
   if (!earliest)
     return (
       <p role="status" className="rounded-lg border border-ash bg-dusk p-3 text-sm text-mist">

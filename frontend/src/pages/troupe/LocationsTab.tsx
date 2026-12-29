@@ -25,6 +25,7 @@ import { RemoveNegative } from "./RemoveNegative";
 import { controlText, controllerKey, countText, distinct, filtered, influenceText, NO_FILTERS, qualitiesText, qualityText, typeText, type Filters } from "./locations";
 import { AddressPlacement } from "../maps/AddressPlacement";
 import { useDates } from "../../dates";
+import { useLoaded } from "../../loaded";
 import { datesText } from "../maps/mapLayers";
 import { LocationDates, LocationPinDetails } from "../maps/PinDetails";
 import { useSaving } from "../maps/PlacePicture";
@@ -44,13 +45,15 @@ export function LocationsTab({ troupeId, questsOn = false }: { troupeId: string;
     queryKey: ["location-catalogue", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/locations/catalogue", path)),
   });
-  if (list.isPending || catalogue.isPending) return <Loading />;
-  if (list.error || catalogue.error) return <ErrorText error={list.error ?? catalogue.error} />;
+  const listLoaded = useLoaded(list);
+  const catalogueLoaded = useLoaded(catalogue);
+  if (listLoaded.instead) return listLoaded.instead;
+  if (catalogueLoaded.instead) return catalogueLoaded.instead;
   return (
     <Routes>
-      <Route index element={<List troupeId={troupeId} locations={list.data} catalogue={catalogue.data} questsOn={questsOn} />} />
-      <Route path="new" element={<New troupeId={troupeId} locations={list.data} catalogue={catalogue.data} />} />
-      <Route path=":locationId" element={<Afresh by="locationId"><One troupeId={troupeId} locations={list.data} catalogue={catalogue.data} questsOn={questsOn} /></Afresh>} />
+      <Route index element={<List troupeId={troupeId} locations={listLoaded.data} catalogue={catalogueLoaded.data} questsOn={questsOn} />} />
+      <Route path="new" element={<New troupeId={troupeId} locations={listLoaded.data} catalogue={catalogueLoaded.data} />} />
+      <Route path=":locationId" element={<Afresh by="locationId"><One troupeId={troupeId} locations={listLoaded.data} catalogue={catalogueLoaded.data} questsOn={questsOn} /></Afresh>} />
     </Routes>
   );
 }

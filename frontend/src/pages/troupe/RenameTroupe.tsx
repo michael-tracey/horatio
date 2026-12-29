@@ -6,9 +6,10 @@ import { Checkbox } from "../../components/Checkbox";
 import { Dialog } from "../../components/Dialog";
 import { SettingCard } from "../../components/SettingCard";
 import { useToast } from "../../components/Toast";
-import { Button, ErrorText, Field, Input, Loading, Notice } from "../../components/ui";
+import { Button, ErrorText, Field, Input, Notice } from "../../components/ui";
 import { useCustodianOn } from "../../custodianAccess";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { abilities } from "./roles";
 import { SETTINGS } from "./setupRegistry";
 
@@ -69,9 +70,9 @@ export function RenameTroupeById({ troupeId, onDone }: { troupeId: string; onDon
     queryKey: ["troupe", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (troupe.isPending) return <Loading />;
-  if (troupe.error) return <ErrorText error={troupe.error} />;
-  return <RenameTroupe troupe={troupe.data} onDone={onDone} />;
+  const loaded = useLoaded(troupe);
+  if (loaded.instead) return loaded.instead;
+  return <RenameTroupe troupe={loaded.data} onDone={onDone} />;
 }
 
 /**

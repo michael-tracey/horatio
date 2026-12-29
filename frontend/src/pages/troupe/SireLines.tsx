@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { SireLineNodeOut } from "../../api/types";
 import { ChartFrame, clanKey, clanSlots, Legend, series, slotOf, useMarks, useZoom, ZoomControls, type Slot, type Tip } from "../../charts";
-import { ErrorText } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { about, left, loneCount, ordinal, sireRows, sireTree, type SireTree } from "./sireLines";
 
 // A row is a name and, under it, what the character is.
@@ -45,7 +45,9 @@ export function SireLines({ troupeId, open }: { troupeId: string; open: (node: S
   const slots = useMemo(() => clanSlots((found.data?.clans ?? []).map((c) => ({ clan: c.clan, count: c.count }))), [found.data]);
   const shaped = useMemo(() => sireTree(nodes, { collapsed, lone }), [nodes, collapsed, lone]);
 
-  if (found.error) return <ErrorText error={found.error} />;
+  const loaded = useLoaded(found);
+  // The chart has a loader of its own.
+  if (loaded.instead && !found.isPending) return loaded.instead;
   const alone = loneCount(nodes);
   const leaves = hierarchy(shaped, (d) => d.children).leaves().length;
   const height = Math.max(100, leaves * ROW + MARGIN.top + MARGIN.bottom);

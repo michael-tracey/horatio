@@ -2,9 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { DefaultBloodlinesOut } from "../../api/types";
-import { Button, ErrorText, Loading, Select } from "../../components/ui";
+import { Button, ErrorText, Select } from "../../components/ui";
 import { SettingCard } from "../../components/SettingCard";
 import { useRulesAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { SETTINGS } from "./setupRegistry";
 
 type Row = DefaultBloodlinesOut["clans"][number];
@@ -37,9 +38,9 @@ export function DefaultBloodlines({ troupeId, canEdit }: { troupeId: string; can
   const save = useRulesAction((chosen: Record<string, string>) =>
     unwrap(api.PUT("/api/troupes/{troupe_id}/default-bloodlines", { ...path, body: { defaults: chosen } })),
   );
-  if (defaults.isPending) return <Loading />;
-  if (defaults.error) return <ErrorText error={defaults.error} />;
-  return <DefaultBloodlinesCard data={defaults.data} canEdit={canEdit} save={save.mutateAsync} />;
+  const loaded = useLoaded(defaults);
+  if (loaded.instead) return loaded.instead;
+  return <DefaultBloodlinesCard data={loaded.data} canEdit={canEdit} save={save.mutateAsync} />;
 }
 
 /** The card itself, given what the troupe plays now and how to save a change. */

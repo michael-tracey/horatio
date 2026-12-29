@@ -6,6 +6,7 @@ import type { BadgeOut, StaffBadgeOut } from "../api/types";
 import { clanColour, initials } from "../components/avatar";
 import { useClanName } from "../components/ClanNames";
 import { usePreferences } from "../hooks";
+import { useLoaded } from "../loaded";
 import { PAPERS, pageRule } from "../paper";
 import { useSevenTaps } from "./jyhad/taps";
 import { BADGE_SIZES, grid, nameSize, pages, perPageText, SQUEEZE, standing, type BadgeSize } from "./badgeLayout";
@@ -26,14 +27,15 @@ export function TroupeBadgesPage() {
     queryKey: ["badges", troupeId, ids ?? "all"],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/badges", { params: { path: { troupe_id: troupeId }, query: { characters: ids } } })),
   });
+  const loaded = useLoaded(badges);
   if (badges.isPending) return <p className="p-8 text-black">Loading…</p>;
-  if (badges.error) return <p className="p-8 text-black">{badges.error.message}</p>;
+  if (loaded.instead) return <p className="p-8 text-black">{badges.error?.message}</p>;
   return (
     <Sheets
       back={{ label: "Characters", to: `/troupes/${troupeId}/roster` }}
-      troupe={badges.data.troupe_name}
-      printStatus={badges.data.print_status}
-      items={badges.data.badges.map((b) => ({ key: b.character_id, badge: b }))}
+      troupe={loaded.data.troupe_name}
+      printStatus={loaded.data.print_status}
+      items={loaded.data.badges.map((b) => ({ key: b.character_id, badge: b }))}
     />
   );
 }
@@ -51,15 +53,16 @@ export function CharacterBadgePage() {
         }),
       ),
   });
+  const loaded = useLoaded(badges);
   if (badges.isPending) return <p className="p-8 text-black">Loading…</p>;
-  if (badges.error) return <p className="p-8 text-black">{badges.error.message}</p>;
+  if (loaded.instead) return <p className="p-8 text-black">{badges.error?.message}</p>;
   return (
     <Sheets
-      back={{ label: badges.data.badges[0]?.name ?? "The character", to: `/characters/${characterId}` }}
+      back={{ label: loaded.data.badges[0]?.name ?? "The character", to: `/characters/${characterId}` }}
       characterId={characterId}
-      troupe={badges.data.troupe_name}
-      printStatus={badges.data.print_status}
-      items={badges.data.badges.map((b) => ({ key: b.character_id, badge: b }))}
+      troupe={loaded.data.troupe_name}
+      printStatus={loaded.data.print_status}
+      items={loaded.data.badges.map((b) => ({ key: b.character_id, badge: b }))}
     />
   );
 }
@@ -71,10 +74,11 @@ export function StaffBadgesPage() {
     queryKey: ["staff-badges", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/staff-badges", { params: { path: { troupe_id: troupeId } } })),
   });
+  const loaded = useLoaded(staff);
   if (staff.isPending) return <p className="p-8 text-black">Loading…</p>;
-  if (staff.error) return <p className="p-8 text-black">{staff.error.message}</p>;
+  if (loaded.instead) return <p className="p-8 text-black">{staff.error?.message}</p>;
   return (
-    <Sheets back={{ label: "Characters", to: `/troupes/${troupeId}/roster` }} troupe={staff.data.troupe_name} items={staff.data.staff.map((s, i) => ({ key: `${i}`, staff: s }))} />
+    <Sheets back={{ label: "Characters", to: `/troupes/${troupeId}/roster` }} troupe={loaded.data.troupe_name} items={loaded.data.staff.map((s, i) => ({ key: `${i}`, staff: s }))} />
   );
 }
 

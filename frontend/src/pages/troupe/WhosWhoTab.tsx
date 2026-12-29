@@ -8,8 +8,9 @@ import { Dialog } from "../../components/Dialog";
 import { useClanName } from "../../components/ClanNames";
 import { LinesVeilsNote } from "../../components/LinesVeils";
 import { SubPageTrail } from "../../components/Breadcrumb";
-import { Badge, Empty, ErrorText, Input, Loading, PageTabs, Select } from "../../components/ui";
+import { Badge, Empty, Input, Loading, PageTabs, Select } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
+import { useLoaded } from "../../loaded";
 import { RemembrancesPanel } from "../nominations/Remembrances";
 import { RepresentedBy } from "./RepresentedBy";
 import {
@@ -87,9 +88,9 @@ export function WhosWhoTab({ troupeId, view = "characters", home = true }: { tro
     if (loaded && hash && view === "characters") document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" });
   }, [loaded, hash, view]);
 
-  if (whosWho.isPending) return <Loading />;
-  if (whosWho.error) return <ErrorText error={whosWho.error} />;
-  const data = whosWho.data;
+  const whosWhoLoaded = useLoaded(whosWho);
+  if (whosWhoLoaded.instead) return whosWhoLoaded.instead;
+  const data = whosWhoLoaded.data;
   // The sire lines, where the troupe doesn't show them to this person: its characters instead.
   if (view === "sire-lines" && !data.sire_lines) return <Navigate to={whosWhoHome(troupeId, kept)} replace />;
   const shown = sections(data, filter);

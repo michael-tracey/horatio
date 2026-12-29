@@ -5,6 +5,7 @@ import { HeadingName } from "../components/HeadingName";
 import { LinkButton } from "../components/LinkButton";
 import { Loading, PageTitle, SessionCheckFailed } from "../components/ui";
 import { useMe } from "../hooks";
+import { useLoaded } from "../loaded";
 import { withNext } from "../next";
 import { DIRECTORY, requestToJoin } from "./directory";
 import { TroupeProfileView } from "./troupe/TroupeProfile";
@@ -66,19 +67,20 @@ export function PublicTroupePage() {
     retry: false,
   });
 
+  const loaded = useLoaded(profile);
   if (profile.isPending) return <Loading />;
-  if (profile.error) {
+  if (loaded.instead) {
     const missing = profile.error instanceof ApiError && profile.error.status === 404;
     return (
       <div className="flex flex-col items-start gap-3">
         <p className="text-mist">
-          {missing ? (signedIn ? "There is no such troupe." : "This troupe's profile is only for people signed in, or there is no such troupe.") : profile.error.message}
+          {missing ? (signedIn ? "There is no such troupe." : "This troupe's profile is only for people signed in, or there is no such troupe.") : profile.error?.message}
         </p>
         {unknown ? <SessionCheckFailed /> : !signedIn && <JoinOrSignIn troupeId={troupeId} />}
       </div>
     );
   }
-  const p = profile.data;
+  const p = loaded.data;
 
   return (
     <>

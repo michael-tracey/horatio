@@ -6,6 +6,7 @@ import type { AgencyOut, MapOut, MapPinOut, MapStoryOut, StoryPlaceIn } from "..
 import { DateInput } from "../../components/DateInput";
 import { RadioList } from "../../components/RadioList";
 import { Button, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { lazyPart } from "../../staleBuild";
 import { ImageMap } from "../maps/ImageMap";
 import { today, withPast } from "../maps/mapEdit";
@@ -164,9 +165,10 @@ function PlaceOnMap({ mapId, value, title, agency, onPut }: { mapId: string; val
   const [moving, setMoving] = useState(false);
   const middle = useRef<(() => Point) | null>(null);
 
-  if (map.isPending || (map.data?.kind === "world" && worldMaps.isPending)) return <Loading compact />;
-  if (map.error) return <ErrorText error={map.error} />;
-  const why = drawable(map.data, worldMaps.data);
+  const loaded = useLoaded(map, { compact: true });
+  if (loaded.instead) return loaded.instead;
+  if (loaded.data.kind === "world" && worldMaps.isPending) return <Loading compact />;
+  const why = drawable(loaded.data, worldMaps.data);
   if (why !== "ready") return <Notice>{why}</Notice>;
 
   const put = (to: Point, address = "") => {
@@ -179,7 +181,7 @@ function PlaceOnMap({ mapId, value, title, agency, onPut }: { mapId: string; val
         {moving ? "Drag it, or move it with the arrow keys and press Enter to put it there." : point ? "It's on the map. Tap somewhere else to move it." : "Tap the map where it happened."}
       </p>
       <div className="h-72 overflow-hidden rounded-md border border-ash">
-        <Canvas map={map.data} point={point} title={title} agency={agency} going={going} moving={moving} middle={middle} onPut={put} />
+        <Canvas map={loaded.data} point={point} title={title} agency={agency} going={going} moving={moving} middle={middle} onPut={put} />
       </div>
       <span className="flex flex-wrap gap-2">
         {!point ? (
@@ -200,7 +202,7 @@ function PlaceOnMap({ mapId, value, title, agency, onPut }: { mapId: string; val
           </Button>
         )}
       </span>
-      {map.data.kind === "world" && worldMaps.data?.address_lookup && (
+      {loaded.data.kind === "world" && worldMaps.data?.address_lookup && (
         <FindAddress
           key={mapId}
           mapId={mapId}

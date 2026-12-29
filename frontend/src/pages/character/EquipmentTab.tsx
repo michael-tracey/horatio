@@ -5,9 +5,10 @@ import type { CharacterOut, EquipmentItemOut, EquipmentReceiverOut } from "../..
 import { EmptyState } from "../../components/EmptyState";
 import { CardHeading } from "../../components/Headings";
 import { pageLabel } from "../../components/TraitInfo";
-import { Badge, Button, Card, ErrorText, Loading, Notice } from "../../components/ui";
+import { Badge, Button, Card, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { usesLeftText } from "../../production";
 import { ExpiryLine } from "./ExpiryLine";
 import { ItemActions } from "./ItemActions";
@@ -47,9 +48,9 @@ export function useCharacterEquipment(characterId: string) {
 export function EquipmentTab({ character, inCard = false }: { character: CharacterOut; inCard?: boolean }) {
   const held = useCharacterEquipment(character.id);
   const [done, setDone] = useState("");
-  if (held.isPending) return <Loading />;
-  if (held.error) return <ErrorText error={held.error} />;
-  const { items, can_give, can_pass, receivers } = held.data;
+  const loaded = useLoaded(held);
+  if (loaded.instead) return loaded.instead;
+  const { items, can_give, can_pass, receivers } = loaded.data;
   const notice = done && <Notice>{done}</Notice>;
   if (items.length === 0) {
     // Inside a card already (a Stock NPC's page, #1043), it isn't framed again.

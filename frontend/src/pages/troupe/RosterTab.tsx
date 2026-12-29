@@ -31,6 +31,7 @@ import type { Staffing } from "./staffActions";
 import { useCatalogue } from "../../catalogue";
 import { CardHeading } from "../../components/Headings";
 import { SortHeading } from "../../components/SortHeading";
+import { useLoaded } from "../../loaded";
 
 /** Each list's heading, and what its count calls the characters in it. */
 const SHOW_NAMES: Record<Show, [string, string]> = {
@@ -143,10 +144,10 @@ export function RosterTab({
   const [sort, setSort] = useState<Sort>(null);
   const staffing = useStaffing(troupeId);
   const navigate = useNavigate();
-  if (roster.isPending) return <Loading />;
-  if (roster.error) return <ErrorText error={roster.error} />;
+  const loaded = useLoaded(roster);
+  if (loaded.instead) return loaded.instead;
 
-  const everyone = roster.data;
+  const everyone = loaded.data;
   // Player characters, NPCs or both; then the NPCs' kind and form; then the sheet filter and the search.
   const inShow = everyone.filter((e) => shows(show, e.kind));
   const npcsInShow = inShow.filter((e) => e.kind === "npc");

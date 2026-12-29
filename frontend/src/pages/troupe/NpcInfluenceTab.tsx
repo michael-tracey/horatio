@@ -7,9 +7,10 @@ import { Checkbox } from "../../components/Checkbox";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Notice, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { TYPE_NAMES, type InfluenceType } from "../../influence";
+import { useLoaded } from "../../loaded";
 import { cyclePath } from "./cycles";
 import { TargetFields } from "./InfluenceEffects";
 import { EntryForm } from "./InfluenceLogTab";
@@ -37,10 +38,12 @@ export function NpcInfluenceTab({ cycle }: { cycle: CycleOut }) {
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/influence-log/choices", { params: { path: { troupe_id: cycle.troupe_id } } })),
     enabled: started,
   });
+  const tabLoaded = useLoaded(tab);
+  const choicesLoaded = useLoaded(choices);
   if (!started) return <Empty>NPCs' influence is entered once the cycle opens.</Empty>;
-  if (tab.isPending || choices.isPending) return <Loading />;
-  if (tab.error || choices.error) return <ErrorText error={tab.error ?? choices.error} />;
-  return <Spends cycle={cycle} rows={tab.data.rows} previous={tab.data.previous_cycle} choices={choices.data} />;
+  if (tabLoaded.instead) return tabLoaded.instead;
+  if (choicesLoaded.instead) return choicesLoaded.instead;
+  return <Spends cycle={cycle} rows={tabLoaded.data.rows} previous={tabLoaded.data.previous_cycle} choices={choicesLoaded.data} />;
 }
 
 function Spends({ cycle, rows, previous, choices }: { cycle: CycleOut; rows: NpcInfluenceRowOut[]; previous: { id: string; name: string } | null; choices: InfluenceChoicesOut }) {

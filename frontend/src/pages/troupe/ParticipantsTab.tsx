@@ -10,6 +10,7 @@ import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { chaseSummary, nameList, notSubmitted, playedBy, playersToRemind, standing, STANDING_NAMES } from "./cycles";
 import { LogInfluenceButton } from "./LogInfluence";
 import { upkeepStanding } from "../character/upkeep";
@@ -46,10 +47,10 @@ export function ParticipantsTab({ cycle }: { cycle: CycleOut }) {
   const [panel, setPanel] = useState<"remind" | "add" | null>(null);
   const dates = useDates();
 
+  const loaded = useLoaded(participants);
   if (!started) return <Empty>Participants are fixed when the cycle opens.</Empty>;
-  if (participants.isPending) return <Loading />;
-  if (participants.error) return <ErrorText error={participants.error} />;
-  const all = participants.data;
+  if (loaded.instead) return loaded.instead;
+  const all = loaded.data;
   const waiting = notSubmitted(all);
   const submitted = all.filter((p) => standing(p) === "submitted");
   const lists: Record<Show, ParticipantOut[]> = { all, "not-submitted": waiting, submitted };

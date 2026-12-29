@@ -44,10 +44,11 @@ import {
   type Slot,
 } from "../../charts";
 import { Segmented } from "../../components/Segmented";
-import { Card, ErrorText, Loading } from "../../components/ui";
+import { Card } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useDates } from "../../dates";
 import { CardHeading } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 
 /*
  * Boon statistics (#702), for the troupe's running staff: how the ledger has moved
@@ -766,9 +767,9 @@ export function BoonStatisticsPage({ troupeId, harpy = false }: { troupeId: stri
   });
   // A clan keeps its colour in every chart: the troupe's clans by how many on its boons.
   const clanColours = useMemo(() => clanSlots((found.data?.nodes ?? []).filter((n) => n.who.character_id).map((n) => ({ clan: clanOf(n), count: 1 }))), [found.data]);
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const s = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const s = loaded.data;
   return (
     <div className="flex flex-col gap-4">
       <Card title="Boon statistics">

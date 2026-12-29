@@ -8,7 +8,8 @@ import { useCharacterCatalogue } from "../../catalogue";
 import { ChoiceBox, type BoxChoice } from "../../components/ChoiceBox";
 import { useClanName } from "../../components/ClanNames";
 import { Toggle } from "../../components/Toggle";
-import { Button, Card, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
+import { Button, Card, ErrorText, Field, Input, Notice, Select } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { costText, describe, ordered, plannedRating, setRating, toChange, useCart, type CartChange, type CartLine } from "./cart";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { useChoices } from "./choices";
@@ -63,10 +64,10 @@ export function XpPlan({ character, mine }: { character: CharacterOut; mine: boo
   const [adding, setAdding] = useState(false);
   const [moved, setMoved] = useState<string | null>(null);
 
+  const loaded = useLoaded(plan);
   if (!mine && !plan.data) return null;
-  if (plan.isPending) return <Loading />;
-  if (plan.error) return <ErrorText error={plan.error} />;
-  const p = plan.data;
+  if (loaded.instead) return loaded.instead;
+  const p = loaded.data;
   const editable = p.mine && !retired;
   const lines = p.lines.map(kept);
   const keep = (next: Kept[], shared = p.shared) => save.mutate({ lines: next, shared, cart: inCart });
@@ -220,9 +221,11 @@ export function XpPlan({ character, mine }: { character: CharacterOut; mine: boo
 function AddToPlan(props: { character: CharacterOut; inCart: CartLine[]; planned: PlanLine[]; onAdd: (line: Kept) => void; onClose: () => void }) {
   const catalogue = useCharacterCatalogue(props.character);
   const sheet = useSheet(props.character.id);
-  if (catalogue.isPending || sheet.isPending) return <Loading compact />;
-  if (catalogue.error || sheet.error) return <ErrorText error={catalogue.error ?? sheet.error} />;
-  return <PlanPicker {...props} catalogue={catalogue.data} held={sheet.data.traits} />;
+  const catalogueLoaded = useLoaded(catalogue, { compact: true });
+  const sheetLoaded = useLoaded(sheet, { compact: true });
+  if (catalogueLoaded.instead) return catalogueLoaded.instead;
+  if (sheetLoaded.instead) return sheetLoaded.instead;
+  return <PlanPicker {...props} catalogue={catalogueLoaded.data} held={sheetLoaded.data.traits} />;
 }
 
 function PlanPicker({

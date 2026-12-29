@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { Badge, Button, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 /**
  * The troupe's Quick NPCs (#1299), folded under the roster's NPCs: Stock NPCs staff
@@ -17,8 +18,9 @@ export function QuickNpcs({ troupeId }: { troupeId: string }) {
     (id: string) => unwrap(api.POST("/api/troupes/{troupe_id}/quick-npcs/{character_id}/keep", { params: { path: { troupe_id: troupeId, character_id: id } } })),
     [["quick-npcs", troupeId], ["roster", troupeId]],
   );
-  const npcs = found.data ?? [];
-  if (found.error) return <ErrorText error={found.error} />;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return found.isPending ? null : loaded.instead;
+  const npcs = loaded.data;
   if (npcs.length === 0) return null;
   const active = npcs.filter((n) => n.status === "active").length;
   return (

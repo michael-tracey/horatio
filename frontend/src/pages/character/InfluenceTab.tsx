@@ -7,10 +7,11 @@ import { DateInput } from "../../components/DateInput";
 import { EmptyState, FilterBar } from "../../components/EmptyState";
 import { SectionLabel } from "../../components/Headings";
 import { InfoButton } from "../../components/InfoButton";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { offered, reachNote, TYPE_NAMES } from "../../influence";
+import { useLoaded } from "../../loaded";
 import { cyclePath } from "../troupe/cycles";
 import { LogInfluenceButton } from "../troupe/LogInfluence";
 import { blocksText, filterHistory, historySource, monthText, NO_HISTORY_FILTERS, thisMonth, type HistoryFilters } from "./influenceHistory";
@@ -27,9 +28,9 @@ export function InfluenceTab({ character, mine }: { character: CharacterOut; min
     queryKey: ["influence-history", character.id],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/influence", { params: { path: { character_id: character.id } } })),
   });
-  if (history.isPending) return <Loading />;
-  if (history.error) return <ErrorText error={history.error} />;
-  const h = history.data;
+  const loaded = useLoaded(history);
+  if (loaded.instead) return loaded.instead;
+  const h = loaded.data;
   const set = (change: Partial<HistoryFilters>) => setFilters({ ...filters, ...change });
   const month = thisMonth(h, dates);
   const specializations = [...new Set(h.entries.filter((e) => !filters.type || e.type === filters.type).map((e) => e.specialization))]

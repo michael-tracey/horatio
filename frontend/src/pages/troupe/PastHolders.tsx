@@ -4,9 +4,10 @@ import { api, unwrap } from "../../api/client";
 import type { CharacterChoice, LocationCatalogueOut } from "../../api/types";
 import { DateInput } from "../../components/DateInput";
 import { useToast } from "../../components/Toast";
-import { Button, ErrorText, Field, Loading, Select } from "../../components/ui";
+import { Button, ErrorText, Field, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { ClanChoice, useHome } from "../maps/TerritoryHolder";
 import { PersonField } from "./LocationForm";
 import { bodyOf, draftOf, NEW_HOLDER, periodText, ready, type HolderDraft, type HolderPeriodIn, type HolderPeriodOut, type Its } from "./periods";
@@ -84,15 +85,15 @@ function PastHolders({ name, its, holders, characters, clansOf }: { name: string
     await holders.remove(p.id);
     said(`Took ${p.words} out of who has held ${name}.`, () => holders.add(bodyOf(draftOf(p))));
   });
-  if (list.isPending) return <Loading compact />;
-  if (list.error) return <ErrorText error={list.error} />;
+  const loaded = useLoaded(list, { compact: true });
+  if (loaded.instead) return loaded.instead;
   return (
     <div className="flex flex-col gap-3 text-sm">
-      {list.data.length === 0 ? (
+      {loaded.data.length === 0 ? (
         <p className="text-mist">No one is recorded yet.</p>
       ) : (
         <ul aria-label={`Who has held ${name}`} className="flex flex-col divide-y divide-ash/60">
-          {list.data.map((p) => (
+          {loaded.data.map((p) => (
             <li key={p.id} aria-label={p.words} className="flex flex-wrap items-center gap-x-2 py-1">
               <span className="min-w-0 flex-1 basis-48">
                 <strong className="wrap-anywhere">{p.words}</strong>

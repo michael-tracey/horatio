@@ -6,6 +6,7 @@ import { authorPath } from "../../components/AuthorCard";
 import { Pager } from "../../components/Pager";
 import { Badge, Empty, ErrorText, Loading, PageTitle } from "../../components/ui";
 import { useDates } from "../../dates";
+import { useLoaded } from "../../loaded";
 import { sizedPicture } from "../../pictureSizes";
 import { useTitle } from "../../title";
 
@@ -172,8 +173,9 @@ export function BlogPage() {
   // Not while the last tag's page stands in for this one's.
   const movedTo = tag && !found.isPlaceholderData && found.data?.tag && found.data.tag.slug !== tag ? found.data.tag.slug : null;
 
+  const loaded = useLoaded(found);
   if (movedTo) return <Navigate replace to={{ pathname: `/blog/tags/${encodeURIComponent(movedTo)}`, search: params.toString() }} />;
-  if (found.error) {
+  if (loaded.instead && !found.isPending) {
     const missing = found.error instanceof ApiError && found.error.status === 404;
     return (
       <>
@@ -199,7 +201,7 @@ export function BlogPage() {
         {tag ? (tagName ?? "Tag") : "Blog"}
       </PageTitle>
       <TagFilter open={tag} />
-      {found.isPending ? (
+      {loaded.instead ? (
         <Loading />
       ) : (
         <>
@@ -219,7 +221,7 @@ export function BlogPage() {
             <h2 id="latest" className={featured.length > 0 ? "mb-3 text-lg text-gold" : "sr-only"}>
               {tag ? `Tagged ${tagName ?? ""}` : "Latest"}
             </h2>
-            <ArticleList found={found.data} onPage={onPage} />
+            <ArticleList found={loaded.data} onPage={onPage} />
           </section>
         </>
       )}

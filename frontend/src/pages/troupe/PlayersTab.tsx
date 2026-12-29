@@ -4,7 +4,8 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { EmptyState } from "../../components/EmptyState";
 import { AtHandle } from "../../components/PersonPicker";
-import { Badge, Card, Empty, ErrorText, Input, Loading } from "../../components/ui";
+import { Badge, Card, Empty, Input } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { roleLabel } from "./roles";
 import { searchPlayers, troupePlayers } from "./troupePlayers";
 
@@ -19,10 +20,10 @@ export function PlayersTab({ troupeId }: { troupeId: string }) {
   const roster = useQuery({ queryKey: ["roster", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/characters", path)) });
   const staff = useQuery({ queryKey: ["staff", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/staff", path)) });
   const [query, setQuery] = useState("");
-  if (roster.isPending) return <Loading />;
-  if (roster.error) return <ErrorText error={roster.error} />;
+  const loaded = useLoaded(roster);
+  if (loaded.instead) return loaded.instead;
 
-  const everyone = troupePlayers(roster.data);
+  const everyone = troupePlayers(loaded.data);
   if (!everyone.length)
     return (
       <Card title="Players">

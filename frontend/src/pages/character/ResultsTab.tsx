@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import { EmptyState } from "../../components/EmptyState";
-import { Badge, Card, ErrorText, Loading, RichText } from "../../components/ui";
+import { Badge, Card, RichText } from "../../components/ui";
 import { useDates } from "../../dates";
+import { useLoaded } from "../../loaded";
 import { resultParts } from "./results";
 import { isNew, markSeen, seenUpTo } from "./resultsSeen";
 
@@ -30,9 +31,9 @@ export function ResultsTab({ characterId }: { characterId: string }) {
       .at(-1);
     if (newest) markSeen(characterId, newest);
   }, [characterId, results.data]);
-  if (results.isPending) return <Loading />;
-  if (results.error) return <ErrorText error={results.error} />;
-  if (!results.data.length)
+  const loaded = useLoaded(results);
+  if (loaded.instead) return loaded.instead;
+  if (!loaded.data.length)
     return (
       <Card>
         <EmptyState title="No downtime results have been delivered yet.">
@@ -42,7 +43,7 @@ export function ResultsTab({ characterId }: { characterId: string }) {
     );
   return (
     <div className="flex flex-col gap-4">
-      {results.data.map((r, i) => {
+      {loaded.data.map((r, i) => {
         const fresh = r.delivered_at !== null && isNew(r.delivered_at, seen, now);
         return (
           <details key={r.cycle_id} open={i === 0 || fresh} className="group rounded-lg border border-ash bg-dusk">

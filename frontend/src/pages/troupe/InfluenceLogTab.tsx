@@ -13,6 +13,7 @@ import { useWidePage } from "../../components/widePage";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { TYPE_NAMES } from "../../influence";
+import { useLoaded } from "../../loaded";
 import { BlockSources } from "./BlockSources";
 import { cyclePath } from "./cycles";
 import { EffectsCard, ResolveButton, TargetFields, targetBody, targetForm } from "./InfluenceEffects";
@@ -88,13 +89,13 @@ function Log({ troupeId }: { troupeId: string }) {
   const remove = useAction((id: string) => unwrap(api.DELETE("/api/influence-entries/{entry_id}", { params: { path: { entry_id: id } } })));
   const [confirmed, confirming] = useConfirm();
 
-  if (choices.isPending) return <Loading />;
-  if (choices.error) return <ErrorText error={choices.error} />;
+  const loaded = useLoaded(choices);
+  if (loaded.instead) return loaded.instead;
   const set = (change: Partial<LogFilters>) => {
     setFilters({ ...filters, ...change });
     setLimit(PAGE);
   };
-  const types = choices.data.types.filter((t) => !filters.type || t.type === filters.type);
+  const types = loaded.data.types.filter((t) => !filters.type || t.type === filters.type);
   const actions = [...new Map(types.flatMap((t) => t.actions).map((a) => [a.key, a])).values()];
   const specializations = [...new Set(types.flatMap((t) => t.specializations))].sort();
   const filtering = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
@@ -122,7 +123,7 @@ function Log({ troupeId }: { troupeId: string }) {
         ) : (
           <p className="mb-3 text-sm text-mist">Every influence action taken in this troupe.</p>
         )}
-        {adding && <EntryForm troupeId={troupeId} choices={choices.data} onDone={() => setAdding(false)} />}
+        {adding && <EntryForm troupeId={troupeId} choices={loaded.data} onDone={() => setAdding(false)} />}
         <FilterBar count={log.data?.total} filtering={filtering}>
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-7">
             <Field label="Type">
@@ -143,13 +144,13 @@ function Log({ troupeId }: { troupeId: string }) {
             <Field label="Character">
               <Select value={filters.who} onChange={(e) => set({ who: e.target.value })}>
                 <option value="">Anyone</option>
-                {choices.data.characters.map((c) => (
+                {loaded.data.characters.map((c) => (
                   <option key={c.id} value={`c:${c.id}`}>
                     {c.name}
                     {c.in_troupe ? "" : " (left the troupe)"}
                   </option>
                 ))}
-                {choices.data.names.map((n) => (
+                {loaded.data.names.map((n) => (
                   <option key={n} value={`n:${n}`}>
                     {n} (not in Horatio)
                   </option>
@@ -217,7 +218,7 @@ function Log({ troupeId }: { troupeId: string }) {
               editing === entry.id ? (
                 <li key={entry.id}>
                   <Card title={`Edit ${entry.short_id}`}>
-                    <EntryForm troupeId={troupeId} choices={choices.data} entry={entry} onDone={() => setEditing(null)} />
+                    <EntryForm troupeId={troupeId} choices={loaded.data} entry={entry} onDone={() => setEditing(null)} />
                   </Card>
                 </li>
               ) : (

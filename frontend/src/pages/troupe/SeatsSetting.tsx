@@ -3,8 +3,9 @@ import { api, unwrap } from "../../api/client";
 import { useClanName } from "../../components/ClanNames";
 import { Checkbox } from "../../components/Checkbox";
 import { SettingCard } from "../../components/SettingCard";
-import { Button, ErrorText, Loading } from "../../components/ui";
+import { Button, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { SETTINGS } from "./setupRegistry";
 
 /**
@@ -18,9 +19,9 @@ export function SeatsSetting({ troupeId, canEdit }: { troupeId: string; canEdit:
   const seats = useQuery({ queryKey: ["seats", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/seats", path)) });
   const save = useAction((clans: string[] | null) => unwrap(api.PUT("/api/troupes/{troupe_id}/seats", { ...path, body: { clans } })));
   const named = useClanName();
-  if (seats.isPending) return <Loading />;
-  if (seats.error) return <ErrorText error={seats.error} />;
-  const { clans, seated, chosen, primogen } = seats.data;
+  const loaded = useLoaded(seats);
+  if (loaded.instead) return loaded.instead;
+  const { clans, seated, chosen, primogen } = loaded.data;
   const now = seated ?? clans;
   const toggle = (clan: string, on: boolean) => save.mutate(on ? [...now, clan] : now.filter((c) => c !== clan));
   return (

@@ -14,7 +14,7 @@ import { useDates } from "../../dates";
 import { useReducedMotion } from "../../charts/hooks";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
-import { goneOf, NeverLoaded } from "../../loaded";
+import { goneOf, NeverLoaded, useLoaded } from "../../loaded";
 import { useCharacterLetters } from "./CharacterLetters";
 import { Examined, ForgedLines } from "./ForgedLetter";
 import { ChangeHidden, HiddenLines } from "./HiddenLetter";
@@ -60,10 +60,11 @@ export function LetterPage() {
     queryFn: () => unwrap(api.GET("/api/letters/{letter_id}", { params: { path: { letter_id: letterId } } })),
   });
   useTitle(found.data ? (found.data.unreadable ? `A letter in ${found.data.language}` : found.data.subject) || "Letter" : "Letter");
-  if (found.isPending) return <Loading />;
-  // A draft being written stays open when a refresh fails (#1678).
-  if (found.error && !found.data?.can_edit) return <ErrorText error={found.error} />;
-  return found.data.can_edit ? <Draft letter={found.data} gone={goneOf(found.error)} /> : <Letter letter={found.data} />;
+  const loaded = useLoaded(found);
+  // A draft being written stays open whatever a refresh says (#1678).
+  if (found.data?.can_edit) return <Draft letter={found.data} gone={goneOf(found.error)} />;
+  if (loaded.instead) return loaded.instead;
+  return <Letter letter={loaded.data} />;
 }
 
 function Draft({ letter, gone }: { letter: LetterOut; gone: Error | null }) {

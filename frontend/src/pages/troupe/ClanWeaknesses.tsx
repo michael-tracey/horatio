@@ -3,7 +3,8 @@ import { api, unwrap } from "../../api/client";
 import type { ClanWeaknessesOut } from "../../api/types";
 import { RadioList } from "../../components/RadioList";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
-import { ErrorText, Loading } from "../../components/ui";
+import { ErrorText } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { pageText } from "./bookPage";
 import { SETTINGS } from "./setupRegistry";
 
@@ -42,9 +43,9 @@ export function ClanWeaknesses({ troupeId, canEdit }: { troupeId: string; canEdi
     ({ core }: { clan: string; book: Book; core: string[] }) => unwrap(api.PUT("/api/troupes/{troupe_id}/clan-weaknesses", { ...path, body: { core } })),
     { rules: true, first: [key], message: ({ clan, book }) => weaknessChangeText(clan, book) },
   );
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const clans = found.data.clans;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const clans = loaded.data.clans;
 
   return (
     <SettingCard setting={SETTINGS.clanWeaknesses} readOnly={!canEdit}>

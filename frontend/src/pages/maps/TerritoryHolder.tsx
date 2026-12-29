@@ -3,7 +3,8 @@ import { api, unwrap } from "../../api/client";
 import type { TerritoryOut } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
 import { useClanName } from "../../components/ClanNames";
-import { ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Field, Input, Loading, Select } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 
 /*
  * Who a feeding territory is assigned to (#1543), as the domain's Authority proclaims
@@ -125,7 +126,9 @@ export function ClanChoice({ troupeId, value, onChange }: { troupeId: string; va
   const colours = useClanColours(troupeId);
   const named = useClanName();
   const colour = colours.data?.clans.find((c) => c.clan === value)?.colour;
-  if (colours.error) return <ErrorText error={colours.error} />;
+  const loaded = useLoaded(colours);
+  // The choice shows while its clans load.
+  if (loaded.instead && !colours.isPending) return loaded.instead;
   return (
     <div className="flex items-end gap-2">
       <div className="min-w-0 flex-1">
@@ -162,7 +165,8 @@ function CharacterChoice({ troupeId, mapId, value, onChange }: { troupeId: strin
     ? (names.data ?? []).map((c) => ({ id: c.id, name: c.name, kind: c.kind }))
     : (roster.data ?? []).filter((c) => c.home).map((c) => ({ id: c.character_id, name: c.character_name, kind: c.kind }));
   home.sort((a, b) => a.name.localeCompare(b.name));
-  if (source.error) return <ErrorText error={source.error} />;
+  const loaded = useLoaded<unknown>(source);
+  if (loaded.instead && !source.isPending) return loaded.instead;
   // One staff chose who isn't on the editor's list keeps their place.
   const kept = value && source.data && !home.some((c) => c.id === value);
   return (

@@ -9,6 +9,7 @@ import { useCustodian, useCustodianOn } from "../../custodianAccess";
 import { useAction } from "../../hooks";
 import { LogList } from "../../components/LogList";
 import { Card, ErrorText, Loading } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { useAgencies, useGlance } from "../news/queries";
 import { Banners, Masthead } from "../news/Story";
 import { GamesCard } from "./GamesCard";
@@ -126,12 +127,12 @@ function Profile({ troupe, leading }: { troupe: TroupeOut; leading: boolean }) {
   useEffect(() => {
     if (loaded && hash === `#${PROFILE_ANCHOR}`) here.current?.scrollIntoView({ block: "start" });
   }, [loaded, hash, key]);
-  if (profile.isPending) return <Loading />;
-  if (profile.error) return <ErrorText error={profile.error} />;
+  const profileLoaded = useLoaded(profile);
+  if (profileLoaded.instead) return profileLoaded.instead;
   return (
     <div id={PROFILE_ANCHOR} ref={here} className="scroll-mt-4">
       <TroupeProfileView
-        profile={profile.data}
+        profile={profileLoaded.data}
         signedIn
         editing={editing}
         onEditing={setEditing}

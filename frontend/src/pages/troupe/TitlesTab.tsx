@@ -11,11 +11,12 @@ import { Checkbox } from "../../components/Checkbox";
 import { DataTable, type Column } from "../../components/DataTable";
 import { CardHeading } from "../../components/Headings";
 import { Toggle } from "../../components/Toggle";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { statusLink } from "../rules/rulesBrowser";
 import { SettingsLink } from "./SettingsLink";
 import { pageLabel } from "../../components/TraitInfo";
+import { useLoaded } from "../../loaded";
 import { aliasText, titleGives, titleGroups, titleStatusWords } from "./titleGroups";
 
 /** The titles this troupe gives: those held first, then the vacant ones by sect,
@@ -25,11 +26,11 @@ export function TitlesTab({ troupeId }: { troupeId: string }) {
   const titles = useQuery({ queryKey: ["titles", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/titles", path)) });
   const add = useAction((title: TitleForm) => unwrap(api.POST("/api/troupes/{troupe_id}/titles", { ...path, body: title })));
   const [showVacant, setShowVacant] = useState(false);
-  if (titles.isPending) return <Loading />;
-  if (titles.error) return <ErrorText error={titles.error} />;
+  const loaded = useLoaded(titles);
+  if (loaded.instead) return loaded.instead;
 
-  const flagged = titles.data.titles.flatMap((t) => t.holders.filter((h) => h.out_of_sect).map((h) => ({ title: t, holder: h })));
-  const groups = titleGroups(titles.data.sects, titles.data.titles);
+  const flagged = loaded.data.titles.flatMap((t) => t.holders.filter((h) => h.out_of_sect).map((h) => ({ title: t, holder: h })));
+  const groups = titleGroups(loaded.data.sects, loaded.data.titles);
   const held = groups.flatMap(([, list]) => list.filter((t) => t.holders.length > 0));
   const vacant = groups
     .map(([sect, list]): [string | null, TitleOut[]] => [sect, list.filter((t) => t.holders.length === 0)])
@@ -60,7 +61,7 @@ export function TitlesTab({ troupeId }: { troupeId: string }) {
         {held.length === 0 ? (
           <EmptyState title="No one holds a title yet.">Give titles to characters on the Roster tab.</EmptyState>
         ) : (
-          <TitleTable label="Held titles" troupeId={troupeId} titles={held} data={titles.data} held />
+          <TitleTable label="Held titles" troupeId={troupeId} titles={held} data={loaded.data} held />
         )}
       </Card>
       {vacantCount > 0 && (
@@ -77,7 +78,7 @@ export function TitlesTab({ troupeId }: { troupeId: string }) {
               {vacant.map(([sect, list]) => (
                 <section key={sect ?? ""}>
                   <CardHeading>{sect ? `${sect} titles` : "Titles of any sect"}</CardHeading>
-                  <TitleTable label={sect ? `${sect} titles` : "Titles of any sect"} troupeId={troupeId} titles={list} data={titles.data} />
+                  <TitleTable label={sect ? `${sect} titles` : "Titles of any sect"} troupeId={troupeId} titles={list} data={loaded.data} />
                 </section>
               ))}
             </div>
@@ -88,10 +89,10 @@ export function TitlesTab({ troupeId }: { troupeId: string }) {
           )}
         </Card>
       )}
-      {titles.data.court_order.length > 1 && <CourtOrder troupeId={troupeId} order={titles.data.court_order} />}
+      {loaded.data.court_order.length > 1 && <CourtOrder troupeId={troupeId} order={loaded.data.court_order} />}
       <Card title="Add a title">
         <TitleFields
-          data={titles.data}
+          data={loaded.data}
           initial={{ name: "", sect: null, status: [], unique: false }}
           naming
           pending={add.isPending}
@@ -374,8 +375,8 @@ function PassTitle({ troupeId, title, moving = false, onDone }: { troupeId: stri
     toast({ message: taking ? `${title.name} moved from ${taking.character_name} to ${giving.character_name}.` : `${title.name} given to ${giving.character_name}.` });
     onDone();
   });
-  if (roster.isPending) return <Loading />;
-  if (roster.error) return <ErrorText error={roster.error} />;
+  const loaded = useLoaded(roster);
+  if (loaded.instead) return loaded.instead;
   return (
     <form
       className="flex flex-col gap-3"

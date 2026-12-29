@@ -6,8 +6,9 @@ import type { LanguagesOut } from "../../api/types";
 import { useToast } from "../../components/Toast";
 import { RadioList } from "../../components/RadioList";
 import { Checkbox } from "../../components/Checkbox";
-import { Button, Card, ErrorText, Input, Loading } from "../../components/ui";
+import { Button, Card, ErrorText, Input } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { chartFor, LANGUAGE_MODES, type LanguageMode, ratingsOf, readFigures, startingFigures } from "./languages";
 
 type Choice = { mode: LanguageMode; custom: number[] | null; natural_doubles: boolean };
@@ -23,12 +24,12 @@ export function LanguagesSection({ troupeId, canEdit }: { troupeId: string; canE
   const toast = useToast();
   const languages = useQuery({ queryKey: ["languages", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/languages", path)) });
   const save = useRulesAction((body: Choice) => unwrap(api.PUT("/api/troupes/{troupe_id}/languages", { ...path, body })));
-  if (languages.isPending) return <Loading />;
-  if (languages.error) return <ErrorText error={languages.error} />;
+  const loaded = useLoaded(languages);
+  if (loaded.instead) return loaded.instead;
   return (
     <LanguagesForm
-      key={`${languages.data.mode}/${languages.data.custom.join(",")}/${languages.data.natural_doubles}`}
-      data={languages.data}
+      key={`${loaded.data.mode}/${loaded.data.custom.join(",")}/${loaded.data.natural_doubles}`}
+      data={loaded.data}
       canEdit={canEdit}
       saving={save.isPending}
       error={save.error}

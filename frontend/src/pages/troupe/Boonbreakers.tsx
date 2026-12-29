@@ -6,6 +6,7 @@ import { appealText, BREAKER_PAGE, kindName, owes, voidsText } from "../../boons
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 /**
  * Boonbreakers (#717; MET: VTM pp. 397-398), for the troupe's running staff and a
@@ -60,9 +61,9 @@ export function BoonbreakersTab({ troupeId }: { troupeId: string }) {
     queryKey: ["boon-characters", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/boon-characters", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (choices.isPending) return <Loading />;
-  if (choices.error) return <ErrorText error={choices.error} />;
-  return <Boonbreakers troupeId={troupeId} characters={choices.data} />;
+  const loaded = useLoaded(choices);
+  if (loaded.instead) return loaded.instead;
+  return <Boonbreakers troupeId={troupeId} characters={loaded.data} />;
 }
 
 function DeclareForm({ troupeId, characters, onDone }: { troupeId: string; characters: CharacterChoice[]; onDone: () => void }) {

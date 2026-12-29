@@ -4,7 +4,8 @@ import { api, unwrap } from "../../api/client";
 import type { TroupeLinesVeils } from "../../api/types";
 import { EmptyState } from "../../components/EmptyState";
 import { AtHandle } from "../../components/PersonPicker";
-import { Card, Empty, ErrorText, Loading } from "../../components/ui";
+import { Card, Empty } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 
 type Gathered = TroupeLinesVeils["lines"][number];
 
@@ -18,9 +19,9 @@ export function LinesVeilsTab({ troupeId }: { troupeId: string }) {
     queryKey: ["lines-veils", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/lines-veils", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const data = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const data = loaded.data;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-mist">
