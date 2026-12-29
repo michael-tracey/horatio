@@ -6,6 +6,7 @@ import { shortName, standingName } from "../../boons";
 import { BackLink } from "../../components/BackLink";
 import { CardHeading } from "../../components/Headings";
 import { LinkButton } from "../../components/LinkButton";
+import type { LinkTo } from "../../components/LinkNow";
 import { Badge, Button, ErrorText, Loading } from "../../components/ui";
 import type { LedgerParty } from "./boonSearch";
 
@@ -35,7 +36,7 @@ export function BoonPartyHeader({
 }: {
   troupeId: string;
   party: LedgerParty;
-  back: string;
+  back: LinkTo;
   auditTo: string;
   // In the Play View with no signal (#985): what was read before shows, an audit waits.
   offline?: boolean;
@@ -52,7 +53,7 @@ export function BoonPartyHeader({
   });
   return (
     <section aria-label="Whose boons" className="flex flex-col gap-2">
-      <BackLink label="The whole ledger" to={back} className="self-start" />
+      <BackLink label="The whole ledger" {...back} className="self-start" />
       {/* Offline, whose page it was isn't kept up as theirs (#1031). */}
       {found.isPending || (found.isPlaceholderData && found.fetchStatus === "paused") ? (
         found.fetchStatus === "paused" ? (

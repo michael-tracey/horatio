@@ -93,7 +93,18 @@ test("Help opens the user manual from the top menu, signed out or in, with links
   await p.screenshot(shots("help"));
   // Back goes to the results as they were.
   await p.goBack();
-  await expect(p.getByRole("searchbox", { name: "Search the manual" })).toHaveValue("calendar link");
+  const manualSearch = p.getByRole("searchbox", { name: "Search the manual" });
+  await expect(manualSearch).toHaveValue("calendar link");
+  // Letters typed before the page redraws are all kept (#1726).
+  await manualSearch.fill("");
+  await expect(p).toHaveURL(/\/help$/);
+  await manualSearch.evaluate((box) => {
+    box.focus();
+    for (const letter of "calendar") document.execCommand("insertText", false, letter);
+  });
+  await expect(p).toHaveURL(/\/help\?q=calendar$/);
+  await expect(manualSearch).toHaveValue("calendar");
+  await expect(hit).toBeVisible();
 
   // A long page offers a way back to the top once it is scrolled past one screen (#922).
   await p.goto("/help/players");

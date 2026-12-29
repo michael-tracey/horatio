@@ -67,7 +67,7 @@ export function WhosWhoTab({ troupeId, view = "characters", home = true }: { tro
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/whos-who", { params: { path: { troupe_id: troupeId } } })),
   });
   // The clan and sect are in the address, so they go with the View links; the search is typed, so it stays here.
-  const [params, setParams] = useSearchParamsUpdate();
+  const [params, setParams, read] = useSearchParamsUpdate();
   const [query, setQuery] = useState("");
   const filter: WhosWhoFilter = { query, clan: params.get("clan") ?? "", sect: params.get("sect") ?? "" };
   const setParam = (key: "clan" | "sect", value: string) =>
@@ -79,7 +79,8 @@ export function WhosWhoTab({ troupeId, view = "characters", home = true }: { tro
       },
       { replace: true },
     );
-  const kept = params.toString() ? `?${params.toString()}` : "";
+  const searchOf = (p: URLSearchParams) => (p.toString() ? `?${p.toString()}` : "");
+  const kept = searchOf(params);
   const navigate = useNavigate();
   const { hash } = useLocation();
   const named = useClanName();
@@ -102,7 +103,7 @@ export function WhosWhoTab({ troupeId, view = "characters", home = true }: { tro
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-mist">The troupe’s characters, for its players and staff. It is never public.</p>
         <div className="flex flex-wrap items-center gap-2">
-          {data.sire_lines && <ViewChoice troupeId={troupeId} home={home} search={kept} />}
+          {data.sire_lines && <ViewChoice troupeId={troupeId} home={home} search={kept} now={() => searchOf(read())} />}
           <LinkButton variant="secondary" href={`/print/troupes/${troupeId}/whos-who`} target="_blank" rel="noopener">
             Print
           </LinkButton>
@@ -170,14 +171,14 @@ export function WhosWhoTab({ troupeId, view = "characters", home = true }: { tro
 }
 
 /** Characters or Sire lines, side by side, each a link to its level (#1344), so Back returns to
- * the one before. Each keeps the filters set (`search`). On the tab's own address, which shows
- * its characters, Characters is this page. */
-function ViewChoice({ troupeId, home, search }: { troupeId: string; home: boolean; search: string }) {
-  const tabs = WHOS_WHO_VIEWS.map((v) =>
-    home && v === "characters"
-      ? { to: whosWhoHome(troupeId, search), label: WHOS_WHO_NAMES[v], end: true }
-      : { to: whosWhoLink(troupeId, v, search), label: WHOS_WHO_NAMES[v] },
-  );
+ * the one before. Each keeps the filters set (`search`, and `now` for one set just before,
+ * #1726). On the tab's own address, which shows its characters, Characters is this page. */
+function ViewChoice({ troupeId, home, search, now }: { troupeId: string; home: boolean; search: string; now: () => string }) {
+  const tabs = WHOS_WHO_VIEWS.map((v) => {
+    const own = home && v === "characters";
+    const address = (kept: string) => (own ? whosWhoHome(troupeId, kept) : whosWhoLink(troupeId, v, kept));
+    return { to: address(search), now: () => address(now()), label: WHOS_WHO_NAMES[v], end: own };
+  });
   return <PageTabs label="View" tabs={tabs} className="" />;
 }
 

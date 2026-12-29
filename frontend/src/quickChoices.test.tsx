@@ -20,7 +20,8 @@ import { WhosWhoTab } from "./pages/troupe/WhosWhoTab";
 /**
  * Two choices made before the page redraws, on the pages that keep their search in the
  * address (#1715): the second builds on the first, not on the search as last drawn. The
- * boon ledger's toolbar has its own, in BoonToolbar.test.tsx (#1699).
+ * boon ledger's toolbar has its own, in BoonToolbar.test.tsx (#1699). A link followed
+ * before the redraw takes the choice with it too (#1726).
  */
 
 const party = (id: string, name: string) => ({ character_id: id, name });
@@ -88,7 +89,7 @@ const answers: Record<string, unknown> = {
     can_represent: [],
     seated: null,
     shows_negative: false,
-    sire_lines: false,
+    sire_lines: true,
   },
   "/api/troupes/{troupe_id}/equipment": {
     troupe_name: "The Night Court",
@@ -136,7 +137,7 @@ function at(page: ReactElement, search = "") {
   window.history.replaceState(null, "", `/page${search}`);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RouterProvider router={createBrowserRouter([{ path: "/page", element: <ToastProvider>{page}</ToastProvider> }])} />
+      <RouterProvider router={createBrowserRouter([{ path: "*", element: <ToastProvider>{page}</ToastProvider> }])} />
     </QueryClientProvider>,
   );
 }
@@ -327,5 +328,48 @@ describe("the Who's Who", () => {
     at(<WhosWhoTab troupeId="t1" />);
     await quickly(pick(await screen.findByRole("combobox", { name: "Clan" }), "Brujah"), pick(screen.getByRole("combobox", { name: "Sect" }), "Anarch"));
     expect(kept().toString()).toBe("clan=Brujah&sect=Anarch");
+  });
+});
+
+describe("a link followed just after a choice (#1726)", () => {
+  const link = (name: string) => screen.getByRole("link", { name });
+
+  it.each([
+    ["Sire lines", "/troupes/t1/whos-who/sire-lines"],
+    ["Characters", "/troupes/t1/whos-who"],
+  ])("takes a clan with it to the Who's Who's %s", async (view, path) => {
+    at(<WhosWhoTab troupeId="t1" />, "?sect=Anarch");
+    await quickly(pick(await screen.findByRole("combobox", { name: "Clan" }), "Brujah"), () => link(view).click());
+    expect(window.location.pathname).toBe(path);
+    expect(Object.fromEntries(kept())).toEqual({ clan: "Brujah", sect: "Anarch" });
+  });
+
+  it("takes a grouping with it to the page of a name on a boon", async () => {
+    at(<BoonsTab troupeId="t1" />, "?kind=minor");
+    await quickly(pick(await screen.findByRole("combobox", { name: "Group by" }), "night"), () => screen.getAllByRole("link", { name: "Agnes Thorne" })[0]!.click());
+    expect(readLedger(kept())).toMatchObject({ character: "c1", group: "night", kinds: [] });
+  });
+
+  it("takes a grouping back with it from a party's page", async () => {
+    at(<BoonsTab troupeId="t1" />, "?character=c1&kind=minor");
+    await quickly(pick(await screen.findByRole("combobox", { name: "Group by" }), "night"), () => link("← The whole ledger").click());
+    expect(readLedger(kept())).toMatchObject({ character: "", group: "night", kinds: ["minor"] });
+  });
+
+  it("is a link still: its address is the page as drawn, and a click for a new tab is left to the browser", async () => {
+    at(<WhosWhoTab troupeId="t1" />);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Clan" }), { target: { value: "Brujah" } });
+    expect(link("Sire lines").getAttribute("href")).toBe("/troupes/t1/whos-who/sire-lines?clan=Brujah");
+    // The browser's own, which jsdom hasn't: stopped once the page has had its say.
+    let left = false;
+    const browser = (e: MouseEvent) => {
+      left = !e.defaultPrevented;
+      e.preventDefault();
+    };
+    window.addEventListener("click", browser);
+    await quickly(pick(screen.getByRole("combobox", { name: "Clan" }), "Toreador"), () => fireEvent.click(link("Sire lines"), { ctrlKey: true }));
+    window.removeEventListener("click", browser);
+    expect(left).toBe(true);
+    expect(window.location.pathname).toBe("/page");
   });
 });
