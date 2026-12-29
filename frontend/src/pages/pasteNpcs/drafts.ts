@@ -1,7 +1,8 @@
 import type { components } from "../../api/schema";
 import type { StatBlockSourceOut } from "../../api/types";
+import type { PastedTrait } from "./sheetReader";
 import { blockOf, isBlank, isMember, said, type Block, type Words } from "../statBlocks/blocks";
-import { HEALTH, TEXT_MAX, type CustomKind, type Giant, type Place, type ReadNpc, type SaidLine, type Specialization, type Track } from "./reader";
+import { HEALTH, TEXT_MAX, type Extra, type CustomKind, type Giant, type Place, type ReadNpc, type SaidLine, type Specialization, type Track } from "./reader";
 
 /**
  * A pasted NPC as staff leave it (#1693): what was read (reader.ts), what they changed, and
@@ -35,7 +36,14 @@ export type Whole = {
   resists: string;
   members: Record<number, string>;
   notes: string;
+  /** A sheeted NPC's traits, and its health in its three parts. */
+  traits: PastedTrait[];
+  parts: Record<string, Own>;
 };
+
+/** A trait or clan as the troupe calls it (useClanName). */
+type Named = (text: string) => string;
+const asIs: Named = (text) => text;
 
 /** What to do with one whose name the troupe has: an NPC's id is the one it updates. */
 export type Clash = "skip" | "another" | { update: string };
@@ -55,10 +63,12 @@ export type Changes = {
 export const UNCHANGED: Changes = { edits: {}, lines: {}, places: {} };
 
 export const NOTES_MAX = 10_000;
+/** The most of them its notes can be: a sheeted NPC's are a line of its stat block, as it has no notes of its own. */
+const notesMost = (npc: ReadNpc) => (npc.sheeted ? TEXT_MAX : NOTES_MAX);
 
 export const updates = (changes: Changes) => (typeof changes.clash === "object" ? changes.clash.update : null);
 /** Whether it is among those to be made. */
-export const isIn = (npc: ReadNpc, changes: Changes) => !npc.sheeted && !changes.out && changes.clash !== "skip";
+export const isIn = (changes: Changes) => !changes.out && changes.clash !== "skip";
 
 /** What is made of it: staff's changes, then the paste, then the NPC it updates, then Horatio's. */
 export function wholeOf(npc: ReadNpc, changes: Changes, same: SameName[] = []): Whole {
@@ -85,20 +95,33 @@ export function wholeOf(npc: ReadNpc, changes: Changes, same: SameName[] = []): 
     resists: npc.resists ?? own?.resists ?? "",
     members: npc.members ?? own?.members ?? {},
     notes: npc.notes,
+    traits: npc.traits ?? [],
+    parts: npc.parts ?? {},
   };
   return { ...read, ...changes.edits };
 }
 
 const placeOf = (npc: ReadNpc, changes: Changes, i: number): Place => changes.places[i] ?? npc.extras[i]!.to;
 
+/** Whether its stat block has this already, so there is nothing to keep. */
+export function isMoot({ unless }: Extra, block: Block | null): boolean {
+  if (!unless || !block) return false;
+  if ("track" in unless) return block.lines.some((l) => l.own.tracks.some((t) => t.name === unless.track.name && t.boxes === unless.track.boxes));
+  const has = new Set(block.powers.filter((p) => p.of === unless.of).map((p) => p.name.toLowerCase()));
+  return unless.powers.every((p) => has.has(p.toLowerCase()));
+}
+
+/** Its stat block as Horatio has it, given what the server says it would be. */
+export const ownBlock = (source: StatBlockSourceOut, named: Named = asIs) => blockOf({ ...source, changes: [] }, named);
+
 /** Staff's notes on it, with what is to be kept there after them. */
-export function notesOf(npc: ReadNpc, changes: Changes, whole: Whole): string {
-  const extras = npc.extras.filter((_, i) => placeOf(npc, changes, i) === "notes").map((e) => e.text);
+export function notesOf(npc: ReadNpc, changes: Changes, whole: Whole, block: Block | null = null): string {
+  const extras = npc.extras.filter((e, i) => placeOf(npc, changes, i) === "notes" && !isMoot(e, block)).map((e) => e.text);
   return [whole.notes.trim(), ...extras].filter(Boolean).join("\n");
 }
 
 /** The server's limits (api/pasted_npcs.py, api/npcs.py): past one it would refuse to look any of them over. */
-const MOST = { name: 200, rating: 20, boxes: 100, tracks: 10, specializations: 20, kind: 60, resource: 40 };
+const MOST = { name: 200, rating: 20, boxes: 100, tracks: 10, specializations: 20, traits: 200, kind: 60, resource: 40 };
 const within = (n: Own) => (n === null ? null : Math.min(n, MOST.boxes));
 
 /** Its custom kind, whole enough for the server while staff are still filling it in. */
@@ -117,12 +140,18 @@ export function requestOf(npc: ReadNpc, changes: Changes, same?: SameName[]): Pa
     npc_kind: w.kind,
     custom_kind: w.kind === "custom" ? customOf(w.custom) : null,
     rating: Math.min(MOST.rating, Math.max(1, w.rating ?? 1)),
-    count: w.count,
+    traits: npc.sheeted ? w.traits.slice(0, MOST.traits) : null,
+    count: npc.sheeted ? 1 : w.count,
     size: w.giant || null,
     specializations: w.specializations.slice(0, MOST.specializations),
-    notes: notesOf(npc, changes, w).slice(0, NOTES_MAX),
+    // A sheeted NPC's go with its lines (linesOf).
+    notes: npc.sheeted ? "" : notesOf(npc, changes, w).slice(0, NOTES_MAX),
     numbers: {
-      health: w.health === null ? {} : { [HEALTH]: within(w.health)! },
+      health: npc.sheeted
+        ? Object.fromEntries(Object.entries(w.parts).flatMap(([part, n]) => (n === null ? [] : [[part, within(n)!]])))
+        : w.health === null
+          ? {}
+          : { [HEALTH]: within(w.health)! },
       willpower: within(w.willpower),
       resource_size: within(w.resource),
       resource_per_turn: within(w.perTurn),
@@ -144,9 +173,10 @@ export function requestOf(npc: ReadNpc, changes: Changes, same?: SameName[]): Pa
 
 // --- its lines -----------------------------------------------------------------------------------
 
-/** Lines Horatio works out from its kind, rating and specialisations: with those changed here, the paste's are out of date. */
-const WORKED_OUT = new Set(["kind", "specialisations", "powers", "pools", "combat", "size"]);
-const DECIDING = ["kind", "custom", "rating", "specializations", "giant"] as const;
+/** Lines Horatio works out from its kind, rating, specialisations and traits: with those changed here, the paste's are out of date. */
+const WORKED_OUT = new Set(["kind", "specialisations", "powers", "pools", "combat", "size", "attributes", "morality", "defences"]);
+const isWorkedOut = (key: string) => WORKED_OUT.has(key) || key.startsWith("traits:") || key.startsWith("attack:");
+const DECIDING = ["kind", "custom", "rating", "specializations", "giant", "traits"] as const;
 
 /** A line of the paste that isn't what Horatio works out. */
 export type Difference = {
@@ -214,19 +244,23 @@ const changedNow = (source: StatBlockSourceOut, key: string) => source.changes.s
 const LABELLED = /^([^:\n]{1,80}): (.*)$/s;
 
 /** Its lines that aren't as Horatio has them, given what the server says it would be. */
-export function differences(npc: ReadNpc, changes: Changes, source: StatBlockSourceOut): Difference[] {
+export function differences(npc: ReadNpc, changes: Changes, source: StatBlockSourceOut, named: Named = asIs): Difference[] {
   // Horatio's own lines, without what staff changed on the NPC it updates.
-  const block = blockOf({ ...source, changes: [] });
+  const block = ownBlock(source, named);
   const edited = DECIDING.some((k) => changes.edits[k] !== undefined);
   const found: Difference[] = [];
   const add = (pasted: Difference["pasted"], about: string, own: Words) =>
-    found.push({ key: pasted.key, about, pasted, own, whose: changes.lines[pasted.key] ?? (edited && WORKED_OUT.has(pasted.key) ? "horatio" : "pasted") });
+    found.push({ key: pasted.key, about, pasted, own, whose: changes.lines[pasted.key] ?? (edited && isWorkedOut(pasted.key) ? "horatio" : "pasted") });
   const count = source.stock?.count ?? 1;
   for (const line of [...npc.lines, ...(npc.copied ? [] : looseLines(npc, block, source))]) {
     if (isMember(line.key) && Number(line.key.slice("member:".length)) > count) continue;
     const mine = block.lines.find((l) => l.key === line.key);
-    if (!mine) continue;
-    const boxes = isMember(line.key) || line.key === "tracks";
+    if (!mine) {
+      // An attack that isn't among those Horatio works out.
+      if (line.text) add(line, line.label, { label: "", text: "", tracks: [] });
+      continue;
+    }
+    const boxes = isMember(line.key) || line.key === "tracks" || line.key === "health";
     const same = boxes ? !line.text.trim() && !(line.key === "tracks" && line.label) : said({ ...line, tracks: [] }) === said(mine.own);
     if (!same) add(line, mine.about, mine.own);
   }
@@ -239,15 +273,17 @@ export function differences(npc: ReadNpc, changes: Changes, source: StatBlockSou
 }
 
 /** The lines sent with it: the paste's where staff chose them, and its extras kept on its stat block. */
-export function linesOf(npc: ReadNpc, changes: Changes, source: StatBlockSourceOut): Pick<PastedNpcIn, "lines" | "put_back"> {
-  const block = blockOf({ ...source, changes: [] });
+export function linesOf(npc: ReadNpc, changes: Changes, source: StatBlockSourceOut, named: Named = asIs): Pick<PastedNpcIn, "lines" | "put_back"> {
+  const block = ownBlock(source, named);
   const lines: PastedNpcIn["lines"] = [];
-  const differing = differences(npc, changes, source);
+  const differing = differences(npc, changes, source, named);
+  const notes = npc.sheeted ? notesOf(npc, changes, wholeOf(npc, changes), block) : "";
+  if (notes) lines.push({ line: "notes", label: "Staff notes", text: notes, explained: false, replaced: "" });
   for (const d of differing) if (d.whose === "pasted") lines.push({ line: d.key, label: d.pasted.label, text: d.pasted.text, explained: false, replaced: said(d.own) });
   const taken = new Set([...source.changes.map((c) => c.line), ...lines.map((l) => l.line)]);
   let n = 1;
   npc.extras.forEach((e, i) => {
-    if (placeOf(npc, changes, i) !== "block" || e.text.length > TEXT_MAX) return;
+    if (placeOf(npc, changes, i) !== "block" || e.text.length > TEXT_MAX || isMoot(e, block)) return;
     const m = LABELLED.exec(e.text);
     const [label, text] = m ? [m[1]!, m[2]!] : ["", e.text];
     // What one of its powers does, as Copy has it after its other lines.
@@ -276,15 +312,18 @@ export function problemOf(npc: ReadNpc, changes: Changes, review: Reviewed | und
   const w = wholeOf(npc, changes, review?.same_name);
   if (!w.name.trim()) return "Give it a name.";
   if (w.name.trim().length > MOST.name) return `Its name is over ${MOST.name} letters: shorten it.`;
-  if (w.rating === null) return "Choose its rating.";
-  if (w.rating < 1 || w.rating > MOST.rating) return "Choose another rating.";
-  if ([w.health, w.willpower, w.resource, w.perTurn, ...w.tracks.map((t) => t.boxes)].some((n) => (n ?? 0) > MOST.boxes)) return `It can have ${MOST.boxes} boxes of anything at most.`;
+  if (!npc.sheeted && w.rating === null) return "Choose its rating.";
+  if (!npc.sheeted && (w.rating! < 1 || w.rating! > MOST.rating)) return "Choose another rating.";
+  if (w.traits.length > MOST.traits) return `A sheet can have ${MOST.traits} traits at most: remove some.`;
+  if ([...Object.values(w.parts), w.health, w.willpower, w.resource, w.perTurn, ...w.tracks.map((t) => t.boxes)].some((n) => (n ?? 0) > MOST.boxes)) return `It can have ${MOST.boxes} boxes of anything at most.`;
   if (w.tracks.length > MOST.tracks) return `It can have ${MOST.tracks} extra tracks at most: remove some.`;
   if (w.specializations.length > MOST.specializations) return `It can have ${MOST.specializations} specialisations at most: remove some.`;
   if (w.tracks.some((t) => !t.name.trim())) return "Give each extra track a name, or remove it.";
   if (w.kind === "custom" && !w.custom?.name.trim()) return "Say what kind it is.";
   if (w.kind === "custom" && !w.custom?.resource.name.trim()) return "Say what it spends.";
-  if (notesOf(npc, changes, w).length > NOTES_MAX) return `Its staff notes pass ${NOTES_MAX.toLocaleString("en-GB")} letters: leave some of it out.`;
+  const block = review?.source ? ownBlock(review.source) : null;
+  if (notesOf(npc, changes, w, block).length > notesMost(npc)) return `Its staff notes pass ${notesMost(npc).toLocaleString("en-GB")} letters: leave some of it out.`;
   if (review?.same_name.length && changes.clash === undefined) return "Choose what to do with its name, which the troupe has already.";
+  if (review?.refused.length) return "Take off each trait the troupe’s rules don’t let it have, marked above.";
   return review?.error ?? null;
 }

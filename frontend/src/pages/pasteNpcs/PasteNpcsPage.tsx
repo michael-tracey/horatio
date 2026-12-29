@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { useCatalogue } from "../../catalogue";
 import { atGameCrumbs, Breadcrumb } from "../../components/Breadcrumb";
+import { useClanName } from "../../components/ClanNames";
 import { Button, Card, ErrorText, Field, Loading, PageTitle, Textarea } from "../../components/ui";
 import type { components } from "../../api/schema";
 import { useAction, useLeaveWarning } from "../../hooks";
@@ -11,7 +12,8 @@ import { NeverLoaded } from "../../loaded";
 import { useTitle } from "../../title";
 import { isIn, linesOf, problemOf, requestOf, UNCHANGED, wholeOf, type Changes, type Reviewed } from "./drafts";
 import { Long, PastedNpcCard } from "./PastedNpcCard";
-import { NPCS_MAX, readPaste, type Book, type LeftOut, type ReadNpc, type Reading } from "./reader";
+import { readPaste } from "./paste";
+import { NPCS_MAX, type Book, type LeftOut, type ReadNpc, type Reading } from "./reader";
 
 type Made = components["schemas"]["PastedMadeOut"];
 
@@ -105,13 +107,23 @@ function PasteNpcs({ troupeId, sceneId, back }: { troupeId: string; sceneId?: st
     staleTime: Infinity,
   });
   const catalogue = useCatalogue("vampire", troupeId);
+  const named = useClanName();
   const book = useMemo((): Book | null => {
     if (!kinds.data || !catalogue.data) return null;
     const names = (category: string) => catalogue.data.traits.filter((t) => t.category === category).map((t) => t.name);
-    return { kinds: kinds.data, skills: names("skills"), disciplines: names("disciplines"), clans: names("clan"), elders: names("elder_disciplines") };
-  }, [kinds.data, catalogue.data]);
+    const rated = new Map(catalogue.data.categories.map((c) => [c.key, c.rated]));
+    return {
+      kinds: kinds.data,
+      skills: names("skills"),
+      disciplines: names("disciplines"),
+      clans: names("clan").flatMap((n) => [...new Set([n, named(n)])]),
+      elders: names("elder_disciplines"),
+      traits: catalogue.data.traits.map((t) => ({ category: t.category, name: t.name, shown: named(t.name), rated: !!rated.get(t.category), fixed: t.fixed_rating ?? null })),
+      categories: catalogue.data.categories.map((c) => ({ key: c.key, name: c.name, specializes: c.specializes ? { category: c.specializes.category ?? "", name: c.specializes.name ?? "" } : null })),
+    };
+  }, [kinds.data, catalogue.data, named]);
 
-  const npcs = (read?.npcs ?? []).filter((n) => !n.sheeted);
+  const npcs = read?.npcs ?? [];
   const of = (npc: ReadNpc) => changes[npc.id] ?? UNCHANGED;
   // What an update leaves unsaid comes from the NPC there, which the first answer brings.
   const [here, setHere] = useState<Record<number, Reviewed["same_name"]>>({});
@@ -133,12 +145,12 @@ function PasteNpcs({ troupeId, sceneId, back }: { troupeId: string; sceneId?: st
     // Only a new answer says anything new of who is there.
   }, [answer]);
 
-  const making = npcs.filter((n) => isIn(n, of(n)));
+  const making = npcs.filter((n) => isIn(of(n)));
   const waiting = making.filter((n) => problemOf(n, of(n), reviewed(n)));
   const settled = asked === requests && !review.isFetching && !!answer;
   const make = useAction(
     async () => {
-      const body = making.map((n) => ({ ...requestOf(n, of(n), here[n.id]), ...linesOf(n, of(n), reviewed(n)!.source!) }));
+      const body = making.map((n) => ({ ...requestOf(n, of(n), here[n.id]), ...linesOf(n, of(n), reviewed(n)!.source!, named) }));
       return unwrap(api.POST("/api/troupes/{troupe_id}/npcs/pasted", { ...path, body: { npcs: body, scene_id: sceneId } }));
     },
     [sceneId ? ["scene", sceneId] : ["roster", troupeId]],
@@ -159,7 +171,7 @@ function PasteNpcs({ troupeId, sceneId, back }: { troupeId: string; sceneId?: st
   };
 
   if (done) return <Done made={done} troupeId={troupeId} scene={!!sceneId} back={back} onMore={startAgain} />;
-  const what = sceneId ? "Quick NPC" : "NPC";
+  const what = sceneId && !making.some((n) => n.sheeted) ? "Quick NPC" : "NPC";
   const failed = [kinds, catalogue].find((q) => q.error && !q.data);
   const count = (n: number) => `${n} ${what}${n === 1 ? "" : "s"}`;
   const changed = !!read && read.text !== text;
@@ -179,9 +191,9 @@ function PasteNpcs({ troupeId, sceneId, back }: { troupeId: string; sceneId?: st
         >
           <p className="text-sm text-mist">
             Paste one stat block or several, copied from Horatio or typed by hand, up to {NPCS_MAX} at once.{" "}
-            {sceneId ? "Each becomes a Quick NPC in the scene." : "Each becomes one of the troupe’s Stock NPCs."} You look over what Horatio understood, and nothing is made until you say.
+            {sceneId ? "Each becomes a Quick NPC in the scene, or one of the troupe’s NPCs if it has a full sheet." : "Each becomes one of the troupe’s NPCs, Stock or sheeted."} You look over what Horatio understood, and nothing is made until you say.
           </p>
-          <Field label="Stat blocks" hint="A name and what it is on the first line, then its health, Blood, specialisations and attacks. Leave a blank line between two.">
+          <Field label="Stat blocks" hint="A name and what it is on the first line, then its health, Blood, skills, disciplines and attacks. Leave a blank line between two.">
             <Textarea
               rows={read ? 6 : 12}
               value={text}
@@ -211,7 +223,7 @@ function PasteNpcs({ troupeId, sceneId, back }: { troupeId: string; sceneId?: st
           <div className="flex flex-col gap-4" aria-busy={!settled && npcs.length > 0}>
             <ul className="flex flex-col gap-4" aria-label="NPCs to make">
               {read.npcs.map((n) => (
-                <PastedNpcCard key={`${read.at}-${n.id}`} npc={n} changes={of(n)} review={reviewed(n)} book={book!} twice={twice(n)} onChange={(c) => setChanges((all) => ({ ...all, [n.id]: c }))} />
+                <PastedNpcCard key={`${read.at}-${n.id}`} npc={n} changes={of(n)} review={reviewed(n)} book={book!} twice={twice(n)} inScene={!!sceneId} onChange={(c) => setChanges((all) => ({ ...all, [n.id]: c }))} />
               ))}
             </ul>
             {npcs.length > 0 && (
@@ -274,7 +286,7 @@ function Done({ made, troupeId, scene, back, onMore }: { made: Made[]; troupeId:
         <ul className="divide-y divide-ash">
           {made.map((m) => (
             <li key={m.character_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <Link to={`/troupes/${troupeId}/npcs/${m.character_id}`} className="min-w-0 break-words text-parchment underline hover:text-gold">
+              <Link to={m.sheeted ? `/characters/${m.character_id}` : `/troupes/${troupeId}/npcs/${m.character_id}`} className="min-w-0 break-words text-parchment underline hover:text-gold">
                 {m.name}
               </Link>
               <span className="text-xs text-mist">{m.result === "made" ? "Made" : "Updated"}</span>

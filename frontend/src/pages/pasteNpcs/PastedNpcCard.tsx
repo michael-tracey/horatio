@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from "react";
+import { useClanName } from "../../components/ClanNames";
 import { RadioList } from "../../components/RadioList";
-import { Badge, Button, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
+import { Badge, Button, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { CustomKindFields, NEW_CUSTOM, upTo, type Custom } from "../troupe/NewNpc";
 import { groupedKinds, type NpcKind } from "../troupe/npcKinds";
 import { allowedPowers, ELDER, GROUP_MAX, INFERNAL_INVESTMENT, SIZES } from "../troupe/stockNpcs";
 import type { Words } from "../statBlocks/blocks";
-import { differences, isIn, problemOf, wholeOf, type Changes, type Difference, type Reviewed, type Whole, type Whose } from "./drafts";
-import { TEXT_MAX, type Book, type Giant, type Part, type Place, type ReadNpc } from "./reader";
+import { differences, isIn, isMoot, ownBlock, problemOf, wholeOf, type Changes, type Difference, type Reviewed, type Whole, type Whose } from "./drafts";
+import { SheetTraits } from "./SheetTraits";
+import { PARTS } from "./sheetReader";
+import { TEXT_MAX, type Book, type Extra, type Giant, type Part, type Place, type ReadNpc } from "./reader";
 
 const BOXES_MAX = 100;
 const TRACKS_MAX = 10;
@@ -16,7 +19,7 @@ const NOTE_MAX = 200;
 type Edit = (edits: Partial<Whole>) => void;
 
 /** One pasted NPC: what was read, for staff to put right, and what to do with the rest of it. */
-export function PastedNpcCard({ npc, changes, review, book, twice, onChange }: {
+export function PastedNpcCard({ npc, changes, review, book, twice, inScene, onChange }: {
   npc: ReadNpc;
   changes: Changes;
   /** What the server says it would be; undefined until it first answers. */
@@ -24,37 +27,43 @@ export function PastedNpcCard({ npc, changes, review, book, twice, onChange }: {
   book: Book;
   /** Another in the paste has its name. */
   twice: boolean;
+  /** They are for a scene, which only Stock NPCs are made as Quick NPCs for. */
+  inScene: boolean;
   onChange: (changes: Changes) => void;
 }) {
-  if (npc.sheeted)
-    return (
-      <Shell name={npc.name || "Unnamed"} badge={<Badge>Not made</Badge>}>
-        <Notice>
-          This one has a full sheet: attributes, skills and disciplines. Horatio can’t make a sheeted NPC from a stat block yet, only Stock and Quick NPCs, so it is left out. Make it with New NPC on the
-          troupe’s NPCs.
-        </Notice>
-        <Source text={npc.source} />
-      </Shell>
-    );
+  const named = useClanName();
   const w = wholeOf(npc, changes, review?.same_name);
   const edit: Edit = (edits) => onChange({ ...changes, edits: { ...changes.edits, ...edits } });
-  const taken = isIn(npc, changes);
+  const taken = isIn(changes);
   const problem = taken ? problemOf(npc, changes, review) : null;
-  const differing = review?.source ? differences(npc, changes, review.source) : [];
+  const differing = review?.source ? differences(npc, changes, review.source, named) : [];
+  const block = review?.source ? ownBlock(review.source, named) : null;
+  const extras = npc.extras.flatMap((extra, i) => (isMoot(extra, block) ? [] : [{ extra, i }]));
   return (
     <Shell name={w.name.trim() || "Unnamed"} badge={!taken ? <Badge>Left out</Badge> : problem ? <Badge tone="blood">To put right</Badge> : <Badge tone="gold">Ready</Badge>}>
-      {!!review?.same_name.length && <SameNames review={review} changes={changes} onChange={onChange} />}
+      {!!review?.same_name.length && <SameNames npc={npc} review={review} changes={changes} onChange={onChange} />}
       {twice && taken && <p className="text-xs text-gold">Another in this paste has the same name: both are made unless you leave one out.</p>}
       {taken && (
         <>
           <Basics npc={npc} w={w} changes={changes} book={book} edit={edit} updating={typeof changes.clash === "object"} />
-          <Specialisations npc={npc} w={w} changes={changes} book={book} edit={edit} />
+          {npc.sheeted ? (
+            <>
+              <p className="text-mist">
+                It has a full sheet. Once it is made, build on it as on any sheeted NPC{inScene ? ": it is one of the troupe’s NPCs, not a Quick NPC, and is put in the scene" : ""}.
+              </p>
+              {/* They stay when one is put right, as they are about several. */}
+              <Guess npc={npc} part="traits" changes={changes} of={[]} />
+              <SheetTraits w={w} book={book} review={review} edit={edit} />
+            </>
+          ) : (
+            <Specialisations npc={npc} w={w} changes={changes} book={book} edit={edit} />
+          )}
           <Numbers npc={npc} w={w} changes={changes} review={review} edit={edit} />
           {differing.length > 0 && <Differing lines={differing} onChoose={(key, whose) => onChange({ ...changes, lines: { ...changes.lines, [key]: whose } })} />}
-          {npc.extras.length > 0 && (
-            <Extras npc={npc} changes={changes} onPlace={(i, to) => onChange({ ...changes, places: { ...changes.places, [i]: to } })} />
+          {extras.length > 0 && (
+            <Extras extras={extras} changes={changes} onPlace={(i, to) => onChange({ ...changes, places: { ...changes.places, [i]: to } })} />
           )}
-          <Field label="Staff notes" hint={typeof changes.clash === "object" ? "Added after the notes it has." : undefined}>
+          <Field label="Staff notes" hint={npc.sheeted ? "Kept as a line of its stat block, which copies and prints leave out unless asked." : typeof changes.clash === "object" ? "Added after the notes it has." : undefined}>
             <Textarea rows={2} value={w.notes} onChange={(e) => edit({ notes: e.target.value })} />
           </Field>
           <ErrorText error={problem} />
@@ -98,7 +107,7 @@ function Guess({ npc, part, changes, of }: { npc: ReadNpc; part: Part; changes: 
   return <p className="break-words text-xs text-gold">Check this. {guess}.</p>;
 }
 
-function SameNames({ review, changes, onChange }: { review: Reviewed; changes: Changes; onChange: (c: Changes) => void }) {
+function SameNames({ npc, review, changes, onChange }: { npc: ReadNpc; review: Reviewed; changes: Changes; onChange: (c: Changes) => void }) {
   const here = review.same_name;
   const value = changes.clash === undefined ? null : typeof changes.clash === "object" ? changes.clash.update : changes.clash;
   const about = (s: Reviewed["same_name"][number]) =>
@@ -113,7 +122,7 @@ function SameNames({ review, changes, onChange }: { review: Reviewed; changes: C
           { value: "skip", label: "Skip it" },
           { value: "another", label: "Make another with the same name" },
           ...here
-            .filter((s) => s.stock)
+            .filter((s) => s.stock && !npc.sheeted)
             .map((s) => ({ value: s.character_id, label: here.length > 1 ? `Update the one there: ${about(s)}` : "Update the one there", hint: "Keeps its picture, notes and what is marked on it, and anything the paste doesn’t say." })),
         ]}
         // What was typed for one choice stays for another.
@@ -157,7 +166,7 @@ function Basics({ npc, w, changes, book, edit, updating }: { npc: ReadNpc; w: Wh
         </div>
       </div>
       {w.kind === "custom" && <CustomKindFields custom={(w.custom ?? NEW_CUSTOM) as Custom} onChange={(custom) => edit({ custom })} />}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {!npc.sheeted && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-1">
           <Field label="Rating">
             <Select value={w.rating ?? ""} onChange={(e) => edit({ rating: Number(e.target.value) || null })}>
@@ -193,8 +202,8 @@ function Basics({ npc, w, changes, book, edit, updating }: { npc: ReadNpc; w: Wh
             ))}
           </Select>
         </Field>
-      </div>
-      {w.count > 1 && (
+      </div>}
+      {!npc.sheeted && w.count > 1 && (
         <details>
           <summary className="cursor-pointer py-2 text-mist hover:text-parchment">
             Members’ names{Object.keys(w.members).length > 0 && `: ${Object.values(w.members).filter(Boolean).join(", ")}`}
@@ -269,22 +278,38 @@ function Numbers({ npc, w, changes, review, edit }: { npc: ReadNpc; w: Whole; ch
   const book = { health: n?.health[0]?.book, willpower: n?.willpower.book, resource: n?.resource_size.book, perTurn: n?.resource_per_turn.book };
   const labels = { health: w.count > 1 ? "Health, each" : "Health", willpower: "Willpower", resource: spends, perTurn: `${spends} a round` };
   const own = NUMBERS.filter((k) => w[k] !== null && book[k] !== undefined && w[k] !== book[k]);
+  const by = npc.sheeted ? "by its sheet" : "by the book";
+  const bookPart = (part: string) => n?.health.find((h) => h.name === part)?.book;
+  const ownParts = PARTS.filter((p) => npc.sheeted && (w.parts[p] ?? null) !== null && w.parts[p] !== bookPart(p));
+  const fields = NUMBERS.filter((k) => (k !== "health" || !npc.sheeted) && (spends || (k !== "resource" && k !== "perTurn")));
   const track = (i: number, change: Partial<Whole["tracks"][number]>) => edit({ tracks: w.tracks.map((t, j) => (j === i ? { ...t, ...change } : t)) });
   const boxes = (text: string, least = 0) => Math.min(BOXES_MAX, Math.max(least, Math.floor(Number(text) || 0)));
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {NUMBERS.filter((k) => spends || (k !== "resource" && k !== "perTurn")).map((k) => (
+      {npc.sheeted && (
+        <div className="flex flex-col gap-1">
+          <div className="grid grid-cols-3 gap-3">
+            {PARTS.map((p) => (
+              <Field key={p} label={p} hint={bookPart(p) === undefined ? undefined : `${bookPart(p)} ${by}`}>
+                <Input type="number" min={0} max={BOXES_MAX} placeholder={bookPart(p)?.toString()} value={w.parts[p] ?? ""} onChange={(e) => edit({ parts: { ...w.parts, [p]: e.target.value === "" ? null : boxes(e.target.value) } })} />
+              </Field>
+            ))}
+          </div>
+          <Guess npc={npc} part="health" changes={changes} of={["parts"]} />
+        </div>
+      )}
+      <div className={`grid grid-cols-2 gap-3 ${npc.sheeted ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+        {fields.map((k) => (
           <div key={k} className="flex flex-col gap-1">
-            <Field label={labels[k]} hint={book[k] === undefined ? undefined : `${book[k]} by the book`}>
+            <Field label={labels[k]} hint={book[k] === undefined ? undefined : `${book[k]} ${by}`}>
               <Input type="number" min={0} max={BOXES_MAX} placeholder={book[k]?.toString()} value={w[k] ?? ""} onChange={(e) => edit({ [k]: e.target.value === "" ? null : boxes(e.target.value) })} />
             </Field>
             <Guess npc={npc} part={k} changes={changes} of={[k]} />
           </div>
         ))}
       </div>
-      {own.length > 0 && (
-        <Button type="button" variant="ghost" className="self-start" onClick={() => edit(Object.fromEntries(own.map((k) => [k, null])))}>
+      {own.length + ownParts.length > 0 && (
+        <Button type="button" variant="ghost" className="self-start" onClick={() => edit({ ...Object.fromEntries(own.map((k) => [k, null])), ...(npc.sheeted && { parts: {} }) })}>
           Use Horatio’s numbers instead
         </Button>
       )}
@@ -350,13 +375,13 @@ const Choice = ({ words }: { words: string }) => <span className="break-words">{
 
 const PLACES: [Place, string][] = [["notes", "Staff notes"], ["block", "Its stat block"], ["out", "Leave out"]];
 
-function Extras({ npc, changes, onPlace }: { npc: ReadNpc; changes: Changes; onPlace: (i: number, to: Place) => void }) {
+function Extras({ extras, changes, onPlace }: { extras: { extra: Extra; i: number }[]; changes: Changes; onPlace: (i: number, to: Place) => void }) {
   return (
     <div className="flex flex-col gap-2">
       <h4 className="text-mist">What else it says</h4>
       <p className="text-xs text-mist">Horatio found no place for these lines. Say where each is kept.</p>
       <ul aria-label="What else it says" className="flex flex-col divide-y divide-ash">
-        {npc.extras.map((e, i) => (
+        {extras.map(({ extra: e, i }) => (
           <li key={i} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-start sm:justify-between">
             <Long text={e.text} />
             <Select aria-label={`Where to keep “${e.text.slice(0, 60)}”`} className="shrink-0 sm:w-40" value={changes.places[i] ?? e.to} onChange={(ev) => onPlace(i, ev.target.value as Place)}>

@@ -54303,18 +54303,23 @@
             ],
             "title": "Result",
             "type": "string"
+          },
+          "sheeted": {
+            "title": "Sheeted",
+            "type": "boolean"
           }
         },
         "required": [
           "character_id",
           "name",
-          "result"
+          "result",
+          "sheeted"
         ],
         "title": "PastedMadeOut",
         "type": "object"
       },
       "PastedNpcIn": {
-        "description": "A Stock NPC read from a stat block, as staff left it.",
+        "description": "An NPC read from a stat block, as staff left it: a Stock NPC, or a sheeted one if\nit has `traits`.",
         "properties": {
           "another": {
             "default": false,
@@ -54386,6 +54391,7 @@
             "type": "array"
           },
           "rating": {
+            "default": 1,
             "maximum": 20.0,
             "minimum": 1.0,
             "title": "Rating",
@@ -54417,6 +54423,21 @@
             "title": "Specializations",
             "type": "array"
           },
+          "traits": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PastedTraitIn"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traits"
+          },
           "update": {
             "anyOf": [
               {
@@ -54432,8 +54453,7 @@
         },
         "required": [
           "name",
-          "npc_kind",
-          "rating"
+          "npc_kind"
         ],
         "title": "PastedNpcIn",
         "type": "object"
@@ -54503,6 +54523,14 @@
       "PastedReviewOut": {
         "description": "What making one would do.",
         "properties": {
+          "broken": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Broken",
+            "type": "array"
+          },
           "error": {
             "anyOf": [
               {
@@ -54513,6 +54541,14 @@
               }
             ],
             "title": "Error"
+          },
+          "refused": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RefusedTraitOut"
+            },
+            "title": "Refused",
+            "type": "array"
           },
           "same_name": {
             "items": {
@@ -54538,6 +54574,48 @@
           "same_name"
         ],
         "title": "PastedReviewOut",
+        "type": "object"
+      },
+      "PastedTraitIn": {
+        "description": "One of a sheeted NPC's traits, by its name in the troupe's rules.",
+        "properties": {
+          "category": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "detail": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          }
+        },
+        "required": [
+          "category",
+          "name"
+        ],
+        "title": "PastedTraitIn",
         "type": "object"
       },
       "PathStart": {
@@ -63661,6 +63739,25 @@
           "because"
         ],
         "title": "RefusalOut",
+        "type": "object"
+      },
+      "RefusedTraitOut": {
+        "description": "A trait the troupe's rules don't let it have.",
+        "properties": {
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "message"
+        ],
+        "title": "RefusedTraitOut",
         "type": "object"
       },
       "RegisterBoonsIn": {
@@ -135973,7 +136070,7 @@
     },
     "/api/troupes/{troupe_id}/npcs/pasted": {
       "post": {
-        "description": "Make the NPCs, or update those staff chose to, all of them or none. For a scene\nthey are Quick NPCs, pinned at its end in this order; one updated is pinned too, and\nstays what it was.",
+        "description": "Make the NPCs, or update those staff chose to, all of them or none. For a scene\nthey are pinned at its end in this order, the Stock NPCs made as Quick NPCs. A sheeted\none, or one updated, is one of the troupe's NPCs.",
         "operationId": "make_pasted_api_troupes__troupe_id__npcs_pasted_post",
         "parameters": [
           {

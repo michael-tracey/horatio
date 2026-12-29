@@ -14,7 +14,37 @@ const kind = (key: string, name: string, resource: Resource, more: Partial<NpcKi
   specialization_label: "", specializations: [], vol2: null, ...more, resource: { size: 10, per_turn: 1, regains: "", sized: null, ...resource },
 });
 
+const SPECIAL: Record<string, [string, string]> = { lore_specializations: ["skills", "Lore"], linguistics_specializations: ["skills", "Linguistics"], contacts_specializations: ["backgrounds", "Contacts"] };
+/** What a sheeted NPC's block is read against, by category: its name, whether it is rated, and the traits, some with the only rating they have. */
+const SHEET: Record<string, [string, boolean, (string | [string, number])[]]> = {
+  clan: ["Clan", false, ["Assamite", "Brujah", "Gangrel", "Nosferatu", "Toreador", "Ventrue"]],
+  sect: ["Sect", false, ["Anarch", "Camarilla", "Sabbat"]],
+  archetype: ["Archetype", false, ["Architect", "Fighter", "Loner"]],
+  attributes: ["Attributes", true, ["Physical", "Social", "Mental"]],
+  focus_physicals: ["Physical Focus", true, ["Strength", "Dexterity", "Stamina"]],
+  focus_socials: ["Social Focus", true, ["Charisma", "Manipulation", "Appearance"]],
+  focus_mentals: ["Mental Focus", true, ["Perception", "Intelligence", "Wits"]],
+  skills: ["Skills", true, [
+    "Academics", "Animal Ken", "Athletics", "Awareness", "Brawl", "Computer", "Crafts", "Dodge", "Drive", "Empathy", "Firearms", "Intimidation", "Investigation",
+    "Leadership", "Linguistics", "Lore", "Medicine", "Melee", "Occult", "Performance", "Science", "Security", "Stealth", "Streetwise", "Subterfuge", "Survival",
+  ]],
+  lore_specializations: ["Lore Specialisations", true, ["Camarilla", "Custom"]],
+  linguistics_specializations: ["Languages", true, ["French", "Latin", "Custom"]],
+  disciplines: ["Disciplines", true, ["Animalism", "Auspex", "Celerity", "Dominate", "Fortitude", "Obfuscate", "Potence", "Presence", "Protean", "Thaumaturgy: Lure of Flames", "Thaumaturgy: Path of Blood"]],
+  techniques: ["Techniques", true, [["Quick Hands, Quick Work", 1], ["Iron Grip", 1]]],
+  rituals: ["Rituals", true, ["Thaumaturgy: Kiss of the Asp (Assamite)", "Thaumaturgy: Ward"]],
+  paths: ["Path of Enlightenment/Humanity", true, ["Humanity", "Path of Caine"]],
+  backgrounds: ["Backgrounds", true, ["Allies", "Contacts", "Generation", "Haven", "Resources", "Retainers"]],
+  contacts_specializations: ["Contacts Specialisations", true, ["Police", "Custom"]],
+  merits: ["Merits", true, [["Ambidextrous", 2], "Lucky"]],
+  flaws: ["Flaws", true, [["Lesser Generation 1", 2], ["Lesser Generation 2", 4], "Addiction (Sedatives)", "Dark Secret"]],
+};
+/** What a troupe calling the clan by its later name sees (clanNames.ts). */
+export const NAMED = (text: string) => text.replaceAll("Assamite", "Banu Haqim");
+
 export const BOOK: Book = {
+  traits: Object.entries(SHEET).flatMap(([category, [, rated, names]]) => names.map((t) => (typeof t === "string" ? { category, name: t, shown: NAMED(t), rated, fixed: null } : { category, name: t[0], shown: NAMED(t[0]), rated, fixed: t[1] }))),
+  categories: Object.entries(SHEET).map(([key, [name]]) => ({ key, name, specializes: SPECIAL[key] ? { category: SPECIAL[key][0], name: SPECIAL[key][1] } : null })),
   kinds: [
     kind("vampire", "Vampire", { name: "Blood" }),
     kind("ghoul", "Ghoul", { name: "Blood", size: 5 }),
@@ -76,5 +106,41 @@ export function stockSource(sent: Partial<Sent> & { name: string; npc_kind: stri
       ...changes.filter((c) => !sent.put_back?.includes(c.line)),
       ...(sent.lines ?? []).map((l) => ({ line: l.line, label: l.label, text: l.text, explained: l.explained, replaced: l.replaced, for_good: true })),
     ],
+  };
+}
+
+const POWERS: Record<string, string[]> = { Celerity: ["Alacrity", "Swiftness", "Rapidity", "Legerity", "Fleetness"], Potence: ["Prowess", "Might", "Vigor", "Intensity", "Puissance"], Auspex: ["Heightened Senses", "Aura Perception"] };
+const DOTS_GENERATION = [undefined, 11, 9, 8, 7, 6];
+
+/** A sheeted NPC as the server gives it for its stat block: its pools worked out from its traits, more simply than the server does. */
+export function sheetSource(sent: Pick<Sent, "name" | "npc_kind"> & Partial<Sent>): Source {
+  const numbers = sent.numbers ?? ({} as Partial<Sent["numbers"]>);
+  const traits = sent.traits ?? [];
+  const at = (category: string, name: string) => traits.find((t) => t.category === category && t.name === name)?.rating ?? 0;
+  const k = BOOK.kinds.find((x) => x.key === sent.npc_kind)!;
+  const n = (book: number, own?: number | null) => ({ book, own: own ?? null, now: own ?? book });
+  const [physical, social, mental] = ["Physical", "Social", "Mental"].map((a) => at("attributes", a));
+  const pool = (key: string, parts: [string, number][], more = {}) => ({ key, name: key, group: "", parts: parts.map(([label, value]) => ({ label, value })), total: parts.reduce((s, p) => s + p[1], 0), versus: null, adds_willpower: false, willpower_floor: 0, variants: [], notes: [], damage: null, switched: [], switch: null, challenge: null, swaps: [], ...more });
+  const lesser = traits.find((t) => t.name.startsWith("Lesser Generation"))?.name;
+  const generation = lesser ? (lesser.endsWith("2") ? 13 : at("backgrounds", "Generation") === 2 ? 10 : 12) : DOTS_GENERATION[at("backgrounds", "Generation")];
+  return {
+    character_id: "npc", name: sent.name, npc_kind_name: sent.custom_kind?.name ?? k.name, quick: false, items: [], stock: null, celerity_rounds: 0, generation: generation ?? null,
+    numbers: {
+      health: ["Healthy", "Injured", "Incapacitated"].map((name) => ({ name, ...n(3, numbers.health?.[name]) })),
+      willpower: n(6, numbers.willpower),
+      resource_name: sent.custom_kind?.resource.name ?? k.resource.name, resource_size: n(10, numbers.resource_size), resource_per_turn: n(1, numbers.resource_per_turn),
+      tracks: (numbers.tracks ?? []).map((t, i) => ({ ...t, id: `t${i}` })), heals: numbers.heals ?? "", resists: numbers.resists ?? "", members: {},
+    },
+    powers: traits.filter((t) => t.category === "disciplines").flatMap((t) => (POWERS[t.name] ?? []).slice(0, t.rating ?? 0).map((name) => ({ key: `power:${t.name}/${name}`, of: t.name, name, note: `What ${name} does.`, page: "p. 122" }))),
+    sheet: {
+      blood: { most: 10, per_turn: 1, pool: null }, modifiers: [], equipment: [], equipped: [],
+      traits: traits.map((t) => ({ ...t, detail: t.detail ?? "", category_name: SHEET[t.category]![0], group: "", attribute: null, pending_from: null, house: null, specializes: SPECIAL[t.category] ? { category: SPECIAL[t.category]![0], name: SPECIAL[t.category]![1] } : null })),
+      pools: [
+        pool("initiative", [["Physical", physical!]]), pool("dodge", [["Physical", physical!], ["Dodge", at("skills", "Dodge")]]),
+        pool("attack:Brawl", [["Physical", physical!], ["Brawl", at("skills", "Brawl")]]),
+        ...([["Mental", mental], ["Social", social], ["Physical", physical]] as const).map(([a, v]) => pool(`defense:${a}`, [[a, v!]], { adds_willpower: true })),
+      ],
+    } as unknown as Source["sheet"],
+    changes: (sent.lines ?? []).map((l) => ({ line: l.line, label: l.label, text: l.text, explained: l.explained, replaced: l.replaced, for_good: true })),
   };
 }

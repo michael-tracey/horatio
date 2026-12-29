@@ -5,9 +5,10 @@ they aren't Horatio's (horatio.npc_numbers), and lines of its stat block in the
 paste's words (horatio.stat_blocks).
 
 A name one of the troupe's NPCs has already is never passed over: staff say whether to
-make another, or to update that one if it is a Stock NPC. Updating gives it what the
-page shows and keeps the rest: its picture, items, titles and notes, with the paste's
-notes after them.
+make another, or to update that one if it is a Stock NPC. A sheeted NPC's traits are
+set as a quick build sets them, and its staff notes are a line of its stat block.
+Updating gives a Stock NPC what the page shows and keeps the rest: its picture, items,
+titles and notes, with the paste's notes after them.
 """
 
 import uuid
@@ -15,10 +16,11 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, npc_numbers, npcs, play, stat_blocks
+from horatio import audit, npc_numbers, npcs, play, sheets, stat_blocks
 from horatio.models import Character, Troupe, User
 from horatio.rules import stock
 from horatio.rules.npc_numbers import Numbers, Own
@@ -55,6 +57,34 @@ class PastedStock:
     lines: Sequence[PastedLine]
     # Lines to have as Horatio has them, on one that is updated.
     put_back: Sequence[str]
+
+
+@dataclass(frozen=True)
+class PastedTrait:
+    category: str
+    name: str
+    detail: str
+    rating: int | None
+
+
+@dataclass(frozen=True)
+class PastedSheet:
+    """A sheeted NPC as staff left it on the page."""
+
+    name: str
+    npc_kind: str
+    custom: Mapping[str, Any] | None
+    traits: Sequence[PastedTrait]
+    own: Own
+    lines: Sequence[PastedLine]
+
+
+@dataclass(frozen=True)
+class Refused:
+    """A trait the rules don't let the NPC have, by its place among those pasted."""
+
+    index: int
+    message: str
 
 
 def tidy(name: str) -> str:
@@ -143,11 +173,65 @@ def save(
         pasted.count,
         pasted.size,
     )
-    tracks = npc_numbers.with_ids(npc, [(t.name, t.boxes) for t in pasted.own.tracks])
-    own = less_book(replace(pasted.own, tracks=tracks), play.numbers(db, npc))
-    npc_numbers.set_numbers(db, staff, npc, own)
     changed = [stat_blocks.put_back(db, npc, line, None) for line in pasted.put_back]
-    for line in pasted.lines:
+    keep_block(
+        db, staff, troupe, npc, pasted.own, pasted.lines, any(c is not None for c in changed)
+    )
+    return npc
+
+
+def save_sheet(
+    db: Session, staff: User, troupe: Troupe, pasted: PastedSheet
+) -> tuple[Character, list[Refused]]:
+    """Make the sheeted NPC as a quick build does (horatio.npcs.set_rating): each trait set
+    straight, its creation picks fitted, and rules it breaks warned of, not refused. The
+    traits it can't have at all are left off, and given back."""
+    npc = npcs.create_npc(
+        db,
+        staff,
+        troupe,
+        npcs.splat_for(pasted.npc_kind),
+        tidy(pasted.name),
+        False,
+        pasted.npc_kind,
+        "sheeted",
+        pasted.custom,
+    )
+    refused: list[Refused] = []
+    with sheets.checked(db, npc, staff):
+        for index, t in enumerate(pasted.traits):
+            savepoint = db.begin_nested()
+            try:
+                npcs.set_rating(db, staff, npc, t.category, t.name, t.detail, t.rating)
+            except HTTPException as problem:
+                savepoint.rollback()
+                refused.append(Refused(index, str(problem.detail)))
+            else:
+                savepoint.commit()
+    keep_block(db, staff, troupe, npc, pasted.own, pasted.lines, False)
+    return npc, refused
+
+
+def broken(db: Session, npc: Character) -> list[str]:
+    """What a sheeted NPC's staff are warned of (#1411)."""
+    return [b.message for b in npcs.broken_rules(db, npc, npcs.tally(db, npc)[1])]
+
+
+def keep_block(
+    db: Session,
+    staff: User,
+    troupe: Troupe,
+    npc: Character,
+    own: Own,
+    lines: Sequence[PastedLine],
+    put_back: bool,
+) -> None:
+    """Its own numbers and lines on its stat block. `put_back` says some went back to
+    Horatio's, which the log has with the rest."""
+    tracks = npc_numbers.with_ids(npc, [(t.name, t.boxes) for t in own.tracks])
+    kept = less_book(replace(own, tracks=tracks), play.numbers(db, npc))
+    npc_numbers.set_numbers(db, staff, npc, kept)
+    for line in lines:
         stat_blocks.change(
             db,
             staff,
@@ -160,7 +244,7 @@ def save(
             scene_id=None,
             for_good=True,
         )
-    if pasted.lines or any(c is not None for c in changed):
+    if lines or put_back:
         audit.record(
             db,
             staff,
@@ -168,7 +252,6 @@ def save(
             troupe_id=troupe.id,
             character_id=npc.id,
         )
-    return npc
 
 
 def check_names(

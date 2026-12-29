@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { readPaste } from "./paste";
 import { REAL_BOOK } from "./realBook";
-import { readPaste, type ReadNpc } from "./reader";
+import type { ReadNpc } from "./reader";
 import { BOOK } from "./testBook";
 import { unread } from "./unread";
 
@@ -193,6 +194,79 @@ describe("what it is and spends", () => {
   });
 });
 
+describe("a sheeted block", () => {
+  const CORIN = [
+    "Corin Vale",
+    "9th generation Noiad Gangrel, Type-A Personality.",
+    "Health 🟩🟩🟩🟨🟨🟨🟥🟥🟥",
+    "Blood (2/round) 🔴🔴🔴🔴🔴/🔴🔴🔴🔴🔴/🔴🔴",
+    "Attributes Physical 8 (Stamina), Social 5 (Charisma), Mental 6 (Wits),",
+    "Skills:  Occult 3, Dodge 2",
+    "Disciplines: Protean 3",
+    "Rituals: Illuminate Trail of Prey",
+  ];
+  /** "skills/Brawl 4", "clan/Toreador". */
+  const traits = (n: ReadNpc) => n.traits!.map((t) => `${t.category}/${t.name}${t.rating === null ? "" : ` ${t.rating}`}`);
+
+  it("has every part of its sheet, with nothing left over", () => {
+    const n = one(...CORIN);
+    expect(n).toMatchObject({ name: "Corin Vale", sheeted: true, kind: "vampire", generation: 9, parts: { Healthy: 3, Injured: 3, Incapacitated: 3 }, resource: 12, perTurn: 2, extras: [] });
+    expect(traits(n)).toEqual([
+      "clan/Gangrel: Noiad", "archetype/Type-A Personality", "focus_physicals/Stamina 1", "attributes/Physical 8", "focus_socials/Charisma 1", "attributes/Social 5", "focus_mentals/Wits 1", "attributes/Mental 6",
+      "skills/Occult 3", "skills/Dodge 2", "disciplines/Protean 3", "rituals/Thaumaturgy: Illuminate the Trail of Prey 1", "backgrounds/Generation 2",
+    ]);
+    expect(n.guesses.health).toBeUndefined();
+  });
+
+  it("is known by its clan and its dots, or by labels with no colon", () => {
+    expect(one("Corin Vale - Noiad Gangrel", "Brawl 4, Dodge 3, Celerity 2")).toMatchObject({ sheeted: true, extras: [] });
+    expect(one("Corin Vale", "Rituals Illuminate Trail of Prey", "Backgrounds Resources 3")).toMatchObject({ sheeted: true, extras: [] });
+    // Two generations are one and a remark.
+    expect(kept(one("Corin Vale (Gangrel, 9th generation)", "Clan: Toreador, 11th gen", "Physical 8, Social 5, Mental 6"))).toEqual(["11th gen", "Toreador"]);
+  });
+
+  it("is read with nothing between its numbers, or their focuses", () => {
+    const n = one("Mother Pell, 8th gen Tremere", "Physical 4 Social 7 (Manipulation) Mental 9 (Wits)", "HP 3/4/5 WP 7 Blood 13 (3/turn)");
+    expect(n).toMatchObject({ parts: { Healthy: 3, Injured: 4, Incapacitated: 5 }, willpower: 7, resource: 13, perTurn: 3, extras: [] });
+    expect(traits(n)).toEqual(expect.arrayContaining(["attributes/Social 7", "focus_socials/Manipulation 1", "attributes/Mental 9", "focus_mentals/Wits 1"]));
+  });
+
+  it("has its parts of health by their colours, whatever their sizes", () => {
+    for (const row of ["🟩🟩🟩🟩🟩/🟨🟨🟥🟥🟥🟥", "🟩🟩🟩🟩🟩 🟨🟨 🟥🟥🟥🟥", "🟥🟥🟥🟥🟨🟨🟩🟩🟩🟩🟩"]) {
+      const n = one("Corin Vale (Gangrel)", "Physical 8, Social 5, Mental 6", `Health ${row}`);
+      expect(n.parts).toEqual({ Healthy: 5, Injured: 2, Incapacitated: 4 });
+      expect(n.guesses.health).toBeUndefined();
+    }
+  });
+
+  it.each(["Noiad Gangrel", "Gangrel Noiad", "Gangrel (Noiad)", "Gangrel: Noiad", "Camarilla Noiad Gangrel", "Clan Noiad Gangrel"])("has its bloodline either side of its clan: %s", (clan) => {
+    for (const lines of [[`Corin Vale - ${clan}, 9th gen`], ["Corin Vale", `${clan}, 9th generation`], ["Corin Vale", `9th gen ${clan}`]]) {
+      const n = one(...lines, "Physical 8, Social 5, Mental 6");
+      expect(traits(n)).toEqual(expect.arrayContaining(["clan/Gangrel: Noiad", "backgrounds/Generation 2"]));
+      expect(n.extras).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["Attributes Physical 8 (Stamina), Social 5, Mental 6", ["attributes/Physical 8", "focus_physicals/Stamina 1", "attributes/Mental 6"]],
+    ["Backgrounds Resources 3, Generation 2", ["backgrounds/Resources 3", "backgrounds/Generation 2"]],
+    ["Rituals Illuminate Trail of Prey", ["rituals/Thaumaturgy: Illuminate the Trail of Prey 1"]],
+    ["Skills Occult 3, Dodge 2", ["skills/Occult 3", "skills/Dodge 2"]],
+    ["Morality Humanity 4", ["paths/Humanity 4"]],
+    ["Elder powers Earth Shock", ["elder_disciplines/Potence: Earth Shock 1"]],
+  ])("reads a label with no colon: %s", (line, found) => {
+    const n = one("Corin Vale (Gangrel)", ...(line.startsWith("Attributes") ? [] : ["Physical 8, Social 5, Mental 6"]), line);
+    expect(traits(n)).toEqual(expect.arrayContaining(found));
+    expect(n.extras).toEqual([]);
+  });
+
+  it("has what is said beside its boxes in its place", () => {
+    const n = one("Corin Vale (Gangrel)", "Physical 8, Social 5, Mental 6", "Health 🟩🟩🟩🟨🟨🟨🟥🟥🟥 Heals 1 a round. Resists fire.", "Blood (2/round, regains 1 per night) 🔴🔴🔴🔴🔴 (never drinks)");
+    expect(n).toMatchObject({ heals: "1 a round", resists: "fire", resource: 5, perTurn: 2 });
+    expect(kept(n)).toEqual(["Blood: regains 1 per night", "never drinks"]);
+  });
+});
+
 /** Numbers that look random but are the same each time. */
 function dice(seed: number) {
   let n = seed;
@@ -203,6 +277,11 @@ function dice(seed: number) {
   return { roll, pick: <T,>(list: readonly T[]): T => list[roll(list.length)]! };
 }
 
+const SHEETED = [
+  "9th generation Noiad Gangrel, Type-A Personality.", "Clan: Toreador, 11th gen", "Attributes Physical 8 (Stamina), Social 5 (Charm), Mental 6 (Wits),", "Physical 7, Social 3, Mental 5", "Physical 6 (Dexterity, Stamina) Social 4", "Attributes: 7/5/3",
+  "Skills:  Occult 3, Dodge 2, Lore 2 (Harbour, Docks)", "Disciplines: Protean 3 (Gleam), Tidewalk 2", "Rituals: Illuminate Trail of Prey, Tide Ward", "Rituals Illuminate Trail of Prey", "Health 3/3/3, Willpower 6", "Healthy ☐☐☐ Injured ☐☐ Incapacitated ☐☐☐☐ (limps)",
+  "Health 🟩🟩🟩🟨🟨🟨🟥🟥🟥 Heals 1 a round. Never tires.", "Backgrounds Resources 3, Allies 2 (Dock union)", "Merits: Lucky, Sea Legs; Flaws: Dark Secret", "Morality Humanity 4", "Elder powers: Earth Shock, Undertow", "Generation 3", "Brawl 4, Dodge 3, Celerity 2",
+];
 const NAMES = ["Marlow", "Old Wick", "Sister Quoin", "Bram Oake", "Pier Rats × 2", "3 x Wharfies", "Grusha (the elder)"];
 const WHATS = [" (Stock 4 Vampire)", " Stock 3", ", Stock 5 ghoul", " (Stock 2 Bone Gnawer)", "\nStock 4 - Lamp Warden", " - 3 Stock Mortal", ""];
 const BOXES = ["🟥", "⬜", "⛪", "👻", "☐", "◆", "❤️", "[ ]", "( )"];
@@ -218,9 +297,10 @@ it.each([["the rules' own names", REAL_BOOK], ["a few of them", BOOK]])("reads o
   for (let seed = 1; seed <= 400; seed++) {
     const { roll, pick } = dice(seed * 7919);
     const block = () => {
-      const lines = [pick(NAMES) + pick(WHATS)];
+      const sheeted = !roll(3);
+      const lines = [pick(NAMES) + pick(sheeted ? [" (Gangrel, 9th generation)", " - Noiad Gangrel", "", " (Toreador)"] : WHATS)];
       for (let i = roll(7) + 1; i > 0; i--)
-        lines.push(roll(2) ? pick(LINES) : Array.from({ length: roll(3) + 1 }, () => `${pick(NAMED_ROWS)} ${pick(BOXES).repeat(roll(9) + 2)}${pick(AFTER)}`).join(pick([" ", "   ", ", "])));
+        lines.push(roll(2) ? pick(sheeted ? SHEETED : LINES) : Array.from({ length: roll(3) + 1 }, () => `${pick(NAMED_ROWS)} ${pick(BOXES).repeat(roll(9) + 2)}${pick(AFTER)}`).join(pick([" ", "   ", ", "])));
       if (!roll(4)) lines.splice(roll(lines.length), 0, "");
       return lines.join("\n");
     };

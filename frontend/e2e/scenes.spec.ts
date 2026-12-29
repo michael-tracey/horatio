@@ -1291,6 +1291,79 @@ test("staff paste two stat blocks, put one right and make both; a copy reads bac
   expect(await copy()).toContain(rats);
 });
 
+test("staff paste a sheeted NPC typed by hand and put it right; its copy reads back as the same NPC, and in a scene it is one of the troupe's (#1693)", async ({ browser }) => {
+  const custodian = await person(browser, "pastesheet-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "pastesheet-lead", { permissions: ["clipboard-read", "clipboard-write"] });
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Low Water ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  const p = lead.page;
+
+  await p.goto(`/troupes/${troupeId}/npcs/paste`);
+  await p.getByLabel("Stat blocks").fill(
+    [
+      "Odile Marchetti - Toreador, Camarilla, 11th gen",
+      "Physical 7 (Dex), Social 5 (Charisma), Mental 3 (Wits)",
+      "Health 5/3/3, Willpower 8, Tarred coat □□□",
+      "Skills: Brwal 4, Dodge 3, Crafts: Boats 2, Lore 2 (Harbour)",
+      "Celerity 2, Presence 1, Humanity 4",
+      "Merits: Ambidextrous",
+      "Keeps a tame heron.",
+    ].join("\n"),
+  );
+  await p.getByRole("button", { name: "Read it" }).click();
+  const list = p.getByRole("list", { name: "NPCs to make" });
+  const odile = list.getByRole("listitem", { name: "Odile Marchetti", exact: true });
+  await expect(odile.getByText("Ready", { exact: true })).toBeVisible();
+  await expect(odile.getByLabel("Clan", { exact: true })).toHaveValue("Toreador");
+  await expect(odile.getByLabel("Physical focus")).toHaveValue("Dexterity");
+  await expect(odile.getByLabel("Healthy")).toHaveValue("5");
+  await expect(odile.getByText(/“Brwal 4” read as Brawl/)).toBeVisible();
+  await expect(odile.getByRole("list", { name: "What else it says" })).toContainText("Keeps a tame heron.");
+  // A trait put right, and one added.
+  await odile.getByLabel("Brawl rating").fill("5");
+  await odile.getByLabel("Trait to add").selectOption("Stealth");
+  await expect(odile.getByLabel("Stealth rating")).toHaveValue("1");
+  await expect(odile.getByText("3 by its sheet").first()).toBeVisible();
+  await p.screenshot(shots("paste-sheeted"));
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "nothing wider than the screen").toBe(true);
+  await p.getByRole("button", { name: "Make 1 NPC", exact: true }).click();
+  await expect(p.getByText("Made 1 NPC.")).toBeVisible();
+  await p.getByRole("link", { name: "Odile Marchetti" }).click();
+  await expect(p.getByRole("heading", { name: "Odile Marchetti", level: 1 })).toBeVisible();
+
+  // What Horatio copies out, with the staff notes, reads back as the same NPC.
+  const copyOf = async () => {
+    await p.getByRole("button", { name: "Copy stat block…" }).click();
+    const dialog = p.getByRole("dialog", { name: "Odile Marchetti's stat block" });
+    await dialog.getByLabel("Include staff notes").check();
+    await dialog.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect(dialog.getByText(/^Copied\./)).toBeVisible();
+    return (await p.evaluate(async () => (await (await navigator.clipboard.read())[0]!.getType("text/plain")).text())).trim();
+  };
+  const first = await copyOf();
+  for (const said of ["Odile Marchetti (Toreador, 11th generation)", "Physical 7 (Dexterity)", "Brawl 5", "Lore 2 (Harbour)", "Celerity 2 (", "Morality: Humanity 4", "Staff notes: Keeps a tame heron."]) expect(first).toContain(said);
+  const sceneId = await openScene(p, troupeId, "Boathouse");
+  await p.getByRole("link", { name: "Paste stat blocks to make Quick NPCs" }).click();
+  await p.getByLabel("Stat blocks").fill(first);
+  await p.getByRole("button", { name: "Read it" }).click();
+  await expect(odile.getByText(/^The troupe has Odile Marchetti already/)).toBeVisible();
+  await expect(odile.getByRole("radio", { name: /^Update/ })).toHaveCount(0);
+  await odile.getByRole("radio", { name: "Make another with the same name" }).click();
+  await p.screenshot(shots("paste-sheeted-scene"));
+  await p.getByRole("button", { name: "Make 1 NPC", exact: true }).click();
+  await expect(p.getByText("Made 1 NPC.")).toBeVisible();
+  await p.getByRole("link", { name: "Odile Marchetti" }).click();
+  await expect(p.getByRole("heading", { name: "Odile Marchetti", level: 1 })).toBeVisible();
+  expect(await copyOf()).toBe(first);
+  await p.goto(`/play/troupes/${troupeId}/scenes/${sceneId}`);
+  const inScene = p.getByRole("article", { name: "Odile Marchetti" });
+  await expect(inScene).toBeVisible();
+  await expect(inScene).not.toContainText("Quick NPC");
+});
+
 test("a group of Stock NPCs with Celerity shows its initiative, pools, powers and a member's weapon with its attack, its members apart on a phone, and Sort by initiative places it among sheeted NPCs (#1326)", async ({ browser }) => {
   const custodian = await person(browser, "stockturn-cust");
   makeCustodian(custodian.email);

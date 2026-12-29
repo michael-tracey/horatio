@@ -31,7 +31,7 @@ function kinds(): NpcKind[] {
     // Volume 2's, which a troupe has to choose, are left out.
     if (t.of !== "kinds" || t.get("variant")) continue;
     const spends = t.get("resource");
-    const value = (key: string) => new RegExp(`${key} = (?:"([^"]*)"|(\\d+))`).exec(spends ?? "")?.slice(1).find(Boolean);
+    const value = (key: string) => within(spends, key);
     const mortal = string(t.get("nature")) !== "supernatural";
     found.push({
       key: string(t.get("key"))!, name: string(t.get("name"))!, custom: t.get("custom") === "true", vol2: null, numina: [], pools: [], powers: [],
@@ -42,4 +42,17 @@ function kinds(): NpcKind[] {
   return found;
 }
 
-export const REAL_BOOK: Book = { kinds: kinds(), skills: names("skills"), disciplines: names("disciplines"), clans: names("clan"), elders: names("elder_disciplines") };
+/** What is in a table's one-line table: "specializes = { category = "skills", name = "Lore" }". */
+const within = (value: string | undefined, key: string) => new RegExp(`${key} = (?:"([^"]*)"|(\\d+))`).exec(value ?? "")?.slice(1).find(Boolean);
+
+const categories = tables("bns_met_vampire.toml")
+  .filter((t) => t.of === "categories")
+  .map((t) => ({ key: string(t.get("key"))!, name: string(t.get("name"))!, rated: t.get("rated") !== "false", special: t.get("specializes") }));
+
+export const REAL_BOOK: Book = {
+  traits: traits.map((t) => {
+    const [category, name, rating] = [string(t.get("category"))!, string(t.get("name"))!, within(t.get("properties"), "\\brating")];
+    return { category, name, shown: name, rated: !!categories.find((c) => c.key === category)?.rated, fixed: rating ? Number(rating) : null };
+  }),
+  categories: categories.map(({ key, name, special }) => ({ key, name, specializes: special ? { category: within(special, "category")!, name: within(special, "name")! } : null })),
+  kinds: kinds(), skills: names("skills"), disciplines: names("disciplines"), clans: names("clan"), elders: names("elder_disciplines") };

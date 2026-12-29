@@ -301,7 +301,7 @@ Storytellers and assistant storytellers set them. Someone the NPC is [assigned t
 
 #### Pasting stat blocks
 
-If you keep NPCs as stat blocks in your own notes, paste them to make Stock NPCs. Storytellers and assistant storytellers can, from **Paste stat blocks** beside **New NPC**, or in a scene from **Paste stat blocks to make Quick NPCs**, which makes [Quick NPCs](#quick-npcs) and puts them in the scene.
+If you keep NPCs as stat blocks in your own notes, paste them to make Stock NPCs and sheeted ones. Storytellers and assistant storytellers can, from **Paste stat blocks** beside **New NPC**, or in a scene from **Paste stat blocks to make Quick NPCs**, which makes Stock NPCs as [Quick NPCs](#quick-npcs) and puts them all in the scene.
 
 1. Paste one stat block or several, up to 40, and choose **Read it**. What Horatio [copies out](#an-encounter-sheet) reads back as the same NPC. One typed by hand works too:
 
@@ -310,16 +310,20 @@ If you keep NPCs as stat blocks in your own notes, paste them to make Stock NPCs
    - Specialisations: Potence, Brawl
    - Brawl 13, Dodge 8
 
-   Start each with its name and what it is, and leave a blank line between two. With no blank line, a second health is taken for another NPC's. Health and Blood can be numbers or boxes, such as □□□□□/□, ( ) ( ), OOOOO or any emoji repeated: Horatio counts them all. Common short forms and misspellings are understood.
-2. Look over **What Horatio understood**. Each NPC shows its kind, rating, how many, specialisations, health and the rest, to change as you like. A line in gold, **Check this**, is a guess, such as a misspelt skill, a rating worked out from its pools, or a kind taken from what it spends: Rage is a werewolf's.
+   Start each with its name and what it is, and leave a blank line between two. With no blank line, a second health is taken for another NPC's. Health and Blood can be numbers or boxes, such as □□□□□/□, ( ) ( ), OOOOO or any emoji repeated: Horatio counts them all. Common short forms and misspellings are understood. A sheeted NPC's gives its attributes, skills and disciplines in dots:
+
+   - Odile Marchetti (Toreador, 11th generation)
+   - Physical 7 (Dexterity), Social 5, Mental 3
+   - Brawl 4, Dodge 3, Lore 2 (Harbour), Celerity 2
+2. Look over **What Horatio understood**. Each NPC shows its kind, health and the rest, to change as you like: a Stock NPC its rating, how many and specialisations, a sheeted one its clan, attributes, focuses and other traits. A line in gold, **Check this**, is a guess, such as a misspelt skill, a rating worked out from its pools, or a kind taken from what it spends: Rage is a werewolf's.
 3. Put right anything marked **To put right**, then choose **Make**. They are all made, or none if one can't be. Nothing is saved before then.
 
 - **Different numbers:** health, Willpower, Blood and how much it spends that differ from the book's are kept as [its own numbers](#an-npcs-own-numbers), with the book's beneath each. **Use Horatio's numbers instead** goes back to the book's.
-- **Different lines:** a pool, power or attack that isn't what Horatio works out is shown both ways. As pasted, it's a changed line on its [stat block](#an-encounter-sheet); choose Horatio's instead if you'd rather it followed the rating.
-- **What has no place:** any other text is listed under **What else it says**. It's kept in its staff notes, or on its stat block if it reads as an attack; choose where, or **Leave out**. Words in brackets after a specialisation, and elder powers by name, are kept there too, as a Stock NPC has elder powers only by the **Elder** specialisation.
+- **Different lines:** a pool, power or attack that isn't what Horatio works out is shown both ways. As pasted, it's a changed line on its [stat block](#an-encounter-sheet); choose Horatio's instead if you'd rather it followed the rating or the sheet.
+- **What has no place:** any other text is listed under **What else it says**. It's kept in its staff notes, or on its stat block if it reads as an attack; choose where, or **Leave out**. Words in brackets after a Stock NPC's specialisation, and elder powers by name, are kept there too, as a Stock NPC has elder powers only by the **Elder** specialisation.
 - **A name you have already:** choose to **Skip it**, **Make another with the same name**, or **Update the one there** if it's a Stock NPC. Updating keeps its picture, its notes and anything the paste doesn't say.
 - **A whole encounter sheet:** only its stat blocks are made. Its title, tactics and turn order are shown under **Left out**.
-- **A sheeted NPC's stat block**, with attributes, skills and disciplines, can't be made this way yet. Horatio says so and leaves it out.
+- **A sheeted NPC** is made as if you had set each trait on its sheet: dots that break a rule are listed under **Against the rules**, and it can still be made. A trait your troupe doesn't allow is marked, and has to be taken off first. Its stat block doesn't say its sect, its archetype or what its merits and flaws are rated, so add its sect here and check the rest on its sheet. It has no notes of its own, so what has no place is kept as **Staff notes** on its stat block. Pasted in a scene, it's put there as one of the troupe's NPCs, not a Quick NPC. A stat block can't update a sheeted NPC you have already.
 
 Horatio reads the text by plain rules on your own device, and sends the server only what you see on the page.
 
@@ -1983,7 +1987,7 @@ An attack gives its damage, normal and exceptional, where Horatio works it out, 
 
 Powers are names only. Open **Explain or note its powers** and tick one to add what it does, in Horatio's short summary with its page, or write a note of your own.
 
-**Copy** puts the whole sheet on the clipboard, formatted and plain. Pasted into a word processor, each stat block is a bordered box with bold labels and coloured squares. Pasted anywhere else, it's plain text. **Print** opens it in a new tab, two stat blocks across, on the paper set in your account; its boxes are empty, to tick in pen. Staff notes on a Stock NPC are left out of both unless you tick **Include staff notes**.
+**Copy** puts the whole sheet on the clipboard, formatted and plain. Pasted into a word processor, each stat block is a bordered box with bold labels and coloured squares. Pasted anywhere else, it's plain text. **Print** opens it in a new tab, two stat blocks across, on the paper set in your account; its boxes are empty, to tick in pen. Staff notes on an NPC are left out of both unless you tick **Include staff notes**. A Stock NPC's are its **Notes**; a sheeted NPC has none until you write some with **Add** on its stat block, or [paste one](#pasting-stat-blocks) that has them.
 
 One NPC's stat block is on its own page, under **Copy stat block…**, to change for good, copy or print. For several, tick them in **Characters** and choose **Print…** (see [Printing sheets, badges and item cards](#printing-sheets-badges-and-item-cards)).
 
