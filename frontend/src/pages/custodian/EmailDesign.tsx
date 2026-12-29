@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { CardHeading } from "../../components/Headings";
 import { Segmented } from "../../components/Segmented";
 import { Button, Card, ErrorText, Field, Input, Loaded, Textarea } from "../../components/ui";
 import { useToast } from "../../components/Toast";
+import { useDraft } from "../../draft";
 import { useAction } from "../../hooks";
 import { SiteFold } from "./SiteFold";
 
@@ -97,10 +98,12 @@ function DesignFields({ design }: { design: DesignOut }) {
     accent: d.accent,
     footer: d.footer,
   });
-  const [form, setForm] = useState<DesignForm>(from(design));
-  useEffect(() => setForm(from(design)), [design]);
+  const [form, setForm, settle] = useDraft(from(design));
   const set = (part: keyof DesignForm) => (value: string) => setForm((f) => ({ ...f, [part]: value }));
-  const save = useAction((body: DesignForm) => unwrap(api.PUT("/api/site/email-design", { body })), [DESIGN]);
+  const save = useAction(async (body: DesignForm) => {
+    await unwrap(api.PUT("/api/site/email-design", { body }));
+    settle(form);
+  }, [DESIGN]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(designBody(form, design.defaults), {

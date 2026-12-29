@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut, SheetOut, WeaknessDetailOut } from "../../api/types";
 import { useClanName } from "../../components/ClanNames";
 import { Button, Card, ErrorText, Field, Input } from "../../components/ui";
+import { useDraft } from "../../draft";
 import { useAction } from "../../hooks";
 import { editsForPlayer } from "./sheetAccess";
 
@@ -23,22 +23,18 @@ function heading(detail: WeaknessDetailOut, named: (s: string) => string): strin
  */
 export function WeaknessDetailField({ character, detail, once = false }: { character: CharacterOut; detail: WeaknessDetailOut; once?: boolean }) {
   const named = useClanName();
-  const [words, setWords] = useState(detail.asked.answer);
-  const [was, setWas] = useState(detail.asked.answer);
-  if (detail.asked.answer !== was) {
-    setWas(detail.asked.answer);
-    setWords(detail.asked.answer);
-  }
-  const save = useAction(() =>
-    unwrap(
+  const [words, setWords, settle] = useDraft(detail.asked.answer);
+  const save = useAction(async () => {
+    await unwrap(
       api.PUT("/api/characters/{character_id}/weakness-detail", {
         params: { path: { character_id: character.id } },
         body: { detail: words.trim() },
         // Kept going if the page is closed or left meanwhile, as the wizard's own saves are (#1701).
         keepalive: true,
       }),
-    ),
-  );
+    );
+    settle(words);
+  });
   const changed = !!words.trim() && words.trim() !== detail.asked.answer;
   return (
     <form
@@ -86,7 +82,7 @@ export function WeaknessDetailsCard({ character, sheet, mine }: { character: Cha
       </dl>
       {naming && (
         <div className="mt-3">
-          <WeaknessDetailField character={character} detail={naming} once />
+          <WeaknessDetailField key={naming.weakness} character={character} detail={naming} once />
         </div>
       )}
     </Card>

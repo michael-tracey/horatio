@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { Badge, Button, Card, ErrorText, Field, Loaded, Select } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { useDates } from "../../dates";
+import { useDraft } from "../../draft";
 import { useAction } from "../../hooks";
 import { dayChoices, keptFor } from "./audit";
 import { SiteFold } from "./SiteFold";
@@ -30,25 +31,12 @@ export function AuditLogCard() {
 function AuditLogForm({ settings }: { settings: Settings }) {
   const toast = useToast();
   const dates = useDates();
-  const [debug, setDebug] = useState(settings.record === "debug");
-  const [keepDebug, setKeepDebug] = useState(settings.keep_debug);
-  const [keepInfo, setKeepInfo] = useState(settings.keep_info);
-  const [ips, setIps] = useState(settings.show_ips);
-  useEffect(() => {
-    setDebug(settings.record === "debug");
-    setKeepDebug(settings.keep_debug);
-    setKeepInfo(settings.keep_info);
-    setIps(settings.show_ips);
-  }, [settings.record, settings.keep_debug, settings.keep_info, settings.show_ips]);
-  const save = useAction(
-    () =>
-      unwrap(
-        api.PUT("/api/audit/settings", {
-          body: { record: debug ? "debug" : "info", keep_debug: keepDebug, keep_info: keepInfo, show_ips: ips },
-        }),
-      ),
-    [SETTINGS],
-  );
+  const [form, setForm, settle] = useDraft({ record: settings.record, keep_debug: settings.keep_debug, keep_info: settings.keep_info, show_ips: settings.show_ips });
+  const set = (change: Partial<typeof form>) => setForm((now) => ({ ...now, ...change }));
+  const save = useAction(async () => {
+    await unwrap(api.PUT("/api/audit/settings", { body: form }));
+    settle(form);
+  }, [SETTINGS]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(undefined, { onSuccess: () => toast({ message: "Saved. The audit log works this way from now on." }) });
@@ -80,12 +68,12 @@ function AuditLogForm({ settings }: { settings: Settings }) {
               Audit. Once a day Horatio deletes the debug and info events older than you keep them.
             </p>
             <label className="flex items-start gap-2">
-              <input type="checkbox" className="mt-1" checked={debug} onChange={(e) => setDebug(e.target.checked)} />
+              <input type="checkbox" className="mt-1" checked={form.record === "debug"} onChange={(e) => set({ record: e.target.checked ? "debug" : "info" })} />
               <span>Record debug events</span>
             </label>
             <div>
               <label className="flex items-start gap-2">
-                <input type="checkbox" className="mt-1" checked={ips} onChange={(e) => setIps(e.target.checked)} aria-describedby="audit-ips-hint" />
+                <input type="checkbox" className="mt-1" checked={form.show_ips} onChange={(e) => set({ show_ips: e.target.checked })} aria-describedby="audit-ips-hint" />
                 <span>Show IP addresses</span>
               </label>
               <p id="audit-ips-hint" className="ml-6 text-mist">
@@ -96,10 +84,10 @@ function AuditLogForm({ settings }: { settings: Settings }) {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Keep debug events for">
-                <DaysSelect usual={DEBUG_DAYS} value={keepDebug} onChange={setKeepDebug} />
+                <DaysSelect usual={DEBUG_DAYS} value={form.keep_debug} onChange={(keep_debug) => set({ keep_debug })} />
               </Field>
               <Field label="Keep info events for">
-                <DaysSelect usual={INFO_DAYS} value={keepInfo} onChange={setKeepInfo} />
+                <DaysSelect usual={INFO_DAYS} value={form.keep_info} onChange={(keep_info) => set({ keep_info })} />
               </Field>
             </div>
             <div>
