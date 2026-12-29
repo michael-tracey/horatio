@@ -29,6 +29,9 @@ export type ItemSearch = {
   sort: Sort;
 };
 
+/** A change to the search: what changes, or a function that works it out from the search as it now is. */
+export type ItemChange = Partial<ItemSearch> | ((now: ItemSearch) => Partial<ItemSearch>);
+
 export const STATUS_NAMES: Record<Status, string> = { held: "Held", discarded: "Discarded", taken_back: "Taken back" };
 const SORTS: Sort[] = ["holder", "name", "date"];
 

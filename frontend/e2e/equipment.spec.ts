@@ -804,6 +804,18 @@ test("staff find who holds what in the Characters filter, and items on the Equip
   // On the Equipment tab, a word in a special effect finds the lantern.
   await l.goto(`/troupes/${troupe.id}/equipment`);
   await expect(found.getByRole("row", { name: /, held by / })).toHaveCount(6);
+  // Two statuses ticked before the page redraws: both are kept, and both go again (#1715).
+  const which = l.getByRole("group", { name: "Which items" });
+  const both = () =>
+    which.evaluate((group) => {
+      for (const name of ["Discarded", "Taken back"]) [...group.querySelectorAll("label")].find((label) => label.textContent === name)!.querySelector("input")!.click();
+    });
+  await both();
+  await expect(l).toHaveURL(/[?&]show=held%2Cdiscarded%2Ctaken_back\b/);
+  await expect(found.getByRole("row", { name: /, held by / })).toHaveCount(7);
+  await both();
+  await expect(l).not.toHaveURL(/show=/);
+  await expect(found.getByRole("row", { name: /, held by / })).toHaveCount(6);
   await l.getByLabel("Search equipment").fill("obfuscate");
   await expect(l.getByText("1 item", { exact: true })).toBeVisible();
   const lantern = found.getByRole("row", { name: "Lantern of Ashes, held by Rhea" });

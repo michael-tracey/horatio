@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import type { BoonTotalsOut } from "../../api/types";
 import { kindName, type BoonKind } from "../../boons";
-import { everyBoon, narrowed, type LedgerSearch } from "./boonSearch";
+import { everyBoon, narrowed, type LedgerChange, type LedgerSearch } from "./boonSearch";
 
 const count = new Intl.NumberFormat("en-GB");
 
@@ -30,7 +30,7 @@ export function BoonTotals({
   totals: BoonTotalsOut;
   review: { count: number; to: string } | null;
   search: LedgerSearch;
-  show: (to: LedgerSearch) => void;
+  show: (change: LedgerChange) => void;
 }) {
   // Whether the table shows one of the strip's numbers now: nothing but a kind narrows it.
   const bare = !narrowed({ ...search, kinds: [] });
@@ -44,7 +44,7 @@ export function BoonTotals({
   const item = (label: string, n: number, view: LedgerSearch["view"], kinds: BoonKind[] = []) => {
     const on = bare && search.view === view && search.kinds.join() === kinds.join();
     return (
-      <button key={kinds[0] ?? view} type="button" aria-current={on || undefined} onClick={() => show({ ...everyBoon(search), view, kinds })} className={look(on)}>
+      <button key={kinds[0] ?? view} type="button" aria-current={on || undefined} onClick={() => show((now) => ({ ...everyBoon(now), view, kinds }))} className={look(on)}>
         {says(label, n)}
       </button>
     );

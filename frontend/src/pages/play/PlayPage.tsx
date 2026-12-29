@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useCallback, useRef, useState, type ReactNode } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { ExpendableOut, GameOut, InfluenceDetailsIn, InfluenceStandingOut, PlayView } from "../../api/types";
 import { EmptyState } from "../../components/EmptyState";
@@ -11,6 +11,7 @@ import { BackLink } from "../../components/BackLink";
 import { useDates } from "../../dates";
 import { useAction, usePreferences } from "../../hooks";
 import { offered, reachNote, TYPE_NAMES } from "../../influence";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { choiceName } from "../character/creation/logic";
 import { ChoiceInfo } from "../character/Info";
 import { useClanName } from "../../components/ClanNames";
@@ -100,7 +101,7 @@ export function PlayPage() {
 }
 
 function SheetedPlay({ characterId, play }: { characterId: string; play: Play }) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParamsUpdate();
   const prefs = usePreferences();
   const { view, shown, sync, accept } = play;
   // The tabs its troupe has on (every one on an NPC, for staff); a tab asked for that

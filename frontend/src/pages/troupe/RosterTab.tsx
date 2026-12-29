@@ -18,7 +18,7 @@ import { useWidePage } from "../../components/widePage";
 import { useEquipmentRules } from "./EquipmentEditor";
 import { holdersLink } from "./equipmentSearch";
 import { FilterBuilder } from "./FilterBuilder";
-import { asksEquipment, columnLabel, columnOf, columns, decode, DEFAULT_FILTER, encode, filterLabel, ready, sentence, type Group, type Names } from "./filters";
+import { asksEquipment, columnLabel, columnOf, columns, decode, DEFAULT_FILTER, encode, filterLabel, ready, sentence, withItem, type Group, type Names } from "./filters";
 import { TroupeExport } from "../character/Backup";
 import { NewNpc } from "./NewNpc";
 import { QuickNpcs } from "./QuickNpcs";
@@ -32,6 +32,7 @@ import { useCatalogue } from "../../catalogue";
 import { CardHeading } from "../../components/Headings";
 import { SortHeading } from "../../components/SortHeading";
 import { useLoaded } from "../../loaded";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 
 /** Each list's heading, and what its count calls the characters in it. */
 const SHOW_NAMES: Record<Show, [string, string]> = {
@@ -96,7 +97,7 @@ export function RosterTab({
   useWidePage();
   const path = { params: { path: { troupe_id: troupeId } } };
   const named = useClanName();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParamsUpdate();
   // Among NPCs, staff tick Show archived for those archived too (#1457); otherwise they are left out.
   const showArchived = show === "npcs" && !assigned && params.get("archived") === "1";
   const archived = showArchived ? { query: { archived: true } } : {};
@@ -110,17 +111,20 @@ export function RosterTab({
   const titles = useQuery({ queryKey: ["titles", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/titles", path)), enabled: !assigned });
   const equipment = useEquipmentRules("vampire");
   const filter = decode(params.get("filter"));
-  // Each in the address, so a list can be bookmarked or shared; "" takes it out.
-  const setParam = (key: string, value: string) =>
+  // Each in the address, so a list can be bookmarked or shared; "" takes it out. One that
+  // builds on what is there is worked out from the address as it now is (#1715).
+  const setParam = (key: string, to: string | ((now: string | null) => string)) =>
     setParams(
       (p) => {
+        const value = typeof to === "function" ? to(p.get(key)) : to;
         if (value) p.set(key, value);
         else p.delete(key);
         return p;
       },
       { replace: true },
     );
-  const setFilter = (group: Group) => setParam("filter", encode(group));
+  const setFilter = (change: (now: Group) => Group) => setParam("filter", (now) => encode(change(decode(now))));
+  const tick = (key: string) => setParam(key, (now) => (now === "1" ? "" : "1"));
   const withNpcs = show !== "pcs";
   const npcFilter: NpcFilter = { kind: params.get("kind") ?? "", form: (params.get("form") ?? "") as NpcFilter["form"] };
   // Their assigned NPCs are never retired, and the sheet filter is staff's.
@@ -333,7 +337,7 @@ export function RosterTab({
       <div className="mb-3 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {!assigned && show !== "npcs" && (
-            <Checkbox label="Show NPCs too" checked={show === "everyone"} onChange={(on) => setParam(NPCS_TOO, on ? "1" : "")} />
+            <Checkbox label="Show NPCs too" checked={show === "everyone"} onChange={() => tick(NPCS_TOO)} />
           )}
           {withNpcs && npcsInShow.length > 0 && (
             <>
@@ -364,7 +368,7 @@ export function RosterTab({
             </>
           )}
           {!assigned && show === "npcs" && (
-            <Checkbox label="Show archived" checked={showArchived} onChange={(on) => setParam("archived", on ? "1" : "")} />
+            <Checkbox label="Show archived" checked={showArchived} onChange={() => tick("archived")} />
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -408,7 +412,7 @@ export function RosterTab({
                 type="button"
                 aria-label={`Remove “${named(sentence({ match: filter.match, items: [item] }, names))}”`}
                 className="text-mist hover:text-parchment"
-                onClick={() => setFilter({ ...filter, items: filter.items.filter((_, j) => j !== i) })}
+                onClick={() => setFilter((now) => withItem(now, filter, i, null))}
               >
                 ×
               </button>
@@ -416,7 +420,7 @@ export function RosterTab({
           ))}
           {!assigned && filter.items.length > 1 && <span className="text-xs text-mist">({filter.match === "all" ? "all of these" : "any of these"})</span>}
           {!assigned && filter.items.length > 0 && (
-            <button type="button" className="text-xs text-mist underline hover:text-parchment" onClick={() => setFilter({ match: "all", items: [] })}>
+            <button type="button" className="text-xs text-mist underline hover:text-parchment" onClick={() => setFilter(() => ({ match: "all", items: [] }))}>
               Clear all
             </button>
           )}
