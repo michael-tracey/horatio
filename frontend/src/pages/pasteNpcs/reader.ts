@@ -1027,6 +1027,7 @@ export function readBlock(block: Block, id: number, book: Book): ReadNpc {
         }
       }
       if (found?.type === "skill" && n !== null && n > DOTS_MAX) npc.pools.push({ name: found.name, total: n });
+      else if (found?.type === "skill" && n !== null) guess("specializations", `${found.name} ${n} taken for one it specialises in`);
       if (found) {
         specialise(found.type, found.name, guessed(aside?.outside || said, found.name, found.guess));
         if (found.type === "power") npc.powers.push({ name: found.name, dots: n });
@@ -1137,6 +1138,7 @@ export function readBlock(block: Block, id: number, book: Book): ReadNpc {
     } else {
       specialise(p.type, p.name, p.guess);
       if (p.type === "power") npc.powers.push({ name: p.name, dots: p.n });
+      else if (p.n !== null) guess("specializations", `${p.name} ${p.n} taken for one it specialises in`);
     }
     return true;
   };

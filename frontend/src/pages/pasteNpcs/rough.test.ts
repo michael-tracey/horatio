@@ -282,7 +282,7 @@ const BOXES = ["🟥", "⬜", "⛪", "👻", "☐", "◆", "❤️", "[ ]", "( )
 const NAMED_ROWS = ["Health", "Health:", "Blood (1/round)", "Blood pool", "Willpower", "Rage (Spend up to 3 per round, regens 1 per 5 turns):", "Faith (3/round)", "Tarred coat", "Brine (2 per turn)", "Kevlar vest:"];
 const AFTER = ["", "", " (soak 1 if grappled)", " Heals 2 per scene. Resists fire.", " limps badly", " (4/round)"];
 const LINES = [
-  "Specialisations: Potence, Brawl, Dodge (If cornered, Fortitude)", "Skills Stelth, Whittling 3, Investigate", "Disciplines: Obfuscate 2, Tidewalk; Celerity", "Brawl 13, Dodge 7+2", "Brawl :15 1/2 agg.",
+  "Specialisations: Potence, Brawl, Dodge (If cornered, Fortitude)", "Skills Stelth, Whittling 3, Investigate", "Disciplines: Obfuscate 2, Tidewalk; Celerity", "Brawl 13, Dodge 7+2", "Brawl 4, Dodge 3, Celerity 2", "Skills: Melee 3, Occult 2", "Brawl :15 1/2 agg.",
   "Initiative 8, Attack 13 (17 with a cleaver)", "Pools: 12 unspecialised, 17 specialised", "Health 5, Tarred coat □□□", "Health 6 Blood 10 Willpower 2", "Blood 10 (2 per turn), Willpower 3", "Heals 1 a round, resists silver",
   "Never sleeps, and owes Tamsin 40 crowns.", "Damage 2 (3 exceptional)", "Equipment: lantern 🔦, two knives", "Potence 🔥🔥🔥", "Earth Shock, Brawl", "Faith 7", "Armour 3", "Notes: hates 12 dogs", "Weakness = running water", "Size: Alpha, scaly", "Members: Pip, Tib",
 ];
