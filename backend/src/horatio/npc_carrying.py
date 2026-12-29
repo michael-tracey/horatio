@@ -4,7 +4,8 @@ What is ticked moves to the NPC; what isn't stays with the retired character.
 
 Only what is the home troupe's moves: its titles there, its standing boons in that
 ledger and its bonds that troupe keeps, for the NPC is in no other troupe. Boons and
-bonds are left alone while the troupe tracks neither.
+bonds are left alone while the troupe tracks neither. A Boonbreaker's mark, which is
+public, and the Disgraced it gave stay with the original.
 
 **Nothing here tells a player.** What moved is in the copy's own log entries, which
 staff alone read, and never in the original's log as its player sees it. A boon's log
@@ -32,7 +33,6 @@ from horatio import bonds, boons, equipment, titles
 from horatio.models import (
     BloodBond,
     Boon,
-    Boonbreaker,
     Character,
     CharacterTitle,
     EquipmentItem,
@@ -42,6 +42,7 @@ from horatio.models import (
     Troupe,
     User,
 )
+from horatio.sect_status import boonbreaking
 
 
 @dataclass(frozen=True)
@@ -88,7 +89,10 @@ def held(db: Session, character: Character, troupe: Troupe) -> Held:
         status=list(
             db.scalars(
                 select(HeldStatus)
-                .where(HeldStatus.character_id == character.id)
+                .where(
+                    HeldStatus.character_id == character.id,
+                    HeldStatus.id.not_in(boonbreaking(db, character.id)),
+                )
                 .order_by(HeldStatus.id)
             )
         ),
@@ -159,23 +163,10 @@ def carry_status_and_boons(
     found: Held,
     ticked: Ticked,
 ) -> None:
-    """Its status, and its standing boons. A Boonbreaker's mark goes with the boons, and
-    the Disgraced it gave goes only with the mark."""
-    mark = db.scalar(
-        select(Boonbreaker).where(
-            Boonbreaker.troupe_id == troupe.id,
-            Boonbreaker.character_id == character.id,
-            Boonbreaker.lifted_at.is_(None),
-        )
-    )
-    marked = mark.held_status_id if mark is not None else None
-    mark_goes = ticked.boons and (ticked.status or marked is None)
-    if mark is not None and mark_goes:
-        mark.character_id = npc.id
+    """Its status, and its standing boons."""
     if ticked.status:
         for row in found.status:
-            if row.id != marked or mark_goes:
-                row.character_id = npc.id
+            row.character_id = npc.id
         for model in (StatusSuppression, StatusBanMark):
             db.execute(
                 update(model).where(model.character_id == character.id).values(character_id=npc.id)

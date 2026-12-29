@@ -15,6 +15,7 @@ from horatio import npc_copies
 from horatio.models import Boon, BoonEvent, Character, TitleHolding
 from tests.api_helpers import Person, Troupe, new_character, sign_up
 from tests.test_api_bonds import Scene
+from tests.test_api_boonbreakers import Breakers
 from tests.test_api_boons import Ledger
 from tests.test_api_equipment_passing import names as items
 from tests.test_api_leaving import everywhere, retire, whos_who
@@ -270,6 +271,22 @@ def test_its_status_goes_only_if_ticked(troupe: Troupe, ticked: bool) -> None:
     on_npc, on_original = held(troupe.storyteller, npc["id"]), held(troupe.storyteller, lena)
     assert (on_npc, on_original) == ((["Loyal"], []) if ticked else ([], ["Loyal"]))
     assert npc["name"] == "[NPC] Lena"
+
+
+def test_a_boonbreakers_mark_and_its_disgraced_stay(
+    client_for: Callable[[], TestClient], session: Session
+) -> None:
+    breakers = Breakers(Troupe(client_for, session))
+    staff = breakers.troupe.storyteller
+    owes = breakers.one(breakers.cosima, breakers.agnes)
+    declared = breakers.declare(breakers.cosima, refused_boon_id=owes["id"])
+    assert declared.status_code == 201, declared.text
+    assert preview(staff, breakers.cosima).json()["status"] == 0
+
+    npc = made(staff, breakers.cosima, status=True, boons=True)
+
+    assert held(staff, breakers.cosima) == ["Disgraced"]
+    assert held(staff, npc["id"]) == []
 
 
 def test_its_equipment_goes_if_ticked_with_its_history(troupe: Troupe) -> None:
