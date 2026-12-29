@@ -237,7 +237,7 @@ describe("what isn't a stat block", () => {
 });
 
 it("reads any text quickly, however it is made up", () => {
-  const nasty = ["(", "[ ", "( ) ", "O ", "O/", "x ", "■ ", "1 ", "a ", "Stock ", "Blood ", "2/", "a: ", "Brawl 13, ", ": ", "- ", "■ a   ", "× 2 ", "1 x ", "\u{1f534}/", "(1/round) ", "and ", ". ", "Physical (", "—", "**", "vampire "];
+  const nasty = ["(", "[ ", "( ) ", "O ", "O/", "x ", "■ ", "1 ", "a ", "Stock ", "Blood ", "2/", "a: ", "Brawl 13, ", ": ", "- ", "■ a   ", "× 2 ", "1 x ", "\u{1f534}/", "(1/round) ", "and ", ". ", "Physical (", "—", "**", "vampire ", "⛪", "⛪ ⛪ ", "👻/", "Rage (", "Heals 1. ", "■ (a, ", "Health 3\nBrawl 9\nWren\n", "Path of ", "regens 1 per turn, ", "Dodge (if, "];
   for (const piece of nasty) {
     for (const text of [piece.repeat(Math.floor(PASTE_MAX / piece.length)), (piece.repeat(Math.floor(240 / piece.length)) + "\n").repeat(500), (piece.repeat(Math.floor(590 / piece.length)) + "!\n").repeat(200)]) {
       const from = performance.now();

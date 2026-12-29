@@ -1,8 +1,8 @@
 import type { components } from "../../api/schema";
 import type { NpcKind } from "../troupe/npcKinds";
 import { ELDER, GROUP_MAX, INFERNAL_INVESTMENT, SIZES } from "../troupe/stockNpcs";
-import { copiedRows, GAP, rowsIn, type CopiedRows, type Rows } from "./boxes";
-import { ALSO, apart, KINDS_ALSO, nameMeant, plain } from "./words";
+import { copiedRows, GAP, isBox, rowsIn, type CopiedRows, type Rows } from "./boxes";
+import { ALSO, apart, KIND_WITHIN, KINDS_ALSO, nameMeant, plain, type Match } from "./words";
 
 /**
  * Pasted stat blocks, read (#1693): what Copy gives (statBlocks/copies.ts describes it), which
@@ -20,8 +20,8 @@ export type Specialization = components["schemas"]["Specialization"];
 export type CustomKind = components["schemas"]["CustomKind"];
 export type Giant = (typeof SIZES)[number]["key"] | "";
 
-/** What names are read against: the troupe's kinds, and its rules' skills, disciplines and clans. */
-export type Book = { kinds: NpcKind[]; skills: string[]; disciplines: string[]; clans: string[] };
+/** What names are read against: the troupe's kinds, and its rules' skills, disciplines, clans and elder powers. */
+export type Book = { kinds: NpcKind[]; skills: string[]; disciplines: string[]; clans: string[]; elders: string[] };
 
 /** What staff look over on an NPC, each of which may be a guess. */
 export type Part = "name" | "kind" | "rating" | "count" | "specializations" | "health" | "willpower" | "resource" | "perTurn" | "tracks" | "members" | "giant";
@@ -141,6 +141,29 @@ export function pieces(line: string): string[] {
   return found.map((p) => p.trim()).filter(Boolean);
 }
 
+/** Cut wherever `at` matches outside brackets: "Lore 2 (Harbour, Docks), Brawl 4" is two. */
+export function splitOutside(text: string, at: RegExp): string[] {
+  const here = new RegExp(at.source, "yu");
+  const found: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth = Math.max(0, depth - 1);
+    else if (!depth) {
+      here.lastIndex = i;
+      const cut = here.exec(text);
+      if (!cut) continue;
+      found.push(text.slice(from, i));
+      from = i + Math.max(1, cut[0].length);
+      i = from - 1;
+    }
+  }
+  found.push(text.slice(from));
+  return found.map((p) => p.trim()).filter(Boolean);
+}
+
 // --- labels ------------------------------------------------------------------------------------
 
 type Label = "name" | "rating" | "kind" | "count" | "members" | "specializations" | "powers" | "pools" | "damage" | "attacks" | "items" | "heals" | "resists" | "notes" | "giant" | "sheet";
@@ -157,14 +180,14 @@ const LABELS: Record<string, Label> = {
   damage: "damage", dmg: "damage",
   attacks: "attacks", attack: "attacks", weapon: "attacks", weapons: "attacks", combat: "attacks",
   carries: "items", equipment: "items", gear: "items", items: "items", carrying: "items",
-  heals: "heals", healing: "heals", regenerates: "heals", regeneration: "heals", regen: "heals",
-  resists: "resists", resistance: "resists", resistances: "resists", soak: "resists", soaks: "resists",
+  regens: "heals", heals: "heals", heal: "heals", healing: "heals", regenerates: "heals", regeneration: "heals", regen: "heals",
+  resists: "resists", resist: "resists", resistance: "resists", resistances: "resists", soak: "resists", soaks: "resists",
   "staff notes": "notes", notes: "notes", note: "notes",
   size: "giant",
   attributes: "sheet", backgrounds: "sheet", merits: "sheet", flaws: "sheet", morality: "sheet", techniques: "sheet", rituals: "sheet", generation: "sheet", "elder disciplines": "sheet", "health levels in parts": "sheet",
 };
 /** Labels known with nothing between them and their words: "Heals 1 a round". */
-const LEADS: Label[] = ["specializations", "powers", "heals", "resists", "items", "damage"];
+const LEADS: Label[] = ["specializations", "powers", "heals", "resists", "items", "damage", "pools"];
 
 type Labelled = { label: Label | null; heading: string; text: string };
 
@@ -196,7 +219,7 @@ function labelled(line: string): Labelled | null {
 
 // --- kinds, names and ratings --------------------------------------------------------------------
 
-type KindFound = { key: string; how: "name" | "also" | "near" | "clan"; said: string; rest: string };
+type KindFound = { key: string; how: "name" | "also" | "within" | "near" | "clan"; said: string; rest: string };
 
 const FILLER = new Set(["stock", "npc", "npcs", "rating", "rated", "a", "an", "the", "of", "kind", "type"]);
 
@@ -220,8 +243,14 @@ function kindIn(text: string, book: Book): KindFound | null {
     const key = Object.hasOwn(KINDS_ALSO, span[2]) ? KINDS_ALSO[span[2]]! : null;
     if (key && book.kinds.some((k) => k.key === key)) return { key, how: "also", said: words(span), rest: restOf(span[0], span[1]) };
   }
+  // What only says which of a kind it is says more than the kind, so its words are left too.
+  const all = () => trimmed(text.split(/\s+/).filter((w) => !FILLER.has(plain(w))).join(" "));
   for (const span of spans) {
-    if (book.clans.some((c) => plain(c) === span[2])) return { key: "vampire", how: "clan", said: words(span), rest: trimmed(text.split(/\s+/).filter((w) => !FILLER.has(plain(w))).join(" ")) };
+    const key = Object.hasOwn(KIND_WITHIN, span[2]) ? KIND_WITHIN[span[2]]! : null;
+    if (key && book.kinds.some((k) => k.key === key)) return { key, how: "within", said: words(span), rest: all() };
+  }
+  for (const span of spans) {
+    if (book.clans.some((c) => plain(c) === span[2])) return { key: "vampire", how: "clan", said: words(span), rest: all() };
   }
   for (const span of spans.filter(([from, to, said]) => from === to && said.length >= 5)) {
     const near = names.filter((n) => !n.said.includes(" ") && apart(n.said, span[2], 1) <= 1);
@@ -313,7 +342,7 @@ function headingOf(line: string, book: Book): Heading | null {
   }
   // "Stock 5 Vampire: Grusha".
   const kind = kindIn(after, book);
-  if (kind) return kind.how !== "clan" && kind.rest ? { name: kind.rest, words: kind.said, rating: rated.rating, stock: rated.stock, sure: true } : null;
+  if (kind) return kind.how !== "clan" && kind.how !== "within" && kind.rest ? { name: kind.rest, words: kind.said, rating: rated.rating, stock: rated.stock, sure: true } : null;
   return null;
 }
 
@@ -340,17 +369,52 @@ function trackMeant(name: string, book: Book): { what: TrackKind; guess: boolean
 }
 
 const PER_TURN = /[([]? {0,2}(?:(?:max|maximum|spends?|up to) {1,2}){0,2}(\d{1,2}) {0,2}(?:\/|per|a|an|each|every) {0,2}(?:round|rnd|rd|turn|trn)(?!\p{L}) {0,2}[)\]]?/iu;
+const EACH_TURN = new RegExp(PER_TURN.source, "giu");
+/** Words for how it comes back, which "1 per turn" after them is, and not what is spent. */
+const RECOVERS = /\b(?:re-?gen|regain|recover|refill|heal)/i;
 
-/** How much of it is spent a turn, "(2/round)" or "2 per turn", and the words without it. */
-function perTurnIn(text: string): { perTurn: number; rest: string } | null {
-  const found = PER_TURN.exec(text.slice(0, LINE_MAX));
-  return found && { perTurn: Number(found[1]), rest: `${text.slice(0, found.index)} ${text.slice(found.index + found[0].length)}`.trim() };
+/** Where the brackets opened at `from` close; -1 if they don't. */
+function closing(text: string, from: number): number {
+  let depth = 0;
+  for (let i = from; i < text.length; i++) {
+    if (text[i] === "(") depth++;
+    else if (text[i] === ")" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+type PerTurn = {
+  perTurn: number;
+  /** The words without it. */
+  rest: string;
+  /** What else is said in the same brackets: "(2 per turn, regains 1 an hour)". */
+  more: string;
+  at: number;
+};
+
+/** How much of it is spent a turn, "(2/round)" or "2 per turn". */
+function perTurnIn(text: string): PerTurn | null {
+  const near = text.slice(0, LINE_MAX);
+  for (const found of near.matchAll(EACH_TURN)) {
+    const [from, to] = [found.index, found.index + found[0].length];
+    if (/(?:re-?gen|regain|recover|refill|heal)\p{L}{0,6} {0,2}$/iu.test(near.slice(Math.max(0, from - 20), from))) continue;
+    const perTurn = Number(found[1]);
+    const open = near.lastIndexOf("(", from);
+    const close = open < 0 ? -1 : closing(near, open);
+    if (close >= to) {
+      const more = trimmed(`${trimmed(near.slice(open + 1, from))} ${trimmed(near.slice(to, close))}`);
+      return { perTurn, rest: `${text.slice(0, open)} ${text.slice(close + 1)}`.trim(), more, at: open };
+    }
+    return { perTurn, rest: `${text.slice(0, from)} ${text.slice(to)}`.trim(), more: "", at: from };
+  }
+  return null;
 }
 
 type Piece =
-  | { is: "track"; what: TrackKind; name: string; n: number; perTurn?: number; guess: boolean }
+  | { is: "track"; what: TrackKind; name: string; n: number; perTurn?: number; more: string; guess: boolean }
+  | { is: "spent"; name: string; n: number; perTurn: number; more: string }
   | { is: "armour"; name: string; n: number }
-  | { is: "perTurn"; n: number }
+  | { is: "perTurn"; name: string; n: number; more: string }
   | { is: "rating"; n: number; stock: boolean; words: string; guess?: string }
   | { is: "kind"; words: string }
   | { is: "attribute"; name: string; n: number }
@@ -370,26 +434,48 @@ function traitMeant(text: string, book: Book): { type: Specialization["type"]; n
   return found && { type: book.skills.includes(found.value) ? "skill" : "power", name: found.value, guess: found.guess };
 }
 
+/** An elder power by its name, or without its discipline: "Earth Shock" for "Potence: Earth Shock". */
+const elderMeant = (text: string, book: Book): Match<string> | null => {
+  const found = plain(text).includes(" ") || text.includes(":") ? nameMeant(text, book.elders) : null;
+  return found && (!found.guess || plain(text).length >= 9) ? found : null;
+};
+
 const guessed = (said: string, name: string, guess: boolean) => (guess ? `“${trimmed(said)}” read as ${name}` : "");
+
+const SYMBOLS = /[\p{Extended_Pictographic}\p{So}]/u;
+
+/** Pieces read already, as a line is looked at more than once: to find where blocks start, and to read them. */
+const piecesRead = new WeakMap<Book, Map<string, Piece | null>>();
 
 /** One piece of a line typed by hand: "Blood 10 (2/turn)", "Brawl: 15", "Stock 5 vampire". */
 function pieceOf(piece: string, book: Book): Piece | null {
-  if (piece.length > 120) return null;
+  // Symbols are no part of any name: what has them is kept as it is.
+  if (piece.length > 120 || SYMBOLS.test(piece)) return null;
+  let known = piecesRead.get(book);
+  if (!known || known.size > 5000) piecesRead.set(book, (known = new Map()));
+  let found = known.get(piece);
+  if (found === undefined) known.set(piece, (found = readPiece(piece, book)));
+  return found;
+}
+
+function readPiece(piece: string, book: Book): Piece | null {
   const turn = perTurnIn(piece);
   const text = trimmed(turn ? turn.rest : piece);
-  if (turn && (!text || trackMeant(text, book)?.what === "resource" || /^(?:can )?spends?$/i.test(text))) return { is: "perTurn", n: turn.perTurn };
+  if (turn && (!text || trackMeant(text, book)?.what === "resource" || /^(?:can )?spends?$/i.test(text))) return { is: "perTurn", name: text, n: turn.perTurn, more: turn.more };
   const after = /^(.{0,60}[^\d ]) {0,3}[:=–—(+-]{0,2} {0,3}(\d{1,3})(?: ?\/ ?(\d{1,3}))?\)?(?: {1,2}(?:boxes|levels|points|traits|pts|dots))?$/iu.exec(text);
   const before = /^(\d{1,3}) {1,3}(\D{2,60})$/u.exec(text);
   const [name, n] = after ? [trimmed(after[1]!), Number(after[2])] : before ? [trimmed(before[2]!), Number(before[1])] : [text, null];
   if (n !== null) {
     const track = trackMeant(name, book);
+    // "Blood 10/2": ten, two a turn. "Health 8/8" is eight.
+    const second = after?.[3] ? Number(after[3]) : null;
+    const spent = !turn && track?.what === "resource" && second !== null && second < n && second <= 10;
+    if (second !== null && second !== n && !spent) return null;
     if (track) {
-      // "Blood 10/2": ten, two a turn. "Health 8/8" is eight.
-      const second = after?.[3] ? Number(after[3]) : null;
-      const perTurn = turn?.perTurn ?? (track.what === "resource" && second !== null && second < n && second <= 10 ? second : undefined);
-      return { is: "track", what: track.what, name, n, perTurn, guess: track.guess || (perTurn !== undefined && !turn) };
+      const perTurn = turn?.perTurn ?? (spent ? second! : undefined);
+      return { is: "track", what: track.what, name, n, perTurn, more: turn?.more ?? "", guess: track.guess || spent };
     }
-    if (turn) return null;
+    if (turn) return name.length <= TRACK_NAME_MAX && !HITS.test(name) && !traitMeant(name, book) ? { is: "spent", name, n, perTurn: turn.perTurn, more: turn.more } : null;
     if (ARMOUR.has(plain(name))) return { is: "armour", name: name[0]!.toUpperCase() + name.slice(1), n };
     if (ATTRIBUTES.includes(plain(name))) return { is: "attribute", name: plain(name), n };
     // "Werewolf 4".
@@ -433,7 +519,14 @@ function looseLine(line: string, book: Book): { said: string; piece: Piece | nul
 
 // --- blocks ----------------------------------------------------------------------------------------
 
-type Block = { heading: Heading | null; lines: string[]; source: string[]; named: "clear" | "guess" | "none" };
+type Block = {
+  heading: Heading | null;
+  lines: string[];
+  source: string[];
+  named: "clear" | "guess" | "none";
+  /** Taken for another NPC's only because its health starts again. */
+  again?: boolean;
+};
 
 /** Whether a line is part of a stat block by itself: boxes, a known heading, or numbers it knows. */
 function isStat(line: string, book: Book): boolean {
@@ -460,11 +553,25 @@ function blocksIn(lines: string[], book: Book): { blocks: Block[]; leftOut: Left
     else leftOut.push({ what, text: text.join("\n") });
   };
   const start = (heading: Heading | null, source: string[], rest: string[], named: Block["named"]) => blocks.push({ heading, lines: [...rest], source: [...source, ...rest], named });
+  /** A paragraph's lines, to `first`; and another block where one starts partway down, with no blank line before it. */
+  const cutUp = (p: string[], first: (lines: string[]) => void) => {
+    let at = 0;
+    let begin = first;
+    for (let j = 1; j <= p.length; j++) {
+      const next = j < p.length ? headingOf(p[j]!, book) : null;
+      const starts = next && next.name && (next.sure || next.stock) && j + 1 < p.length && isStat(p[j + 1]!, book) && !headingOf(p[j + 1]!, book);
+      if (!starts && j < p.length) continue;
+      begin(p.slice(at, j));
+      if (!starts) return;
+      at = j;
+      begin = ([line, ...rest]) => start(next, [line!], rest, "clear");
+    }
+  };
   const stats = (from: string[]) => from.some((l) => isStat(l, book));
   const opens = (p: string[], next: string[] | undefined): { heading: Heading; named: Block["named"] } | null => {
     const heading = headingOf(p[0]!, book);
     if (heading && (heading.sure || stats(p.slice(1)) || (p.length === 1 && next && !headingOf(next[0]!, book) && stats(next)))) return { heading, named: "clear" };
-    if (p.length > 1 && p[0]!.length <= 80 && !isStat(p[0]!, book) && !SECTIONS.has(plain(p[0]!)) && !p[0]!.endsWith(":") && stats(p.slice(1)))
+    if (p.length > 1 && p[0]!.length <= 80 && !isStat(p[0]!, book) && !SECTIONS.has(plain(p[0]!)) && !p[0]!.endsWith(":") && !p[0]!.includes("=") && stats(p.slice(1)))
       return { heading: { name: p[0]!, words: "", stock: false, sure: false }, named: "guess" };
     return null;
   };
@@ -493,55 +600,107 @@ function blocksIn(lines: string[], book: Book): { blocks: Block[]; leftOut: Left
     if (found) {
       if (waiting) leave("title", waiting);
       waiting = null;
-      // Another block may start partway down, with no blank line before it.
-      let at = 0;
-      let heading = found;
-      for (let j = 1; j <= p.length; j++) {
-        const next = j < p.length ? headingOf(p[j]!, book) : null;
-        const starts = next && next.name && (next.sure || next.stock) && j + 1 < p.length && isStat(p[j + 1]!, book) && !headingOf(p[j + 1]!, book);
-        if (!starts && j < p.length) continue;
-        start(heading.heading, [p[at]!], p.slice(at + 1, j), heading.named);
-        if (starts) {
-          at = j;
-          heading = { heading: next, named: "clear" };
-        }
-      }
-      return;
+      return cutUp(p, ([line, ...rest]) => start(found.heading, [line!], rest, found.named));
     }
     const current = blocks.at(-1);
     if (stats(p) && (waiting || !current)) {
-      const name = waiting?.[0];
-      start(name ? { name, words: "", stock: false, sure: false } : null, waiting ?? [], p, name ? "guess" : "none");
+      const above = waiting ?? [];
+      const name = above[0];
       waiting = null;
-      return;
+      return cutUp(p, (lines) => start(name ? { name, words: "", stock: false, sure: false } : null, above, lines, name ? "guess" : "none"));
     }
-    if (current) {
-      current.lines.push(...p);
-      current.source.push("", ...p);
-      return;
-    }
+    if (current)
+      return cutUp(p, (lines) => {
+        for (const l of lines) current.lines.push(l);
+        current.source.push("");
+        for (const l of lines) current.source.push(l);
+      });
     if (waiting) leave("text", waiting);
     waiting = null;
     if (p.length === 1 && p[0]!.length <= 80) waiting = p;
     else leave("text", p);
   });
   if (waiting) leave("text", waiting);
-  return { blocks, leftOut };
+  return { blocks: blocks.flatMap((b) => healthAgain(b, book)), leftOut };
+}
+
+/** Laid out as Copy has it, line by line. */
+const isCopied = (block: Block) => !!block.heading?.words && !!block.lines[0] && !!copiedRows(block.lines[0]) && block.lines.every((l) => copiedRows(l) || !rowsIn(l, undefined, false));
+
+/** What a line says of health: the block's own, or that of a member by number, "Guard 2: ☐☐". */
+function healthIn(line: string, book: Book): "own" | "member" | null {
+  for (const part of drawnApart(line)) {
+    const drawn = drawnRows(part, book);
+    if (drawn?.rows.some((r) => r.what === "health")) return /\d$/.test(drawn.label) ? "member" : "own";
+    if (!drawn && looseLine(part, book)?.some(({ piece: p }) => p?.is === "track" && p.what === "health")) return "own";
+  }
+  return null;
+}
+
+/**
+ * Two blocks run together: a second health, after lines that say other things than what is
+ * counted, is another NPC's. Its name is the clear first line before it, or else the line just
+ * above, which staff are asked to check. A group has one health line for each of them.
+ */
+function healthAgain(block: Block, book: Book): Block[] {
+  if (isCopied(block) || (countIn(block.heading?.name ?? "").count ?? 1) > 1) return [block];
+  if (block.lines.some((l) => ["count", "members"].includes(labelled(l)?.label ?? ""))) return [block];
+  const says = (l: string, what: Piece["is"][]) => !!looseLine(l, book)?.every((f) => f.piece && what.includes(f.piece.is));
+  const found: Block[] = [];
+  let { heading, named, again } = block;
+  let from = 0;
+  let last = -1;
+  let others = false;
+  // Its lines within its source, which has the blank ones and those before them too.
+  const at = block.source.flatMap((l, i) => (l ? [i] : [])).slice(-block.lines.length);
+  const end = (to: number) => {
+    const sourceFrom = found.length ? at[from]! : 0;
+    const lines = block.lines.slice(from, to);
+    found.push({ heading, named, again, lines: found.length && heading ? lines.slice(1) : lines, source: block.source.slice(sourceFrom, to < block.lines.length ? at[to] : undefined) });
+  };
+  block.lines.forEach((l, i) => {
+    const health = healthIn(l, book);
+    if (health !== "own" || !others) {
+      if (health) [last, others] = [i, false];
+      else if (last >= 0 && !drawnRows(l, book) && !says(l, ["track", "spent", "armour", "perTurn"])) others = true;
+      return;
+    }
+    const between = block.lines.slice(last + 1, i).findIndex((x) => !!headingOf(x, book)?.sure);
+    const clear = between < 0 ? -1 : last + 1 + between;
+    let first = i;
+    while (first - 1 > last && says(block.lines[first - 1]!, ["rating", "kind"])) first--;
+    const above = first - 1 > last ? block.lines[first - 1]! : "";
+    const isName = above && above.length <= 80 && !isStat(above, book) && !SECTIONS.has(plain(above)) && !/[:.!?;,]$/.test(above) && !pieces(above).every((p) => traitMeant(p, book));
+    const to = clear >= 0 ? clear : isName ? first - 1 : first;
+    end(to);
+    from = to;
+    heading = clear >= 0 ? headingOf(block.lines[to]!, book) : isName ? { name: above, words: "", stock: false, sure: false } : null;
+    named = clear >= 0 ? "clear" : isName ? "guess" : "none";
+    again = clear < 0;
+    [last, others] = [i, false];
+  });
+  end(block.lines.length);
+  return found;
 }
 
 // --- a block -----------------------------------------------------------------------------------------
+
+/** Whether it is a kind's numina, or a pool of its own. */
+const isKindsOwn = (name: string, book: Book) => book.kinds.some((k) => [...k.numina, ...(k.pools ?? [])].some((x) => plain(x.name) === plain(name)));
 
 /** A track's name at the end of some words, "Member 1 Health", and those before it. */
 function trackAtEnd(words: string, book: Book): { name: string; before: string } | null {
   const tokens = trimmed(words.replace(PER_TURN, " ")).split(/\s+/);
   for (let n = Math.min(3, tokens.length); n > 0; n--) {
     const name = tokens.slice(-n).join(" ");
+    // "True Faith" has a name of its own, whoever spends Faith.
+    if (n > 1 && isKindsOwn(name, book)) return null;
     if (trackMeant(name, book) && !trackMeant(name, book)!.guess) return { name, before: trimmed(tokens.slice(0, -n).join(" ")) };
   }
   return null;
 }
 
-type SaidRow = { name: string; boxes: number; perTurn?: number; what: TrackKind | null; plainBox: boolean; guess: boolean };
+type SaidRow = { name: string; boxes: number; perTurn?: number; more?: string; what: TrackKind | null; plainBox: boolean; guess: boolean };
 type SaidRows = { label: string; rows: SaidRow[]; text: string };
 
 const COPIED_TURN = /^(.*\S) \((\d{1,3})\/round\)$/;
@@ -564,6 +723,14 @@ function copiedSaid(copied: CopiedRows, book: Book): SaidRows {
   return { label: copied.label, rows, text: copied.text };
 }
 
+/** "Health 5, Tarred coat ☐☐☐" as two lines: what is said in numbers, and what is drawn. */
+export function drawnApart(line: string): string[] {
+  if (line.length > LINE_MAX || !rowsIn(line)) return [line];
+  const parts = splitOutside(line, /[,;]/);
+  const said = parts.filter((p) => !rowsIn(p));
+  return said.length && said.length < parts.length && said.every((p) => /\d\)?$/.test(p)) ? [said.join(", "), ...parts.filter((p) => rowsIn(p))] : [line];
+}
+
 const NUMBERED = /^#?\d{1,2}[.):]?$/;
 
 /** "☐☐☐ health  ☐☐ blood": names that come after their boxes, put before them. */
@@ -580,32 +747,50 @@ function nameAfter(found: Rows, book: Book) {
   found.after = "";
 }
 
-/** The rows of a line drawn by hand: which member's they are, and each one's name. */
+/** The rows of a line drawn by hand: which member's they are, each one's name, and what else is said there. */
 function drawnRows(line: string, book: Book): SaidRows | null {
   const found = rowsIn(line, (w) => !!trackAtEnd(w, book));
   if (!found) return null;
+  // "They owe Wren money 💰💰" is no row of boxes.
+  if (found.rows.length === 1 && !isBox(found.rows[0]!.drawn) && !/[:)] *$/.test(found.rows[0]!.before) && trimmed(found.rows[0]!.before).split(" ").length > 3 && !trackAtEnd(found.rows[0]!.before, book)) return null;
   nameAfter(found, book);
   const rows: SaidRow[] = [];
-  let label = "";
-  /** Words straight after a row that are about it: "(2/round)", or its number of boxes again. */
-  const about = (words: string): string => {
+  const before: string[] = [];
+  const words: string[] = [];
+  /** Words straight after a row that are about it: "(2/round)", its number of boxes again, or a remark in brackets. */
+  const about = (text: string): string => {
     const last = rows.at(-1);
-    if (!last) return words;
-    const turn = perTurnIn(words.slice(0, 40));
-    let rest = words;
-    if (turn && !trimmed(words.slice(0, words.search(/\d/)))) {
+    if (!last) return text;
+    let rest = text;
+    const turn = last.perTurn === undefined ? perTurnIn(rest) : null;
+    if (turn && !trimmed(rest.slice(0, turn.at))) {
       last.perTurn = turn.perTurn;
-      rest = words.replace(PER_TURN, " ");
+      last.more = turn.more;
+      rest = turn.rest;
     }
-    const again = /^ {0,3}[=([]{0,2} {0,2}(\d{1,3}) {0,2}[)\]]?/.exec(rest);
-    return again && Number(again[1]) === last.boxes ? rest.slice(again[0].length) : rest;
+    const again = /^ {0,3}[=([]{0,2} {0,2}(\d{1,3})(?![\p{L}\d]) {0,2}[)\]]?/u.exec(rest);
+    if (again && Number(again[1]) === last.boxes) rest = rest.slice(again[0].length);
+    const open = rest.search(/\S/);
+    const close = rest[open] === "(" ? closing(rest, open) : -1;
+    if (close < 0) return rest;
+    const aside = trimmed(rest.slice(open + 1, close));
+    words.push(perTurnIn(aside) ? `${last.name || "Boxes"}: ${aside}` : aside);
+    return rest.slice(close + 1);
   };
   for (const r of found.rows) {
-    const words = about(r.before);
-    const turn = perTurnIn(words);
-    const parts = (turn ? turn.rest : words).split(GAP).map(trimmed).filter(Boolean);
+    const parts = splitOutside(about(r.before), /[,;]| {3}|\. /).map(trimmed).filter(Boolean);
     let name = parts.pop() ?? "";
-    if (NUMBERED.test(name)) name = "";
+    let turn = perTurnIn(name);
+    // "Blood, 2 a turn: ☐☐".
+    if (turn && !trimmed(turn.rest) && parts.length) turn = { ...turn, rest: parts.pop()! };
+    if (turn) name = trimmed(turn.rest);
+    const last = rows.at(-1);
+    if (NUMBERED.test(name)) name = last ? name : "";
+    const aside = lastBrackets(name);
+    if (aside && trackAtEnd(aside.outside, book)) {
+      words.push(aside.inside);
+      name = aside.outside;
+    }
     const end = name ? trackAtEnd(name, book) : null;
     if (end?.before) {
       parts.push(end.before);
@@ -619,18 +804,20 @@ function drawnRows(line: string, book: Book): SaidRows | null {
       parts.push(name);
       name = "Health";
     }
-    if (parts.length) label = [label, ...parts].filter(Boolean).join(" ");
-    const last = rows.at(-1);
+    // What comes before the first row says whose it is; between two, it is more about them.
+    (last ? words : before).push(...parts);
     if (!name && last) {
       last.boxes += r.boxes;
+      last.perTurn ??= turn?.perTurn;
       continue;
     }
     const known = trackMeant(name, book);
     const coloured: TrackKind | null = r.drawn === "🟥" ? "health" : r.drawn === "🔴" ? "resource" : r.drawn === "🔵" ? "willpower" : null;
-    rows.push({ name, boxes: r.boxes, perTurn: turn?.perTurn, what: known?.what ?? (name ? null : coloured), plainBox: false, guess: known?.guess ?? !name });
+    rows.push({ name, boxes: r.boxes, perTurn: turn?.perTurn, more: turn?.more, what: known?.what ?? (name ? null : coloured), plainBox: false, guess: known?.guess ?? !name });
   }
-  const text = trimmed(about(found.after));
-  return { label: NUMBERED.test(label) ? "" : label, rows, text };
+  words.push(trimmed(about(found.after)));
+  const label = before.join(" ");
+  return { label: NUMBERED.test(label) ? "" : label, rows, text: words.filter(Boolean).join(". ") };
 }
 
 const COMBAT = /^Initiative \d{1,3}\..*\bDodge \d{1,3}/;
@@ -638,6 +825,19 @@ const GIANT = /^(alpha|beta|delta|omega)\b/i;
 const HITS = /\b(?:damage|dmg|agg|aggravated|lethal)\b/i;
 /** Copy's headings, and each line's key on a stat block. */
 const COPIED: Record<string, string> = { Specialisations: "specialisations", Powers: "powers", Pools: "pools", Damage: "damage", Carries: "items" };
+
+/** Where `at` first matches, but not inside brackets that close: "Dodge (with a cleaver, or a hook), Brawl". */
+function cutOutside(text: string, at: RegExp): number {
+  let from = 0;
+  for (;;) {
+    const cut = text.slice(from).search(at);
+    const open = text.indexOf("(", from);
+    if (cut < 0 || open < 0 || from + cut < open) return cut < 0 ? -1 : from + cut;
+    const close = closing(text, open);
+    if (close < 0) return from + cut;
+    from = close + 1;
+  }
+}
 
 /** Names in a list, "Potence, Brawl and Dodge", each with a number if it has one. */
 function listed(text: string, names: readonly string[]): { said: string; n: number | null }[] {
@@ -648,17 +848,20 @@ function listed(text: string, names: readonly string[]): { said: string; n: numb
     // A name with a comma or "and" in it is one name.
     const whole = byLength.find((n) => rest.toLowerCase().startsWith(n.toLowerCase()) && !/^[\p{L}\d]/u.test(rest.slice(n.length)));
     const tail = whole ? rest.slice(whole.length) : rest;
-    const cut = tail.search(/[,;/&•]| {3}| and |\. |\.$/);
+    const cut = cutOutside(tail, /[,;/&•]| {3}| and |\. |\.$/);
     const said = (whole ?? "") + (cut < 0 ? tail : tail.slice(0, cut));
     rest = cut < 0 ? "" : tail.slice(cut).replace(/^(?:[,;/&•.]| {3}| and )/, "").trim().replace(/^and /, "");
     const number = /^(.{1,100}?)[ :(+x–-]{0,4}(\d{1,2})\)?$/.exec(said.trim().slice(0, 110));
     const dots = /^(.{1,100}?) {0,2}([•●]{1,10})$/u.exec(said.trim().slice(0, 110));
-    const one = number ? { said: trimmed(number[1]!), n: Number(number[2]) } : dots ? { said: trimmed(dots[1]!), n: dots[2]!.length } : { said: trimmed(said), n: null };
+    const one = number && !open(number[1]!) ? { said: trimmed(number[1]!), n: Number(number[2]) } : dots ? { said: trimmed(dots[1]!), n: dots[2]!.length } : { said: trimmed(said), n: null };
     if (one.said) found.push(one);
   }
   if (rest) found.push({ said: rest, n: null });
   return found;
 }
+
+/** Whether it ends inside brackets. */
+const open = (text: string) => text.lastIndexOf("(") > text.lastIndexOf(")");
 
 /** The kind's pools of its own that a Stock NPC of this rating has, as the server works them out (rules/npc_kinds.py). */
 export function kindPools(kind: NpcKind, rating: number, specializations: Specialization[]): Track[] {
@@ -668,6 +871,8 @@ export function kindPools(kind: NpcKind, rating: number, specializations: Specia
     .filter((p) => (p.from_rating ?? 0) <= rating && (!p.needs.length || p.needs.some((n) => powers.some((s) => (n.endsWith(": *") ? s.startsWith(n.slice(0, -1)) : s === n)))))
     .map((p) => ({ name: p.name, boxes: amount(p.most) }));
 }
+
+const joined = (...parts: string[]) => parts.filter(Boolean).map((p, i, all) => (i < all.length - 1 && !/[.!?]$/.test(p) ? `${p}.` : p)).join(" ");
 
 /** Signs of a full sheet: what a Stock NPC has none of. */
 function looksSheeted(block: Block, book: Book, stock: boolean): boolean {
@@ -701,16 +906,17 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
     if (!npc.guesses[part]?.includes(words)) npc.guesses[part] = [npc.guesses[part], words].filter(Boolean).join(". ");
   };
   const copies = block.lines.map((l) => copiedRows(l));
-  npc.copied = !!heading && !!copies[0] && block.lines.every((l, i) => copies[i] || !rowsIn(l));
+  npc.copied = isCopied(block);
   // A list's own number is not its name: "2. Wren".
   const counted = countIn((heading?.name ?? "").replace(npc.copied ? /^$/ : /^\d{1,2}[.)] {1,3}(?=\S)/, ""));
-  npc.name = counted.count === undefined ? counted.name : npc.name;
+  npc.name = (counted.count === undefined ? counted.name : npc.name).replace(npc.copied ? /^$/ : / {2,}/g, " ");
   if (npc.sheeted) {
     npc.name = counted.name;
     return npc;
   }
   if (block.named === "none") guess("name", "No name found: give it one");
   else if (block.named === "guess") guess("name", "Its first line, taken for its name");
+  if (block.again) guess("name", "Taken for another NPC, as its health starts again: check that it is one");
 
   const extra = (text: string, to: Place = npc.copied ? "block" : "notes") => {
     if (text.trim()) npc.extras.push({ text: text.trim(), to: text.length > TEXT_MAX ? "notes" : to });
@@ -746,19 +952,59 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
   const traits = (heading: string, text: string, isPowers: boolean) => {
     const missed: string[] = [];
     for (const { said, n } of listed(text, [...book.disciplines, ...book.skills])) {
-      const found = traitMeant(said, book);
+      let found = traitMeant(said, book);
+      const aside = lastBrackets(said);
+      if (aside?.outside && (!found || found.guess)) {
+        // "Dodge (if cornered, Fortitude)": what is in the brackets is for staff to place.
+        found = traitMeant(aside.outside, book);
+        if (found) extra(n === null ? said : `${said} ${n}`);
+      }
+      if (!found || found.guess) {
+        const elder = elderMeant(said, book);
+        if (elder) {
+          elders.push({ said, power: elder.value });
+          continue;
+        }
+      }
       if (found?.type === "skill" && n !== null && n > DOTS_MAX) npc.pools.push({ name: found.name, total: n });
       if (found) {
-        specialise(found.type, found.name, guessed(said, found.name, found.guess));
+        specialise(found.type, found.name, guessed(aside?.outside || said, found.name, found.guess));
         if (found.type === "power") npc.powers.push({ name: found.name, dots: n });
       } else if (isPowers) npc.powers.push({ name: said, dots: n });
       else missed.push(n === null ? said : `${said} ${n}`);
     }
     if (missed.length) extra(`${heading}: ${missed.join(", ")}`);
   };
+  const elders: { said: string; power: string }[] = [];
   const note = (key: "heals" | "resists", heading: string, text: string) => {
     if (npc[key] !== undefined || text.length > NOTE_MAX || !text) return extra(`${heading}: ${text}`);
     npc[key] = text;
+  };
+  /** "Heals 1 a round, resists silver": either, or both. False if it is neither. */
+  const heals = (l: string): boolean => {
+    const each = l.slice(0, LINE_MAX).split(/[,;.] {1,3}(?:and )?(?=(?:heals?|resists?|soaks?|regen(?:erate)?s?)[ :])/i);
+    const parts = [...each.slice(0, -1), each.at(-1)! + l.slice(LINE_MAX)].map((p) => ({ p, said: labelled(p) }));
+    if (!parts.every(({ said }) => said?.label === "heals" || said?.label === "resists")) return false;
+    for (const { p, said } of parts) {
+      // "Soak 1 if grappled" says more than "1 if grappled" does.
+      const whole = !/^(?:heal|resist)|[:=]$/i.test(said!.heading + (p[said!.heading.length] ?? ""));
+      const key = said!.label as "heals" | "resists";
+      if (whole && npc[key] !== undefined) extra(p);
+      else note(key, said!.heading, (whole ? p : said!.text).replace(/\.$/, ""));
+    }
+    return true;
+  };
+  /** Words beside a row of boxes: how it heals, what it resists and numbers are read, and what is left is given back. */
+  const beside = (text: string): string => {
+    const parts = text.split(/(?<=\.) +/);
+    if (parts.length > 40) return text;
+    return parts
+      .filter((p) => {
+        if (!/[^\p{P} ]/u.test(p) || heals(p)) return false;
+        const found = looseLine(p.replace(/\.$/, ""), book);
+        return !found?.every((f) => f.piece && piece(f.piece));
+      })
+      .join(" ");
   };
 
   /** Copy's own line, by its heading; false for one that isn't. */
@@ -798,18 +1044,30 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
   const piece = (p: Piece) => {
     if (p.is === "track") {
       if (p.what === "sheet") return false;
+      // Which of a kind's own it is may not be what this one spends.
+      if (p.what === "resource" && !Object.hasOwn(TRACKS, plain(p.name)) && !p.guess) {
+        boxLines.push({ label: "", rows: [{ name: p.name, boxes: p.n, perTurn: p.perTurn, more: p.more, what: "resource", plainBox: false, guess: false }], text: "" });
+        return true;
+      }
       const part = p.what;
       if (npc[part] !== undefined) return false;
       npc[part] = p.n;
-      if (p.perTurn !== undefined) npc.perTurn = p.perTurn;
+      if (p.perTurn !== undefined) {
+        if (npc.perTurn !== undefined && npc.perTurn !== p.perTurn) mores.push({ name: p.name, more: `${npc.perTurn} a round` });
+        npc.perTurn = p.perTurn;
+      }
       if (p.guess) guess(part, `Read from “${p.name} ${p.n}”`);
-      if (part === "resource") resourceName ??= p.name;
+      if (part === "resource") resourceNames.push(p.name);
+      if (p.more) mores.push({ name: p.name, more: p.more });
+    } else if (p.is === "spent") {
+      boxLines.push({ label: "", rows: [{ name: p.name, boxes: p.n, perTurn: p.perTurn, more: p.more, what: null, plainBox: false, guess: false }], text: "" });
     } else if (p.is === "armour") {
       npc.tracks = [...(npc.tracks ?? []), { name: p.name, boxes: p.n }];
       guess("tracks", `“${p.name} ${p.n}” read as a track of its own`);
     } else if (p.is === "perTurn") {
       if (npc.perTurn !== undefined) return false;
       npc.perTurn = p.n;
+      if (p.more) mores.push({ name: p.name, more: p.more });
     } else if (p.is === "rating") {
       if (npc.rating !== undefined && npc.rating !== p.n) return false;
       npc.rating = p.n;
@@ -828,7 +1086,9 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
     }
     return true;
   };
-  let resourceName: string | undefined;
+  const resourceNames: string[] = [];
+  /** What else is said of what it spends, by its name. */
+  const mores: { name: string; more: string }[] = [];
 
   /** A line typed by hand. */
   const looser = (l: string) => {
@@ -840,6 +1100,7 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
         return traits(said.heading, text, said.label === "powers");
       case "heals":
       case "resists":
+        if (heals(l)) return;
         return note(said.label, said.heading, text);
       case "notes":
         npc.notes = [npc.notes, text].filter(Boolean).join("\n");
@@ -870,7 +1131,7 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
           return;
         }
         const names = text.split(/[,;]/).map((n) => n.trim()).filter(Boolean);
-        if (!names.length || names.length > GROUP_MAX || names.some((n) => n.length > TRACK_NAME_MAX)) return extra(l);
+        if (!names.length || names.length > GROUP_MAX || names.some((n) => n.length > TRACK_NAME_MAX) || npc.members) return extra(l);
         npc.members = Object.fromEntries(names.map((n, i) => [i + 1, n]));
         return;
       }
@@ -878,13 +1139,14 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
         const found = GIANT.exec(text);
         if (!found) return extra(l);
         npc.giant = found[1]!.toLowerCase() as Giant;
+        if (trimmed(text.slice(found[0].length)).replace(".", "")) extra(l);
         return;
       }
       case "pools": {
-        const all = /^(\d{1,3})(?: ?[,;]? ?special(?:i[sz]ed|ty|ties) ?:? ?(\d{1,3}))?\.?$/i.exec(text);
+        const all = /^(\d{1,3})(?: un-?speciali[sz]ed)?(?: ?[,;/]? ?(?:(?:speciali[sz]ed|specialty|specialties) ?:? ?(\d{1,3})|(\d{1,3}) speciali[sz]ed))?\.?$/i.exec(text);
         if (all) {
           npc.pools.push({ name: "", total: Number(all[1]) });
-          if (all[2]) npc.pools.push({ name: "specialised", total: Number(all[2]) });
+          if (all[2] ?? all[3]) npc.pools.push({ name: "specialised", total: Number(all[2] ?? all[3]) });
           return;
         }
         break;
@@ -893,8 +1155,9 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
         return extra(l);
     }
     // "Obfuscate, Stealth, Brawl", or one alone on its line.
-    const named = said || l.length > LINE_MAX ? [] : pieces(l).map((p) => traitMeant(p, book));
-    if (named.length && named.every((t) => t && !t.guess)) return named.forEach((t) => specialise(t!.type, t!.name, "A line of names alone, taken for these"));
+    const named = said || l.length > LINE_MAX ? [] : pieces(l).map((p) => ({ p, trait: traitMeant(p, book), elder: elderMeant(p, book) }));
+    if (named.length && named.every(({ trait, elder }) => (trait && !trait.guess) || elder))
+      return named.forEach(({ p, trait, elder }) => (elder ? elders.push({ said: p, power: elder.value }) : specialise(trait!.type, trait!.name, "A line of names alone, taken for these")));
     const labelledPools = said?.label === "pools" || said?.label === "attacks";
     const found = looseLine(labelledPools ? text : l, book);
     // An attack with its damage is kept as it was written, whatever else it says.
@@ -912,54 +1175,80 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
       else if (!copiedLine(l)) extra(l);
       return;
     }
-    const drawn = drawnRows(l, book);
-    if (drawn) boxLines.push(drawn);
-    else looser(l);
+    for (const part of drawnApart(l)) {
+      const drawn = drawnRows(part, book);
+      if (drawn) boxLines.push({ ...drawn, text: beside(drawn.text) });
+      else looser(part);
+    }
   });
 
   // Its kind: what it is called, what it spends, or what it can do.
   const plainKind = (key: string) => {
     npc.kind = key;
   };
-  const spends = boxLines.flatMap((b) => b.rows).find((r) => r.what === "resource")?.name ?? resourceName;
+  /** The words beside its kind, listed before the lines under them. */
+  const sayRest = () => {
+    const under = npc.extras.splice(0);
+    kindWords.forEach(looser);
+    for (const e of under) npc.extras.push(e);
+  };
+  const rowsAll = boxLines.flatMap((b) => b.rows);
+  const spends = [...rowsAll.filter((r) => r.what === "resource").map((r) => r.name), ...resourceNames].map(plain);
+  const spent = npc.copied ? undefined : book.kinds.find((k) => !k.custom && k.resource.name && k.resource.name !== "Blood" && spends.includes(plain(k.resource.name)));
+  let own: SaidRow | undefined;
   const found = kindSaid as KindFound | null;
   if (found) {
     plainKind(found.key);
     if (found.how === "near") guess("kind", `Read from “${found.said}”`);
     if (found.how === "clan") guess("kind", `“${found.said}” is a clan, so a vampire`);
+    if (found.how === "within") guess("kind", `“${found.said}” taken for a ${book.kinds.find((k) => k.key === found.key)!.name}`);
     // Copy's own words for its kind are kept as that line.
-    if (!npc.copied) kindWords.forEach(looser);
+    if (!npc.copied) sayRest();
+  } else if (spent) {
+    plainKind(spent.key);
+    guess("kind", `${kindWords.length ? `No kind is called “${kindWords[0]}”, but it` : "Not said: it"} spends ${spent.resource.name}`);
+    if (kindWords.length) sayRest();
+    else npc.unsaid.push("kind");
   } else if (kindWords.length) {
     npc.kind = "custom";
-    const row = boxLines.flatMap((b) => b.rows).find((r) => r.what === "resource") ?? (npc.copied ? undefined : boxLines.flatMap((b) => b.rows).find((r) => !r.what && r.perTurn !== undefined));
+    own = rowsAll.find((r) => r.what === "resource") ?? (npc.copied || npc.resource !== undefined ? undefined : rowsAll.find((r) => !r.what && r.perTurn !== undefined));
+    const row = own;
+    const said = row?.more ? row : mores[0];
+    const regains = said?.more && said.more.length <= NOTE_MAX && RECOVERS.test(said.more) ? said.more : "";
+    if (regains) said!.more = "";
     const size = row?.boxes ?? npc.resource;
     npc.custom = {
       name: kindWords[0]!.slice(0, 60),
       nature: "supernatural",
-      resource: { name: (row?.name ?? resourceName ?? "Blood").slice(0, TRACK_NAME_MAX), size: Math.min(50, Math.max(1, size ?? 10)), per_turn: Math.min(10, row?.perTurn ?? npc.perTurn ?? (npc.copied ? 0 : 1)), regains: "" },
+      resource: { name: (row?.name || resourceNames[0] || "Blood").slice(0, TRACK_NAME_MAX), size: Math.min(50, Math.max(1, size ?? 10)), per_turn: Math.min(10, row?.perTurn ?? npc.perTurn ?? (npc.copied ? 0 : 1)), regains },
     };
     guess("kind", `No kind is called “${kindWords[0]}”, so a custom one: check whether it is mortal, and what it spends`);
     kindWords.slice(1).forEach((w) => extra(w));
   } else {
-    const spent = spends ? book.kinds.find((k) => !k.custom && k.resource.name && k.resource.name !== "Blood" && plain(k.resource.name) === plain(spends)) : undefined;
-    if (spent) {
-      plainKind(spent.key);
-      guess("kind", `Not said: it spends ${spent.resource.name}`);
-    } else guess("kind", "Not said");
+    guess("kind", "Not said");
     npc.unsaid.push("kind");
   }
   const kindOf = book.kinds.find((k) => k.key === npc.kind);
+
+  // "Rage 10, Blood 5": what this kind spends is Rage, whichever is said in numbers.
+  if (npc.resource !== undefined && !npc.copied && kindOf && !kindOf.custom && resourceNames[0] && plain(resourceNames[0]) !== plain(kindOf.resource.name) && rowsAll.some((r) => plain(r.name) === plain(kindOf.resource.name))) {
+    npc.tracks = [...(npc.tracks ?? []), { name: resourceNames[0], boxes: npc.resource }];
+    if (npc.perTurn !== undefined) mores.push({ name: resourceNames[0], more: `${npc.perTurn} a round` });
+    npc.resource = npc.perTurn = undefined;
+  }
+  for (const b of boxLines) for (const r of b.rows) if (r.more) b.text = joined(b.text, `${r.name}: ${r.more}`);
 
   // Its rows of boxes: one line of them, or one for each member of a group.
   const members: SaidRows[] = [];
   for (const b of boxLines) {
     const last = members.at(-1);
-    const again = b.rows.some((r) => r.what && last?.rows.some((x) => x.what === r.what));
+    // Rage and Blood are two things of one NPC's; two of either are two NPCs'.
+    const again = b.rows.some((r) => r.what && last?.rows.some((x) => x.what === r.what && (r.what !== "resource" || plain(x.name) === plain(r.name))));
     if (!last || again || (npc.copied && b.label)) members.push({ ...b, rows: [...b.rows] });
     else {
       last.rows.push(...b.rows);
       last.label ||= b.label;
-      last.text = [last.text, b.text].filter(Boolean).join(" ");
+      last.text = joined(last.text, b.text);
     }
   }
   if (counted.count !== undefined && !(npc.copied && members.length < 2 && counted.count > 1)) {
@@ -979,16 +1268,26 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
   if (npc.copied) npc.count ??= 1;
   const group = (npc.count ?? 1) > 1;
 
-  const rowSaid = (r: SaidRow) => `${r.name || "Boxes"} ${r.boxes}`;
+  const rowSaid = (r: SaidRow) => `${r.name || "Boxes"} ${r.boxes}${r.perTurn === undefined ? "" : ` (${r.perTurn} a round)`}`;
   const unnamed: SaidRow[] = [];
   const [first, ...others] = members;
   const tracks: Track[] = [];
   const pools = kindOf && npc.rating !== undefined && !group ? kindPools(kindOf, npc.rating, npc.specializations ?? []) : [];
+  /** Things said of its boxes that have no other place. */
+  const besides: string[] = [];
+  const isOwn = (r: SaidRow) => plain(r.name) === plain(kindOf!.resource.name);
+  const hasOwn = !!kindOf?.resource.name && !kindOf.custom && !npc.copied && !!first?.rows.some(isOwn);
   for (const r of first?.rows ?? []) {
-    const what = r.what === "resource" && kindOf && kindOf.resource.name && !npc.copied && !TRACKS[plain(r.name)] && plain(r.name) !== plain(kindOf.resource.name) && !kindOf.custom ? null : r.what;
-    if (what && what !== "sheet" && npc[what] === undefined) {
+    const other = r.what === "resource" && !!kindOf?.resource.name && !kindOf.custom && !npc.copied && !isOwn(r) && (hasOwn || !Object.hasOwn(TRACKS, plain(r.name)));
+    const what = r === own ? "resource" : other ? null : r.what;
+    const fills = !!what && what !== "sheet" && npc[what] === undefined;
+    if (r.perTurn !== undefined && !npc.copied) {
+      if (fills && what === "resource") npc.perTurn ??= r.perTurn;
+      if (!fills || what !== "resource" || npc.perTurn !== r.perTurn) besides.push(`${r.name || "Boxes"}: ${r.perTurn} a round`);
+    }
+    if (fills) {
       npc[what] = r.boxes;
-      if (what === "resource" && r.perTurn !== undefined) npc.perTurn = r.perTurn;
+      if (npc.copied && what === "resource" && r.perTurn !== undefined) npc.perTurn = r.perTurn;
       if (r.guess) guess(what, r.name ? `Read from “${r.name}”` : "Its boxes have no name");
     } else if (!r.name) unnamed.push(r);
     else {
@@ -1019,11 +1318,21 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
     npc.resists ??= "";
   }
   const rowsOf = (m: SaidRows) => m.rows.map((r) => `${r.what ?? r.name}:${r.boxes}`).join("|");
+  if (!npc.copied) {
+    for (const { name, more } of mores) if (more) besides.push(name ? `${name}: ${more}` : more);
+    if (besides.length && !first) extra(besides.join(". "));
+    else if (first) first.text = joined(first.text, ...besides);
+  }
+  if (!group && !npc.copied && members.length > 1) {
+    first!.text = joined(...members.map((m) => m.text));
+    others.forEach((m) => (m.text = ""));
+  }
   members.forEach((m, i) => {
     const n = i + 1;
     if (group) {
       const name = m.label && plain(m.label) !== `member ${n}` ? m.label : "";
-      if (name && name.length <= TRACK_NAME_MAX) npc.members = { ...npc.members, [n]: name };
+      const taken = npc.members?.[n] ?? name;
+      if (name && name.length <= TRACK_NAME_MAX && taken === name) npc.members = { ...npc.members, [n]: name };
       else if (name) extra(name);
       if (m.text) npc.lines.push({ key: `member:${n}`, label: "", text: m.text });
     } else if (npc.copied) {
@@ -1034,7 +1343,7 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
     }
   });
   others.forEach((m, i) => {
-    if (rowsOf(m) === rowsOf(first!)) return;
+    if (rowsOf(m) === rowsOf(first!) && m.rows.every((r, j) => r.perTurn === undefined || r.perTurn === first!.rows[j]!.perTurn)) return;
     const name = m.label || `Member ${i + 2}`;
     extra(`${name}: ${m.rows.map(rowSaid).join(", ")}`, "notes");
     guess("health", `${name}'s boxes differ: a group's members share one number, here the first's`);
@@ -1045,6 +1354,16 @@ function readBlock(block: Block, id: number, book: Book): ReadNpc {
     guessRating(npc, kindOf, guess);
   }
   specialisedPools(npc, guess);
+  if (elders.length) {
+    const has = (name: string) => npc.specializations?.some((s) => s.name === name);
+    const given = elders.filter((e) => has(ELDER) && has(e.power.slice(0, e.power.indexOf(": "))));
+    const kept = elders.filter((e) => !given.includes(e)).map((e) => e.said);
+    if (given.length) guess("specializations", `The Elder specialisation gives ${given.map((e) => e.said).join(", ")}, from rating 4`);
+    if (kept.length) {
+      extra(`Elder powers: ${kept.join(", ")}`);
+      guess("specializations", `${kept.join(", ")}: kept in words, as a Stock NPC has elder powers only by the Elder specialisation and that discipline`);
+    }
+  }
   if (npc.kind === undefined) {
     npc.kind = npc.specializations?.some((s) => s.type === "power") ? "vampire" : "mortal";
     guess("kind", npc.kind === "vampire" ? "It has disciplines, so a vampire" : "Taken for a mortal");

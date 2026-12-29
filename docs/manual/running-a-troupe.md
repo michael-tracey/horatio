@@ -310,13 +310,13 @@ If you keep NPCs as stat blocks in your own notes, paste them to make Stock NPCs
    - Specialisations: Potence, Brawl
    - Brawl 13, Dodge 8
 
-   Start each with its name and what it is, and leave a blank line between two. Health and Blood can be numbers or boxes, such as □□□□□/□, ( ) ( ) or OOOOO: Horatio counts them all. Common short forms and misspellings are understood.
-2. Look over **What Horatio understood**. Each NPC shows its kind, rating, how many, specialisations, health and the rest, to change as you like. A line in gold, **Check this**, is a guess, such as a misspelt skill or a rating worked out from its pools.
+   Start each with its name and what it is, and leave a blank line between two. With no blank line, a second health is taken for another NPC's. Health and Blood can be numbers or boxes, such as □□□□□/□, ( ) ( ), OOOOO or any emoji repeated: Horatio counts them all. Common short forms and misspellings are understood.
+2. Look over **What Horatio understood**. Each NPC shows its kind, rating, how many, specialisations, health and the rest, to change as you like. A line in gold, **Check this**, is a guess, such as a misspelt skill, a rating worked out from its pools, or a kind taken from what it spends: Rage is a werewolf's.
 3. Put right anything marked **To put right**, then choose **Make**. They are all made, or none if one can't be. Nothing is saved before then.
 
 - **Different numbers:** health, Willpower, Blood and how much it spends that differ from the book's are kept as [its own numbers](#an-npcs-own-numbers), with the book's beneath each. **Use Horatio's numbers instead** goes back to the book's.
 - **Different lines:** a pool, power or attack that isn't what Horatio works out is shown both ways. As pasted, it's a changed line on its [stat block](#an-encounter-sheet); choose Horatio's instead if you'd rather it followed the rating.
-- **What has no place:** any other text is listed under **What else it says**. It's kept in its staff notes, or on its stat block if it reads as an attack; choose where, or **Leave out**.
+- **What has no place:** any other text is listed under **What else it says**. It's kept in its staff notes, or on its stat block if it reads as an attack; choose where, or **Leave out**. Words in brackets after a specialisation, and elder powers by name, are kept there too, as a Stock NPC has elder powers only by the **Elder** specialisation.
 - **A name you have already:** choose to **Skip it**, **Make another with the same name**, or **Update the one there** if it's a Stock NPC. Updating keeps its picture, its notes and anything the paste doesn't say.
 - **A whole encounter sheet:** only its stat blocks are made. Its title, tactics and turn order are shown under **Left out**.
 - **A sheeted NPC's stat block**, with attributes, skills and disciplines, can't be made this way yet. Horatio says so and leaves it out.

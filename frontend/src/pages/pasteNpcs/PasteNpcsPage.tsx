@@ -108,7 +108,7 @@ function PasteNpcs({ troupeId, sceneId, back }: { troupeId: string; sceneId?: st
   const book = useMemo((): Book | null => {
     if (!kinds.data || !catalogue.data) return null;
     const names = (category: string) => catalogue.data.traits.filter((t) => t.category === category).map((t) => t.name);
-    return { kinds: kinds.data, skills: names("skills"), disciplines: names("disciplines"), clans: names("clan") };
+    return { kinds: kinds.data, skills: names("skills"), disciplines: names("disciplines"), clans: names("clan"), elders: names("elder_disciplines") };
   }, [kinds.data, catalogue.data]);
 
   const npcs = (read?.npcs ?? []).filter((n) => !n.sheeted);
