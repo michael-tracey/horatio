@@ -4,6 +4,7 @@ import { api, unwrap } from "../../api/client";
 import { Badge, Button, Card, ErrorText, Field, Input, Loaded } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { useDates } from "../../dates";
+import { useDraft } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { LoaderMark, loaders } from "../../loaders/art";
@@ -114,9 +115,12 @@ function GettingReadyCard() {
 
 function InviteDaysForm({ days }: { days: number }) {
   const toast = useToast();
-  const [chosen, setChosen] = useState(String(days));
-  useEffect(() => setChosen(String(days)), [days]);
-  const save = useAction(() => unwrap(api.PUT("/api/site/getting-ready", { body: { invite_players_days: Number(chosen) } })), [GETTING_READY]);
+  const [chosen, setChosen, settle] = useDraft(String(days));
+  const save = useAction(async () => {
+    const saved = await unwrap(api.PUT("/api/site/getting-ready", { body: { invite_players_days: Number(chosen) } }));
+    settle(chosen);
+    return saved;
+  }, [GETTING_READY]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate(undefined, { onSuccess: (saved) => toast({ message: `Saved. Invite players leaves the list once a troupe is ${saved.invite_players_days} days old.` }) });

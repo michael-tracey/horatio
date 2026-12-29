@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../api/client";
 import type { QuestActionOut, WorkItemOut } from "../api/types";
+import { useDraft } from "../draft";
 import { useAction } from "../hooks";
 import { DISCOVERY_BLOCK, LOOKUP_LEVEL } from "../influenceLookups";
 import { COUNTER_NAMES, type Counter } from "../pages/character/aim";
@@ -31,9 +32,8 @@ export function ResponseEditor({
   /** Storytellers and assistants can log an influence answer in the troupe's influence log. */
   canLog?: boolean;
 }) {
-  const [body, setBody] = useState(item.body);
-  // Follow the response when it is saved from elsewhere, such as a lookup combined with it.
-  useEffect(() => setBody(item.body), [item.body]);
+  // It follows the response when it is saved from elsewhere, such as a lookup combined with it.
+  const [body, setBody, settle] = useDraft(item.body);
   // The character's other answers to a lookup, filled in with this one.
   const [others, setOthers] = useState<Combined[]>([]);
   const [table, setTable] = useState("");
@@ -44,6 +44,7 @@ export function ResponseEditor({
   });
   const save = useAction(async () => {
     await unwrap(api.PUT("/api/responses/{response_id}", { params: { path: { response_id: item.id } }, body: { body } }));
+    settle(body);
     for (const o of others) await unwrap(api.PUT("/api/responses/{response_id}", { params: { path: { response_id: o.id } }, body: { body: o.text } }));
     setOthers([]);
   });
