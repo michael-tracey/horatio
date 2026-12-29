@@ -30,34 +30,53 @@ resets and email changes, the link holds a random token and the database only it
 hash. An NPC has at most one link: making another replaces it, and it goes once
 used, cancelled or the NPC is given another way.
 
-Giving cannot be undone by turning the PC back into an NPC. A mistake in who it
-went to is put right by the custodian moving it to the right player
-(horatio.character_moves).
+**One that was a player's character** and became an NPC by the custodian's move
+(horatio.npc_moves) still has its own XP history, kept while it was an NPC. Given to a
+player, the same one or another, it goes on from that: no "Imported" award, and its
+unspent XP as it was. Only what staff changed on its sheet meanwhile is priced: dots
+added are bought, with one award that pays for them, and dots taken off give their XP
+back.
+
+A mistake in who it went to is put right by the custodian moving it to the right player
+(horatio.character_moves), or back to the troupe as an NPC (horatio.npc_moves).
 """
 
 import secrets
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from horatio import audit, creation_xp, npc_picks, npcs, play
 from horatio.auth.sessions import hash_token
 from horatio.config import get_settings
-from horatio.models import Character, NpcClaim, Retainer, Troupe, User, XpEntry
+from horatio.models import (
+    Character,
+    NpcClaim,
+    Retainer,
+    SheetVersion,
+    Troupe,
+    TroupeMembership,
+    User,
+    XpEntry,
+)
 from horatio.notifications import notify
+from horatio.rules.model import SheetTrait
 from horatio.rules.npc_numbers import told
 from horatio.rules.pricing import PricingError, Quote, trait_cost
 from horatio.sheets import (
     SheetRow,
     conflict,
+    find_definition,
     freeze_sheet,
     lock_character,
     rules_for,
     sheet_rows,
     unprocessable,
+    xp_balance,
 )
 
 # The kinds of NPC a player can be given: those the rule sets players build in.
@@ -131,6 +150,157 @@ def label(row: SheetRow) -> str:
     return f"{name}: {row.trait.detail}" if row.trait.detail else name
 
 
+# --- one that was a player's character (horatio.npc_moves) ---------------------------------
+
+
+def left_player(db: Session, npc: Character) -> SheetVersion | None:
+    """The NPC's sheet as it left its player, if it was a player's character: frozen as it
+    moved. No other NPC has an accepted sheet."""
+    return db.scalar(
+        select(SheetVersion)
+        .join(TroupeMembership, TroupeMembership.approved_version_id == SheetVersion.id)
+        .where(
+            TroupeMembership.character_id == npc.id,
+            TroupeMembership.troupe_id == npc.owner_troupe_id,
+            TroupeMembership.left_at.is_(None),
+        )
+    )
+
+
+def xp_as_npc(db: Session, npc: Character) -> list[uuid.UUID]:
+    """The XP entries an NPC has to show: what it was given as one, by Retainer growth.
+    Not what it had as a player's character, kept for when it is given to a player again."""
+    was = left_player(db, npc)
+    query = select(XpEntry.id).where(XpEntry.character_id == npc.id)
+    if was is not None:
+        # Both ids run in the order they were made.
+        query = query.where(XpEntry.id > was.id)
+    return list(db.scalars(query))
+
+
+def balance_as_npc(db: Session, npc: Character) -> int:
+    """The XP an NPC has to spend (xp_as_npc)."""
+    return int(
+        db.scalar(
+            select(func.coalesce(func.sum(XpEntry.amount), 0)).where(
+                XpEntry.id.in_(xp_as_npc(db, npc))
+            )
+        )
+        or 0
+    )
+
+
+@dataclass(frozen=True)
+class Changed:
+    """A trait staff changed since the character left its player, at the troupe's prices."""
+
+    label: str
+    definition_id: uuid.UUID
+    detail: str
+    before: int
+    after: int
+    # XP spent on it (negative), or back from it; and the rule that priced it. The trait
+    # itself, and None for the rule, where the troupe's costs don't price it: dots kept
+    # as free.
+    amount: int
+    basis: dict[str, object] | None
+    row: SheetRow | None
+
+
+def changed_since(db: Session, npc: Character, was: SheetVersion) -> list[Changed]:
+    """What staff changed on the sheet since `was`: what its paid dots come to now, less
+    what they came to then, both at today's prices."""
+    rules = rules_for(db, npc)
+    rows = sheet_rows(db, npc)
+    sheet = [r.as_rules_trait() for r in rows]
+    now = {(r.category.key, r.definition.name, r.trait.detail): r for r in rows if r.category.rated}
+    then = {
+        (t["category"], t["name"], t["detail"]): t for t in was.snapshot if t["rating"] is not None
+    }
+
+    def quote(key: tuple[str, str, str], rating: int, free: int) -> Quote | None:
+        """None for no dots, which cost nothing."""
+        if not rating:
+            return None
+        category, name, detail = key
+        return trait_cost(rules, sheet, SheetTrait(category, name, rating, free, detail))
+
+    found: list[Changed] = []
+    for key in [*now, *(k for k in then if k not in now)]:
+        row, old = now.get(key), then.get(key)
+        after = (row.trait.rating or 0, row.trait.free_rating) if row is not None else (0, 0)
+        before = (old["rating"], old["free_rating"]) if old is not None else (0, 0)
+        if after == before:
+            continue
+        category, name, detail = key
+        definition = (
+            row.definition if row is not None else find_definition(db, npc, category, name)[0]
+        )
+        text = f"{name}: {detail}" if detail else name
+        try:
+            new, was_worth = quote(key, *after), quote(key, *before)
+        except PricingError:
+            found.append(Changed(text, definition.id, detail, before[0], after[0], 0, None, row))
+            continue
+        priced_by = new or was_worth
+        amount = (was_worth.cost if was_worth else 0) - (new.cost if new else 0)
+        if priced_by is None or not amount:
+            continue
+        basis = priced_by.rule.describe()
+        found.append(Changed(text, definition.id, detail, before[0], after[0], amount, basis, row))
+    return found
+
+
+def creation_lines(db: Session, npc: Character) -> list[creation_xp.Line]:
+    """What changed among its merits and flaws taken in creation, where they cost and gave
+    XP."""
+    return creation_xp.due(db, npc, reprice=False, kept=True) if npc.merits_flaws_xp else []
+
+
+def award_for(changes: list[Changed], lines: list[creation_xp.Line]) -> int:
+    """The award that pays for what staff added; nothing where they took off as much."""
+    return max(0, -sum(c.amount for c in changes) - sum(line.amount for line in lines))
+
+
+def go_on(db: Session, actor: User, npc: Character, was: SheetVersion, troupe: Troupe) -> int:
+    """Write what staff changed since the character left its player into its XP history,
+    and the award that pays for it. How much that is."""
+    changes, lines = changed_since(db, npc, was), creation_lines(db, npc)
+    for c in changes:
+        if c.basis is None:
+            if c.row is not None and c.row.trait.rating is not None:
+                c.row.trait.free_rating = c.row.trait.rating
+            continue
+        db.add(
+            XpEntry(
+                character_id=npc.id,
+                kind="purchase",
+                amount=c.amount,
+                reason=f"{c.label} {c.before} → {c.after}, as an NPC",
+                entered_by=actor.id,
+                trait_definition_id=c.definition_id,
+                detail=c.detail or None,
+                from_rating=c.before,
+                to_rating=c.after,
+                cost_basis=c.basis,
+            )
+        )
+    creation_xp.write(db, npc, lines, actor.id)
+    award = award_for(changes, lines)
+    if award:
+        db.add(
+            XpEntry(
+                character_id=npc.id,
+                kind="award",
+                amount=award,
+                reason=f"Changes to {npc.name}'s sheet as an NPC, at {troupe.name}'s prices",
+                entered_by=actor.id,
+            )
+        )
+    db.flush()
+    return award
+
+
 @dataclass(frozen=True)
 class Preview:
     """What giving the NPC to `to_player` would do."""
@@ -138,8 +308,12 @@ class Preview:
     npc: Character
     troupe: Troupe
     to_player: User | None
-    # What its sheet costs at the troupe's prices: the "Imported" award.
+    # What its sheet costs at the troupe's prices: the "Imported" award. For one that was
+    # a player's character, only what staff added since.
     xp: int
+    # The unspent XP one that was a player's character comes back with, from its own XP
+    # history; None for any other NPC.
+    own_xp: int | None
     # Traits the troupe's costs don't price, kept as free dots.
     free: list[str]
     # Retainers linked to it, as (whose, the Retainer's name), to be unlinked.
@@ -153,7 +327,20 @@ def preview(db: Session, npc: Character, to_player: User | None) -> Preview:
     troupe = db.get_one(Troupe, npc.owner_troupe_id or npc.home_troupe_id)
     found: list[Priced] = []
     creation = 0
-    if npc.kind == "npc":
+    own_xp: int | None = None
+    was = left_player(db, npc) if npc.kind == "npc" else None
+    free: list[str] | None = None
+    if was is not None:
+        changes, lines = changed_since(db, npc, was), creation_lines(db, npc)
+        creation = award_for(changes, lines)
+        own_xp = (
+            xp_balance(db, npc)
+            + sum(c.amount for c in changes)
+            + sum(line.amount for line in lines)
+            + creation
+        )
+        free = [c.label for c in changes if c.basis is None and c.after]
+    elif npc.kind == "npc":
         # Priced as giving would price it, with its picks fitted, but left as it was.
         savepoint = db.begin_nested()
         npc_picks.fit(db, npc)
@@ -171,7 +358,8 @@ def preview(db: Session, npc: Character, to_player: User | None) -> Preview:
         troupe=troupe,
         to_player=to_player,
         xp=sum(p.quote.cost for p in found if p.quote is not None) + creation,
-        free=[label(p.row) for p in found if p.quote is None],
+        own_xp=own_xp,
+        free=free if free is not None else [label(p.row) for p in found if p.quote is None],
         retainers=[(owner, name) for owner, name in linked],
         numbers=told(npcs.own_numbers(npc)),
         refusal=refusal(db, npc, to_player) if to_player is not None else npc_refusal(npc),
@@ -184,33 +372,11 @@ def checked_carry(carried_xp: int, carried_reason: str) -> tuple[int, str]:
     return carried_xp, carried_reason.strip() if carried_xp else ""
 
 
-def give(
-    db: Session,
-    actor: User,
-    npc: Character,
-    to_player: User,
-    carried_xp: int = 0,
-    carried_reason: str = "",
-    *,
-    claimed: bool = False,
-    notify_player: bool = True,
-) -> None:
-    """Make the NPC `to_player`'s PC, at home and accepted in its troupe, as `actor`
-    (staff, or the claimer if `claimed`), with any XP carried over. Callers check
-    that `actor` may. The player is told, unless they claimed it or `notify_player`
-    is False (an import from Yorick's database, #1386)."""
-    carried_xp, carried_reason = checked_carry(carried_xp, carried_reason)
-    npc = lock_character(db, npc.id)
-    why = refusal(db, npc, to_player)
-    if why is not None:
-        raise conflict(why)
-    troupe = db.get_one(Troupe, npc.owner_troupe_id)
-    name = npc.name
+def import_xp(db: Session, actor: User, npc: Character, troupe: Troupe) -> int:
+    """The NPC's XP history: each trait's paid dots bought at the troupe's prices, and one
+    award for the lot, so nothing is left unspent. How much that is."""
     # Fitted picks as the sheet now stands, so its creation dots are free (#527).
     npc_picks.fit(db, npc)
-
-    # The XP: each trait's paid dots bought at the troupe's prices, and one award
-    # for the lot, so nothing is left unspent.
     total = 0
     for p in priced(db, npc):
         trait = p.row.trait
@@ -246,10 +412,40 @@ def give(
                 character_id=npc.id,
                 kind="award",
                 amount=total,
-                reason=f"Imported: what {name}'s sheet cost at {troupe.name}'s prices",
+                reason=f"Imported: what {npc.name}'s sheet cost at {troupe.name}'s prices",
                 entered_by=actor.id,
             )
         )
+    return total
+
+
+def give(
+    db: Session,
+    actor: User,
+    npc: Character,
+    to_player: User,
+    carried_xp: int = 0,
+    carried_reason: str = "",
+    *,
+    claimed: bool = False,
+    notify_player: bool = True,
+) -> None:
+    """Make the NPC `to_player`'s PC, at home and accepted in its troupe, as `actor`
+    (staff, or the claimer if `claimed`), with any XP carried over. Callers check
+    that `actor` may. The player is told, unless they claimed it or `notify_player`
+    is False (an import from Yorick's database, #1386)."""
+    carried_xp, carried_reason = checked_carry(carried_xp, carried_reason)
+    npc = lock_character(db, npc.id)
+    why = refusal(db, npc, to_player)
+    if why is not None:
+        raise conflict(why)
+    troupe = db.get_one(Troupe, npc.owner_troupe_id)
+    name = npc.name
+    was = left_player(db, npc)
+    if was is not None:
+        total = go_on(db, actor, npc, was, troupe)
+    else:
+        total = import_xp(db, actor, npc, troupe)
     if carried_xp:
         db.add(
             XpEntry(
@@ -313,6 +509,7 @@ def give(
         "npc.claimed" if claimed else "npc.given",
         troupe_id=troupe.id,
         character_id=npc.id,
+        **({"kind": "own_xp"} if was is not None else {}),
         to_player_id=to_player.id,
         to_handle=to_player.handle,
         xp=total,

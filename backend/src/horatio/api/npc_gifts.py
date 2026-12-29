@@ -34,7 +34,11 @@ class GivePreview(BaseModel):
     # Who it would go to; None when no one is named yet (a claim link).
     to_player: Someone | None
     # What its sheet costs at the troupe's prices: the "Imported" award, and its purchases.
+    # For one that was a player's character (#1711), only what staff added since.
     xp: int
+    # The unspent XP one that was a player's character comes back with, going on from its
+    # own XP history; None for any other NPC.
+    own_xp: int | None = None
     # Traits the troupe's costs don't price, kept as free dots.
     free: list[str]
     # Retainers linked to it, which are unlinked.
@@ -104,6 +108,7 @@ def preview_out(found: npc_gifts.Preview) -> GivePreview:
         troupe_name=found.troupe.name,
         to_player=someone(found.to_player) if found.to_player else None,
         xp=found.xp,
+        own_xp=found.own_xp,
         free=found.free,
         retainers=[LinkedRetainer(character_name=c, name=n) for c, n in found.retainers],
         numbers=found.numbers,

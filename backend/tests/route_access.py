@@ -284,6 +284,7 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
             "PUT /audit/settings",
             "POST /troupes/{troupe_id}/locations/import",
             "POST /characters/{character_id}/move",
+            "POST /characters/{character_id}/move-to-troupe",
             "POST /players/{user_id}/view-as",
             "POST /characters/{character_id}/backstory/import",
             "POST /yorick-imports/{troupe_id}/page",

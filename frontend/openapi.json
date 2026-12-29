@@ -27291,6 +27291,26 @@
         "title": "EndingOut",
         "type": "object"
       },
+      "EndingVisit": {
+        "properties": {
+          "titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Titles",
+            "type": "array"
+          },
+          "troupe": {
+            "$ref": "#/components/schemas/MoveTroupe"
+          }
+        },
+        "required": [
+          "troupe",
+          "titles"
+        ],
+        "title": "EndingVisit",
+        "type": "object"
+      },
       "EnterIn": {
         "properties": {
           "level": {
@@ -32824,6 +32844,17 @@
             },
             "title": "Numbers",
             "type": "array"
+          },
+          "own_xp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Xp"
           },
           "refusal": {
             "anyOf": [
@@ -48400,6 +48431,24 @@
         "title": "MotifTouchedOut",
         "type": "object"
       },
+      "MoveDowntime": {
+        "properties": {
+          "cycle": {
+            "title": "Cycle",
+            "type": "string"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cycle",
+          "sent"
+        ],
+        "title": "MoveDowntime",
+        "type": "object"
+      },
       "MoveIn": {
         "properties": {
           "handle": {
@@ -51265,6 +51314,104 @@
           "panels"
         ],
         "title": "NpcKindOut",
+        "type": "object"
+      },
+      "NpcMoveIn": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "NpcMoveIn",
+        "type": "object"
+      },
+      "NpcMovePreview": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "conversations": {
+            "title": "Conversations",
+            "type": "integer"
+          },
+          "downtimes": {
+            "items": {
+              "$ref": "#/components/schemas/MoveDowntime"
+            },
+            "title": "Downtimes",
+            "type": "array"
+          },
+          "free_changes_open": {
+            "title": "Free Changes Open",
+            "type": "boolean"
+          },
+          "from_player": {
+            "$ref": "#/components/schemas/Someone"
+          },
+          "home_troupe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoveTroupe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
+          "retired": {
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "visits": {
+            "items": {
+              "$ref": "#/components/schemas/EndingVisit"
+            },
+            "title": "Visits",
+            "type": "array"
+          },
+          "withdrawn": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Withdrawn",
+            "type": "array"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "retired",
+          "from_player",
+          "home_troupe",
+          "visits",
+          "withdrawn",
+          "downtimes",
+          "conversations",
+          "free_changes_open",
+          "refusal"
+        ],
+        "title": "NpcMovePreview",
         "type": "object"
       },
       "NpcNumbersIn": {
@@ -98507,6 +98654,95 @@
         ]
       }
     },
+    "/api/characters/{character_id}/move-to-troupe": {
+      "get": {
+        "description": "What making the character an NPC of its home troupe would do, for the custodian to\nconfirm.",
+        "operationId": "preview_move_to_troupe_api_characters__character_id__move_to_troupe_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NpcMovePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Move To Troupe",
+        "tags": [
+          "custodian"
+        ]
+      },
+      "post": {
+        "description": "Make the character an NPC of its home troupe, with everything it has: its player\nkeeps nothing. Only the custodian can, and only with a reason.",
+        "operationId": "move_to_troupe_api_characters__character_id__move_to_troupe_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NpcMoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move To Troupe",
+        "tags": [
+          "custodian"
+        ]
+      }
+    },
     "/api/characters/{character_id}/next": {
       "get": {
         "description": "What is next for the character, for the card at the top of its page: its\nplayer's alone to see.",
@@ -99352,7 +99588,7 @@
     },
     "/api/characters/{character_id}/picture": {
       "delete": {
-        "description": "Take the picture away. Whoever uploaded it is told, unless it was them.",
+        "description": "Take the picture away. Whoever uploaded it is told, unless it was them, or they\ndon't see the character any more.",
         "operationId": "remove_picture_api_characters__character_id__picture_delete",
         "parameters": [
           {
@@ -105251,6 +105487,7 @@
     },
     "/api/characters/{character_id}/xp": {
       "get": {
+        "description": "The character's XP history. An NPC that was a player's character keeps what it had\nthen for when it is given to a player again, and doesn't show it (horatio.npc_moves).",
         "operationId": "xp_history_api_characters__character_id__xp_get",
         "parameters": [
           {

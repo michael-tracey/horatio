@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import character_moves, discord_channels, renames
+from horatio import character_moves, discord_channels, npc_moves, renames
 from horatio.config import get_settings
 from horatio.connectors import discord
 from horatio.models import Character, TroupeConnector, User
@@ -600,6 +600,22 @@ def test_a_character_given_to_another_player_lets_them_in(court: Court, fake: Fa
     assert rules(channel)[OTHER] == discord_channels.PLAYER_ALLOW
     told = court.troupe.stranger.client.get("/notifications").json()["items"]
     assert any(n["summary"].startswith("Your Discord channel #agnes-wren is ready") for n in told)
+
+
+def test_a_character_made_an_npc_takes_its_player_out(court: Court, fake: FakeServer) -> None:
+    channel = made_channel(court, fake)
+    assert PLAYER in rules(channel)
+    custodian = court.session.scalars(
+        select(User).where(User.handle == court.troupe.custodian.handle)
+    ).one()
+
+    npc_moves.move(court.session, custodian, agnes(court), "Moved abroad")
+    court.session.flush()
+    discord_channels.sync_due(court.session)
+
+    # The channel stays the staff's.
+    assert PLAYER not in rules(channel)
+    assert STS in rules(channel)
 
 
 def test_a_new_player_known_by_a_typed_username_waits_for_a_storyteller(

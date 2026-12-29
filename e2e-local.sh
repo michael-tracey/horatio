@@ -12,10 +12,11 @@
 #
 # --parallel (or HORATIO_E2E_PARALLEL=1) waits for one of HORATIO_E2E_SLOTS
 # slots (default 2) to come free, or takes slot HORATIO_E2E_SLOT=N. Slot N runs
-# its own Postgres in compose project horatio-e2e-N (compose.e2e.yaml) on port
-# 18032+100*N, and the API on 18066+100*N; the stack and its volume are removed
-# when the run ends. The slot locks are in HORATIO_E2E_LOCK_DIR (default
-# $XDG_RUNTIME_DIR/horatio-e2e), shared by every worktree on the machine.
+# its own Postgres in compose project horatio-e2e-N (compose.e2e.yaml), and the API
+# on port 18066+100*N; the stack and its volume are removed when the run ends. The
+# API and the browsers are on a network of the run's own, which nothing else on the
+# machine can reach or change (#1716). The slot locks are in HORATIO_E2E_LOCK_DIR
+# (default $XDG_RUNTIME_DIR/horatio-e2e), shared by every worktree on the machine.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,7 +36,7 @@ while [[ $# -gt 0 ]]; do
     --no-build) build=false ;;
     --parallel) parallel=true ;;
     --) shift; break ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) break ;;
   esac
   shift
@@ -58,6 +59,25 @@ if $parallel; then
     say "Building the app"
     (cd "$ROOT/frontend" && npm run -s build >/dev/null)
     build=false
+  fi
+
+  # Start again on a network of this run's own (#1716). When a container or a Docker
+  # network comes or goes anywhere on the machine (another slot's, or the backend
+  # tests' Postgres), its addresses change, and Chromium fails the requests it has
+  # waiting with ERR_NETWORK_CHANGED. In here nothing changes. The pair of interfaces
+  # goes nowhere: with loopback alone, the browser would say it is offline. They get
+  # no IPv6 address, which would change a second or two in. What needs the internet is
+  # fetched first. The network goes when the last process in it does.
+  if [[ -z "${HORATIO_E2E_OWN_NETWORK:-}" ]]; then
+    (cd "$ROOT/backend" && unset VIRTUAL_ENV && uv sync -q)
+    own_network=(unshare --net --map-current-user --keep-caps sh -c
+      'ip link set lo up && ip link add e2e0 type veth peer name e2e1 &&
+       ip link set e2e0 addrgenmode none && ip link set e2e1 addrgenmode none &&
+       ip addr add 192.0.2.1/24 dev e2e0 && ip link set e2e0 up && ip link set e2e1 up && exec "$@"' sh)
+    if "${own_network[@]}" true 2>/dev/null; then
+      HORATIO_E2E_OWN_NETWORK=1 exec "${own_network[@]}" "$ROOT/e2e-local.sh" --parallel --no-build -- "$@"
+    fi
+    say "This machine doesn't allow a network of the run's own (unshare --net), so containers starting or stopping may fail tests with ERR_NETWORK_CHANGED"
   fi
 
   SLOTS="${HORATIO_E2E_SLOTS:-2}"
@@ -97,16 +117,19 @@ if $parallel; then
   fi
 
   PORT=$((18066 + 100 * slot))
-  DB_PORT=$((18032 + 100 * slot))
   PROJECT="horatio-e2e-$slot"
   LOG="$ROOT/.local/logs/e2e-api-slot-$slot.log"
   UPLOADS="$ROOT/.local/e2e-uploads-slot-$slot"
   HISTORIES="$ROOT/.local/e2e-conversations-slot-$slot"
   TILES="$ROOT/.local/e2e-map-tiles-slot-$slot"
-  export HORATIO_E2E_DB_PORT="$DB_PORT"
+  # Where Postgres's socket goes; Compose wants a value to remove a stack too.
+  export HORATIO_E2E_DB_SOCKET="$LOCKS"
   stack() { docker compose -p "$PROJECT" -f "$ROOT/compose.e2e.yaml" "$@"; }
-  remove_stack() { stack down -v --remove-orphans >/dev/null 2>&1 || true; }
-  say "Slot $slot: compose project $PROJECT, Postgres on :$DB_PORT, API on :$PORT"
+  remove_stack() {
+    stack down -v --remove-orphans >/dev/null 2>&1 || true
+    rm -rf "$LOCKS/db-$slot-"* 2>/dev/null || true
+  }
+  say "Slot $slot: compose project $PROJECT, API on :$PORT"
 else
   if listening "$PORT"; then fail "Something is already listening on port $PORT."; fi
 fi
@@ -117,9 +140,12 @@ if $parallel; then
   # Whatever a killed run left in this slot goes first: the slot is ours now.
   remove_stack
   trap remove_stack EXIT
+  # A new folder each run, so an API that a killed run left can't reach this one's database.
+  HORATIO_E2E_DB_SOCKET="$(mktemp -d "$LOCKS/db-$slot-XXXXXX")"
   say "Starting Postgres"
   stack up -d db >/dev/null
-  # Over TCP: during its first start the image runs a server on the socket alone.
+  # Over TCP, inside the container: during its first start the image runs a server on
+  # the socket alone.
   for _ in $(seq 1 60); do
     stack exec -T db pg_isready -h 127.0.0.1 -U horatio -d "$DB" >/dev/null 2>&1 && break
     sleep 1
@@ -137,7 +163,11 @@ else
     -c "drop database if exists $DB with (force)" -c "create database $DB owner horatio" >/dev/null
 fi
 
-export HORATIO_DATABASE_URL="postgresql+psycopg://horatio:horatio@localhost:$DB_PORT/$DB"
+if $parallel; then
+  export HORATIO_DATABASE_URL="postgresql+psycopg://horatio:horatio@/$DB?host=$HORATIO_E2E_DB_SOCKET"
+else
+  export HORATIO_DATABASE_URL="postgresql+psycopg://horatio:horatio@localhost:$DB_PORT/$DB"
+fi
 cd "$ROOT/backend"
 unset VIRTUAL_ENV
 uv run alembic upgrade head >/dev/null 2>&1 || fail "Migrating $DB failed."
@@ -169,6 +199,7 @@ cd "$ROOT/backend"
 # (HORATIO_FAKE_ADDRESSES, #1523), whose places all fall inside it. Every request the
 # API makes over HTTP goes to a proxy that isn't there (port 9), so one to Protomaps,
 # Nominatim or anywhere else fails at once, and with it the test that needed it.
+# If this script is killed outright, the API is told to stop too (--pdeathsig).
 E2E_TOTP_KEY="ZTJlIG9ubHk6IG5vdCBhIHJlYWwga2V5ICEhISEhISE="
 NOWHERE=http://127.0.0.1:9
 rm -rf "$UPLOADS" && mkdir -p "$UPLOADS"
@@ -184,7 +215,7 @@ HORATIO_COOKIE_SECURE=false HORATIO_FRONTEND_DIST="$ROOT/frontend/dist" HORATIO_
   HORATIO_DISCORD_BOT_TOKEN= HORATIO_SMTP_HOST= HORATIO_DARK_PACK_DIR= HORATIO_BLOG_BELL=false \
   HORATIO_WORLD_MAPS=true HORATIO_MAP_FILES_DIR="$MAP_FILES" HORATIO_MAP_TILES_DIR="$TILES" \
   HORATIO_MAP_TILES_SOURCE="$ROOT/frontend/e2e/world/toronto.pmtiles" HORATIO_FAKE_ADDRESSES=true \
-  setsid uv run env -u NO_PROXY -u no_proxy HTTP_PROXY=$NOWHERE HTTPS_PROXY=$NOWHERE http_proxy=$NOWHERE https_proxy=$NOWHERE \
+  setpriv --pdeathsig TERM setsid uv run env -u NO_PROXY -u no_proxy HTTP_PROXY=$NOWHERE HTTPS_PROXY=$NOWHERE http_proxy=$NOWHERE https_proxy=$NOWHERE \
   "$ROOT/tools/watch-server.sh" uvicorn horatio.app:app --port "$PORT" --timeout-keep-alive 300 >"$LOG" 2>&1 < /dev/null 9>&- &
 api=$!
 stop_api() {
