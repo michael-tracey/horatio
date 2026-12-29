@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { api, unwrap } from "../../api/client";
+import { useLoaded } from "../../loaded";
 
 /**
  * The Sheet and Pools tabs' reference: loaded once when the Play View opens,
@@ -18,7 +19,8 @@ export function useReference(characterId: string) {
     refetchOnReconnect: false,
     retry: 2,
   });
-  return { reference: query.data, error: query.error, loading: query.isPending };
+  const loaded = useLoaded(query);
+  return { reference: loaded.data, instead: loaded.instead, loading: query.isPending };
 }
 
 /**

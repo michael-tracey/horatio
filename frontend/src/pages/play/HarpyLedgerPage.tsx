@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useParams, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
-import { Empty, ErrorText, Loading, Select } from "../../components/ui";
+import { Empty, Loading, Select } from "../../components/ui";
 import { BackLink } from "../../components/BackLink";
 import { usePageWidth, WidePages } from "../../components/widePage";
 import { useOnline } from "../../offline/connection";
@@ -15,6 +15,7 @@ import { BoonsTab, type LedgerKeeper } from "../troupe/BoonsTab";
 import { BoonTabs, partPath, partTo, type BoonPart } from "../troupe/BoonTabs";
 import { TalonsCard } from "../troupe/BoonTalons";
 import { useTitle } from "../../title";
+import { useLoaded } from "../../loaded";
 
 // It brings d3, so it loads on its own, only when opened (as on the staff screen).
 const BoonStatisticsPage = lazy(() => import("../troupe/BoonStatisticsPage").then((m) => ({ default: m.BoonStatisticsPage })));
@@ -39,10 +40,11 @@ export function HarpyLedgerPage() {
     queryKey: ["harpy-ledgers", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/harpy-ledgers", { params: { path: { character_id: characterId } } })),
   });
+  const loaded = useLoaded(ledgers);
   // A link can name the troupe whose ledger to open (`?troupe=`), as the top bar's search does (#1046).
   const [params] = useSearchParams();
   const [picked, setPicked] = useState<string | null>(() => params.get("troupe"));
-  const found = ledgers.isSuccess ? ledgers.data : [];
+  const found = loaded.data ?? [];
   const shown = found.find((l) => l.troupe_id === picked) ?? found[0];
   const keeper: LedgerKeeper | null = shown
     ? {
@@ -84,10 +86,8 @@ export function HarpyLedgerPage() {
         </div>
       </header>
       <main className={`mx-auto flex ${page.width} flex-col gap-4 px-4 pt-3`}>
-        {ledgers.isPending ? (
-          <Loading />
-        ) : ledgers.error ? (
-          <ErrorText error={ledgers.error} />
+        {loaded.instead ? (
+          loaded.instead
         ) : !shown ? (
           <Empty>
             This character keeps no boon ledger: it holds no Harpy title where the troupe gives its Harpy the ledger, and no Harpy has given it access.

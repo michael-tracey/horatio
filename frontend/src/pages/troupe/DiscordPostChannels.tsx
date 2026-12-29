@@ -4,8 +4,9 @@ import { api, unwrap } from "../../api/client";
 import type { AgencyOut, ChannelsOut } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
 import { useToast } from "../../components/Toast";
-import { Badge, ErrorText, Field, Loading, Notice, Select } from "../../components/ui";
+import { Badge, ErrorText, Field, Notice, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import type { Kind } from "../news/posts";
 import { useAgencies } from "../news/queries";
 import { Masthead } from "../news/Story";
@@ -43,30 +44,28 @@ export function DiscordPostChannels({ troupeId }: { troupeId: string }) {
     queryKey: ["post-channels", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/post-channels", { params: { path: { troupe_id: troupeId } } })),
   });
+  const loaded = useLoaded(channels);
   const agencies = useAgencies(troupeId);
+  const agenciesLoaded = useLoaded(agencies);
   return (
     <section aria-label="Channels for the whole troupe" className="flex flex-col gap-3 rounded-md border border-ash p-3">
       <div>
         <SectionLabel>Channels for the whole troupe</SectionLabel>
         <p className="mt-1 text-xs text-mist">Where Horatio posts for everyone in the troupe. Each is saved as you choose it; the switches for downtime results don't apply here.</p>
       </div>
-      {channels.error ? (
-        <ErrorText error={channels.error} />
-      ) : !channels.data ? (
-        <Loading />
-      ) : channels.data.unavailable ? (
-        <Notice>{channels.data.unavailable} Until Horatio can see the server's channels, news and announcements are in the app only.</Notice>
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.unavailable ? (
+        <Notice>{loaded.data.unavailable} Until Horatio can see the server's channels, news and announcements are in the app only.</Notice>
       ) : (
         <>
-          <PostChannel kind="news" troupeId={troupeId} channels={channels.data} />
-          <PostChannel kind="announcement" troupeId={troupeId} channels={channels.data} />
+          <PostChannel kind="news" troupeId={troupeId} channels={loaded.data} />
+          <PostChannel kind="announcement" troupeId={troupeId} channels={loaded.data} />
           <div>
             <SectionLabel as="h4" className="mb-1">Each news agency's channel</SectionLabel>
-            {agencies.error ? (
-              <ErrorText error={agencies.error} />
-            ) : !agencies.data ? (
-              <Loading />
-            ) : agencies.data.length === 0 ? (
+            {agenciesLoaded.instead ? (
+              agenciesLoaded.instead
+            ) : agenciesLoaded.data.length === 0 ? (
               <p className="text-xs text-mist">
                 The troupe has no news agencies yet. They're added under{" "}
                 <Link to={`/troupes/${troupeId}/news/agencies`} className="underline hover:text-parchment">
@@ -76,13 +75,13 @@ export function DiscordPostChannels({ troupeId }: { troupeId: string }) {
               </p>
             ) : (
               <ul aria-label="Each news agency's channel" className="divide-y divide-ash">
-                {agencies.data.map((a) => (
-                  <AgencyChannel key={a.id} agency={a} channels={channels.data} />
+                {agenciesLoaded.data.map((a) => (
+                  <AgencyChannel key={a.id} agency={a} channels={loaded.data} />
                 ))}
               </ul>
             )}
           </div>
-          {!channels.data.can_change && <p className="text-xs text-mist">Only storytellers choose channels.</p>}
+          {!loaded.data.can_change && <p className="text-xs text-mist">Only storytellers choose channels.</p>}
         </>
       )}
     </section>

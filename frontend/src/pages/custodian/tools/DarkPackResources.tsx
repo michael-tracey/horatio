@@ -3,9 +3,10 @@ import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../../api/client";
 import type { components } from "../../../api/schema";
-import { Button, Card, ErrorText, Loading } from "../../../components/ui";
+import { Button, Card, ErrorText } from "../../../components/ui";
 import { useDates } from "../../../dates";
 import { useAction } from "../../../hooks";
+import { useLoaded } from "../../../loaded";
 import { manualLink } from "../../../manualLink";
 import { FetchFailed, FetchForm, FetchProgress, LicenceBox, NotSetUp, POLL, RemoveDialog, useRefreshWhenDone } from "./fetchParts";
 
@@ -24,10 +25,11 @@ export function DarkPackResources() {
     queryFn: () => unwrap(api.GET("/api/tools/dark-pack")),
     refetchInterval: (q) => (q.state.data?.job ? POLL : false),
   });
+  const loaded = useLoaded(state);
   const fetch = useAction((address: string) => unwrap(api.POST("/api/tools/dark-pack/fetch", { body: { address, accept_licence: true } })));
   const remove = useAction(() => unwrap(api.DELETE("/api/tools/dark-pack")));
   const [removing, setRemoving] = useState(false);
-  const s = state.data;
+  const s = loaded.data;
   useRefreshWhenDone(!!s?.job);
 
   return (
@@ -52,10 +54,8 @@ export function DarkPackResources() {
           How it works
         </Link>
       </p>
-      {state.isPending ? (
-        <Loading />
-      ) : state.error ? (
-        <ErrorText error={state.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : (
         <>
           <NotSetUp configured={s!.configured} writable={s!.writable} />

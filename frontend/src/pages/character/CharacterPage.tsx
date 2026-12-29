@@ -548,6 +548,7 @@ function AssignedNpc({
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/npc/stock", { params: { path: { character_id: c.id } } })),
     enabled: c.npc_form === "stock",
   });
+  const loaded = useLoaded(stock);
   return (
     <>
       {/* The trail to its troupe's NPCs, which shows them theirs (#1345); else back to their characters. */}
@@ -571,12 +572,10 @@ function AssignedNpc({
         Assigned to you by its troupe&apos;s staff to view and play. It stays their NPC: only they change it.
       </p>
       {c.npc_form === "stock" ? (
-        stock.data ? (
-          <StatBlock stock={stock.data} />
-        ) : stock.error ? (
-          <ErrorText error={stock.error} />
+        loaded.instead ? (
+          loaded.instead
         ) : (
-          <Loading />
+          <StatBlock stock={loaded.data} />
         )
       ) : (
         <>

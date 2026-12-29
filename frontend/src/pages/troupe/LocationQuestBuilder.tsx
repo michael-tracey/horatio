@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { Change, QuestRequestOut } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
-import { Button, Card, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
+import { Button, Card, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { CHANGE_KINDS, emptyChange, modifiersText, NEGATIVES, questName, type ChangeKind } from "../quests/locationQuests";
 import { NewRequirements, useNewRequirements } from "../quests/NewRequirements";
@@ -52,8 +52,9 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
         }),
       ),
   });
+  const planLoaded = useLoaded(plan);
   const build = useAction(async () => {
-    const p = plan.data!;
+    const p = planLoaded.data!;
     const made = await unwrap(
       api.POST("/api/troupes/{troupe_id}/location-quests", {
         params: { path: { troupe_id: troupeId } },
@@ -85,7 +86,7 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
     setDifficulty(null);
     setDropped([]);
   };
-  const p = plan.data;
+  const p = planLoaded.data;
   const picked = p?.suggestions.filter((_, i) => !dropped.includes(i)).length ?? 0;
   const shownCategory = category ?? p?.category ?? "simple";
   const shownDifficulty = difficulty ?? p?.difficulty ?? l.rating;
@@ -180,10 +181,8 @@ export function LocationQuestBuilder({ troupeId, locationId, request, start }: {
             </Field>
           )}
         </div>
-        {plan.error ? (
-          <ErrorText error={plan.error} />
-        ) : !p ? (
-          <Loading />
+        {planLoaded.instead || !p ? (
+          planLoaded.instead
         ) : (
           <>
             {p.refusal && (

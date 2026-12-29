@@ -9,9 +9,10 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import type { Crop } from "../../components/crop";
 import { LinkButton } from "../../components/LinkButton";
 import { Segmented } from "../../components/Segmented";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTitle, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, PageTitle, Select, Textarea } from "../../components/ui";
 import { useDates, type Dates } from "../../dates";
 import { useAction, useLeaveWarning, useMe } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
 import { lazyPart } from "../../staleBuild";
 import { BlogArticleView } from "./BlogArticleView";
@@ -45,9 +46,14 @@ export function WritePage() {
   const tags = useQuery({ queryKey: ["blog-tags"], queryFn: () => unwrap(api.GET("/api/blog/tags")) });
   // Their author profile (#1159), under the article in the preview; or a way to set it up.
   const author = useQuery({ queryKey: ["blog-author"], queryFn: () => unwrap(api.GET("/api/blog/author")) });
-  if (writer.isPending || mine.isPending) return <Loading />;
-  if (!writer.data || !mine.data) return <ErrorText error={writer.error ?? mine.error} />;
-  if (!articleId) return <MyArticles articles={mine.data} canWrite={writer.data.can_write} author={author.data} />;
+  const writerLoaded = useLoaded(writer);
+  const mineLoaded = useLoaded(mine);
+  // An article being written stays, whatever a refresh says, as a letter's draft does (#1678).
+  if (!articleId || !writer.data || !mine.data) {
+    if (writerLoaded.instead) return writerLoaded.instead;
+    if (mineLoaded.instead) return mineLoaded.instead;
+    return <MyArticles articles={mineLoaded.data} canWrite={writerLoaded.data.can_write} author={author.data} />;
+  }
 
   const article = articleId === "new" ? undefined : mine.data.find((a) => a.id === articleId);
   const back = <BackLink to="/blog/write" label="Your articles" className="self-start" />;

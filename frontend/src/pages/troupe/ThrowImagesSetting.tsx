@@ -4,8 +4,9 @@ import { api, unwrap } from "../../api/client";
 import type { ThrowImagesOut, TroupeOut } from "../../api/types";
 import { Segmented } from "../../components/Segmented";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
-import { Button, ErrorText, Field, Input, Loading } from "../../components/ui";
+import { Button, ErrorText, Field, Input } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { THEME_NAMES, THROW_PANEL, THEMES, type Theme } from "../../theme";
 import { ThrowFace, troupeImages } from "../play/throwImages";
 import { THROW_NAMES, THROWS, type Throw } from "../play/throws";
@@ -39,22 +40,21 @@ export function fullSet(images: ThrowImagesOut): Record<Throw, string> | null {
  */
 export function ThrowImagesSetting({ troupe, canEdit }: { troupe: TroupeOut; canEdit: boolean }) {
   const images = useThrowImages(troupe.id);
+  const loaded = useLoaded(images);
   return (
     <SettingCard
       setting={SETTINGS.throwPictures}
       readOnly={!canEdit}
-      state={!images.data ? undefined : fullSet(images.data) ? "Set up" : "Not set up"}
+      state={!loaded.data ? undefined : fullSet(loaded.data) ? "Set up" : "Not set up"}
     >
-      {images.isPending ? (
-        <Loading />
-      ) : images.error ? (
-        <ErrorText error={images.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : canEdit ? (
-        <Editor troupeId={troupe.id} images={images.data} />
+        <Editor troupeId={troupe.id} images={loaded.data} />
       ) : (
-        <p className="text-sm">{fullSet(images.data) ? `The troupe has its own set${images.data.name ? `: ${images.data.name}` : ""}.` : "The troupe throws with Horatio's own pictures."}</p>
+        <p className="text-sm">{fullSet(loaded.data) ? `The troupe has its own set${loaded.data.name ? `: ${loaded.data.name}` : ""}.` : "The troupe throws with Horatio's own pictures."}</p>
       )}
-      {!images.isPending && !images.error && <Preview images={images.data} />}
+      {loaded.data && <Preview images={loaded.data} />}
     </SettingCard>
   );
 }

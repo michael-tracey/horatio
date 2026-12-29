@@ -4,9 +4,10 @@ import { Link, useLocation } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BlogArticleOut, BlogTagOut } from "../../api/types";
 import { Markdown } from "../../components/Markdown";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { sizesById } from "../../pictureSizes";
 import { toggled, working } from "../blog/blog";
 import { TagChips } from "../blog/TagChips";
@@ -27,11 +28,11 @@ export function useBlogTags() {
  */
 export function BlogTab() {
   const queue = useBlogQueue();
+  const loaded = useLoaded(queue);
   const tags = useBlogTags();
-  if (queue.isPending) return <Loading />;
-  if (!queue.data) return <ErrorText error={queue.error} />;
+  if (loaded.instead) return loaded.instead;
   const all = tags.data ?? [];
-  const { waiting, published, unpublished } = queue.data;
+  const { waiting, published, unpublished } = loaded.data;
 
   return (
     <div className="flex flex-col gap-6">

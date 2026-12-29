@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { MotifTagOut, SettingEntryOut } from "../../api/types";
-import { Badge, Button, Card, ErrorText, Loading } from "../../components/ui";
+import { Badge, Button, Card, ErrorText } from "../../components/ui";
 import { useLoaded } from "../../loaded";
 import { setupLink } from "./setupRegistry";
 import { useSetting } from "./SettingDocument";
@@ -135,20 +135,19 @@ export function MotifsTouched({ troupeId }: { troupeId: string }) {
         }),
       ),
   });
+  const loaded = useLoaded(touched);
   return (
     <Card title="Themes and moods touched">
       <p className="mb-3 text-sm text-mist">
         Only staff see this. Tag the troupe's scenes and quests with the setting's themes and moods, on each scene and quest, to see which the chronicle touches and which it hasn't yet.
       </p>
-      {touched.isPending ? (
-        <Loading />
-      ) : touched.error ? (
-        <ErrorText error={touched.error} />
-      ) : touched.data.length === 0 ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length === 0 ? (
         <p className="text-sm text-mist">The setting has no themes or moods yet.</p>
       ) : (
         <ul aria-label="Themes and moods touched" className="flex flex-col gap-2 text-sm">
-          {touched.data.map((m) => {
+          {loaded.data.map((m) => {
             const none = m.scenes.length + m.quests.length === 0;
             return (
               <li key={m.id} aria-label={m.name} className="flex flex-col gap-0.5">

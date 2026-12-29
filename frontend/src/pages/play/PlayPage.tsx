@@ -102,7 +102,7 @@ export function PlayPage() {
 function SheetedPlay({ characterId, play }: { characterId: string; play: Play }) {
   const [params, setParams] = useSearchParams();
   const prefs = usePreferences();
-  const { view, shown, sync, accept } = play;
+  const { view, instead, refused, shown, sync, accept } = play;
   // The tabs its troupe has on (every one on an NPC, for staff); a tab asked for that
   // is off opens the first one on.
   const showing = shownTabs(view.data?.tabs ?? TABS.map((t) => t.key), !!view.data?.status);
@@ -110,7 +110,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
   const tap = useToldTap(play);
   // A power's Use: its cost and its switch, with one Undo.
   const taps = useToldTaps(play);
-  const { reference: loaded, error: referenceError } = useReference(characterId);
+  const { reference: loaded, instead: noReference, loading: referenceLoading } = useReference(characterId);
   // Another's power on this one changes its pools (#823): the reference comes again.
   useForeignReference(
     characterId,
@@ -166,7 +166,8 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
 
   // Throws needs nothing from the server, so it works before the sheet comes, or with none kept on the phone.
   if (view.isPending) return <PlayShell characterId={characterId} scene={back} sync={sync} awake={awake} undo={undoButton} tabs={tabs}>{tab === "throws" ? <ThrowsTab images={throwImages} challenging={challenging} throwing={throwing} /> : <Loading />}</PlayShell>;
-  if (!shown) return <PlayShell characterId={characterId} scene={back} sync={sync} awake={awake} undo={undoButton} tabs={tabs}>{tab === "throws" ? <ThrowsTab images={throwImages} challenging={challenging} throwing={throwing} /> : <ErrorText error={view.error} />}</PlayShell>;
+  // Not once the character is refused: a pool being thrown is from its sheet.
+  if (!shown) return <PlayShell characterId={characterId} scene={back} sync={sync} awake={awake} undo={undoButton} tabs={tabs}>{tab === "throws" && !refused ? <ThrowsTab images={throwImages} challenging={challenging} throwing={throwing} /> : instead}</PlayShell>;
 
   const record: RecordTap = (change) => {
     // Influence always asks for the spend's details, for the troupe's influence log.
@@ -192,7 +193,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
     spendCourageous: courageous ? () => record({ tracker: courageous.key, amount: -1, label: courageous.name }) : undefined,
   });
   const lookup = (show: (r: NonNullable<typeof reference>) => ReactNode) =>
-    reference ? show(reference) : referenceError ? <ErrorText error={referenceError} /> : <Loader />;
+    reference ? show(reference) : referenceLoading ? <Loader /> : noReference;
 
   return (
     <PlayShell characterId={characterId} scene={back} sync={sync} awake={awake} undo={undoButton} name={shown.character_name} tabs={tabs}>

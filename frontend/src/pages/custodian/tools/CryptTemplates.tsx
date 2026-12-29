@@ -3,9 +3,10 @@ import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../../api/client";
 import type { components } from "../../../api/schema";
-import { Button, Card, ErrorText, Loading } from "../../../components/ui";
+import { Button, Card, ErrorText } from "../../../components/ui";
 import { useDates } from "../../../dates";
 import { useAction } from "../../../hooks";
+import { useLoaded } from "../../../loaded";
 import { manualLink } from "../../../manualLink";
 import { LicenceBox, NotSetUp, RemoveDialog } from "./fetchParts";
 
@@ -21,6 +22,7 @@ type CryptTemplatesUpload = components["schemas"]["CryptTemplatesUpload"];
 export function CryptTemplates() {
   const client = useQueryClient();
   const state = useQuery({ queryKey: ["tools", "crypt-templates"], queryFn: () => unwrap(api.GET("/api/tools/crypt-templates")) });
+  const loaded = useLoaded(state);
   const input = useRef<HTMLInputElement>(null);
   const [accepted, setAccepted] = useState(false);
   const [last, setLast] = useState<CryptTemplatesUpload | null>(null);
@@ -40,7 +42,7 @@ export function CryptTemplates() {
     client.setQueryData(["tools", "crypt-templates"], done);
     return done;
   });
-  const s = state.data;
+  const s = loaded.data;
 
   return (
     <Card
@@ -61,10 +63,8 @@ export function CryptTemplates() {
           How it works
         </Link>
       </p>
-      {state.isPending ? (
-        <Loading />
-      ) : state.error ? (
-        <ErrorText error={state.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : (
         <>
           <NotSetUp configured={s!.configured} writable={s!.writable} />

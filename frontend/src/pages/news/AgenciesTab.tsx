@@ -8,8 +8,9 @@ import { Avatar } from "../../components/Avatar";
 import { Dialog } from "../../components/Dialog";
 import { useToast } from "../../components/Toast";
 import { EmptyState } from "../../components/EmptyState";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
 import { AgencyPortrait } from "./AgencyPortrait";
 import { ACCEPT, MAX_BYTES } from "./PostForm";
@@ -24,6 +25,7 @@ import { Masthead } from "./Story";
  */
 export function AgenciesTab({ troupeId, archived }: { troupeId: string; archived: boolean }) {
   const agencies = useAgencies(troupeId);
+  const loaded = useLoaded(agencies);
   const channels = useQuery({
     queryKey: ["post-channels", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/post-channels", { params: { path: { troupe_id: troupeId } } })),
@@ -57,11 +59,9 @@ export function AgenciesTab({ troupeId, archived }: { troupeId: string; archived
           </Link>
           .
         </p>
-        {agencies.isPending ? (
-          <Loading />
-        ) : agencies.error ? (
-          <ErrorText error={agencies.error} />
-        ) : agencies.data.length === 0 ? (
+        {loaded.instead ? (
+          loaded.instead
+        ) : loaded.data.length === 0 ? (
           <EmptyState title="No agencies yet.">
             {archived ? "The storytellers added none." : "Every story is written as one of them. Add the first with Add an agency, above."}
           </EmptyState>
@@ -78,7 +78,7 @@ export function AgenciesTab({ troupeId, archived }: { troupeId: string; archived
               </tr>
             </thead>
             <tbody className="divide-y divide-ash">
-              {agencies.data.map((a) => (
+              {loaded.data.map((a) => (
                 <AgencyRow key={a.id} troupeId={troupeId} agency={a} channels={channels.data} archived={archived} />
               ))}
             </tbody>

@@ -4,6 +4,7 @@ import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "re
 import { api, unwrap } from "../../api/client";
 import type { PostOut } from "../../api/types";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
 import { Button, Card, Empty, ErrorText, Field, Loading, Select } from "../../components/ui";
 import { EmptyState } from "../../components/EmptyState";
@@ -44,14 +45,15 @@ function PostList({ troupeId, kind, writes, proposes }: { troupeId: string; kind
   const agencyId = params.get("agency") || undefined;
   const agencies = useAgencies(troupeId);
   const list = usePublished(troupeId, kind, agencyId);
+  const loaded = useLoaded(list);
   const client = useQueryClient();
   const [older, setOlder] = useState<{ for: string; posts: PostOut[]; more: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const filter = agencyId ?? "";
-  const shownOlder = older?.for === filter ? older : null;
-  const posts = [...(list.data?.posts ?? []), ...(shownOlder?.posts ?? [])];
-  const more = shownOlder ? shownOlder.more : !!list.data?.older;
+  const shownOlder = loaded.data && older?.for === filter ? older : null;
+  const posts = [...(loaded.data?.posts ?? []), ...(shownOlder?.posts ?? [])];
+  const more = shownOlder ? shownOlder.more : !!loaded.data?.older;
   const unread = posts.some((p) => p.unread);
 
   const showOlder = async () => {
@@ -119,10 +121,8 @@ function PostList({ troupeId, kind, writes, proposes }: { troupeId: string; kind
           )}
         </span>
       </div>
-      {list.isPending ? (
-        <Loading />
-      ) : list.error ? (
-        <ErrorText error={list.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : posts.length === 0 ? (
         <Card>
           <EmptyState
@@ -212,6 +212,7 @@ function WritePost({ troupeId, kind, writes }: { troupeId: string; kind: Kind; w
   const navigate = useNavigate();
   const agencies = useAgencies(troupeId);
   const existing = usePost(troupeId, kind, postId ?? "", !!postId);
+  const existingLoaded = useLoaded(existing);
   const back = postId ? "../../desk" : "../desk";
 
   const save = async (fields: Fields, post?: PostOut): Promise<PostOut> => {
@@ -239,8 +240,8 @@ function WritePost({ troupeId, kind, writes }: { troupeId: string; kind: Kind; w
   });
   const removePicture = useAction(() => unwrap(api.DELETE("/api/posts/{post_id}/picture", postPath(postId ?? ""))));
 
-  if (agencies.isPending || (postId && existing.isPending)) return <Loading />;
-  if (postId && !existing.data) return <ErrorText error={existing.error ?? "No such post."} />;
+  if (agencies.isPending) return <Loading />;
+  if (postId && existingLoaded.instead) return existingLoaded.instead;
   const post = postId ? existing.data : undefined;
   const words = KINDS[kind];
   const heading = !post ? (writes ? `Write ${words.one}` : `Propose ${words.one}`) : post.status === "published" ? `Edit the published ${words.noun}` : `Edit the ${words.noun}`;

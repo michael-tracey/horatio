@@ -6,6 +6,7 @@ import type { DiscordAccount } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
 import { Button, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { page } from "../../navigate";
 
 /** What Discord's callback said (`?discord=` on /account/sign-in), in plain words. */
@@ -30,6 +31,7 @@ export function DiscordLinkSection() {
     queryKey: ["account-discord"],
     queryFn: () => unwrap(api.GET("/api/account/discord")),
   });
+  const accountLoaded = useLoaded(account);
   const link = useAction(async () => {
     const { url } = await unwrap(api.POST("/api/account/discord/link"));
     page.load(url);
@@ -38,7 +40,7 @@ export function DiscordLinkSection() {
   const said = outcome(params.get("discord"));
   // Back from Discord, the card is lower down the page than a phone shows at first.
   const told = useRef<HTMLParagraphElement>(null);
-  const loaded = !!account.data;
+  const loaded = !!accountLoaded.data;
   const text = said?.text;
   useEffect(() => {
     if (text && loaded) told.current?.scrollIntoView?.({ block: "center" });
@@ -49,8 +51,8 @@ export function DiscordLinkSection() {
     setParams(next, { replace: true });
   };
 
-  if (!account.data) return account.error ? <ErrorText error={account.error} /> : null;
-  const data: DiscordAccount = account.data;
+  if (accountLoaded.instead) return account.isPending ? null : accountLoaded.instead;
+  const data: DiscordAccount = accountLoaded.data;
   if (!data.available && !data.linked) return null;
 
   return (
