@@ -9,6 +9,7 @@ import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, ErrorText, Loading, Notice, PageTitle } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { BuildFor } from "./BuildFor";
 import { MAX_BYTES, SECTIONS, STATUS, backupFileName, countsText, isZip, reviewCounts, sectionsQuery, type Section } from "./backup";
 
@@ -310,9 +311,10 @@ function BundleReview({ zip, troupeId }: { zip: File; troupeId: string | null })
   const [left, setLeft] = useState<Set<string>>(new Set());
   const apply = useAction((only: string[]) => unwrap(api.POST("/api/characters/import/bundle", { body: form(only) as never, ...asForm })), [["characters"]]);
 
-  if (check.error) return <ErrorText error={check.error} />;
-  if (!check.data) return <Loading label="Reading the .zip…" />;
-  const entries = check.data.entries;
+  const loaded = useLoaded(check);
+  if (check.isPending) return <Loading label="Reading the .zip…" />;
+  if (loaded.instead) return loaded.instead;
+  const entries = loaded.data.entries;
   const chosen = entries.filter((e) => e.outcome === "new" && !left.has(e.key)).map((e) => e.key);
   return (
     <Card title={`Review ${zip.name}`}>

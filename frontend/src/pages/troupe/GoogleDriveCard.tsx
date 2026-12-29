@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { DriveOut } from "../../api/types";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
 import { page } from "../../navigate";
 
@@ -32,9 +33,9 @@ export function useDrive(troupeId: string) {
  */
 export function GoogleDriveCard({ troupeId }: { troupeId: string }) {
   const drive = useDrive(troupeId);
-  if (drive.isPending) return <Loading />;
-  if (drive.error) return <ErrorText error={drive.error} />;
-  return <DriveCard troupeId={troupeId} drive={drive.data} />;
+  const loaded = useLoaded(drive);
+  if (loaded.instead) return loaded.instead;
+  return <DriveCard troupeId={troupeId} drive={loaded.data} />;
 }
 
 function DriveCard({ troupeId, drive }: { troupeId: string; drive: DriveOut }) {

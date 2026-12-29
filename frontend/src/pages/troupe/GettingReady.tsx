@@ -4,8 +4,9 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { GettingReadyOut, ReadyStep } from "../../api/types";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Card, ErrorText, Loading } from "../../components/ui";
+import { Badge, Button, Card, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { AT_A_GLANCE } from "./setupRegistry";
 
 /** The id of the profile on the troupe's Overview, which the first steps link to. */
@@ -142,8 +143,9 @@ export function GettingReadyCard({ troupeId }: { troupeId: string }) {
   const hide = useHide(troupeId);
   const toast = useToast();
   const [open, setOpen] = useState(false);
-  if (ready.isPending || ready.error || ready.data.hidden) return null;
-  const lines = readyLines(ready.data, `/troupes/${troupeId}`);
+  const loaded = useLoaded(ready);
+  if (loaded.instead || loaded.data.hidden) return null;
+  const lines = readyLines(loaded.data, `/troupes/${troupeId}`);
   const next = lines.find((l) => !l.done);
   return (
     <Card
@@ -197,10 +199,10 @@ export function GettingReadySetup({ troupeId, canEdit }: { troupeId: string; can
   const ready = useGettingReady(troupeId);
   const hide = useHide(troupeId);
   const toast = useToast();
-  if (ready.isPending) return <Loading />;
-  if (ready.error) return <ErrorText error={ready.error} />;
-  const lines = readyLines(ready.data, `/troupes/${troupeId}`);
-  const hidden = ready.data.hidden;
+  const loaded = useLoaded(ready);
+  if (loaded.instead) return loaded.instead;
+  const lines = readyLines(loaded.data, `/troupes/${troupeId}`);
+  const hidden = loaded.data.hidden;
   return (
     <Card title={LIST_LABEL} actions={<DoneBadge lines={lines} />}>
       <ReadyList lines={lines} />

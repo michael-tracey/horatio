@@ -8,6 +8,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, S
 import { Checkbox } from "../../components/Checkbox";
 import { useDates } from "../../dates";
 import { useAction, useRulesAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
 import { categoryWord, OUTCOMES, unmatchedLines, type ReportCharacter, type UnmatchedLine, type YorickImport, type YorickReport } from "./yorickImport";
 
@@ -72,9 +73,9 @@ function ImportPanel({ troupeId }: { troupeId: string }) {
     enabled: !!reportAt,
   });
 
-  if (state.isPending) return <Loading />;
-  if (state.error) return <ErrorText error={state.error} />;
-  const s = state.data;
+  const loaded = useLoaded(state);
+  if (loaded.instead) return loaded.instead;
+  const s = loaded.data;
   if (!s.uploads_available) {
     return (
       <Card>

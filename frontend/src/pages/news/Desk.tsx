@@ -11,6 +11,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { LinkButton } from "../../components/LinkButton";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { deskSections, discordText, KINDS, scheduleProblem, suggestedTime, type Kind } from "./posts";
 import { postPath, useAgencies, useDesk, usePublished } from "./queries";
 import { Masthead } from "./Story";
@@ -27,9 +28,9 @@ export function Desk({ troupeId, kind, writes }: { troupeId: string; kind: Kind;
   const published = usePublished(troupeId, kind);
   const agencies = useAgencies(troupeId);
   const agencyOf = (p: PostOut) => agencies.data?.find((a) => a.id === p.agency_id);
-  if (desk.isPending) return <Loading />;
-  if (desk.error) return <ErrorText error={desk.error} />;
-  const sections = deskSections(desk.data.posts);
+  const loaded = useLoaded(desk);
+  if (loaded.instead) return loaded.instead;
+  const sections = deskSections(loaded.data.posts);
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <span className="flex flex-wrap items-center justify-between gap-2">

@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { CycleOut, DeliveryOut, ParticipantDeliveries } from "../../api/types";
-import { Badge, Button, Card, Empty, ErrorText, Loading, Notice } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { deliveredText, deliveryPlan } from "./delivery";
 
 const CHANNEL_NAMES: Record<string, string> = { horatio: "In Horatio", discord: "Discord", email: "Email" };
@@ -27,9 +28,9 @@ export function DeliveryTab({ cycle }: { cycle: CycleOut }) {
     refetchInterval: (query) =>
       query.state.data?.participants.some((p) => Object.values(p.deliveries).some((d) => d?.status === "pending")) ? 5_000 : false,
   });
-  if (status.isPending) return <Loading />;
-  if (status.error) return <ErrorText error={status.error} />;
-  const { channels, participants, testing } = status.data;
+  const loaded = useLoaded(status);
+  if (loaded.instead) return loaded.instead;
+  const { channels, participants, testing } = loaded.data;
   const closed = cycle.status === "closed" || cycle.status === "complete";
 
   return (

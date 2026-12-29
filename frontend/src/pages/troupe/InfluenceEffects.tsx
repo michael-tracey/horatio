@@ -11,6 +11,7 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { TYPE_NAMES, type InfluenceType } from "../../influence";
 import { costText, lastsText, targeted } from "../../influenceEffects";
+import { useLoaded } from "../../loaded";
 
 export type TargetForm = {
   /** "c:<character id>", "entry" for an Attack on a log entry, or "" (a Defend's own character). */
@@ -142,9 +143,9 @@ function ResolveForm({ entry, onDone }: { entry: InfluenceEntryOut; onDone: () =
     onDone();
   });
 
-  if (plan.isPending) return <Loading />;
-  if (plan.error) return <ErrorText error={plan.error} />;
-  const p = plan.data;
+  const loaded = useLoaded(plan);
+  if (loaded.instead) return loaded.instead;
+  const p = loaded.data;
   const type = TYPE_NAMES[p.type];
   return (
     <form

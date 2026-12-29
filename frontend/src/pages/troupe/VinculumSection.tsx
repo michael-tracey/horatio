@@ -6,9 +6,10 @@ import { partyIn, SOURCES, type BondSource } from "../../bonds";
 import { DateInput } from "../../components/DateInput";
 import { useToast } from "../../components/Toast";
 import { Toggle } from "../../components/Toggle";
-import { Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { matrix, participantsText, RATING_RULES, ratingName, vaulderieState, VINCULUM_PAGE } from "../../vinculum";
 import { emptyRow, ParticipantsPicker, participantsIn, type ParticipantRow } from "./ParticipantsPicker";
 import { WhoPicker } from "./WhoPicker";
@@ -29,9 +30,9 @@ export function VinculumSection({ troupeId }: { troupeId: string }) {
     queryKey: ["troupe-bonds", troupeId, "vinculum"],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/vinculum", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (data.isPending) return <Loading />;
-  if (data.error) return <ErrorText error={data.error} />;
-  const v = data.data;
+  const loaded = useLoaded(data);
+  if (loaded.instead) return loaded.instead;
+  const v = loaded.data;
   const waiting = v.vaulderies.filter((x) => x.status === "pending");
   const logged = v.vaulderies.filter((x) => x.status !== "pending" && (past || x.status === "recorded"));
   const hidden = v.vaulderies.filter((x) => x.status !== "pending" && x.status !== "recorded").length;

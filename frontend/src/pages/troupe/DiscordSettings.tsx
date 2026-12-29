@@ -2,12 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
-import {
+import { 
   Badge,
   Button,
   ErrorText,
   Field,
-  Loading,
   Notice,
   Select,
 } from "../../components/ui";
@@ -21,6 +20,7 @@ import { InCharacterChannel } from "./InCharacterChannel";
 import { ManagedCharacterRow, ManagedChannels } from "./ManagedChannels";
 import { UpdateBotPermissions } from "./UpdateBotPermissions";
 import { SectionLabel } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 import { page } from "../../navigate";
 
 type Settings = Record<string, unknown>;
@@ -98,10 +98,10 @@ export function DiscordSettings({
         },
       });
   });
-  if (setup.isPending) return <Loading />;
-  if (setup.error) return <ErrorText error={setup.error} />;
+  const loaded = useLoaded(setup);
+  if (loaded.instead) return loaded.instead;
   const { guild_name, guild_id, channels, characters, suggestions, managed } =
-    setup.data;
+    loaded.data;
   const chosen = (settings.channels ?? {}) as Record<string, string>;
   const testChannel = (settings.test_channel as string | null) ?? "";
   const missing = characters.filter((c) => !chosen[c.id]);
@@ -178,13 +178,13 @@ export function DiscordSettings({
       </div>
       <UpdateBotPermissions
         troupeId={troupeId}
-        lacks={setup.data.lacks}
+        lacks={loaded.data.lacks}
         canEdit={canEdit}
       />
-      {setup.data.servers && setup.data.servers.length > 0 && (
+      {loaded.data.servers && loaded.data.servers.length > 0 && (
         <DiscordServers
           troupeId={troupeId}
-          servers={setup.data.servers}
+          servers={loaded.data.servers}
           canEdit={canEdit}
         />
       )}

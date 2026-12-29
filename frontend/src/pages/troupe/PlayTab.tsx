@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { LinesVeilsNote } from "../../components/LinesVeils";
-import { Badge, Button, Card, Empty, ErrorText, Loading, Notice } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Notice } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 /**
  * The troupe at a game: each character's blood, Willpower and health as their
@@ -27,8 +28,8 @@ export function PlayTab({ troupeId }: { troupeId: string }) {
     setAsking(false);
   });
 
-  if (list.isPending) return <Loading />;
-  if (list.error) return <ErrorText error={list.error} />;
+  const loaded = useLoaded(list);
+  if (loaded.instead) return loaded.instead;
   return (
     <div className="flex flex-col gap-6">
       <Card title="Scenes">
@@ -49,11 +50,11 @@ export function PlayTab({ troupeId }: { troupeId: string }) {
           What each character has spent this game, from their Play View. Open one to tap for them, run an NPC, or read what they spent and why. Each player's
           lines and veils show under their character.
         </p>
-        {list.data.length === 0 ? (
+        {loaded.data.length === 0 ? (
           <Empty>No characters in the troupe yet.</Empty>
         ) : (
           <ul className="divide-y divide-ash">
-            {list.data.map((c) => (
+            {loaded.data.map((c) => (
               <li key={c.character_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
                 <span className="min-w-40 flex-1">
                   {/* Underlined with a chevron, so it reads as a link on a phone, where nothing hovers.

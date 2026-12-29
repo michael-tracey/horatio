@@ -9,8 +9,9 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { AtHandle } from "../../components/PersonPicker";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Card, Empty, ErrorText, Field, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { asRoleName, playerWarning } from "./npcAssignments";
 
 /**
@@ -38,10 +39,10 @@ export function AssignNpc({ troupeId, npcId, npcName, holding = [], onDone }: { 
     toast({ message: `Assigned ${npcName} to @${who?.handle ?? "them"}.` });
     onDone();
   });
-  if (people.isPending) return <Loading />;
-  if (people.error) return <ErrorText error={people.error} />;
-  const narrators = people.data.narrators.filter((p) => !holding.includes(p.user_id));
-  const players = people.data.players.filter((p) => !holding.includes(p.user_id));
+  const loaded = useLoaded(people);
+  if (loaded.instead) return loaded.instead;
+  const narrators = loaded.data.narrators.filter((p) => !holding.includes(p.user_id));
+  const players = loaded.data.players.filter((p) => !holding.includes(p.user_id));
   if (!narrators.length && !players.length) return <Empty>No narrator or player to assign {npcName} to.</Empty>;
   const player = players.find((p) => p.user_id === chosen);
   return (

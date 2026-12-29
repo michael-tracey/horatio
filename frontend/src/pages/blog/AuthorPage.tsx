@@ -9,6 +9,7 @@ import { Checkbox } from "../../components/Checkbox";
 import { useToast } from "../../components/Toast";
 import { Button, Card, ErrorText, Field, Input, Loading, PageTitle } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { useTitle } from "../../title";
 import { ArticleList, pageFrom } from "./BlogPage";
 
@@ -28,18 +29,19 @@ export function AuthorPage() {
   });
 
   const back = <BackLink to="/blog" label="Blog" className="mb-2 self-start" />;
+  const loaded = useLoaded(author);
   if (author.isPending) return <Loading />;
-  if (author.error) {
+  if (loaded.instead) {
     const missing = author.error instanceof ApiError && author.error.status === 404;
     return (
       <div className="flex flex-col">
         {back}
         <PageTitle>No such author</PageTitle>
-        <p className="text-mist">{missing ? "There is no such author on the blog." : author.error.message}</p>
+        <p className="text-mist">{missing ? "There is no such author on the blog." : author.error?.message}</p>
       </div>
     );
   }
-  const a = author.data;
+  const a = loaded.data;
   return (
     <div className="flex flex-col">
       {back}

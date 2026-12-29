@@ -6,8 +6,9 @@ import { Explainer } from "../../components/Explainer";
 import { Checkbox } from "../../components/Checkbox";
 import { RadioList } from "../../components/RadioList";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { useHouseSplat } from "./HouseSplat";
 import { SETTINGS, type CardSetting } from "./setupRegistry";
 
@@ -23,8 +24,8 @@ export function StartingSection({ troupeId, canEdit }: { troupeId: string; canEd
     queryKey: ["starting", troupeId, splat],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/creation", { params: { path: { troupe_id: troupeId }, query: { splat } } })),
   });
-  if (starting.isPending) return <Loading />;
-  if (starting.error) return <ErrorText error={starting.error} />;
+  const loaded = useLoaded(starting);
+  if (loaded.instead) return loaded.instead;
   return (
     <div className="flex flex-col gap-6">
       <Explainer id="rules-starting" title="How starting points work">
@@ -40,7 +41,7 @@ export function StartingSection({ troupeId, canEdit }: { troupeId: string; canEd
       <Card title="Starting points">
         {picker && <div className="mb-2">{picker}</div>}
         <ul className="divide-y divide-ash">
-          {starting.data.map((c) => (
+          {loaded.data.map((c) => (
             <CategoryRow key={c.key} troupeId={troupeId} splat={splat} category={c} canEdit={canEdit} />
           ))}
         </ul>

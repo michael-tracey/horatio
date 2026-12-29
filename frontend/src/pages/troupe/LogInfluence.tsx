@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
-import { Button, ErrorText, Loading } from "../../components/ui";
+import { Button } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { EntryForm } from "./InfluenceLogTab";
 
 /**
@@ -40,7 +41,7 @@ function LogInfluence({ troupeId, characterId, cycleId, onDone }: { troupeId: st
     queryKey: ["influence-choices", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/influence-log/choices", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (choices.isPending) return <Loading />;
-  if (choices.error) return <ErrorText error={choices.error} />;
-  return <EntryForm troupeId={troupeId} choices={choices.data} characterId={characterId} cycleId={cycleId} onDone={onDone} />;
+  const loaded = useLoaded(choices);
+  if (loaded.instead) return loaded.instead;
+  return <EntryForm troupeId={troupeId} choices={loaded.data} characterId={characterId} cycleId={cycleId} onDone={onDone} />;
 }

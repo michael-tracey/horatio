@@ -6,8 +6,9 @@ import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { AxisBottom, AxisLeft, ChartFrame, clanKey, clanSlots, Legend, plotArea, series, slotOf, useMarks, type ChartTable, type LegendItem, type Tip } from "../../charts";
-import { Button, ErrorText, Input, Loading } from "../../components/ui";
+import { Button, ErrorText, Input } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { courtRows, dated, span, statusExtent, type CourtHolding, type Dates } from "./court";
 
 type CourtHistory = components["schemas"]["CourtHistoryOut"];
@@ -38,9 +39,9 @@ export function CourtTab({ troupeId }: { troupeId: string }) {
     queryKey: ["court-history", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/court-history", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (court.isPending) return <Loading />;
-  if (court.error) return <ErrorText error={court.error} />;
-  const data = court.data;
+  const loaded = useLoaded(court);
+  if (loaded.instead) return loaded.instead;
+  const data = loaded.data;
   return (
     <div className="flex flex-col gap-4">
       <TitlesChart data={data} />

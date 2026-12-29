@@ -4,9 +4,10 @@ import type { GameXpSettings } from "../../api/types";
 import { RadioList } from "../../components/RadioList";
 import { Checkbox } from "../../components/Checkbox";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
-import { Button, Card, ErrorText, Input } from "../../components/ui";
+import { Button, Card, Input } from "../../components/ui";
 import { addBand, adjustmentText, bandLabel, BOOK_MONTHLY, capText, DEFAULTS, fromRows, PRESETS, removeBand, toRows, type BandRow } from "./gameXp";
 import { SectionLabel } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 import { SETTINGS } from "./setupRegistry";
 
 /** Said wherever absentee games are: Horatio doesn't take payments. */
@@ -92,14 +93,14 @@ type AdjustmentRow = { key: string; name: string; amount: string; perMonth: stri
  */
 export function GameXpCard({ troupeId, canEdit, sessionXp }: { troupeId: string; canEdit: boolean; sessionXp: number }) {
   const found = useGameXp(troupeId);
-  if (found.isPending) return null;
-  if (found.error) return <ErrorText error={found.error} />;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return found.isPending ? null : loaded.instead;
   return (
     <SettingCard
       setting={SETTINGS.gameXp}
       readOnly={!canEdit}
     >
-      {canEdit ? <Editor troupeId={troupeId} settings={found.data} /> : <Summary settings={found.data} sessionXp={sessionXp} />}
+      {canEdit ? <Editor troupeId={troupeId} settings={loaded.data} /> : <Summary settings={loaded.data} sessionXp={sessionXp} />}
     </SettingCard>
   );
 }

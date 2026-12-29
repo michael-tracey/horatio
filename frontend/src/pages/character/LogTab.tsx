@@ -5,8 +5,9 @@ import type { TimelineGame, TimelineKindKey } from "../../api/types";
 import { Chip } from "../../components/Chip";
 import { EmptyState } from "../../components/EmptyState";
 import { LogList } from "../../components/LogList";
-import { Button, Card, ErrorText, Loading, Select } from "../../components/ui";
+import { Button, Card, ErrorText, Select } from "../../components/ui";
 import { useDates } from "../../dates";
+import { useLoaded } from "../../loaded";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { changeText, groupByGame, jumpedTo, monthsBack, nextMonth, withKind } from "./timeline";
 
@@ -39,10 +40,10 @@ export function CharacterLogTab({ characterId }: { characterId: string }) {
   });
   const jumpId = useId();
 
-  if (log.isPending) return <Loading />;
-  if (log.error) return <ErrorText error={log.error} />;
-  const [first] = log.data.pages;
-  const entries = log.data.pages.flatMap((page) => page.entries);
+  const loaded = useLoaded(log);
+  if (loaded.instead) return loaded.instead;
+  const [first] = loaded.data.pages;
+  const entries = loaded.data.pages.flatMap((page) => page.entries);
   const games = first?.games ?? [];
   const groups = groupByGame(entries, games);
   const jumped = !!game || !!month;
@@ -103,6 +104,7 @@ export function CharacterLogTab({ characterId }: { characterId: string }) {
       ) : (
         <EmptyState title="Nothing to show.">{jumped ? "Nothing of these kinds by then." : "Nothing of these kinds yet."} Choose other kinds, or Everything.</EmptyState>
       )}
+      {log.isFetchNextPageError && <ErrorText error={log.error} />}
       {log.hasNextPage && (
         <Button type="button" variant="secondary" className="mt-3" disabled={log.isFetchingNextPage} onClick={() => void log.fetchNextPage()}>
           {log.isFetchingNextPage ? "Loading…" : "Show older"}

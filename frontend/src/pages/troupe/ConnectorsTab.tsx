@@ -4,9 +4,10 @@ import { Link, useSearchParams } from "react-router";
 import type { ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { ConnectorOut } from "../../api/types";
-import { Badge, Button, Card, Empty, ErrorText, Field, Loading, Notice, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Notice, Select } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
 import { DiscordSettings } from "./DiscordSettings";
 import { EmailSettings } from "./EmailSettings";
@@ -36,8 +37,8 @@ export function ConnectorsTab({ troupeId, canEdit }: { troupeId: string; canEdit
     queryKey: ["connectors", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/connectors", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (connectors.isPending) return <Loading />;
-  if (connectors.error) return <ErrorText error={connectors.error} />;
+  const loaded = useLoaded(connectors);
+  if (loaded.instead) return loaded.instead;
   return (
     <div className="flex flex-col gap-4">
       {discordOutcome && (
@@ -61,12 +62,12 @@ export function ConnectorsTab({ troupeId, canEdit }: { troupeId: string; canEdit
           Delivered results always appear on the character's Results tab, and the player's bell says they are ready.
         </p>
       </Card>
-      {connectors.data.length === 0 && (
+      {loaded.data.length === 0 && (
         <Card>
           <Empty>This server has no other connectors set up yet.</Empty>
         </Card>
       )}
-      {connectors.data.map((c) => (
+      {loaded.data.map((c) => (
         <ConnectorCard key={c.kind} troupeId={troupeId} connector={c} canEdit={canEdit} />
       ))}
       {/* Not a way to players: where staff keep each cycle's archive (#1430). */}

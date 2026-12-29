@@ -9,10 +9,11 @@ import { DataTable, type Column } from "../../components/DataTable";
 import { OneLine } from "../../components/OneLine";
 import { Segmented } from "../../components/Segmented";
 import { useToast } from "../../components/Toast";
-import { Button, Card, Empty, ErrorText, Field, Input, Loading } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Input } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useAction } from "../../hooks";
 import { SectionLabel } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 
 type Standings = BoonStandingsOut;
 type Party = Standings["characters"][number]["who"];
@@ -51,9 +52,9 @@ export function BoonStandingsTab({ troupeId, harpy = false }: { troupeId: string
       ),
     placeholderData: (previous) => previous,
   });
-  if (standings.isPending) return <Loading />;
-  if (standings.error) return <ErrorText error={standings.error} />;
-  const s = standings.data;
+  const loaded = useLoaded(standings);
+  if (loaded.instead) return loaded.instead;
+  const s = loaded.data;
   const { trivial, minor, major, blood, life } = s.weights;
   const weights: BoonWeightsIn = { trivial, minor, major, blood, life };
   return (
