@@ -138,6 +138,8 @@ function itemOf(traits: Traits, category: string, said: string, guesses: boolean
 const GEN = /(\d{1,2})(?:st|nd|rd|th)?[ -]{0,2}gen(?:eration|\.)?(?!\p{L})|(?<!\p{L})gen(?:eration|\.)? {0,2}:? {0,2}(\d{1,2})(?:st|nd|rd|th)(?!\p{L})/iu;
 /** A block's own line of its initiative and Dodge, as Copy has it. */
 const COMBAT = /^Initiative \d{1,3}(?: \(|\.)/;
+/** A name with its number, and what is in brackets after it: "Mental 9 (Wits)", "HP 3/3/3". */
+const NUMBERED = /^\p{L}[\p{L} :'’]{0,50}\d{1,3}(?: ?\/ ?\d{1,2}){0,2}(?: ?\([^()]{1,60}\))?$/u;
 const POOLS = /\b(?:initiative|init|defen[cs]es?|attacks?)\b/i;
 
 /** Read what a sheeted NPC's block says, into `npc`, which has its name. */
@@ -493,6 +495,9 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
     // "Healthy 5 Injured 4", with nothing between them.
     const closer = cut.flatMap((p) => splitOutside(p, / {1,2}(?=\p{L}[^()]{0,40}[ :]\d{1,2}(?: |$))/u));
     if (closer.length > cut.length && closer.every((p) => /\d\)?$/.test(p))) cut = closer;
+    // "Social 7 (Manipulation) Mental 9 (Wits)", the same with focuses.
+    const nearer = cut.flatMap((p) => p.replace(/(\d|\)) {1,2}(?=\p{L})/gu, "$1\n").split("\n"));
+    if (nearer.length > cut.length && nearer.every((p) => NUMBERED.test(p))) cut = nearer;
     if (cut.length > 80) return extra(l);
     // Prose may hold a trait's name: a line is a list only if most of it reads as one.
     const before = { sheet: sheet.length, extras: npc.extras.length };

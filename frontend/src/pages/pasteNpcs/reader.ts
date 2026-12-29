@@ -556,10 +556,13 @@ export type Block = {
   again?: boolean;
 };
 
+/** A sheet's label with no colon after it: "Rituals Ward, Watch". */
+const isSheetLine = (line: string) => /^(?:attributes|backgrounds?|merits?|flaws?|morality|techniques?|rituals?|generation) {1,3}\S/i.test(line) && /^\p{L}+ +[\p{Lu}\d]/u.test(line);
+
 /** Whether a line is part of a stat block by itself: boxes, a known heading, or numbers it knows. */
 function isStat(line: string, book: Book): boolean {
   if (!line) return false;
-  return !!rowsIn(line, (w) => !!trackAtEnd(w, book)) || !!labelled(line)?.label || !!looseLine(line, book);
+  return !!rowsIn(line, (w) => !!trackAtEnd(w, book)) || !!labelled(line)?.label || isSheetLine(line) || !!looseLine(line, book);
 }
 
 /** Headings within a block, not names: "Stats", "Combat". */
@@ -934,7 +937,7 @@ function looksSheeted(block: Block, book: Book, stock: boolean): boolean {
   const isClan = !!block.heading?.words && kindIn(block.heading.words, book)?.how === "clan";
   for (const line of block.lines) {
     const l = labelled(line);
-    if (!l && /^(?:attributes|backgrounds?|merits?|flaws?|morality|techniques?|rituals?|generation) ./i.test(line)) weak++;
+    if (!l && isSheetLine(line)) weak++;
     // "Brawl 4, Celerity 2", of a clan and with no rating.
     if (!l && isClan)
       for (const { piece } of looseLine(line, book) ?? []) if (piece?.is === "trait" && piece.n !== null) dots[piece.type === "skill" ? "skills" : "disciplines"]++;

@@ -225,6 +225,12 @@ describe("a sheeted block", () => {
     expect(kept(one("Corin Vale (Gangrel, 9th generation)", "Clan: Toreador, 11th gen", "Physical 8, Social 5, Mental 6"))).toEqual(["11th gen", "Toreador"]);
   });
 
+  it("is read with nothing between its numbers, or their focuses", () => {
+    const n = one("Mother Pell, 8th gen Tremere", "Physical 4 Social 7 (Manipulation) Mental 9 (Wits)", "HP 3/4/5 WP 7 Blood 13 (3/turn)");
+    expect(n).toMatchObject({ parts: { Healthy: 3, Injured: 4, Incapacitated: 5 }, willpower: 7, resource: 13, perTurn: 3, extras: [] });
+    expect(traits(n)).toEqual(expect.arrayContaining(["attributes/Social 7", "focus_socials/Manipulation 1", "attributes/Mental 9", "focus_mentals/Wits 1"]));
+  });
+
   it("has its parts of health by their colours, whatever their sizes", () => {
     for (const row of ["🟩🟩🟩🟩🟩/🟨🟨🟥🟥🟥🟥", "🟩🟩🟩🟩🟩 🟨🟨 🟥🟥🟥🟥", "🟥🟥🟥🟥🟨🟨🟩🟩🟩🟩🟩"]) {
       const n = one("Corin Vale (Gangrel)", "Physical 8, Social 5, Mental 6", `Health ${row}`);
