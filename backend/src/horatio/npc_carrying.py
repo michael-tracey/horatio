@@ -21,7 +21,8 @@ retired, and the NPC's begins as given, so title history reads as it happened.
 
 **Bonds** pass before Final Death is felt (horatio.bonds.final_death), so one that moved
 neither fades nor ends: its regnant, or its thrall, is still in play. One already fading
-since its regnant died is felt again.
+since its regnant died is felt again. A ghoul of the troupe whose bond to it moved has
+the NPC as its domitor too (horatio.domitors.pass_to, #1732).
 """
 
 from dataclasses import dataclass
@@ -29,7 +30,7 @@ from dataclasses import dataclass
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
-from horatio import bonds, boons, equipment, titles
+from horatio import bonds, boons, domitors, equipment, titles
 from horatio.models import (
     BloodBond,
     Boon,
@@ -150,6 +151,7 @@ def carry(
             equipment.record(db, item, "passed", staff, troupe, before=character, after=npc)
     if ticked.bonds:
         bonds.pass_to(db, character, npc, found.bonds)
+        domitors.pass_to(db, troupe, character, npc)
     db.flush()
     return ", ".join(said)
 

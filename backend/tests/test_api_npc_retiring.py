@@ -14,12 +14,16 @@ from sqlalchemy.orm import Session
 from horatio import npc_copies
 from horatio.models import Boon, BoonEvent, Character, TitleHolding
 from tests.api_helpers import Person, Troupe, new_character, sign_up
+from tests.test_api_auto_bonds import between, track
 from tests.test_api_bonds import Scene
 from tests.test_api_boonbreakers import Breakers
 from tests.test_api_boons import Ledger
+from tests.test_api_embrace import vivian
 from tests.test_api_equipment_passing import names as items
+from tests.test_api_ghouls import bind, domitor, quote
 from tests.test_api_leaving import everywhere, retire, whos_who
 from tests.test_api_npc_copies import copy
+from tests.test_api_npc_kinds import made as npc_of_kind
 from tests.test_api_renames import character_log, summaries, troupe_log
 from tests.test_api_sect_status import add, entitle, held, member
 from tests.test_api_troupe_equipment import DAGGER
@@ -386,6 +390,43 @@ def test_ticked_a_thralls_bond_goes_with_it(scene: Scene) -> None:
     npc = made(scene.troupe.storyteller, scene.agnes, reason="final_death", bonds=True)
     (bond,) = scene.bonds()
     assert (bond["status"], bond["thrall"]["character_id"]) == ("active", npc["id"])
+
+
+@pytest.mark.usefixtures("ghoul_rules")
+@pytest.mark.parametrize("ticked", [True, False])
+def test_a_ghouls_domitor_goes_with_its_bond(troupe: Troupe, ticked: bool) -> None:
+    """Its player plays the domitor too, so could open it from the ghoul's page (#1732)."""
+    track(troupe)
+    ghoul, lena = vivian(troupe), member(troupe, "Lena", clan="Toreador")
+    assert bind(troupe.storyteller, ghoul, {"character_id": lena}).status_code == 200
+    # Bound by its sheet, but to no blood: its bond was broken.
+    other = npc_of_kind(troupe, name="Igor", npc_kind="ghoul")["id"]
+    assert bind(troupe.storyteller, other, {"character_id": lena}).status_code == 200
+    (bond,) = between(troupe, "Igor", "Lena")
+    broken = troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/bonds/{bond['id']}/break", json={"reason": "A year apart"}
+    )
+    assert broken.status_code == 200, broken.text
+
+    def shown() -> list[Any]:
+        paths = ("domitor", "sheet", "log", "timeline", "bonds", "play/reference")
+        found = [troupe.player.client.get(f"/characters/{ghoul}/{path}") for path in paths]
+        assert [r.status_code for r in found] == [200] * len(paths)
+        return [
+            *(r.json() for r in found),
+            quote(troupe.player, ghoul, "disciplines", "Auspex", 4).json(),
+        ]
+
+    before = shown()
+
+    npc = made(troupe.storyteller, lena, reason="off_field", bonds=ticked)
+
+    has = npc["id"] if ticked else lena
+    assert domitor(troupe.storyteller, ghoul)["character_id"] == has
+    assert domitor(troupe.storyteller, other)["character_id"] == lena
+    # Nothing its player reads has changed, the link to the domitor included.
+    assert shown() == before
+    assert record(troupe.session, ghoul).domitor_id == uuid.UUID(has)
 
 
 # --- one its player retired already -------------------------------------------------------------

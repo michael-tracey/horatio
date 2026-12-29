@@ -23,11 +23,19 @@ from dataclasses import dataclass
 from typing import Literal
 
 from fastapi import HTTPException
-from sqlalchemy import delete, event, exists, func, inspect, select
+from sqlalchemy import delete, event, exists, func, inspect, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, auto_bonds, npc_archive
-from horatio.models import Character, CharacterTrait, TraitCategory, TraitDefinition, User
+from horatio import audit, auto_bonds, bonds, npc_archive
+from horatio.models import (
+    BloodBond,
+    Character,
+    CharacterTrait,
+    TraitCategory,
+    TraitDefinition,
+    Troupe,
+    User,
+)
 from horatio.permissions import viewable_characters
 from horatio.rules.model import RuleSetData, SheetTrait
 from horatio.rules.splats import DOMITOR_IN_CLAN, SPLATS
@@ -292,6 +300,27 @@ def set_domitor(
     )
     # A ghoul is fully bound to its domitor, the old bond having faded (p. 296).
     auto_bonds.domitor_changed(db, user, ghoul, was_id, was_name)
+
+
+def pass_to(db: Session, troupe: Troupe, was: Character, npc: Character) -> None:
+    """The troupe's ghouls bound to `was`, whose bonds have just gone to the NPC made of
+    it (horatio.npc_carrying), have the NPC as their domitor. Its sheet is a copy, so
+    their clan and in-clan disciplines, and what those cost, stay as they were. Nothing
+    is logged: a ghoul's log is its player's to read, who isn't told of the NPC."""
+    bound = select(BloodBond.thrall_id).where(
+        BloodBond.troupe_id == troupe.id,
+        BloodBond.regnant_id == npc.id,
+        BloodBond.status.in_(bonds.OPEN),
+    )
+    for ghoul in db.scalars(
+        select(Character).where(
+            Character.domitor_id == was.id,
+            Character.id.in_(bound),
+            or_(Character.home_troupe_id == troupe.id, Character.owner_troupe_id == troupe.id),
+        )
+    ):
+        ghoul.domitor_id = npc.id
+    db.flush()
 
 
 def place_in_clan(db: Session, ghoul: Character, names: Sequence[str]) -> None:

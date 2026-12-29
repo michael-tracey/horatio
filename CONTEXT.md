@@ -190,7 +190,7 @@ The drawback every vampire of a clan carries (MET: VTM p. 42): a bloodline's own
 _Avoid_: Curse, bane, clan flaw (a flaw is a trait)
 
 **Domitor**:
-The vampire a ghoul is bound to by its blood. A ghoul has no clan of its own: it takes its domitor's clan and bloodline, and its disciplines are its domitor's in-clan ones. The domitor is a PC or NPC in Horatio, or one known only by name.
+The vampire a ghoul is bound to by its blood. A ghoul has no clan of its own: it takes its domitor's clan and bloodline, and its disciplines are its domitor's in-clan ones. The domitor is a PC or NPC in Horatio, or one known only by name. When staff make an NPC of a domitor and its blood bonds go to the NPC, the NPC is the ghoul's domitor.
 _Avoid_: Master, regnant (that is any blood bond's), sire
 
 **Blood Bond**:
