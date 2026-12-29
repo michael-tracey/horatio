@@ -233,7 +233,7 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
 
   const generation = (n: number, said: string) => {
     // Its Generation background says the same, in dots, where the block has it.
-    if (GENERATIONS[n]) npc.generation = n;
+    if (GENERATIONS[n] && (npc.generation ?? n) === n) npc.generation = n;
     else extra(said);
   };
 
@@ -307,7 +307,7 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
       else if (r.what === "health" && !Object.keys(parts).length) shared(r.boxes);
       else if (r.what === "resource" && npc.resource === undefined) {
         npc.resource = r.boxes;
-        npc.perTurn = r.perTurn;
+        npc.perTurn ??= r.perTurn;
         resourceName = r.name;
         if (r.guess) guess("resource", `Read from “${name}”`);
       } else if (r.what === "willpower" && npc.willpower === undefined) npc.willpower = r.boxes;
@@ -315,6 +315,7 @@ export function readSheet(npc: ReadNpc, block: Block, traits: Traits): ReadNpc {
       else if (npc.copied && r.name === "Human Blood") npc.extras.push({ text: `Human Blood ${r.boxes}`, to: "block", unless: { track: { name: r.name, boxes: r.boxes } } });
       else if (!r.name || r.name.length > TRACK_NAME_MAX || r.what) extra(`${name} ${r.boxes}`);
       else (npc.tracks ??= []).push({ name: r.name, boxes: r.boxes });
+      if (r.perTurn !== undefined && (r.what !== "resource" || npc.perTurn !== r.perTurn)) extra(`${name}: ${r.perTurn} a round`);
     }
   };
   let resourceName = "";

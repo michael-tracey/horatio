@@ -218,6 +218,13 @@ describe("a sheeted block", () => {
     expect(n.guesses.health).toBeUndefined();
   });
 
+  it("is known by its clan and its dots, or by labels with no colon", () => {
+    expect(one("Corin Vale - Noiad Gangrel", "Brawl 4, Dodge 3, Celerity 2")).toMatchObject({ sheeted: true, extras: [] });
+    expect(one("Corin Vale", "Rituals Illuminate Trail of Prey", "Backgrounds Resources 3")).toMatchObject({ sheeted: true, extras: [] });
+    // Two generations are one and a remark.
+    expect(kept(one("Corin Vale (Gangrel, 9th generation)", "Clan: Toreador, 11th gen", "Physical 8, Social 5, Mental 6"))).toEqual(["11th gen", "Toreador"]);
+  });
+
   it("has its parts of health by their colours, whatever their sizes", () => {
     for (const row of ["🟩🟩🟩🟩🟩/🟨🟨🟥🟥🟥🟥", "🟩🟩🟩🟩🟩 🟨🟨 🟥🟥🟥🟥", "🟥🟥🟥🟥🟨🟨🟩🟩🟩🟩🟩"]) {
       const n = one("Corin Vale (Gangrel)", "Physical 8, Social 5, Mental 6", `Health ${row}`);

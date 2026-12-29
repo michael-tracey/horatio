@@ -931,8 +931,13 @@ function looksSheeted(block: Block, book: Book, stock: boolean): boolean {
   let weak = 0;
   const attributes = new Set<string>();
   const dots = { skills: 0, disciplines: 0 };
+  const isClan = !!block.heading?.words && kindIn(block.heading.words, book)?.how === "clan";
   for (const line of block.lines) {
     const l = labelled(line);
+    if (!l && /^(?:attributes|backgrounds?|merits?|flaws?|morality|techniques?|rituals?|generation) ./i.test(line)) weak++;
+    // "Brawl 4, Celerity 2", of a clan and with no rating.
+    if (!l && isClan)
+      for (const { piece } of looseLine(line, book) ?? []) if (piece?.is === "trait" && piece.n !== null) dots[piece.type === "skill" ? "skills" : "disciplines"]++;
     if (l?.label === "sheet") weak += plain(l.heading) === "generation" ? 2 : 1;
     const text = l && (l.label === "sheet" || l.label === "specializations" || l.label === "powers" || l.label === "attacks") ? l.text : line;
     if (text.length > LINE_MAX) continue;
