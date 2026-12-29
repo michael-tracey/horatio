@@ -3,7 +3,8 @@ import { useId, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { MapMemberOut, MapOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
-import { Button, ErrorText, Loading, Select } from "../../components/ui";
+import { Button, Select } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import type { SearchParamsChange } from "../../useSearchParamsUpdate";
 import { roleLabel } from "../troupe/roles";
 import { andList } from "./mapLayers";
@@ -77,12 +78,12 @@ function ChooseMember({ troupeId, onSee }: { troupeId: string; onSee: (userId: s
   const members = useMapMembers(troupeId);
   // A character's id, or a member's with none at home: both lead to the member.
   const [picked, setPicked] = useState("");
-  if (members.isPending) return <Loading />;
-  if (members.error) return <ErrorText error={members.error} />;
-  const home = members.data
+  const loaded = useLoaded(members);
+  if (loaded.instead) return loaded.instead;
+  const home = loaded.data
     .flatMap((m) => m.characters.filter((c) => c.home).map((c) => ({ id: c.id, name: c.name, member: m })))
     .sort((a, b) => a.name.localeCompare(b.name));
-  const without = members.data.filter((m) => !m.characters.some((c) => c.home));
+  const without = loaded.data.filter((m) => !m.characters.some((c) => c.home));
   const member = home.find((c) => c.id === picked)?.member ?? without.find((m) => m.user_id === picked);
   return (
     <form

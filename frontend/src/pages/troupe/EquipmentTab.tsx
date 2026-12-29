@@ -9,7 +9,7 @@ import { DateInput } from "../../components/DateInput";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState, showFilters } from "../../components/EmptyState";
 import { InfoButton } from "../../components/InfoButton";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Notice, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
@@ -562,11 +562,11 @@ function History({ troupeId, item }: { troupeId: string; item: EquipmentItemOut 
     queryKey: ["equipment-item", item.id],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/equipment/{item_id}", { params: { path: { troupe_id: troupeId, item_id: item.id } } })),
   });
-  if (detail.isPending) return <Loading />;
-  if (detail.error) return <ErrorText error={detail.error} />;
+  const loaded = useLoaded(detail);
+  if (loaded.instead) return loaded.instead;
   return (
     <ol aria-label={`${item.name}'s history`} className="flex flex-col gap-1 border-l border-ash pl-3 text-xs">
-      {detail.data.history.map((e) => (
+      {loaded.data.history.map((e) => (
         <li key={e.id}>
           <span className="text-mist">
             {dates.dateTime(e.at)}

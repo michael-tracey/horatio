@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { ApiError, api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { RadioList } from "../../components/RadioList";
-import { Badge, Button, ErrorText, Loading } from "../../components/ui";
+import { Badge, Button, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 type Emoji = components["schemas"]["EmojiOut"];
 type EmojiSymbol = components["schemas"]["EmojiSymbolOut"];
@@ -60,13 +61,13 @@ export function DiscordEmoji({
     // While Horatio adds them, see it happen.
     refetchInterval: (q) => (q.state.data?.queued ? 5000 : false),
   });
-  if (found.isPending) return <Loading />;
+  const loaded = useLoaded(found);
   // No server connected after all (it was disconnected meanwhile): nothing to offer.
   if (found.error instanceof ApiError && found.error.status === 409)
     return null;
-  if (found.error) return <ErrorText error={found.error} />;
+  if (loaded.instead) return loaded.instead;
   return (
-    <EmojiChoice troupeId={troupeId} emoji={found.data} canEdit={canEdit} />
+    <EmojiChoice troupeId={troupeId} emoji={loaded.data} canEdit={canEdit} />
   );
 }
 

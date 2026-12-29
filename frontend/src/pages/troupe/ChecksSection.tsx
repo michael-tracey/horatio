@@ -8,8 +8,9 @@ import { useToast } from "../../components/Toast";
 import { withClanNames } from "../../clanNames";
 import { useClanName } from "../../components/ClanNames";
 import { Segmented } from "../../components/Segmented";
-import { Badge, Button, ErrorText, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, ErrorText, Input, Select } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { pageText } from "./bookPage";
 import { OwnChecks } from "./OwnChecks";
 import { writtenStrength } from "./checkStrength";
@@ -91,16 +92,16 @@ export function ChecksSection({ troupeId, canEdit }: { troupeId: string; canEdit
       }),
     ),
   );
-  if (checks.isPending) return <Loading />;
-  if (checks.error) return <ErrorText error={checks.error} />;
+  const loaded = useLoaded(checks);
+  if (loaded.instead) return loaded.instead;
 
   const q = query.trim().toLowerCase();
-  const changed = checks.data.filter((c) => c.house).length;
-  const shown = checks.data.filter((c) =>
+  const changed = loaded.data.filter((c) => c.house).length;
+  const shown = loaded.data.filter((c) =>
     q ? withClanNames(`${c.group} ${c.about} ${c.message}`).toLowerCase().includes(q) : view === "all" || c.house || touched.has(c.key),
   );
   const groups = groupChecks(shown);
-  const totals = groupChecks(checks.data);
+  const totals = groupChecks(loaded.data);
   // A search or the house rules view shows only a few, so their groups open; all checks start folded.
   const opens = !!q || view === "house";
   const choose = (next: "house" | "all") => {
@@ -156,7 +157,7 @@ export function ChecksSection({ troupeId, canEdit }: { troupeId: string; canEdit
           <Input
             type="search"
             aria-label="Search checks"
-            placeholder={`Search all ${checks.data.length} checks…`}
+            placeholder={`Search all ${loaded.data.length} checks…`}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -169,14 +170,14 @@ export function ChecksSection({ troupeId, canEdit }: { troupeId: string; canEdit
             value={q ? null : view}
             options={[
               { value: "house", label: `House rules (${changed})` },
-              { value: "all", label: `All checks (${checks.data.length})` },
+              { value: "all", label: `All checks (${loaded.data.length})` },
             ]}
             disabled={!!q}
             onChange={choose}
             className="whitespace-nowrap"
           />
         </div>
-        {q && <p className="text-xs text-mist">Searching all {checks.data.length} checks.</p>}
+        {q && <p className="text-xs text-mist">Searching all {loaded.data.length} checks.</p>}
       </div>
 
       {shown.length === 0 &&

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { MotifTagOut, SettingEntryOut } from "../../api/types";
 import { Badge, Button, Card, ErrorText, Loading } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { setupLink } from "./setupRegistry";
 import { useSetting } from "./SettingDocument";
 import { toggled, touchedText } from "./motifTags";
@@ -60,9 +61,9 @@ function TagPicker({
   pending: boolean;
 }) {
   const setting = useSetting(troupeId);
-  if (setting.isPending) return <Loading />;
-  if (setting.error) return <ErrorText error={setting.error} />;
-  const { themes, moods } = setting.data;
+  const loaded = useLoaded(setting);
+  if (loaded.instead) return loaded.instead;
+  const { themes, moods } = loaded.data;
   return (
     <div className="flex flex-col gap-2 rounded-md border border-ash p-3">
       {themes.length + moods.length === 0 ? (

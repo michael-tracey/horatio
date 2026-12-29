@@ -152,6 +152,7 @@ test("a Caitiff chooses three common disciplines on Concept, takes Vestiges of G
   await p.getByRole("button", { name: "Save and continue" }).click();
   await expect(p.getByRole("heading", { name: "Merits & flaws", exact: true })).toBeVisible({ timeout: 15_000 });
   await goToStep(p, /Review/);
+  await expect(p.getByRole("button", { name: "Finish creation" })).toBeVisible();
   await expect(p.getByRole("region", { name: "Still to settle" })).toHaveCount(0);
   await p.getByRole("button", { name: "Finish creation" }).click();
   await p.getByRole("button", { name: "Yes, finish creation" }).click();
@@ -286,6 +287,7 @@ test("a Brujah takes Additional Uncommon Discipline on Merits, is held back unti
   await expect(p.getByText("In-clan now: Celerity, Potence, Presence and Quietus.")).toBeVisible();
 
   await goToStep(p, /Review/);
+  await expect(p.getByRole("button", { name: "Finish creation" })).toBeVisible();
   await expect(p.getByRole("region", { name: "Still to settle" })).toHaveCount(0);
   await p.getByRole("button", { name: "Finish creation" }).click();
   await p.getByRole("button", { name: "Yes, finish creation" }).click();
@@ -365,6 +367,7 @@ test("Thin Blooded taken after the Disciplines step shows the new budget there, 
   await expect(p.getByRole("heading", { name: "Merits & flaws", exact: true })).toBeVisible({ timeout: 15_000 });
   await inSteps(p, (steps) => expect(steps.getByText("(needs a look)")).toHaveCount(0));
   await goToStep(p, /Review/);
+  await expect(p.getByRole("button", { name: "Finish creation" })).toBeVisible();
   await expect(p.getByRole("region", { name: "Still to settle" })).toHaveCount(0);
   await p.getByRole("button", { name: "Finish creation" }).click();
   await p.getByRole("button", { name: "Yes, finish creation" }).click();
@@ -494,6 +497,7 @@ test("Inept lets the player choose the discipline that loses its free dot, from 
   await expect(p.getByRole("checkbox", { name: /^Inept/ })).toBeChecked();
   await expect(p.getByText("3 of 7 points")).toBeVisible();
   await goToStep(p, /Review/);
+  await expect(p.getByRole("button", { name: "Finish creation" })).toBeVisible();
   await expect(p.getByRole("region", { name: "Still to settle" })).toHaveCount(0);
   await p.getByRole("button", { name: "Finish creation" }).click();
   await p.getByRole("button", { name: "Yes, finish creation" }).click();

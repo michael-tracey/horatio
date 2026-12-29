@@ -8,9 +8,10 @@ import { SettingCard } from "../../components/SettingCard";
 import { SettingRow } from "../../components/SettingRow";
 import { useToast } from "../../components/Toast";
 import { Toggle } from "../../components/Toggle";
-import { Button, ErrorText, Input, Loading, Notice, Select } from "../../components/ui";
+import { Button, ErrorText, Input, Notice, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction, usePreferences } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { blocked, pushSupport, subscribeHere, subscriptionHere } from "../../offline/push";
 import { ToldOfReports } from "../troupe/BoonReportsTold";
 import { Choice, PreferenceCards, useSaveSetting, useScrollToHash } from "./PreferenceControls";
@@ -40,9 +41,9 @@ export function NotificationsPage() {
     queryKey: NOTIFICATION_SETTINGS,
     queryFn: () => unwrap(api.GET("/api/notification-settings")),
   });
-  if (settings.isPending) return <Loading />;
-  if (settings.error) return <ErrorText error={settings.error} />;
-  const { email, push, groups, discord } = settings.data;
+  const loaded = useLoaded(settings);
+  if (loaded.instead) return loaded.instead;
+  const { email, push, groups, discord } = loaded.data;
   const ways = [email && "email", push && "push", discord.on && "discord"].filter((w): w is Way => !!w);
   return (
     <div className="flex max-w-2xl flex-col gap-6">
@@ -54,13 +55,13 @@ export function NotificationsPage() {
       {!email && <Notice>Email isn't set up on this server, so notifications don't come by email.</Notice>}
       {push ? (
         <>
-          <PhoneCard settings={settings.data} />
-          <QuietHours exempt={settings.data.quiet_exempt} />
+          <PhoneCard settings={loaded.data} />
+          <QuietHours exempt={loaded.data.quiet_exempt} />
         </>
       ) : (
         <Notice>Phone notifications aren't set up on this server, so none come to your phone.</Notice>
       )}
-      {discord.available && <DiscordCard settings={settings.data} />}
+      {discord.available && <DiscordCard settings={loaded.data} />}
       {groups.map((group) => (
         <SettingCard key={group.name} title={group.title}>
           <div id={group.name} className="scroll-mt-4">

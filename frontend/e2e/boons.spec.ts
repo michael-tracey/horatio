@@ -521,6 +521,16 @@ test("the ledger's toolbar searches the reason and conditions, picks kinds, filt
   await l.getByRole("button", { name: "Show every boon" }).click();
   await expect(boons.rows).toHaveCount(4);
   await expect(l).not.toHaveURL(/kind=|from=/);
+  // Two kinds pressed before the page redraws: both are kept (#1699).
+  await kinds.evaluate((group) => {
+    const press = (name: string) => [...group.querySelectorAll("button")].find((b) => b.textContent === name)!.click();
+    press("Major");
+    press("Life");
+  });
+  await expect(boons.rows).toHaveCount(2);
+  await expect(l).toHaveURL(/[?&]kind=major%2Clife\b/);
+  await l.getByRole("button", { name: "Show every boon" }).click();
+  await expect(boons.rows).toHaveCount(4);
 
   // The column headings sort (from lg up); on a phone, the Order under More filters.
   if (onPhone()) {

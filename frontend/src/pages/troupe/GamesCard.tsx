@@ -11,6 +11,7 @@ import { Button, Card, ErrorText, Loading } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { CheckInForm } from "../CheckInPage";
 import { checkedInText } from "./checkin";
 import { byAnswer, countsText, webcal } from "./games";
@@ -130,9 +131,9 @@ function CheckInHere({ troupeId, gameId }: { troupeId: string; gameId: string })
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/games/{game_id}/checkin", { params: { path: { troupe_id: troupeId, game_id: gameId } } })),
     retry: false,
   });
-  if (offer.isPending) return <Loading />;
-  if (offer.error) return <ErrorText error={offer.error} />;
-  return <CheckInForm offer={offer.data} />;
+  const loaded = useLoaded(offer);
+  if (loaded.instead) return loaded.instead;
+  return <CheckInForm offer={loaded.data} />;
 }
 
 /** For running staff: the latest games already over, to see who came and award the XP. */
@@ -200,13 +201,13 @@ function Subscribe({ troupe }: { troupe: TroupeOut }) {
     queryKey: ["calendar-links", troupe.id],
     queryFn: () => unwrap(api.GET("/api/calendar/links", { params: { query: { troupe_id: troupe.id } } })),
   });
-  if (links.isPending) return <Loading />;
-  if (links.error) return <ErrorText error={links.error} />;
+  const loaded = useLoaded(links);
+  if (loaded.instead) return loaded.instead;
   return (
     <div className="flex flex-col gap-5 text-sm">
       <p>Put the troupe's games and downtime dates in your own calendar, each game with your answer. It keeps itself up to date.</p>
-      <LinkRow title={`${troupe.name} only`} troupeId={troupe.id} personal={false} link={links.data.troupe} />
-      <LinkRow title="All your troupes" troupeId={troupe.id} personal link={links.data.personal} />
+      <LinkRow title={`${troupe.name} only`} troupeId={troupe.id} personal={false} link={loaded.data.troupe} />
+      <LinkRow title="All your troupes" troupeId={troupe.id} personal link={loaded.data.personal} />
       <section aria-labelledby="calendar-help" className="flex flex-col gap-2">
         <CardHeading id="calendar-help">
           How to subscribe

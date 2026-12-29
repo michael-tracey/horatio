@@ -82,6 +82,18 @@ export async function topBar(page: Page): Promise<Locator> {
 }
 
 /**
+ * Opens or reloads a page with `go`, and waits until the answer to its GET of `path`, whatever
+ * it says, has come and been drawn. For checking that what the answer would bring isn't there,
+ * where nothing on the page says it has come (#1707): where something does, wait for that.
+ */
+export async function onceAnswered(page: Page, path: string, go: () => Promise<unknown>) {
+  const answer = page.waitForResponse((r) => new URL(r.url()).pathname === path && r.request().method() === "GET" && r.status() < 500);
+  await go();
+  await (await answer).finished();
+  await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(drawn)))));
+}
+
+/**
  * Opens the custodian's New troupe form, under Custodian › Troupe management
  * (#759), from wherever the page is.
  */

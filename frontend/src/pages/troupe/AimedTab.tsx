@@ -4,9 +4,10 @@ import { api, unwrap } from "../../api/client";
 import type { AimedOut, CycleOut, TargetOut, UnlinkedOut } from "../../api/types";
 import { EmptyState } from "../../components/EmptyState";
 import { NamedLink } from "../../components/NamedLink";
-import { Badge, Card, ErrorText, Loading, Select } from "../../components/ui";
+import { Badge, Card, ErrorText, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { investigationText, testText } from "../../identityInvestigations";
+import { useLoaded } from "../../loaded";
 import { COUNTER_NAMES, type Counter } from "../character/aim";
 import { cyclePath } from "./cycles";
 import { STATUS_NAMES } from "./responsesList";
@@ -27,9 +28,11 @@ export function AimedTab({ cycle }: { cycle: CycleOut }) {
     queryKey: ["aimed", cycle.id, "unlinked"],
     queryFn: () => unwrap(api.GET("/api/cycles/{cycle_id}/aimed/unlinked", { params: { path: { cycle_id: cycle.id } } })),
   });
-  if (aimed.isPending || unlinked.isPending) return <Loading />;
-  if (aimed.error || unlinked.error) return <ErrorText error={aimed.error ?? unlinked.error} />;
-  if (aimed.data.length === 0 && unlinked.data.length === 0)
+  const aimedLoaded = useLoaded(aimed);
+  const unlinkedLoaded = useLoaded(unlinked);
+  if (aimedLoaded.instead) return aimedLoaded.instead;
+  if (unlinkedLoaded.instead) return unlinkedLoaded.instead;
+  if (aimedLoaded.data.length === 0 && unlinkedLoaded.data.length === 0)
     return (
       <Card>
         <EmptyState title="No submitted action is aimed at anyone yet.">
@@ -40,19 +43,19 @@ export function AimedTab({ cycle }: { cycle: CycleOut }) {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-sm text-mist">Only storytellers and assistant storytellers see this. No player learns who aimed an action at them.</p>
-      {unlinked.data.length > 0 && (
+      {unlinkedLoaded.data.length > 0 && (
         <section aria-label="Someone not listed" className="flex flex-col gap-2">
           <h2 className="border-b border-ash pb-1 font-medium text-gold">
             Someone not listed <span className="text-xs font-normal text-mist">named in words: choose whom each means, and it's listed under them</span>
           </h2>
           <ul className="flex flex-col gap-2">
-            {unlinked.data.map((u) => (
+            {unlinkedLoaded.data.map((u) => (
               <UnlinkedAction key={`${u.response_id} ${u.words}`} cycle={cycle} action={u} />
             ))}
           </ul>
         </section>
       )}
-      {aimed.data.map((target) => (
+      {aimedLoaded.data.map((target) => (
         <section key={target.character_id} aria-label={`Aimed at ${target.character_name}`} className="flex flex-col gap-2">
           <h2 className="border-b border-ash pb-1 font-medium text-gold">
             {target.character_name}{" "}

@@ -3,7 +3,8 @@ import { api, unwrap } from "../../api/client";
 import type { RetainerRulesOut } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
-import { ErrorText, Input, Loading, Select } from "../../components/ui";
+import { Input, Select } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { bodyOf, draftOf, draftProblem, MOST_GROWTH, MOST_UPKEEP, type RulesDraft } from "./retainerRules";
 import { SETTINGS } from "./setupRegistry";
 
@@ -15,9 +16,9 @@ import { SETTINGS } from "./setupRegistry";
 export function RetainerRules({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
   const path = { params: { path: { troupe_id: troupeId } } };
   const rules = useQuery({ queryKey: ["retainer-rules", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/retainer-rules", path)) });
-  if (rules.isPending) return <Loading />;
-  if (rules.error) return <ErrorText error={rules.error} />;
-  const now = rules.data;
+  const loaded = useLoaded(rules);
+  if (loaded.instead) return loaded.instead;
+  const now = loaded.data;
 
   return (
     <SettingCard

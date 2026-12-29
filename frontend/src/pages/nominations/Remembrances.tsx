@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, unwrap } from "../../api/client";
 import type { CharacterOut, CharacterRemembrancesOut } from "../../api/types";
 import { CardHeading } from "../../components/Headings";
-import { Button, Card, Empty, ErrorText, Loading } from "../../components/ui";
+import { Button, Card, Empty, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 /** A character's remembrances, or null for someone who can't read them. */
 function useRemembrances(characterId: string) {
@@ -45,9 +46,9 @@ function asking(r: CharacterRemembrancesOut, name: string): string {
 export function RemembrancesPanel({ characterId, name }: { characterId: string; name: string }) {
   const found = useRemembrances(characterId);
   const open = useAction(() => unwrap(api.POST("/api/characters/{character_id}/remembrances/open", { params: { path: { character_id: characterId } } })));
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const r = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const r = loaded.data;
   if (!shownAt(r)) return <Empty>No remembrances of {name}.</Empty>;
   return (
     <div className="flex flex-col gap-3">

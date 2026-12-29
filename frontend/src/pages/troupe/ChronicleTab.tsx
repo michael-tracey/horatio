@@ -5,7 +5,8 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { AxisBottom, ChartFrame, Legend, plotArea, series, useMarks, useZoom, ZoomControls, type ChartTable, type LegendItem, type Tip } from "../../charts";
 import { CardHeading } from "../../components/Headings";
-import { ErrorText, Loading } from "../../components/ui";
+import { } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { extent, gameDate, kindOf, KINDS, placed, rangeOf, RANGES, rows as rowsOf, type ChronicleEvent, type Kind, type Placed, type Range } from "./chronicle";
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -32,9 +33,9 @@ export function ChronicleTab({ troupeId }: { troupeId: string }) {
     queryKey: ["chronicle", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/chronicle", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (chronicle.isPending) return <Loading />;
-  if (chronicle.error) return <ErrorText error={chronicle.error} />;
-  return <Timeline events={chronicle.data.events} full={chronicle.data.full} />;
+  const loaded = useLoaded(chronicle);
+  if (loaded.instead) return loaded.instead;
+  return <Timeline events={loaded.data.events} full={loaded.data.full} />;
 }
 
 function Timeline({ events, full }: { events: ChronicleEvent[]; full: boolean }) {

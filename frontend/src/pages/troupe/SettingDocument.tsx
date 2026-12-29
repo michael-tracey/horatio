@@ -6,7 +6,8 @@ import type { SettingEntryOut, SettingOut } from "../../api/types";
 import { useClanName } from "../../components/ClanNames";
 import { CardHeading } from "../../components/Headings";
 import { Markdown } from "../../components/Markdown";
-import { ErrorText, Loading } from "../../components/ui";
+import { } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { initialXpText, rarityTiers, settingText } from "./settingDocument";
 
 /** The troupe's Setting Style Document, asked for once by every reader. */
@@ -117,9 +118,9 @@ export function SettingDocument({ setting: s, editBase, print = false }: { setti
 /** The document, fetched: for The setting tab and the profile. */
 export function SettingDocumentFor({ troupeId, editBase }: { troupeId: string; editBase?: string }) {
   const setting = useSetting(troupeId);
-  if (setting.isPending) return <Loading />;
-  if (setting.error) return <ErrorText error={setting.error} />;
-  return <SettingDocument setting={setting.data} editBase={editBase} />;
+  const loaded = useLoaded(setting);
+  if (loaded.instead) return loaded.instead;
+  return <SettingDocument setting={loaded.data} editBase={editBase} />;
 }
 
 function Item({ label, tone, children }: { label: string; tone: Tone; children: ReactNode }) {

@@ -6,6 +6,7 @@ import { LinkButton } from "../../components/LinkButton";
 import { Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { closingWhy } from "./conversations";
 import { keptLine } from "./history";
 import { HistoryMessages } from "./HistoryMessages";
@@ -23,9 +24,9 @@ export function ConversationHistory({ conversation: c }: { conversation: Convers
     queryKey: ["conversations", "history", c.id],
     queryFn: () => unwrap(api.GET("/api/conversations/{conversation_id}/history", { params: { path: { conversation_id: c.id } } })),
   });
-  if (found.isPending) return <Loading compact />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const data = found.data;
+  const loaded = useLoaded(found, { compact: true });
+  if (loaded.instead) return loaded.instead;
+  const data = loaded.data;
   return (
     <>
       {(data.can_close || data.can_keep_open || data.can_reopen) && <ByHand conversation={c} canClose={data.can_close} canKeepOpen={data.can_keep_open} canReopen={data.can_reopen} />}

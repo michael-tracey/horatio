@@ -6,8 +6,9 @@ import type { TroupeOut } from "../../api/types";
 import { SettingCard } from "../../components/SettingCard";
 import { useToast } from "../../components/Toast";
 import { Toggle } from "../../components/Toggle";
-import { Badge, ErrorText, Loading } from "../../components/ui";
+import { Badge, ErrorText } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { AbbreviationSetting } from "./AbbreviationSetting";
 import { AllowancesSection } from "./AllowancesSection";
 import { ArchiveTroupe } from "./ArchiveTroupe";
@@ -116,9 +117,9 @@ function TwoStepCard({ troupeId }: { troupeId: string }) {
         }),
       ),
   });
-  if (staff.isPending) return <Loading compact />;
-  if (staff.error) return <ErrorText error={staff.error} />;
-  return <StaffTwoStep troupeId={troupeId} staff={staff.data} />;
+  const loaded = useLoaded(staff, { compact: true });
+  if (loaded.instead) return loaded.instead;
+  return <StaffTwoStep troupeId={troupeId} staff={loaded.data} />;
 }
 
 /**

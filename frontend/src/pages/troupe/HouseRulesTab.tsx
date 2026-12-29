@@ -7,7 +7,8 @@ import { EmptyState } from "../../components/EmptyState";
 import { HouseMark, HouseSummary } from "../../components/HouseMark";
 import { useClanName } from "../../components/ClanNames";
 import { SectionLabel } from "../../components/Headings";
-import { Card, ErrorText, Loading } from "../../components/ui";
+import { Card } from "../../components/ui";
+import { useLoaded } from "../../loaded";
 import { BookTraitChanges } from "./BookTraitChanges";
 import { writtenStrength } from "./checkStrength";
 import { pageText } from "./bookPage";
@@ -50,9 +51,9 @@ export function HouseRulesTab({ troupe, staff }: { troupe: TroupeOut; staff: boo
     queryKey: ["written-rules", troupe.id],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/written-rules", { params: { path: { troupe_id: troupe.id } } })),
   });
-  if (rules.isPending) return <Loading />;
-  if (rules.error) return <ErrorText error={rules.error} />;
-  const r = rules.data;
+  const loaded = useLoaded(rules);
+  if (loaded.instead) return loaded.instead;
+  const r = loaded.data;
   const words = written.data?.rules ?? [];
   const xp = troupe.new_character_xp !== BOOK_XP;
   const bySplat = (pick: (s: SplatHouseRulesOut) => unknown[]) => r.splats.filter((s) => pick(s).length > 0);

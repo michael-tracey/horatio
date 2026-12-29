@@ -5,8 +5,9 @@ import type { BlogTagKeptOut } from "../../api/types";
 import { ActionMenu, MenuGroup, MenuItem } from "../../components/ActionMenu";
 import { Dialog } from "../../components/Dialog";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { moved } from "../troupe/keywordRules";
 import { tagArticles } from "../blog/blog";
 
@@ -33,9 +34,9 @@ export function BlogTagsTab() {
     toast({ message: retired ? `${tag.name} is retired. The articles that have it keep it.` : `${tag.name} is offered again.` });
   });
 
-  if (kept.isPending) return <Loading />;
-  if (kept.error) return <ErrorText error={kept.error} />;
-  const tags = kept.data;
+  const loaded = useLoaded(kept);
+  if (loaded.instead) return loaded.instead;
+  const tags = loaded.data;
   const ids = tags.map((t) => t.id);
 
   return (

@@ -4,8 +4,9 @@ import type { EntryOut, MonthOut, RememberedOut } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
 import { EmptyState } from "../../components/EmptyState";
 import { SectionLabel } from "../../components/Headings";
-import { Button, Card, Empty, ErrorText, Loading } from "../../components/ui";
+import { Button, Card, Empty, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { monthOrder, publishedWhat } from "./nominations";
 
 /**
@@ -30,8 +31,8 @@ export function NominationsTab({
     queryKey: ["nominations", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/nominations", { params: { path: { troupe_id: troupeId } } })),
   });
-  if (months.isPending) return <Loading />;
-  if (months.error) return <ErrorText error={months.error} />;
+  const loaded = useLoaded(months);
+  if (loaded.instead) return loaded.instead;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-mist">
@@ -40,14 +41,14 @@ export function NominationsTab({
         The storytellers read them first, and publish them each month without names.
         {nominations && " ★ marks the nominations starred for the foot of the troupe’s pages."}
       </p>
-      {months.data.length === 0 ? (
+      {loaded.data.length === 0 ? (
         <Card>
           <EmptyState title="Nothing is published yet.">
             {publishedWhat(nominations, remembrances).title} show here, a month at a time, once the storytellers publish them from a downtime.
           </EmptyState>
         </Card>
       ) : (
-        months.data.map((m) => <Month key={m.cycle_id} month={m} canStar={canStar} nominations={nominations} />)
+        loaded.data.map((m) => <Month key={m.cycle_id} month={m} canStar={canStar} nominations={nominations} />)
       )}
     </div>
   );

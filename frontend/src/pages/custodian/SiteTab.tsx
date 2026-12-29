@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
-import { Badge, Button, Card, ErrorText, Field, Input, Loaded, Loading } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Loaded } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { useDates } from "../../dates";
 import { useDraft } from "../../draft";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { LoaderMark, loaders } from "../../loaders/art";
 import { MOTIFS, motifFor, rememberMotif, type Motif, type MotifsBySplat } from "../../loaders/motifs";
 import { SplashScreen } from "../../loaders/splash";
@@ -179,9 +180,9 @@ function FullScreenPreview({ motif, onClose }: { motif: Motif; onClose: () => vo
 function WhatIsRunningCard() {
   const system = useQuery({ queryKey: ["system"], queryFn: () => unwrap(api.GET("/api/system")) });
   const dates = useDates();
-  if (system.isPending) return <Loading />;
-  if (system.error) return <ErrorText error={system.error} />;
-  const s = system.data;
+  const loaded = useLoaded(system);
+  if (loaded.instead) return loaded.instead;
+  const s = loaded.data;
   const current = s.database_revision != null && s.database_revision === s.code_revision;
 
   return (

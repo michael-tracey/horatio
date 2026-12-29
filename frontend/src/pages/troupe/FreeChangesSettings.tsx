@@ -3,9 +3,10 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import { RadioList } from "../../components/RadioList";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
-import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Button, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useCatalogue } from "../../catalogue";
 import { SectionLabel } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 import { SETTINGS } from "./setupRegistry";
 
 type Kind = "none" | "date" | "games";
@@ -42,13 +43,13 @@ export function FreeChangesSettings({ troupeId, canEdit }: { troupeId: string; c
     queryKey: ["free-changes", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/free-changes", path)),
   });
-  if (setting.isPending) return <Loading />;
-  if (setting.error) return <ErrorText error={setting.error} />;
+  const loaded = useLoaded(setting);
+  if (loaded.instead) return loaded.instead;
   const now: Draft = {
-    kind: setting.data.kind,
-    days: setting.data.days,
-    games: setting.data.games,
-    excluded: setting.data.excluded,
+    kind: loaded.data.kind,
+    days: loaded.data.days,
+    games: loaded.data.games,
+    excluded: loaded.data.excluded,
   };
 
   return (
@@ -60,7 +61,7 @@ export function FreeChangesSettings({ troupeId, canEdit }: { troupeId: string; c
         <FreeChangesForm troupeId={troupeId} saved={now} />
       ) : (
         <div className="flex flex-col gap-1 text-sm">
-          <p>{setting.data.text}.</p>
+          <p>{loaded.data.text}.</p>
           {now.kind !== "none" && (
             <p className="text-mist">
               {now.excluded.length ? `Never refunded: ${now.excluded.map((e) => e.name).join(", ")}.` : "Every trait can be refunded."}

@@ -22,9 +22,11 @@ const GAME: TimelineGame = {
   venue: null,
 };
 
-/** The timeline answers every page alike: one change, after the one game; anything else is a 404. */
-function answering() {
-  vi.spyOn(api, "GET").mockImplementation((async (path: string) => {
+/** The timeline answers every page alike: one change, after the one game; anything else is a 404.
+ * With older entries, asking for them fails. */
+function answering(older = false) {
+  vi.spyOn(api, "GET").mockImplementation((async (path: string, options?: { params: { query: { before?: string } } }) => {
+    if (older && options?.params.query.before) return { error: { detail: "The server is busy." }, response: new Response(null, { status: 500 }) };
     if (path !== "/api/characters/{character_id}/timeline") return { error: { detail: "No such thing." }, response: new Response(null, { status: 404 }) };
     const data = {
       entries: [
@@ -50,7 +52,7 @@ function answering() {
       ],
       games: [GAME],
       created_at: "2026-12-01T12:00:00Z",
-      next: null,
+      next: older ? "e1" : null,
     };
     return { data, response: new Response(null, { status: 200 }) };
   }) as never);
@@ -77,5 +79,22 @@ describe("the character log's address (#1440)", () => {
     const now = new URLSearchParams(window.location.search);
     expect(now.getAll("kind")).toEqual([]);
     expect(now.get("game")).toBe("g1");
+  });
+});
+
+describe("the character log's older entries", () => {
+  it("says why they couldn't be shown, under those already there (#1700)", async () => {
+    answering(true);
+    const router = createBrowserRouter([{ path: "*", element: <CharacterLogTab characterId="c1" /> }]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Show older" }));
+    await screen.findByText("The server is busy.");
+    expect(screen.getByText(/Investigation from 1 to 2/)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Show older" })).toBeDefined();
   });
 });

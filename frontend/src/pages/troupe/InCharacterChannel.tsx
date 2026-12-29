@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { useToast } from "../../components/Toast";
-import { ErrorText, Field, Loading, Select } from "../../components/ui";
+import { ErrorText, Field, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
 import { FOR_RESULTS, lacking } from "./botPermissions";
 
@@ -25,9 +26,9 @@ export function InCharacterChannel({ troupeId, canEdit }: { troupeId: string; ca
   const choose = useAction((channel: string | null) =>
     unwrap(api.PUT("/api/troupes/{troupe_id}/in-character-channel", { params: { path: { troupe_id: troupeId } }, body: { channel } })),
   );
-  if (found.isPending) return <Loading />;
-  if (found.error) return <ErrorText error={found.error} />;
-  const { channels, channel, unavailable } = found.data;
+  const loaded = useLoaded(found);
+  if (loaded.instead) return loaded.instead;
+  const { channels, channel, unavailable } = loaded.data;
   // No server to choose from: the rest of the Discord settings say why.
   if (unavailable) return null;
   return (
@@ -46,7 +47,7 @@ export function InCharacterChannel({ troupeId, canEdit }: { troupeId: string; ca
       >
         <Select
           value={channel ?? ""}
-          disabled={!canEdit || !found.data.can_change || choose.isPending}
+          disabled={!canEdit || !loaded.data.can_change || choose.isPending}
           onChange={(e) =>
             choose.mutate(e.target.value || null, {
               onSuccess: () => toast({ message: e.target.value ? "In-Character channel chosen." : "No In-Character channel now." }),

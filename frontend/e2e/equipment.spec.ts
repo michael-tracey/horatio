@@ -598,6 +598,7 @@ test("players give equipment to each other in their home troupe and discard it, 
   await l.goto(`/troupes/${troupe.id}`);
   await troupeTab(l, "Equipment");
   const found = l.getByRole("table", { name: "Equipment", exact: true });
+  await expect(l.getByRole("button", { name: "Show it" })).toBeVisible();
   await expect(found.getByRole("row", { name: "Silver Dagger, held by Corwin" })).toHaveCount(0);
   await l.getByRole("button", { name: "Show it" }).click();
   const kept = found.getByRole("row", { name: "Silver Dagger, held by Corwin" });

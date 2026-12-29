@@ -7,7 +7,7 @@ import { useClanName } from "../../components/ClanNames";
 import { Explainer } from "../../components/Explainer";
 import { RowEditor, useRowEditor } from "../../components/RowEditor";
 import { Toggle } from "../../components/Toggle";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useRulesAction } from "../../hooks";
 import { pageText } from "./bookPage";
@@ -16,6 +16,7 @@ import { FACTS, flat, linesOf, newLine, overlaps, parseTable, previewRatings, pr
 import type { Fact, Line, Pricing, Scheme } from "./costs";
 import { useCatalogue } from "../../catalogue";
 import { CardHeading, SectionLabel } from "../../components/Headings";
+import { useLoaded } from "../../loaded";
 
 /** What a price is about, in a few words: "Path of Blood, Assamite clan". */
 function subject(cost: CostOut, category: CostCategoryOut | undefined): string {
@@ -50,12 +51,12 @@ export function CostsSection({ troupeId, canEdit }: { troupeId: string; canEdit:
   const remove = useRulesAction((id: string) =>
     unwrap(api.DELETE("/api/troupes/{troupe_id}/costs/{cost_id}", { params: { path: { troupe_id: troupeId, cost_id: id }, query: { splat } } })),
   );
-  if (costs.isPending) return <Loading />;
-  if (costs.error) return <ErrorText error={costs.error} />;
+  const loaded = useLoaded(costs);
+  if (loaded.instead) return loaded.instead;
 
-  const categories = new Map(costs.data.categories.map((c) => [c.key, c]));
+  const categories = new Map(loaded.data.categories.map((c) => [c.key, c]));
   const q = query.trim().toLowerCase();
-  const shown = costs.data.costs.filter(
+  const shown = loaded.data.costs.filter(
     (c) =>
       categories.has(c.category) &&
       (!onlyOurs || c.house) &&
@@ -66,7 +67,7 @@ export function CostsSection({ troupeId, canEdit }: { troupeId: string; canEdit:
   // Categories the rule set simply gives away (focuses, specialisations) are listed together.
   const free = [...groups].filter(([, rows]) => rows.every((c) => !c.house && !c.trait && !c.condition && c.scheme === "free"));
   for (const [key] of free) groups.delete(key);
-  const ours = costs.data.costs.filter((c) => c.house).length;
+  const ours = loaded.data.costs.filter((c) => c.house).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -100,7 +101,7 @@ export function CostsSection({ troupeId, canEdit }: { troupeId: string; canEdit:
       >
         {editing?.kind === "new" && (
           <RowEditor className="mb-4">
-            <PriceEditor troupeId={troupeId} splat={splat} data={costs.data} editing={editing} onClose={editor.close} />
+            <PriceEditor troupeId={troupeId} splat={splat} data={loaded.data} editing={editing} onClose={editor.close} />
           </RowEditor>
         )}
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -173,7 +174,7 @@ export function CostsSection({ troupeId, canEdit }: { troupeId: string; canEdit:
                         </div>
                         {open && (
                           <RowEditor className="pb-3">
-                            <PriceEditor troupeId={troupeId} splat={splat} data={costs.data} editing={change} onClose={editor.close} />
+                            <PriceEditor troupeId={troupeId} splat={splat} data={loaded.data} editing={change} onClose={editor.close} />
                           </RowEditor>
                         )}
                       </li>

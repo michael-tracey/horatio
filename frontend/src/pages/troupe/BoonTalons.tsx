@@ -5,9 +5,10 @@ import type { BoonTalonsOut, TalonOut, TroupeOut } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
 import { useToast } from "../../components/Toast";
 import { Toggle } from "../../components/Toggle";
-import { Button, Card, Empty, ErrorText, Field, Loading, Select } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Select } from "../../components/ui";
 import { type Dates, useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 type Word = NonNullable<TroupeOut["boon_talon_word"]>;
 type Can = { can_add: boolean; can_edit: boolean; can_settle: boolean; can_review: boolean; can_audit: boolean; can_export: boolean };
@@ -161,9 +162,9 @@ export function TalonsSetting({ troupe }: { troupe: TroupeOut }) {
 /** Who has access, for the troupe's running staff: they see it, and take it away. */
 function StaffTalons({ troupeId }: { troupeId: string }) {
   const talons = useTalons(troupeId);
-  if (talons.isPending) return <Loading compact />;
-  if (talons.error) return <ErrorText error={talons.error} />;
-  const { talons: list, word, exports = false } = talons.data;
+  const loaded = useLoaded(talons, { compact: true });
+  if (loaded.instead) return loaded.instead;
+  const { talons: list, word, exports = false } = loaded.data;
   return list.length === 0 ? (
     <p className="text-xs text-mist">The Harpy hasn&apos;t given anyone access yet.</p>
   ) : (
@@ -274,9 +275,9 @@ export function TalonsCard({ troupeId }: { troupeId: string }) {
     toast({ message: `${name} has access to the ledger.` });
     setWho("");
   });
-  if (talons.isPending) return <Loading compact />;
-  if (talons.error) return <ErrorText error={talons.error} />;
-  const { talons: list, choices, word, exports = false } = talons.data;
+  const loaded = useLoaded(talons, { compact: true });
+  if (loaded.instead) return loaded.instead;
+  const { talons: list, choices, word, exports = false } = loaded.data;
   const given = new Set(list.map((t) => t.character_id));
   const open = choices.filter((c) => !given.has(c.id));
   return (

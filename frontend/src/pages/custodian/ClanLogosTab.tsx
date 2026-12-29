@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { ClanLogoOut } from "../../api/types";
-import { Button, Card, ErrorText, Input, Loading, Notice } from "../../components/ui";
+import { Button, Card, ErrorText, Input, Notice } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 
 /**
  * A logo for each clan and bloodline, for game badges. The official symbols
@@ -13,9 +14,9 @@ import { useAction } from "../../hooks";
 export function ClanLogosTab() {
   const logos = useQuery({ queryKey: ["clan-logos"], queryFn: () => unwrap(api.GET("/api/clan-logos")) });
   const [query, setQuery] = useState("");
-  if (logos.isPending) return <Loading />;
-  if (logos.error) return <ErrorText error={logos.error} />;
-  if (!logos.data.available) {
+  const loaded = useLoaded(logos);
+  if (loaded.instead) return loaded.instead;
+  if (!loaded.data.available) {
     return (
       <Card>
         <Notice>Uploads are not set up here. On the server they are kept in the directory HORATIO_UPLOAD_DIR names.</Notice>
@@ -23,15 +24,15 @@ export function ClanLogosTab() {
     );
   }
   const q = query.trim().toLowerCase();
-  const shown = logos.data.clans.filter((c) => !q || c.clan.toLowerCase().includes(q));
-  const count = logos.data.clans.filter((c) => c.logo || c.dark_pack).length;
+  const shown = loaded.data.clans.filter((c) => !q || c.clan.toLowerCase().includes(q));
+  const count = loaded.data.clans.filter((c) => c.logo || c.dark_pack).length;
 
   return (
     <Card title="Clan logos">
       <p className="mb-3 text-sm text-mist">
         Badges show the clan's logo beside the character's picture, or in its place when there is none. The official clan symbols belong to the game's publisher and
         cannot come with Horatio.{" "}
-        {logos.data.dark_pack
+        {loaded.data.dark_pack
           ? "This server has Paradox's Dark Pack resources, so a clan you upload nothing for uses its Dark Pack symbol; an upload replaces it."
           : "Fetch Paradox's Dark Pack resources in Tools to use the clans' symbols under the Dark Pack Agreement, or upload images your troupes have the right to use."}{" "}
         A bloodline without its own logo uses its clan's; a clan without one shows its name only. A PNG with a transparent background prints best.
@@ -40,7 +41,7 @@ export function ClanLogosTab() {
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <Input type="search" aria-label="Search clans" placeholder="Clan or bloodline…" value={query} onChange={(e) => setQuery(e.target.value)} className="sm:min-w-40 sm:flex-1" />
         <span className="text-sm text-mist">
-          {count} of {logos.data.clans.length} have a logo
+          {count} of {loaded.data.clans.length} have a logo
         </span>
       </div>
       {/* grid-cols-1, not the implicit column: that one grows to the longest name, as a name never wraps. */}

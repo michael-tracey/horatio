@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addList, closeContextsAfterEach, run, shots, person, makeCustodian, undoInHeader, characterTab, makeChanges } from "./support";
+import { addList, closeContextsAfterEach, run, shots, person, makeCustodian, undoInHeader, characterTab, makeChanges, onceAnswered } from "./support";
 
 /** A troupe's own merits, what they do on the sheet, and using them at a game. */
 
@@ -101,7 +101,7 @@ test("a troupe's own merits: staff only, or taken when building for it, and mark
   await part("Merits and Flaws").getByRole("button", { name: "Add" }).click();
   await addList(p, "Merits", "Child of the");
   await expect(p.getByRole("option", { name: /^Child of the Stars/ })).toHaveCount(0);
-  await l.goto(`/characters/${visitor}`);
+  await onceAnswered(l, `/api/characters/${visitor}/house-traits`, () => l.goto(`/characters/${visitor}`));
   await expect(l.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
   await expect(l.getByRole("heading", { name: "House merits and flaws", exact: true })).toHaveCount(0);
 

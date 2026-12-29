@@ -4,12 +4,13 @@ import { api, unwrap } from "../api/client";
 import type { PlayerOut } from "../api/types";
 import { LinesVeilsNote, hasLinesVeils } from "../components/LinesVeils";
 import { Pronouns } from "../components/PronounsInput";
-import { Badge, Card, Empty, ErrorText, Loading, PageTitle } from "../components/ui";
+import { Badge, Card, Empty, PageTitle } from "../components/ui";
 import { useDates } from "../dates";
 import { useMe } from "../hooks";
 import { ResetPassword } from "./custodian/ResetPassword";
 import { memberSince } from "./players";
 import { useCustodian } from "../custodianAccess";
+import { useLoaded } from "../loaded";
 
 /** Who a player is: anyone signed in may look. The custodian can also make a reset link here. */
 export function PlayerPage() {
@@ -21,9 +22,9 @@ export function PlayerPage() {
     queryKey: ["player", userId],
     queryFn: () => unwrap(api.GET("/api/players/{user_id}", { params: { path: { user_id: userId } } })),
   });
-  if (player.isPending) return <Loading />;
-  if (player.error) return <ErrorText error={player.error} />;
-  const p = player.data;
+  const loaded = useLoaded(player);
+  if (loaded.instead) return loaded.instead;
+  const p = loaded.data;
   const mine = me.data?.id === p.id;
 
   return (

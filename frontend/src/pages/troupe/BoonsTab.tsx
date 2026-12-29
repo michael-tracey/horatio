@@ -23,6 +23,7 @@ import { BoonExportMenu } from "./BoonExport";
 import { HarpyMode, keeperNote, type LedgerKeeper } from "./boonKeeper";
 import { groupBoons, OPEN_GROUPS, type BoonGroup } from "./boonGroups";
 import {
+  changed,
   GROUP_MOST,
   ledgerQuery,
   narrowed,
@@ -37,7 +38,7 @@ import {
   sortBy,
   writeLedger,
   type BoonSide,
-  type LedgerSearch,
+  type LedgerChange,
   type LedgerSort,
 } from "./boonSearch";
 import { BoonPartyHeader } from "./BoonParty";
@@ -105,7 +106,7 @@ function Ledger({ troupeId, reviewTo }: { troupeId: string; reviewTo?: string })
   // The search, view, kinds, filters and order, in the URL too (#976). A change starts
   // again from the first page.
   const search = readLedger(params);
-  const update = (change: Partial<LedgerSearch>) => setParams((now) => writeLedger(now, { ...readLedger(now), ...change }), { replace: true });
+  const update = (change: LedgerChange) => setParams((now) => writeLedger(now, changed(readLedger(now), change)), { replace: true });
   // Narrowed to a character or a name, it is their own page (#980): what they owe and
   // what they are owed, in two sections, under a head with their totals.
   const party = partyOf(search);
