@@ -382,6 +382,22 @@ describe("taps the Play View sends (#1747)", () => {
     expect(tapsWaiting(ME)).toBe(1);
   });
 
+  it("are sent as their maker's, and wait when the server says someone else is signed in, before the page has heard (#1785)", async () => {
+    Object.assign(failing, { [PLAY]: "no answer", [TAPS]: 401 });
+    const told = () => vi.mocked(api.POST).mock.calls.map(([, init]) => (init as unknown as { headers?: object }).headers);
+    openPlay();
+    await settled();
+    expect(told()).toEqual([{ "X-Horatio-For": ME }]);
+    expect(screen.getByText("1 waiting")).toBeTruthy();
+    cleanup();
+    // So are those sent from any other screen.
+    open();
+    await settled();
+    expect(told()).toEqual([{ "X-Horatio-For": ME }, { "X-Horatio-For": ME }]);
+    expect(said()).toBeNull();
+    expect(tapsWaiting(ME)).toBe(1);
+  });
+
   it("are said to be lost there when the character is refused them", async () => {
     gone(403);
     openPlay();

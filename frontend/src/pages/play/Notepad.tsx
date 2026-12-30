@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { api, unwrap } from "../../api/client";
-import type { Me, NotepadOut, PlayView } from "../../api/types";
+import { api, sentFor, unwrap } from "../../api/client";
+import type { NotepadOut, PlayView } from "../../api/types";
 import { Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { useWho } from "../../hooks";
 import { keepNotepad, NOTEPAD_MOST, notepadSaved, tryAgain, waitingNotepad } from "./notepad";
 
 // How long typing pauses before the notepad saves, and how often a save that got no answer is tried again.
@@ -16,6 +17,7 @@ const RETRY = 10_000;
  * player writes it, and it saves as they type; the troupe's staff read it.
  */
 export function Notepad({ characterId, notepad, name, online }: { characterId: string; notepad: NotepadOut; name: string; online: boolean }) {
+  const who = useWho();
   return (
     <section className="rounded-lg border border-ash bg-dusk p-3" aria-labelledby={`notepad-${characterId}`}>
       <header className="mb-2 flex items-baseline justify-between gap-2">
@@ -23,7 +25,7 @@ export function Notepad({ characterId, notepad, name, online }: { characterId: s
           Notepad
         </h2>
       </header>
-      {notepad.writes ? <Writing characterId={characterId} notepad={notepad} name={name} online={online} /> : <Reading notepad={notepad} name={name} />}
+      {notepad.writes ? <Writing key={who} who={who} characterId={characterId} notepad={notepad} name={name} online={online} /> : <Reading notepad={notepad} name={name} />}
     </section>
   );
 }
@@ -43,9 +45,9 @@ function Reading({ notepad, name }: { notepad: NotepadOut; name: string }) {
 
 type Saving = { state: "saved" | "waiting" | "sending" } | { state: "refused"; message: string };
 
-function Writing({ characterId, notepad, name, online }: { characterId: string; notepad: NotepadOut; name: string; online: boolean }) {
+/** One person's: whoever else signs in while the page is open starts their own. */
+function Writing({ who, characterId, notepad, name, online }: { who: string | null; characterId: string; notepad: NotepadOut; name: string; online: boolean }) {
   const client = useQueryClient();
-  const who = client.getQueryData<Me | null>(["me"])?.id ?? null;
   const hintId = useId();
   // What waits on the device from before (written offline, say) comes first.
   const [text, setText] = useState(() => waitingNotepad(characterId, who) ?? notepad.text);
@@ -60,7 +62,7 @@ function Writing({ characterId, notepad, name, online }: { characterId: string; 
     busy.current = true;
     setSaving({ state: "sending" });
     try {
-      const saved = await unwrap(api.PUT("/api/characters/{character_id}/play/notepad", { params: { path: { character_id: characterId } }, body: { text: sent } }));
+      const saved = await unwrap(api.PUT("/api/characters/{character_id}/play/notepad", { params: { path: { character_id: characterId } }, body: { text: sent }, ...sentFor(who) }));
       notepadSaved(characterId, who, sent);
       savedAt.current = saved.saved_at ? Date.parse(saved.saved_at) : Date.now();
       // A refresh already on its way would bring back the old text.

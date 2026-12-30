@@ -1,14 +1,16 @@
 """A player's notepad on the Play View's Pools tab (#1410): written by its player, read by
 the staff who see the sheet, and by no one else."""
 
+import uuid
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from horatio.auth.deps import FOR_HEADER
 from horatio.models import AuditEvent, PlayNotepad
 from tests.api_helpers import Troupe, new_character
 from tests.test_api_scenes import npc
@@ -42,6 +44,35 @@ def test_the_player_writes_it_and_it_is_kept_from_game_to_game(troupe: Troupe, a
     play = troupe.player.client.get(f"/characters/{agnes}/play").json()
     assert play["notepad"]["text"] == "Owes the Sheriff a favour\n"
     assert play["notepad"]["writes"] is True
+
+
+def test_a_page_sends_nothing_as_whoever_signed_in_since(troupe: Troupe, agnes: str) -> None:
+    """What a page says is someone else's work changes nothing, by the notepad or a tap
+    (#1785): a page left open sends it with the session of whoever signed in after them."""
+    client = troupe.player.client
+    base = f"/characters/{agnes}/play"
+    tap = {
+        "id": str(uuid.uuid4()),
+        "happened_at": datetime.now(UTC).isoformat(),
+        "kind": "change",
+        "tracker": "willpower",
+        "amount": -1,
+    }
+    before = client.get(base).json()
+
+    for whose in (troupe.stranger.id, "nobody", ""):
+        headers = {FOR_HEADER: whose}
+        words = client.put(f"{base}/notepad", json={"text": "Theirs"}, headers=headers)
+        taps = client.post(f"{base}/taps", json={"taps": [tap]}, headers=headers)
+        assert (words.status_code, taps.status_code) == (401, 401), (words.text, taps.text)
+    after = client.get(base).json()
+    assert (after["notepad"], after["willpower"]) == (before["notepad"], before["willpower"])
+
+    headers = {FOR_HEADER: troupe.player.id}
+    assert client.put(f"{base}/notepad", json={"text": "Mine"}, headers=headers).is_success
+    sent = client.post(f"{base}/taps", json={"taps": [tap]}, headers=headers)
+    assert sent.is_success, sent.text
+    assert sent.json()["willpower"] != before["willpower"]
 
 
 def test_the_troupe_s_storytellers_read_it_and_no_one_else_sees_it(

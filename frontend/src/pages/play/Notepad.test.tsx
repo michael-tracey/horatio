@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
 import type { NotepadOut } from "../../api/types";
@@ -23,6 +23,7 @@ function show(notepad: NotepadOut, online = true, who: string | null = null) {
       <Notepad characterId={AGNES} notepad={notepad} name="Agnes" online={online} />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const saved = (text: string) => ({ data: { text, writes: true, saved_at: "2026-12-10T20:00:00Z" }, response: new Response(null, { status: 200 }) });
@@ -67,6 +68,22 @@ describe("the notepad on the Pools tab (#1410)", () => {
     fireEvent.change(box, { target: { value: "Ivo's own, and more" } });
     await waitFor(() => expect(screen.getByText("Saved")).toBeTruthy(), { timeout: 3000 });
     expect(put.mock.calls.map(([, init]) => (init as { body: { text: string } }).body.text)).toEqual(["Ivo's own, and more"]);
+    expect(waitingNotepads()).toEqual([{ characterId: AGNES, who: WREN, name: "Agnes", text: "Wren's secret" }]);
+  });
+
+  it("is only ever sent as its writer's, and waits for them once someone else has signed in (#1785)", async () => {
+    const [WREN, IVO] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+    // The server's word when the page says whose words they are and that isn't who is signed in.
+    const put = vi.spyOn(api, "PUT").mockImplementation((async () => ({ error: { detail: "Not theirs" }, response: new Response(null, { status: 401 }) })) as never);
+    const client = show({ text: "", writes: true, saved_at: null }, true, WREN);
+    const box = () => screen.getByRole("textbox", { name: "Notepad" }) as HTMLTextAreaElement;
+    fireEvent.change(box(), { target: { value: "Wren's secret" } });
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText("Not saved yet")).toBeTruthy());
+    // Then the page hears who is signed in: they start with a notepad of their own.
+    act(() => client.setQueryData(["me"], { id: IVO }));
+    await waitFor(() => expect(box().value).toBe(""));
+    expect(put.mock.calls.map(([, init]) => (init as { headers?: object }).headers)).toEqual(put.mock.calls.map(() => ({ "X-Horatio-For": WREN })));
     expect(waitingNotepads()).toEqual([{ characterId: AGNES, who: WREN, name: "Agnes", text: "Wren's secret" }]);
   });
 
