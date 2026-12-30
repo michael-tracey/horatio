@@ -2422,7 +2422,14 @@ test("maps: a storyteller sees the map as a player sees it, with nothing of thei
 
   if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
   const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
-  await l.goto(`/troupes/${troupe.id}/map`);
+  // The map is the last of several things a page asks for, one after another. On a busy
+  // machine they can take longer than the wait for its places, so that begins once it is here (#1750).
+  const withMap = async (page: Page, path: string, load: () => Promise<unknown>) => {
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === path);
+    await load();
+    expect((await answered).status()).toBe(200);
+  };
+  await withMap(l, `/api/maps/${id}`, () => l.goto(`/troupes/${troupe.id}/map`));
   const drawn = l.getByRole("group", { name: "Map: The watched city" });
   const secret = drawn.getByRole("button", { name: "Hidden Ground, Domain claimed by Sabbat, secret" });
   await expect(secret).toBeVisible();
@@ -2461,7 +2468,7 @@ test("maps: a storyteller sees the map as a player sees it, with nothing of thei
   await expect(fed.getByText("You may feed here", { exact: true })).toBeVisible();
   await expect(l.getByRole("listitem", { name: "Oriel's Attic" })).toBeVisible();
   await expect(l.getByRole("listitem", { name: /Hidden Ground|Tobias's Vault|Ambush Point/ })).toHaveCount(0);
-  await l.reload();
+  await withMap(l, `/api/maps/${id}/as/${userId}`, () => l.reload());
   await expect(l.getByRole("listitem", { name: "Oriel's Attic" })).toBeVisible();
   await expect(l.getByRole("listitem", { name: /Hidden Ground|Tobias's Vault|Ambush Point/ })).toHaveCount(0);
 
@@ -2474,7 +2481,7 @@ test("maps: a storyteller sees the map as a player sees it, with nothing of thei
 
   // A player has no such button, and the server refuses them.
   const p = player.page;
-  await p.goto(`/troupes/${troupe.id}/map`);
+  await withMap(p, `/api/maps/${id}`, () => p.goto(`/troupes/${troupe.id}/map`));
   await expect(p.getByRole("group", { name: "Map: The watched city" })).toBeVisible();
   await expect(p.getByRole("button", { name: "See it as a player" })).toHaveCount(0);
   expect((await p.request.get(`/api/maps/${id}/as/${userId}`)).status()).toBe(403);
