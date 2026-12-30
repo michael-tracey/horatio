@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../api/client";
 import type { PoolModifier } from "../../api/types";
 import { readOwn, writeOwn } from "../../offline/keep";
-import { someoneElse, useOpener } from "./opener";
+import { someoneElse, useOpener } from "../../hooks";
 
 /** With the character's id, then whose they are (#1789). */
 const KEY = "horatio.play.modifiers.";

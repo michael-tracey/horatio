@@ -5,7 +5,7 @@ import type { FightOut, SceneOut } from "../../api/types";
 import { isNoAnswer, useOnline } from "../../offline/connection";
 import type { CardChange } from "./fight";
 import { addTick, dropTick, holdTicks, leaveTicks, subscribeTicks, ticksOf, tickSent, type Tick } from "./fightTicks";
-import { someoneElse, useOpener } from "./opener";
+import { someoneElse, useOpener } from "../../hooks";
 
 /** How long a tick with no answer waits before it fails. */
 const LEAVING = 1000;

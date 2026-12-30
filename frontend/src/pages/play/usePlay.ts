@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, sentFor, unwrap } from "../../api/client";
-import type { Me, PlayView } from "../../api/types";
+import type { PlayView } from "../../api/types";
+import { someoneElse, useOpener } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { rememberTaps } from "../../offline/keep";
 import { surelyRefused } from "../../offline/store";
@@ -46,7 +47,7 @@ export function usePlay(characterId: string) {
   const view = { data: loaded.data, isPending: asked.isPending, fetchStatus: asked.fetchStatus, error: asked.error };
   const refused = !loaded.data && asked.data !== undefined;
   // Whoever opened it: the taps made here are theirs, though the session ends or someone else signs in meanwhile (#1782).
-  const [who] = useState(() => client.getQueryData<Me | null>(["me"])?.id ?? null);
+  const who = useOpener();
   const [queue, setQueue] = useState<Tap[]>(() => loadQueue(characterId, who));
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [sending, setSending] = useState(false);
@@ -93,8 +94,7 @@ export function usePlay(characterId: string) {
     if (busy.current || batch.length === 0) return;
     // Someone else has signed in, in another tab say: they wait for whoever made them. Until the page
     // hears of it, the server refuses them (#1785).
-    const now = client.getQueryData<Me | null>(["me"]);
-    if (who && now && now.id !== who) return;
+    if (someoneElse(client, who)) return;
     busy.current = true;
     setSending(true);
     try {
