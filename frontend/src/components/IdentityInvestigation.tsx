@@ -112,17 +112,21 @@ function CountForm({ item, investigation, onDone }: { item: WorkItemOut; investi
   const [target, setTarget] = useState(investigation?.target_id ?? "");
   const [identity, setIdentity] = useState(investigation ? (investigation.identity ?? NO_IDENTITY) : "");
   const [actions, setActions] = useState(String(investigation?.actions ?? 1));
-  const save = useAction(() =>
-    unwrap(
-      api.PUT("/api/responses/{response_id}/investigation", {
-        params: { path: { response_id: item.id } },
-        body: {
-          target_id: chosen,
-          identity: identity === NO_IDENTITY ? null : identity,
-          actions: Number(actions),
-        },
-      }),
-    ),
+  const save = useAction(
+    () =>
+      unwrap(
+        api.PUT("/api/responses/{response_id}/investigation", {
+          params: { path: { response_id: item.id } },
+          body: {
+            target_id: chosen,
+            identity: identity === NO_IDENTITY ? null : identity,
+            actions: Number(actions),
+          },
+        }),
+      ),
+    // The cycle's Responses, or the staff member's own work.
+    [["responses"], ["mine"]],
+    { done: onDone },
   );
   const found = choices.data;
   // With one character aimed at, it is the one.
@@ -135,10 +139,9 @@ function CountForm({ item, investigation, onDone }: { item: WorkItemOut; investi
     <form
       aria-label="Count as investigating an identity"
       className="flex flex-col gap-2 rounded-md border border-ash p-2 text-sm"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        await save.mutateAsync(undefined);
-        onDone();
+        save.mutate(undefined);
       }}
     >
       <p className="text-mist">Counts toward investigating an Alternate Identity (Vol. II Issue 1 p. 88). Only storytellers and assistants see this.</p>

@@ -322,6 +322,31 @@ describe("while a letter is being sent", () => {
   });
 });
 
+describe("a draft sent from its own page (#1757)", () => {
+  it("is seen going out, then shows as the letter sent", { timeout: 20_000 }, async () => {
+    lessMotion = false;
+    const kept = { ...letter("draft", "mara", "Mara", "The ball", "Dear Nils"), state: "draft", can_edit: true, reply_as: [], recipients: [{ character_id: "nils", name: "Nils" }] } as unknown as LetterOut;
+    letters.draft = kept;
+    vi.spyOn(api, "PUT").mockImplementation((async () => ok(kept)) as never);
+    vi.spyOn(api, "POST").mockImplementation((async () => {
+      letters.draft = { ...kept, state: "queued", can_edit: false } as LetterOut;
+      return ok(letters.draft);
+    }) as never);
+    await open("/letters/draft");
+    asked = [];
+    fireEvent.submit(screen.getByRole("form", { name: "Write a letter" }));
+    const going = await screen.findByRole("dialog", { name: "Sending the letter" });
+    // The page is read again behind it, but for the letter.
+    await waitFor(() => expect(asked).toContain("/api/characters/{character_id}/letters"));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(asked).not.toContain("/api/letters/{letter_id}");
+    expect(going.isConnected).toBe(true);
+    fireEvent.click(going);
+    await waitFor(() => expect(screen.queryByRole("form", { name: "Write a letter" })).toBeNull());
+    expect(document.body.textContent).toContain("Sent: it goes out as the troupe delivers letters.");
+  });
+});
+
 describe("while a letter is being saved as a draft", () => {
   const WORDS = "I'll wear green.";
   async function saving() {

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
@@ -78,6 +78,7 @@ export function WriteLetter({
   onDone?: () => void;
 }) {
   const navigate = useNavigate();
+  const client = useQueryClient();
   const toast = useToast();
   const bodyHint = useId();
   const { unsent, keep } = useUnsent();
@@ -138,6 +139,12 @@ export function WriteLetter({
             body: { troupe_id: fields.troupeId, reply_to_id: replyTo ?? null, ...body(send) },
           }),
         ));
+    // Its own page has the draft as saved: it isn't asked for again (`answered`).
+    if (!send) {
+      const key = ["letters", "letter", letter.id];
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData(key, letter);
+    }
     // A draft leaves the page as soon as the server has it, unless more was typed meanwhile.
     if (!send && latest.current) {
       if (JSON.stringify(latest.current) === JSON.stringify(written)) finish(letter, false);
@@ -147,7 +154,9 @@ export function WriteLetter({
       }
     }
     return letter;
-  });
+    // A draft's own page isn't asked for the letter again until it has been seen going out
+    // (`finish`): it is a letter by then, no draft, and the form would go.
+  }, [], { answered: draft ? [["letters", "letter", draft.id]] : [], done: (letter, send) => send && done(letter) });
   // Where to go once saved: after the warning about leaving is gone.
   const [goTo, setGoTo] = useState<string | null>(null);
   // The letter going out, while its animation plays.
@@ -159,7 +168,12 @@ export function WriteLetter({
   useEffect(() => {
     if (goTo) navigate(goTo);
   }, [goTo, navigate]);
-  const discard = useAction(() => unwrap(api.DELETE("/api/letters/{letter_id}", { params: { path: { letter_id: draft!.id } } })));
+  const discard = useAction(() => unwrap(api.DELETE("/api/letters/{letter_id}", { params: { path: { letter_id: draft!.id } } })), [], {
+    done: () => {
+      toast({ message: "Draft thrown away." });
+      setGoTo(`/characters/${characterId}/letters`);
+    },
+  });
   if (!troupe) return null;
   const offered = now ? troupes : [troupe, ...troupes];
   // Not while it is saved, sent or thrown away: what is asked again then is what that changed.
@@ -190,6 +204,7 @@ export function WriteLetter({
               : "Sent: it goes out as the troupe delivers letters.",
     });
     onDone?.();
+    if (sent) void client.invalidateQueries({ queryKey: ["letters", "letter", letter.id] });
     setGoTo(sent || !given ? `/letters/${letter.id}` : `/characters/${characterId}/letters`);
   };
   const done = (letter: LetterOut) => {
@@ -222,7 +237,7 @@ export function WriteLetter({
       onSubmit={(e) => {
         e.preventDefault();
         if (stopped) return;
-        save.mutate(true, { onSuccess: done });
+        save.mutate(true);
       }}
     >
       {going && <SendAnimation sending={going.sending} letter={going.letter} onDone={going.then} />}
@@ -344,7 +359,7 @@ export function WriteLetter({
         {stopped && !settling ? (
           <CopyLetter parts={typedParts({ fields, touches, awards, enclose })} />
         ) : (
-          <Button type="submit" disabled={!toNames.length || !fields.subject.trim() || !fields.body.trim() || out || packageTo || !!awardsMissing(awards, touches.signature) || save.isPending || !!going}>
+          <Button type="submit" disabled={!toNames.length || !fields.subject.trim() || !fields.body.trim() || out || packageTo || !!awardsMissing(awards, touches.signature) || settling}>
             {toNames.length ? `Send to ${listed(toNames)}` : "Send"}
           </Button>
         )}
@@ -356,14 +371,7 @@ export function WriteLetter({
             type="button"
             variant="ghost"
             disabled={discard.isPending}
-            onClick={() =>
-              discard.mutate(undefined, {
-                onSuccess: () => {
-                  toast({ message: "Draft thrown away." });
-                  setGoTo(`/characters/${characterId}/letters`);
-                },
-              })
-            }
+            onClick={() => discard.mutate(undefined)}
           >
             Throw it away
           </Button>

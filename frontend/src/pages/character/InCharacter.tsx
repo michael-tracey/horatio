@@ -59,8 +59,15 @@ export function PostAsNpc({ character, onDone }: { character: CharacterOut; onDo
   const toast = useToast();
   const found = useInCharacter(character.id);
   const [text, setText] = useState("");
-  const send = useAction(() =>
-    unwrap(api.POST("/api/characters/{character_id}/in-character", { params: { path: { character_id: character.id } }, body: { text: text.trim() } })),
+  const send = useAction(
+    () => unwrap(api.POST("/api/characters/{character_id}/in-character", { params: { path: { character_id: character.id } }, body: { text: text.trim() } })),
+    [["in-character", character.id]],
+    {
+      done: () => {
+        toast({ message: `Posted as ${character.name}.` });
+        onDone();
+      },
+    },
   );
   const loaded = useLoaded(found);
   if (loaded.instead) return loaded.instead;
@@ -71,12 +78,7 @@ export function PostAsNpc({ character, onDone }: { character: CharacterOut; onDo
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        send.mutate(undefined, {
-          onSuccess: () => {
-            toast({ message: `Posted as ${character.name}.` });
-            onDone();
-          },
-        });
+        send.mutate(undefined);
       }}
     >
       <Field label="Message" hint={`It shows in the In-Character channel under ${character.name}'s name and picture. Players see only ${character.name}, never who sent it.`}>
@@ -158,8 +160,15 @@ function MessageRow({ message, name }: { message: Message; name: string }) {
   const [deleting, setDeleting] = useState(false);
   const [text, setText] = useState(message.body);
   const path = { params: { path: { message_id: message.id } } };
-  const save = useAction(() => unwrap(api.PUT("/api/in-character-messages/{message_id}", { ...path, body: { text: text.trim() } })));
-  const remove = useAction(() => unwrap(api.DELETE("/api/in-character-messages/{message_id}", path)));
+  const save = useAction(() => unwrap(api.PUT("/api/in-character-messages/{message_id}", { ...path, body: { text: text.trim() } })), [["in-character"]], {
+    done: () => {
+      toast({ message: "Message changed, on Discord too." });
+      setEditing(false);
+    },
+  });
+  const remove = useAction(() => unwrap(api.DELETE("/api/in-character-messages/{message_id}", path)), [["in-character"]], {
+    done: () => toast({ message: "Message deleted, on Discord too." }),
+  });
   return (
     <li className="py-3">
       <p className="text-xs text-mist">
@@ -179,12 +188,7 @@ function MessageRow({ message, name }: { message: Message; name: string }) {
           className="mt-2 flex flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate(undefined, {
-              onSuccess: () => {
-                toast({ message: "Message changed, on Discord too." });
-                setEditing(false);
-              },
-            });
+            save.mutate(undefined);
           }}
         >
           <Field label="Message">
@@ -232,7 +236,7 @@ function MessageRow({ message, name }: { message: Message; name: string }) {
             <Button
               variant="danger"
               disabled={remove.isPending}
-              onClick={() => remove.mutate(undefined, { onSuccess: () => toast({ message: "Message deleted, on Discord too." }) })}
+              onClick={() => remove.mutate(undefined)}
             >
               Delete
             </Button>

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { AnimalBenefitOut, CharacterOut, RetainerOut, RetainersOut } from "../../api/types";
+import type { AnimalBenefitOut, CharacterOut, RetainerOut } from "../../api/types";
 import { DateInput } from "../../components/DateInput";
 import { Button, ErrorText, Input, Select } from "../../components/ui";
 import { useConfirm } from "../../components/ConfirmDialog";
@@ -314,36 +314,37 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
     enabled: can_link && !!character.home_troupe_id,
   });
   const linkedArchived = data.data?.retainers.find((r) => r.id && r.id === first.id && r.npc_id && r.npc_archived);
-  const client = useQueryClient();
-  // The list as saved comes back at once, so the others under the rows show it.
-  const done = (saved: RetainersOut) => {
-    client.setQueryData(["retainers", character.id], saved);
-    onDone();
-  };
-  const save = useAction(() =>
-    unwrap(
-      api.PATCH("/api/characters/{character_id}/retainers", {
-        params: { path: { character_id: character.id } },
-        body: {
-          id: d.id,
-          name: d.name.trim(),
-          dots: d.dots,
-          description: d.description,
-          from_merit: d.from_merit,
-          lost: d.lost || null,
-          lost_on: d.lost ? d.lost_on || null : null,
-          npc_id: d.npc_id || null,
-          ghoul: d.ghoul,
-          animal: d.animal,
-          benefits: d.animal ? d.benefits : [],
-          specialties: d.specialties,
-          discipline: d.ghoul || d.given_disciplines.length ? d.discipline : "",
-        },
-      }),
-    ),
+  const shown = [["retainers", character.id]];
+  const save = useAction(
+    () =>
+      unwrap(
+        api.PATCH("/api/characters/{character_id}/retainers", {
+          params: { path: { character_id: character.id } },
+          body: {
+            id: d.id,
+            name: d.name.trim(),
+            dots: d.dots,
+            description: d.description,
+            from_merit: d.from_merit,
+            lost: d.lost || null,
+            lost_on: d.lost ? d.lost_on || null : null,
+            npc_id: d.npc_id || null,
+            ghoul: d.ghoul,
+            animal: d.animal,
+            benefits: d.animal ? d.benefits : [],
+            specialties: d.specialties,
+            discipline: d.ghoul || d.given_disciplines.length ? d.discipline : "",
+          },
+        }),
+      ),
+    shown,
+    { done: onDone },
   );
-  const remove = useAction((retainerId: string) =>
-    unwrap(api.DELETE("/api/characters/{character_id}/retainers/{retainer_id}", { params: { path: { character_id: character.id, retainer_id: retainerId } } })),
+  const remove = useAction(
+    (retainerId: string) =>
+      unwrap(api.DELETE("/api/characters/{character_id}/retainers/{retainer_id}", { params: { path: { character_id: character.id, retainer_id: retainerId } } })),
+    shown,
+    { done: onDone },
   );
   const [confirmed, confirming] = useConfirm();
   const change = (patch: Partial<Draft>) => setDraft((was) => ({ ...was, ...patch }));
@@ -354,9 +355,9 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
     <form
       className="flex flex-col gap-1.5 rounded border border-ash bg-night/50 p-2 text-xs"
       aria-label={`Editing ${label}`}
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        done(await save.mutateAsync(undefined));
+        save.mutate(undefined);
       }}
     >
       <div className="flex flex-wrap items-center gap-1.5">
@@ -422,7 +423,7 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
             disabled={remove.isPending}
             onClick={async () => {
               const ask = { title: `Remove ${label} from ${character.name}'s Retainers?`, body: "What is written here about it goes too.", action: "Remove" };
-              if (await confirmed(ask)) done(await remove.mutateAsync(d.id!));
+              if (await confirmed(ask)) remove.mutate(d.id!);
             }}
           >
             Remove

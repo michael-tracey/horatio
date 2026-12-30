@@ -46,7 +46,12 @@ export function TroupeImportPage({ troupeId }: { troupeId: string }) {
     retry: false,
     staleTime: Infinity,
   });
-  const apply = useAction(() => unwrap(api.POST("/api/troupes/{troupe_id}/character-imports", { ...path, body: form() as never, ...asForm })), [["roster", troupeId]]);
+  const apply = useAction(() => unwrap(api.POST("/api/troupes/{troupe_id}/character-imports", { ...path, body: form() as never, ...asForm })), [["roster", troupeId]], {
+    done: (result) => {
+      toast({ message: `Imported ${importSummary(result.entries)}` });
+      setDone(result);
+    },
+  });
   const decide = (key: string, change: Decision) => setDecisions((d) => ({ ...d, [key]: { ...d[key], ...change } }));
   const back = (
     <Link to={`/troupes/${troupeId}/roster`} className="underline hover:text-parchment">
@@ -121,12 +126,7 @@ export function TroupeImportPage({ troupeId }: { troupeId: string }) {
                 <Button
                   disabled={apply.isPending || review.isFetching || waiting.length > 0 || coming.length === 0}
                   onClick={() =>
-                    apply.mutate(undefined, {
-                      onSuccess: (result) => {
-                        toast({ message: `Imported ${importSummary(result.entries)}` });
-                        setDone(result);
-                      },
-                    })
+                    apply.mutate(undefined)
                   }
                 >
                   {apply.isPending ? "Importing…" : `Import ${coming.length} ${coming.length === 1 ? "character" : "characters"}`}

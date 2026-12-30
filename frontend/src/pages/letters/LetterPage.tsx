@@ -246,7 +246,13 @@ function Burn({ letter: l }: { letter: LetterOut }) {
   const [confirmed, confirming] = useConfirm();
   const key = ["letters", "letter", l.id];
   // Not asked again: once burned, it is no longer theirs to read.
-  const burn = useAction((characterId: string) => unwrap(api.POST("/api/letters/{letter_id}/burn", { params: { path: { letter_id: l.id } }, body: { character_id: characterId } })), [], { answered: [key] });
+  const burn = useAction((characterId: string) => unwrap(api.POST("/api/letters/{letter_id}/burn", { params: { path: { letter_id: l.id } }, body: { character_id: characterId } })), [], {
+    answered: [key],
+    done: (_, characterId) => {
+      client.removeQueries({ queryKey: key });
+      navigate(`/characters/${characterId}/letters`);
+    },
+  });
   const ask = async (c: LetterOut["burn_as"][number]) => {
     const yes = await confirmed({
       title: "Burn this letter?",
@@ -254,12 +260,7 @@ function Burn({ letter: l }: { letter: LetterOut }) {
       action: "Burn it",
     });
     if (!yes) return;
-    burn.mutate(c.id, {
-      onSuccess: () => {
-        client.removeQueries({ queryKey: key });
-        navigate(`/characters/${c.id}/letters`);
-      },
-    });
+    burn.mutate(c.id);
   };
   return (
     <div className="flex flex-col gap-2 border-t border-ash/60 pt-3">
@@ -360,7 +361,9 @@ function StoryActions({ letter: l }: { letter: LetterOut }) {
   const [taken, setTaken] = useState<"kept" | "taken">("kept");
   const [takenBy, setTakenBy] = useState("");
   const path = { params: { path: { letter_id: l.id } } };
-  const breakSeal = useAction(() => unwrap(api.POST("/api/letters/{letter_id}/break-seal", { ...path, body: { note: sealNote } })));
+  const breakSeal = useAction((note: string) => unwrap(api.POST("/api/letters/{letter_id}/break-seal", { ...path, body: { note } })), [["letters", "letter", l.id]], {
+    done: (_, note) => setSealNote((now) => sinceSent(now, note)),
+  });
   const waylay = useAction(async () => {
     await unwrap(
       api.POST("/api/letters/{letter_id}/waylay", {
@@ -385,7 +388,7 @@ function StoryActions({ letter: l }: { letter: LetterOut }) {
             <Input value={sealNote} maxLength={1000} onChange={(e) => setSealNote(e.target.value)} />
           </Field>
           <div>
-            <Button type="button" variant="secondary" disabled={breakSeal.isPending} onClick={() => breakSeal.mutate(undefined, { onSuccess: () => setSealNote("") })}>
+            <Button type="button" variant="secondary" disabled={breakSeal.isPending} onClick={() => breakSeal.mutate(sealNote)}>
               Break the seal
             </Button>
           </div>

@@ -191,17 +191,29 @@ function lastOfSameList<T>(key: QueryKey) {
  * troupe's rules a character plays by. And `answered` names queries the change's own
  * answer has already put right (the sheet a trait change sends back): not asked again.
  * `key` names the change, for a page that reads its answer after a remount (useMutationState).
+ *
+ * `done` is what a form does once its save is answered, such as closing (#1757): called
+ * after `first` and before the rest, which can take seconds and which `mutate`'s own
+ * `onSuccess` and `mutateAsync` wait for. So a form that closes names in `first` what
+ * shows its change behind it. Not called for a refused save, nor once the form has gone.
  */
 export function useAction<TArgs, TResult>(
   fn: (args: TArgs) => Promise<TResult>,
   first: QueryKey[] = [],
-  { rules = false, answered = [], key }: { rules?: boolean; answered?: QueryKey[]; key?: QueryKey } = {},
+  { rules = false, answered = [], key, done }: { rules?: boolean; answered?: QueryKey[]; key?: QueryKey; done?: (result: TResult, args: TArgs) => void } = {},
 ) {
   const client = useQueryClient();
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   return useMutation({
     mutationKey: key,
     mutationFn: fn,
-    onSuccess: async () => {
+    onSuccess: async (result, args) => {
       // A query still on its first load is not restarted by invalidation alone: it
       // keeps the request it started before this change, and shows stale data. One
       // keyed by the sheet it is for (`of` in useUnavailable) is asked afresh under a
@@ -210,6 +222,7 @@ export function useAction<TArgs, TResult>(
       const changed = (q: Query) => !q.meta?.bySheet && (rules || !q.meta?.rules) && !settled.has(q.queryHash);
       const leading = (q: Query) => first.some((key) => partialMatchKey(q.queryKey, key));
       if (first.length) await client.invalidateQueries({ predicate: (q) => changed(q) && leading(q) });
+      if (here.current) done?.(result, args);
       // What the rules refuse (REFUSALS_QUERY) is slow to work out, and a wizard step saves
       // itself while it is: the first answer on its way is shown when it comes, then asked
       // for again, rather than thrown away with nothing greyed until the next (#1648).
@@ -231,8 +244,12 @@ export function useAction<TArgs, TResult>(
 
 /** A change to the rules (useAction with `rules`): a troupe's house rules or settings,
  * or which troupe's rules a character plays by. The catalogue is asked again with the rest. */
-export function useRulesAction<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>, first: QueryKey[] = []) {
-  return useAction(fn, first, { rules: true });
+export function useRulesAction<TArgs, TResult>(
+  fn: (args: TArgs) => Promise<TResult>,
+  first: QueryKey[] = [],
+  { done }: { done?: (result: TResult, args: TArgs) => void } = {},
+) {
+  return useAction(fn, first, { rules: true, done });
 }
 
 /**

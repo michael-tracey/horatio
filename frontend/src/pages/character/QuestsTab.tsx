@@ -463,11 +463,12 @@ function Share({ characterId, questId }: { characterId: string; questId: string 
 
 function Tale({ characterId, quest: q }: { characterId: string; quest: PlayerQuestOut }) {
   const [tale, setTale] = useState<string | null>(null);
-  const save = useAction(async () => {
-    await unwrap(
-      api.PUT("/api/characters/{character_id}/quests/{quest_id}/tale", { params: { path: { character_id: characterId, quest_id: q.id } }, body: { tale: tale ?? q.tale, approve: false } }),
-    );
-  });
+  const save = useAction(
+    (sent: string | null) =>
+      unwrap(api.PUT("/api/characters/{character_id}/quests/{quest_id}/tale", { params: { path: { character_id: characterId, quest_id: q.id } }, body: { tale: sent ?? q.tale, approve: false } })),
+    [["character-quest", characterId, q.id]],
+    { done: (_, sent) => setTale((now) => kept(now, sent, null)) },
+  );
   return (
     <Card title="Telling the Tale" actions={q.tale_approved ? <Badge tone="gold">Approved</Badge> : q.tale ? <Badge>Waiting for approval</Badge> : null}>
       {q.can_write_tale ? (
@@ -475,8 +476,7 @@ function Tale({ characterId, quest: q }: { characterId: string; quest: PlayerQue
           className="flex flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            // Once the page is read again: until then it would show the old one.
-            save.mutate(undefined, { onSuccess: () => setTale((now) => kept(now, tale, null)) });
+            save.mutate(tale);
           }}
         >
           <p className="text-sm text-mist">Write what happened on the quest, together with the party; the storytellers approve it as the official account.</p>

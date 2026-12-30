@@ -79,13 +79,16 @@ export function TalkPrivately({
         }),
       ),
   });
-  const ask = useAction(() =>
-    unwrap(
-      api.POST("/api/characters/{character_id}/conversations", {
-        params: { path: { character_id: characterId } },
-        body: { troupe_id: troupeId, others: picked.map((c) => c.id), name: picked.length >= 2 ? name : null },
-      }),
-    ),
+  const ask = useAction(
+    () =>
+      unwrap(
+        api.POST("/api/characters/{character_id}/conversations", {
+          params: { path: { character_id: characterId } },
+          body: { troupe_id: troupeId, others: picked.map((c) => c.id), name: picked.length >= 2 ? name : null },
+        }),
+      ),
+    [],
+    { done: (found) => done(found) },
   );
   const named = picked.length >= 2;
   const slug = channelSlug(name);
@@ -114,7 +117,7 @@ export function TalkPrivately({
       className="flex flex-col gap-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
-        ask.mutate(undefined, { onSuccess: done });
+        ask.mutate(undefined);
       }}
     >
       <p className="text-mist">

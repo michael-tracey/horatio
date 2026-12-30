@@ -1075,13 +1075,16 @@ function OwnArchetype({ character, sheet, onSaved }: { character: CharacterOut; 
   const held = sheet.traits.find((t) => t.category === "archetype" && t.name === CUSTOM_ARCHETYPE);
   const [name, setName] = useState(held?.detail ?? "");
   const [meaning, setMeaning] = useState(held?.note ?? "");
-  const save = useAction(() =>
-    unwrap(
-      api.PUT("/api/characters/{character_id}/traits", {
-        params: { path: { character_id: character.id } },
-        body: { category: "archetype", name: CUSTOM_ARCHETYPE, detail: name.trim(), note: meaning.trim(), rating: null, teacher: "" },
-      }),
-    ),
+  const save = useAction(
+    () =>
+      unwrap(
+        api.PUT("/api/characters/{character_id}/traits", {
+          params: { path: { character_id: character.id } },
+          body: { category: "archetype", name: CUSTOM_ARCHETYPE, detail: name.trim(), note: meaning.trim(), rating: null, teacher: "" },
+        }),
+      ),
+    [["sheet", character.id], ["creation", character.id]],
+    { done: onSaved },
   );
   return (
     <fieldset className="flex flex-col gap-3 rounded-md border border-ash p-3">
@@ -1094,7 +1097,7 @@ function OwnArchetype({ character, sheet, onSaved }: { character: CharacterOut; 
       </Field>
       <ErrorText error={save.error} />
       <div>
-        <Button variant="secondary" disabled={!name.trim() || save.isPending} onClick={() => save.mutate(undefined, { onSuccess: onSaved })}>
+        <Button variant="secondary" disabled={!name.trim() || save.isPending} onClick={() => save.mutate(undefined)}>
           Save archetype
         </Button>
       </div>

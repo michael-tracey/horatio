@@ -104,13 +104,20 @@ function DeliverCard({ cycle, participants, testing }: { cycle: CycleOut; partic
   const [partial, setPartial] = useState(false);
   const [warned, setWarned] = useState(false);
   const [done, setDone] = useState<{ delivered: number; updated: number; queued: number } | null>(null);
-  const deliver = useAction(async () =>
-    setDone(await unwrap(api.POST("/api/cycles/{cycle_id}/deliver", { params: { path: { cycle_id: cycle.id } }, body: { partial } }))),
+  const deliver = useAction(
+    () => unwrap(api.POST("/api/cycles/{cycle_id}/deliver", { params: { path: { cycle_id: cycle.id } }, body: { partial } })),
+    [["deliveries", cycle.id]],
+    {
+      done: (delivered) => {
+        setDone(delivered);
+        setWarned(false);
+      },
+    },
   );
   const plan = deliveryPlan(participants);
   const going = plan.ready.length + (partial ? plan.partial.length : 0);
   const unreachable = [...plan.ready, ...(partial ? plan.partial : [])].filter((p) => p.unreachable.length > 0);
-  const send = () => deliver.mutate(undefined, { onSuccess: () => setWarned(false) });
+  const send = () => deliver.mutate(undefined);
   const [sentOn, setSentOn] = useState<number | null>(null);
   const sendOn = useAction(async () =>
     setSentOn((await unwrap(api.POST("/api/cycles/{cycle_id}/send-test-only", { params: { path: { cycle_id: cycle.id } } }))).queued),

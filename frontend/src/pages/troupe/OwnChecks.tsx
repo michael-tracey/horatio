@@ -62,8 +62,10 @@ export function OwnChecks({ troupeId, canEdit }: { troupeId: string; canEdit: bo
     queryKey: ["own-checks", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/house-checks", { params: { path: { troupe_id: troupeId } } })),
   });
-  const remove = useRulesAction((id: string) =>
-    unwrap(api.DELETE("/api/troupes/{troupe_id}/house-checks/{check_id}", { params: { path: { troupe_id: troupeId, check_id: id } } })),
+  const remove = useRulesAction(
+    (id: string) => unwrap(api.DELETE("/api/troupes/{troupe_id}/house-checks/{check_id}", { params: { path: { troupe_id: troupeId, check_id: id } } })),
+    [["own-checks", troupeId]],
+    { done: () => setRemoving(null) },
   );
 
   return (
@@ -143,7 +145,7 @@ export function OwnChecks({ troupeId, canEdit }: { troupeId: string; canEdit: bo
         <div className="mt-4 flex flex-wrap gap-2">
           <Button
             onClick={() => {
-              if (removing) remove.mutate(removing.id, { onSuccess: () => setRemoving(null) });
+              if (removing) remove.mutate(removing.id);
             }}
           >
             Remove it

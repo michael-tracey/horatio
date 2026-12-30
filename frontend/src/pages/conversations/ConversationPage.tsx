@@ -233,7 +233,7 @@ function Departed({ conversation, prompt }: { conversation: ConversationOut; pro
 export function Refuse({ conversation, onDone }: { conversation: ConversationOut; onDone?: () => void }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
-  const refuse = useAction(() => unwrap(api.POST("/api/conversations/{conversation_id}/refuse", { params: { path: { conversation_id: conversation.id } }, body: { reason } })));
+  const refuse = useAction(() => unwrap(api.POST("/api/conversations/{conversation_id}/refuse", { params: { path: { conversation_id: conversation.id } }, body: { reason } })), [], { done: () => onDone?.() });
   if (!open)
     return (
       <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
@@ -246,7 +246,7 @@ export function Refuse({ conversation, onDone }: { conversation: ConversationOut
       className="flex w-full flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        refuse.mutate(undefined, { onSuccess: () => onDone?.() });
+        refuse.mutate(undefined);
       }}
     >
       <Field label="Why (optional)" hint="Its asker reads it.">

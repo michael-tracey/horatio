@@ -407,6 +407,7 @@ function Settle({ boon, characterId, online, done }: { boon: PlayBoonOut; charac
         }),
       ),
     [["play-boons", characterId]],
+    { done },
   );
   return (
     <form
@@ -414,7 +415,7 @@ function Settle({ boon, characterId, online, done }: { boon: PlayBoonOut; charac
       aria-label="Settle the boon"
       onSubmit={(e) => {
         e.preventDefault();
-        settle.mutate(undefined, { onSuccess: done });
+        settle.mutate(undefined);
       }}
     >
       <RadioList

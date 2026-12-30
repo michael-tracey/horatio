@@ -437,10 +437,18 @@ function ItemActions({ item, troupeId, troupeName, holders }: { item: EquipmentI
   const [open, setOpen] = useState<Doing | null>(null);
   const close = () => setOpen(null);
   const path = { character_id: item.character_id, item_id: item.id };
-  const give = useAction(({ to, note }: { to: string; note: string }) =>
-    unwrap(api.POST("/api/characters/{character_id}/equipment/{item_id}/give", { params: { path }, body: { to_character_id: to, note } })),
+  const first = [["troupe-equipment", troupeId]];
+  const give = useAction(
+    ({ to, note }: { to: string; note: string }) =>
+      unwrap(api.POST("/api/characters/{character_id}/equipment/{item_id}/give", { params: { path }, body: { to_character_id: to, note } })),
+    first,
+    { done: close },
   );
-  const discard = useAction((note: string) => unwrap(api.POST("/api/characters/{character_id}/equipment/{item_id}/discard", { params: { path }, body: { note } })));
+  const discard = useAction(
+    (note: string) => unwrap(api.POST("/api/characters/{character_id}/equipment/{item_id}/discard", { params: { path }, body: { note } })),
+    first,
+    { done: close },
+  );
   const restore = useAction(() =>
     unwrap(api.POST("/api/troupes/{troupe_id}/equipment/{item_id}/restore", { params: { path: { troupe_id: troupeId, item_id: item.id } } })),
   );

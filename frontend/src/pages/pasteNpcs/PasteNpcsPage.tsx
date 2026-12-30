@@ -154,6 +154,12 @@ function PasteNpcs({ troupeId, sceneId, back }: { troupeId: string; sceneId?: st
       return unwrap(api.POST("/api/troupes/{troupe_id}/npcs/pasted", { ...path, body: { npcs: body, scene_id: sceneId } }));
     },
     [sceneId ? ["scene", sceneId] : ["roster", troupeId]],
+    {
+      done: (result) => {
+        setDone(result.npcs);
+        window.scrollTo({ top: 0 });
+      },
+    },
   );
   const start = () => {
     if (!book) return;
@@ -236,10 +242,6 @@ function PasteNpcs({ troupeId, sceneId, back }: { troupeId: string; sceneId?: st
                   disabled={make.isPending || !settled || !!review.error || !making.length || waiting.length > 0}
                   onClick={() =>
                     make.mutate(undefined, {
-                      onSuccess: (result) => {
-                        setDone(result.npcs);
-                        window.scrollTo({ top: 0 });
-                      },
                       // Someone may have made one of the same name since.
                       onError: () => void review.refetch(),
                     })

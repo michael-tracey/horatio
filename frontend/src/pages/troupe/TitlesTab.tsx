@@ -24,7 +24,13 @@ import { aliasText, titleGives, titleGroups, titleStatusWords } from "./titleGro
 export function TitlesTab({ troupeId }: { troupeId: string }) {
   const path = { params: { path: { troupe_id: troupeId } } };
   const titles = useQuery({ queryKey: ["titles", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/titles", path)) });
-  const add = useAction((title: TitleForm) => unwrap(api.POST("/api/troupes/{troupe_id}/titles", { ...path, body: title })));
+  const add = useAction(({ title }: { title: TitleForm; reset: () => void }) => unwrap(api.POST("/api/troupes/{troupe_id}/titles", { ...path, body: title })), [["titles", troupeId]], {
+    // A new title is held by no one, so it shows among the vacant ones.
+    done: (_, { reset }) => {
+      reset();
+      setShowVacant(true);
+    },
+  });
   const [showVacant, setShowVacant] = useState(false);
   const loaded = useLoaded(titles);
   if (loaded.instead) return loaded.instead;
@@ -98,13 +104,7 @@ export function TitlesTab({ troupeId }: { troupeId: string }) {
           pending={add.isPending}
           save="Add"
           onSave={(title, reset) =>
-            add.mutate(title, {
-              // A new title is held by no one, so it shows among the vacant ones.
-              onSuccess: () => {
-                reset();
-                setShowVacant(true);
-              },
-            })
+            add.mutate({ title, reset })
           }
         />
         <ErrorText error={add.error} />

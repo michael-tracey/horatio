@@ -236,6 +236,9 @@ function WritePost({ troupeId, kind, writes }: { troupeId: string; kind: Kind; w
     if (action.do === "schedule") await unwrap(api.POST("/api/posts/{post_id}/schedule", { ...path, body: { publish_at: action.at } }));
     if (action.do === "decline") await unwrap(api.POST("/api/posts/{post_id}/decline", { ...path, body: { note: action.note } }));
     return { saved, action };
+  }, [], {
+    done: ({ saved, action }) =>
+      navigate(action.do === "publish" || (action.do === "save" && saved.status === "published") ? `${postId ? "../.." : ".."}/${saved.id}` : back, { relative: "path" }),
   });
   const picture = useAction(async ({ fields, file }: { fields: Fields; file: File }) => {
     const saved = existing.data ? existing.data : await save(fields);
@@ -263,12 +266,7 @@ function WritePost({ troupeId, kind, writes }: { troupeId: string; kind: Kind; w
         busy={act.isPending || picture.isPending || removePicture.isPending}
         error={act.error ?? picture.error ?? removePicture.error}
         onAction={(fields, action) =>
-          act.mutate(
-            { fields, action },
-            {
-              onSuccess: ({ saved, action: done }) => navigate(done.do === "publish" || (done.do === "save" && saved.status === "published") ? `${postId ? "../.." : ".."}/${saved.id}` : back, { relative: "path" }),
-            },
-          )
+          act.mutate({ fields, action })
         }
         onPicture={(fields, file) => picture.mutate({ fields, file })}
         onRemovePicture={() => removePicture.mutate(undefined)}

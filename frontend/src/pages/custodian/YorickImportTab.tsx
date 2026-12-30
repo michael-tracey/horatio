@@ -110,7 +110,7 @@ function PageCard({ state }: { state: YorickImport }) {
     form.append("file", file);
     return unwrap(api.POST("/api/yorick-imports/{troupe_id}/page", { ...path, body: form as never, bodySerializer: (body: unknown) => body as FormData }));
   });
-  const remove = useAction(() => unwrap(api.DELETE("/api/yorick-imports/{troupe_id}/page", path)));
+  const remove = useAction(() => unwrap(api.DELETE("/api/yorick-imports/{troupe_id}/page", path)), [["yorick-import", state.troupe_id]], { done: () => setDeleting(false) });
   const staff = useAction((userId: string) => unwrap(api.PUT("/api/yorick-imports/{troupe_id}/staff", { ...path, body: { user_id: userId } })));
   const running = !!state.job;
 
@@ -215,7 +215,7 @@ function PageCard({ state }: { state: YorickImport }) {
             type="button"
             variant="danger"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(undefined, { onSuccess: () => setDeleting(false) })}
+            onClick={() => remove.mutate(undefined)}
           >
             Delete it
           </Button>
@@ -443,20 +443,23 @@ function MatchForm({ state, line, onDone }: { state: YorickImport; line: Unmatch
   });
   const [chosen, setChosen] = useState("");
   const listId = useId();
-  const save = useAction((horatio: string) =>
-    unwrap(
-      api.PUT("/api/yorick-imports/{troupe_id}/names", {
-        params: { path: { troupe_id: state.troupe_id } },
-        body: { part, category: line.category, yorick: line.key, horatio },
-      }),
-    ),
+  const save = useAction(
+    (horatio: string) =>
+      unwrap(
+        api.PUT("/api/yorick-imports/{troupe_id}/names", {
+          params: { path: { troupe_id: state.troupe_id } },
+          body: { part, category: line.category, yorick: line.key, horatio },
+        }),
+      ),
+    [["yorick-import", state.troupe_id]],
+    { done: onDone },
   );
   const valid = !!options.data?.includes(chosen);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) save.mutate(chosen, { onSuccess: onDone });
+        if (valid) save.mutate(chosen);
       }}
       className="flex flex-col gap-3"
     >
@@ -647,8 +650,10 @@ function ImportCard({ state, report, selectedIds }: { state: YorickImport; repor
   const [confirming, setConfirming] = useState(false);
   const [withoutBackup, setWithoutBackup] = useState(false);
   const [pendingIds, setPendingIds] = useState<string[]>([]);
-  const run = useRulesAction((ids: string[]) =>
-    unwrap(api.POST("/api/yorick-imports/{troupe_id}/import", { params: { path: { troupe_id: state.troupe_id } }, body: { without_backup: withoutBackup, selected_ids: ids } })),
+  const run = useRulesAction(
+    (ids: string[]) => unwrap(api.POST("/api/yorick-imports/{troupe_id}/import", { params: { path: { troupe_id: state.troupe_id } }, body: { without_backup: withoutBackup, selected_ids: ids } })),
+    [["yorick-import", state.troupe_id]],
+    { done: () => setConfirming(false) },
   );
   const selectedCharacters = report.characters.filter((c) => selectedIds.includes(c.legacy_id));
   const allIds = report.characters.map((c) => c.legacy_id);
@@ -697,7 +702,7 @@ function ImportCard({ state, report, selectedIds }: { state: YorickImport; repor
           <Button type="button" variant="secondary" onClick={() => setConfirming(false)}>
             Not yet
           </Button>
-          <Button type="button" disabled={run.isPending || !!blocker(pendingIds)} onClick={() => run.mutate(pendingIds, { onSuccess: () => setConfirming(false) })}>
+          <Button type="button" disabled={run.isPending || !!blocker(pendingIds)} onClick={() => run.mutate(pendingIds)}>
             Import
           </Button>
         </div>

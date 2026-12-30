@@ -170,8 +170,8 @@ function Overview({ cycle }: { cycle: CycleOut }) {
   const [confirming, setConfirming] = useState<"close" | "complete" | null>(null);
   const open = useAction(() => unwrap(api.POST("/api/cycles/{cycle_id}/open", path)));
   const [toCeiling, setToCeiling] = useState(true);
-  const close = useAction(() => unwrap(api.POST("/api/cycles/{cycle_id}/close", { ...path, body: { add_to_ceiling: toCeiling } })));
-  const complete = useAction(() => unwrap(api.POST("/api/cycles/{cycle_id}/complete", path)));
+  const close = useAction(() => unwrap(api.POST("/api/cycles/{cycle_id}/close", { ...path, body: { add_to_ceiling: toCeiling } })), [["cycle", cycle.id]], { done: () => setConfirming(null) });
+  const complete = useAction(() => unwrap(api.POST("/api/cycles/{cycle_id}/complete", path)), [["cycle", cycle.id]], { done: () => setConfirming(null) });
   const dates = useDates();
   const p = progress.data;
   const now = new Date();
@@ -219,7 +219,7 @@ function Overview({ cycle }: { cycle: CycleOut }) {
             <div className="mt-3 flex flex-wrap gap-2">
               <Button
                 disabled={close.isPending || complete.isPending}
-                onClick={() => (confirming === "close" ? close : complete).mutate(undefined, { onSuccess: () => setConfirming(null) })}
+                onClick={() => (confirming === "close" ? close : complete).mutate(undefined)}
               >
                 {confirming === "close" ? "Yes, close submissions" : "Yes, mark complete"}
               </Button>

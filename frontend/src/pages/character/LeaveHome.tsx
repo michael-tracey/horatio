@@ -54,7 +54,7 @@ function Confirm({
     queryKey: ["leaving", character.id, troupeId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/troupes/{troupe_id}/leaving", path)),
   });
-  const leave = useRulesAction(() => unwrap(api.DELETE("/api/characters/{character_id}/troupes/{troupe_id}", path)));
+  const leave = useRulesAction(() => unwrap(api.DELETE("/api/characters/{character_id}/troupes/{troupe_id}", path)), [["character", character.id], ["memberships", character.id]], { done: onClose });
 
   // Once it has left, asking again fails; what it said before still stands.
   if (!found.data) return found.error ? <ErrorText error={found.error} /> : <Loading />;
@@ -97,7 +97,7 @@ function Confirm({
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="danger" disabled={leave.isPending} onClick={() => leave.mutate(undefined, { onSuccess: onClose })}>
+        <Button variant="danger" disabled={leave.isPending} onClick={() => leave.mutate(undefined)}>
           Leave {troupeName}
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryKey } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { DefaultBloodlinesOut } from "../../api/types";
@@ -36,41 +36,28 @@ export function DefaultBloodlines({ troupeId, canEdit }: { troupeId: string; can
     queryKey: ["default-bloodlines", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/default-bloodlines", path)),
   });
-  const save = useRulesAction((chosen: Record<string, string>) =>
-    unwrap(api.PUT("/api/troupes/{troupe_id}/default-bloodlines", { ...path, body: { defaults: chosen } })),
-  );
+  const save = (chosen: Record<string, string>) => unwrap(api.PUT("/api/troupes/{troupe_id}/default-bloodlines", { ...path, body: { defaults: chosen } }));
   const loaded = useLoaded(defaults);
   if (loaded.instead) return loaded.instead;
-  return <DefaultBloodlinesCard data={loaded.data} canEdit={canEdit} save={save.mutateAsync} />;
+  return <DefaultBloodlinesCard data={loaded.data} canEdit={canEdit} save={save} shows={[["default-bloodlines", troupeId]]} />;
 }
 
-/** The card itself, given what the troupe plays now and how to save a change. */
+/** The card itself, given what the troupe plays now, how to save a change and what `shows` it. */
 export function DefaultBloodlinesCard({
   data,
   canEdit,
-  save,
+  save: send,
+  shows,
 }: {
   data: DefaultBloodlinesOut;
   canEdit: boolean;
   save: (defaults: Record<string, string>) => Promise<unknown>;
+  shows?: QueryKey[];
 }) {
   const [editing, setEditing] = useState<Record<string, string> | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+  const save = useRulesAction(send, shows, { done: (_, chosen) => setEditing((now) => kept(now, chosen, null)) });
   const { clans, setting } = data;
   const own = Object.fromEntries(clans.filter((c) => c.house).map((c) => [c.clan, c.house!]));
-  const submit = async (chosen: Record<string, string>) => {
-    setSaving(true);
-    setError(null);
-    try {
-      await save(chosen);
-      setEditing((now) => kept(now, chosen, null));
-    } catch (e) {
-      setError(e);
-    } finally {
-      setSaving(false);
-    }
-  };
   return (
     <SettingCard
       setting={SETTINGS.defaultBloodlines}
@@ -104,7 +91,7 @@ export function DefaultBloodlinesCard({
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void submit(editing);
+            save.mutate(editing);
           }}
         >
           <ul className="columns-[22rem] gap-x-8 text-sm">
@@ -133,9 +120,9 @@ export function DefaultBloodlinesCard({
               </li>
             ))}
           </ul>
-          <ErrorText error={error} />
+          <ErrorText error={save.error} />
           <div className="flex gap-2">
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={save.isPending}>
               Save
             </Button>
             <Button type="button" variant="ghost" onClick={() => setEditing(null)}>

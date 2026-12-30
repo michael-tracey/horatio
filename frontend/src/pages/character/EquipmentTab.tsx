@@ -125,6 +125,8 @@ function PassActions({
       );
       onDone(`Gave ${item.name} to ${to.name}.`);
     },
+    // Given or discarded, it is no longer listed, and its form goes with it.
+    [["character-equipment", characterId]],
   );
   const discard = useAction(async (note: string) => {
     await unwrap(
@@ -134,7 +136,7 @@ function PassActions({
       }),
     );
     onDone(`Discarded ${item.name}.`);
-  });
+  }, [["character-equipment", characterId]]);
   return (
     <ItemActions
       item={item}

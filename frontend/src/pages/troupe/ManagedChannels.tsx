@@ -243,9 +243,12 @@ export function ManagedCharacterRow({
   const done = (outcome: Outcome) => {
     if (outcome.status === "made" && outcome.channel) onMade(outcome.channel);
   };
-  const make = useAction(() => unwrap(api.POST("/api/troupes/{troupe_id}/discord/characters/{character_id}/channel", path)));
-  const answer = useAction((itsThem: boolean) =>
-    unwrap(api.POST("/api/troupes/{troupe_id}/discord/characters/{character_id}/match", { ...path, body: { its_them: itsThem } })),
+  const first = [["discord", troupeId]];
+  const make = useAction(() => unwrap(api.POST("/api/troupes/{troupe_id}/discord/characters/{character_id}/channel", path)), first, { done });
+  const answer = useAction(
+    (itsThem: boolean) => unwrap(api.POST("/api/troupes/{troupe_id}/discord/characters/{character_id}/match", { ...path, body: { its_them: itsThem } })),
+    first,
+    { done },
   );
   const match = state?.match;
   const showNote = state?.note && !(hasChannel && state.status === "made") && !match;
@@ -261,7 +264,7 @@ export function ManagedCharacterRow({
           </span>
           {canEdit && (
             <>
-              <Button type="button" variant="secondary" className="min-h-8 px-2 text-xs" onClick={() => answer.mutate(true, { onSuccess: done })}>
+              <Button type="button" variant="secondary" className="min-h-8 px-2 text-xs" onClick={() => answer.mutate(true)}>
                 Yes, let them in
               </Button>
               <Button type="button" variant="ghost" className="min-h-8 px-2 text-xs" onClick={() => answer.mutate(false)}>
@@ -279,7 +282,7 @@ export function ManagedCharacterRow({
             variant="ghost"
             className="min-h-8 px-2 text-xs"
             aria-label={`Make a channel for ${name}`}
-            onClick={() => make.mutate(undefined, { onSuccess: done })}
+            onClick={() => make.mutate(undefined)}
             disabled={make.isPending}
           >
             Make a channel

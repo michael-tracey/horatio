@@ -28,7 +28,7 @@ export function VtesSymbols() {
   });
   const loaded = useLoaded(state);
   const fetch = useAction((address: string) => unwrap(api.POST("/api/tools/vtes-symbols/fetch", { body: { address, accept_licence: true } })));
-  const remove = useAction(() => unwrap(api.DELETE("/api/tools/vtes-symbols")));
+  const remove = useAction(() => unwrap(api.DELETE("/api/tools/vtes-symbols")), [["tools", "vtes-symbols"]], { done: () => setRemoving(false) });
   const [removing, setRemoving] = useState(false);
   const s = loaded.data;
   useRefreshWhenDone(!!s?.job);
@@ -89,7 +89,7 @@ export function VtesSymbols() {
         open={removing}
         pending={remove.isPending}
         onClose={() => setRemoving(false)}
-        onRemove={() => remove.mutate(undefined, { onSuccess: () => setRemoving(false) })}
+        onRemove={() => remove.mutate(undefined)}
       >
         The symbols and fonts come off the server now. Jyhad cards show three-letter abbreviations in their place.
       </RemoveDialog>

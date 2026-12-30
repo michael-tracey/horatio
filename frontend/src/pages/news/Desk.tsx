@@ -77,6 +77,19 @@ export function Desk({ troupeId, kind, writes }: { troupeId: string; kind: Kind;
 
 type Opened = "schedule" | "unpublish" | "delete" | "decline";
 
+/** What a row does to its story at once, and what is said once it's done. */
+const SAID = {
+  publish: "Published.",
+  unschedule: "Cancelled: it's a draft again.",
+  unpublish: "Unpublished. It's a draft again.",
+  duplicate: "Copied as a new draft.",
+  delete: "Deleted.",
+  retry: "Trying Discord again.",
+  "mark-sent": "Marked as sent.",
+  unpin: "Unpinned.",
+};
+type Run = keyof typeof SAID;
+
 /** One story on the desk: what it is and where it stands, and its actions behind ⋯. */
 function DeskRow({ post, agency, writes, kind }: { post: PostOut; agency: AgencyOut | undefined; writes: boolean; kind: Kind }) {
   const words = KINDS[kind];
@@ -86,7 +99,7 @@ function DeskRow({ post, agency, writes, kind }: { post: PostOut; agency: Agency
   const [open, setOpen] = useState<Opened | null>(null);
   const close = () => setOpen(null);
   const path = postPath(post.id);
-  const run = useAction(async (what: "publish" | "unschedule" | "unpublish" | "duplicate" | "delete" | "retry" | "mark-sent" | "unpin") => {
+  const act = async (what: Run) => {
     if (what === "publish") return unwrap(api.POST("/api/posts/{post_id}/publish", { ...path, body: { note: "" } }));
     if (what === "unschedule") return unwrap(api.POST("/api/posts/{post_id}/unschedule", path));
     if (what === "unpublish") return unwrap(api.POST("/api/posts/{post_id}/unpublish", path));
@@ -96,8 +109,23 @@ function DeskRow({ post, agency, writes, kind }: { post: PostOut; agency: Agency
     if (what === "unpin") return unwrap(api.POST("/api/posts/{post_id}/unpin", path));
     await unwrap(api.DELETE("/api/posts/{post_id}", path));
     return null;
-  });
-  const done = (message: string) => () => {
+  };
+  const run = useAction(
+    async (what: Run) => {
+      const answer = await act(what);
+      // Said here: the story may have left its list, and this row with it, by `done`.
+      toast({ message: SAID[what] });
+      return answer;
+    },
+    [["post-desk"], ["posts"]],
+    {
+      done: (copy, what) => {
+        close();
+        if (what === "duplicate" && copy) navigate(`../${copy.id}/edit`, { relative: "path" });
+      },
+    },
+  );
+  const said = (message: string) => () => {
     close();
     toast({ message });
   };
@@ -134,10 +162,10 @@ function DeskRow({ post, agency, writes, kind }: { post: PostOut; agency: Agency
         {discord && <span className={`text-xs ${failed ? "text-blood-bright" : "text-mist"}`}>{discord}</span>}
         {failed && (
           <span className="flex flex-wrap gap-2">
-            <Button variant="secondary" className="min-h-8 px-3" disabled={run.isPending} onClick={() => run.mutate("retry", { onSuccess: done("Trying Discord again.") })}>
+            <Button variant="secondary" className="min-h-8 px-3" disabled={run.isPending} onClick={() => run.mutate("retry")}>
               Retry
             </Button>
-            <Button variant="ghost" className="min-h-8 px-3" disabled={run.isPending} onClick={() => run.mutate("mark-sent", { onSuccess: done("Marked as sent.") })}>
+            <Button variant="ghost" className="min-h-8 px-3" disabled={run.isPending} onClick={() => run.mutate("mark-sent")}>
               Mark as sent
             </Button>
           </span>
@@ -151,11 +179,11 @@ function DeskRow({ post, agency, writes, kind }: { post: PostOut; agency: Agency
         </MenuGroup>
         {writes && (
           <MenuGroup label="Publish">
-            {["draft", "proposed", "scheduled"].includes(post.status) && <MenuItem onSelect={() => run.mutate("publish", { onSuccess: done("Published.") })}>Publish now</MenuItem>}
+            {["draft", "proposed", "scheduled"].includes(post.status) && <MenuItem onSelect={() => run.mutate("publish")}>Publish now</MenuItem>}
             {["draft", "proposed"].includes(post.status) && <MenuItem onSelect={() => setOpen("schedule")}>Schedule…</MenuItem>}
-            {post.status === "scheduled" && <MenuItem onSelect={() => run.mutate("unschedule", { onSuccess: done("Cancelled: it's a draft again.") })}>Cancel</MenuItem>}
+            {post.status === "scheduled" && <MenuItem onSelect={() => run.mutate("unschedule")}>Cancel</MenuItem>}
             {post.status === "proposed" && <MenuItem onSelect={() => setOpen("decline")}>Decline…</MenuItem>}
-            {post.pinned_until && (post.status !== "published" || post.pinned) && <MenuItem onSelect={() => run.mutate("unpin", { onSuccess: done("Unpinned.") })}>Unpin</MenuItem>}
+            {post.pinned_until && (post.status !== "published" || post.pinned) && <MenuItem onSelect={() => run.mutate("unpin")}>Unpin</MenuItem>}
             {post.status === "published" && (
               <MenuItem danger onSelect={() => setOpen("unpublish")}>
                 Unpublish…
@@ -167,12 +195,7 @@ function DeskRow({ post, agency, writes, kind }: { post: PostOut; agency: Agency
           {writes && (
             <MenuItem
               onSelect={() =>
-                run.mutate("duplicate", {
-                  onSuccess: (copy) => {
-                    toast({ message: "Copied as a new draft." });
-                    if (copy) navigate(`../${copy.id}/edit`, { relative: "path" });
-                  },
-                })
+                run.mutate("duplicate")
               }
             >
               Duplicate
@@ -186,22 +209,22 @@ function DeskRow({ post, agency, writes, kind }: { post: PostOut; agency: Agency
         </MenuGroup>
       </ActionMenu>
       <Dialog title={`Schedule “${post.title}”`} open={open === "schedule"} onClose={close}>
-        <ScheduleForm post={post} onDone={done("Scheduled.")} />
+        <ScheduleForm post={post} onDone={said("Scheduled.")} />
       </Dialog>
       <Dialog title={`Decline “${post.title}”`} open={open === "decline"} onClose={close}>
-        <DeclineForm post={post} onDone={done("Declined. The narrator is told.")} />
+        <DeclineForm post={post} onDone={said("Declined. The narrator is told.")} />
       </Dialog>
       <Dialog title={`Unpublish “${post.title}”?`} open={open === "unpublish"} onClose={close}>
         <Confirm
           text={`It goes from everyone's ${words.title} at once, and its Discord post is deleted. It comes back to your drafts, to publish again if you like.`}
           action="Unpublish"
           busy={run.isPending}
-          onYes={() => run.mutate("unpublish", { onSuccess: done("Unpublished. It's a draft again.") })}
+          onYes={() => run.mutate("unpublish")}
           onNo={close}
         />
       </Dialog>
       <Dialog title={`Delete “${post.title}”?`} open={open === "delete"} onClose={close}>
-        <Confirm text={`The ${words.noun} is gone for good.`} action="Delete" busy={run.isPending} onYes={() => run.mutate("delete", { onSuccess: done("Deleted.") })} onNo={close} />
+        <Confirm text={`The ${words.noun} is gone for good.`} action="Delete" busy={run.isPending} onYes={() => run.mutate("delete")} onNo={close} />
       </Dialog>
     </li>
   );
@@ -229,13 +252,13 @@ function ScheduleForm({ post, onDone }: { post: PostOut; onDone: () => void }) {
   const [when, setWhen] = useState(() => suggestedTime(new Date(), dates.toInput));
   const at = when ? dates.fromInput(when) : null;
   const problem = scheduleProblem(when, at);
-  const schedule = useAction(() => unwrap(api.POST("/api/posts/{post_id}/schedule", { ...postPath(post.id), body: { publish_at: at!.toISOString() } })));
+  const schedule = useAction(() => unwrap(api.POST("/api/posts/{post_id}/schedule", { ...postPath(post.id), body: { publish_at: at!.toISOString() } })), [["post-desk"]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!problem) schedule.mutate(undefined, { onSuccess: onDone });
+        if (!problem) schedule.mutate(undefined);
       }}
     >
       <Field label={`Publish at (${dates.zoneName(at ?? new Date())})`} hint="It goes out within a minute of then, in the app and on Discord.">
@@ -252,13 +275,13 @@ function ScheduleForm({ post, onDone }: { post: PostOut; onDone: () => void }) {
 
 function DeclineForm({ post, onDone }: { post: PostOut; onDone: () => void }) {
   const [note, setNote] = useState("");
-  const decline = useAction(() => unwrap(api.POST("/api/posts/{post_id}/decline", { ...postPath(post.id), body: { note } })));
+  const decline = useAction(() => unwrap(api.POST("/api/posts/{post_id}/decline", { ...postPath(post.id), body: { note } })), [["post-desk"]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
-        decline.mutate(undefined, { onSuccess: onDone });
+        decline.mutate(undefined);
       }}
     >
       <p>{post.proposed_by ?? "The narrator"} is told it was declined, with your note if you write one.</p>

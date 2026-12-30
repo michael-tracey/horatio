@@ -256,10 +256,9 @@ export function ScenePage() {
               troupeId={troupeId}
               tags={found.tags ?? []}
               canTag={online}
-              onSave={async (ids) => {
+              save={async (ids) => {
                 const data = await unwrap(api.PUT("/api/troupes/{troupe_id}/scenes/{scene_id}/tags", { params: { path: { troupe_id: troupeId, scene_id: sceneId } }, body: { ids } }));
                 client.setQueryData(sceneKey, data);
-                await client.invalidateQueries({ queryKey: ["setting-tags", troupeId] });
               }}
             />
             {online ? (

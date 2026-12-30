@@ -76,7 +76,6 @@ function Overview({ quest: q, troupeId }: { quest: QuestOut; troupeId: string })
   const accept = useAction(() => unwrap(api.POST("/api/quests/{quest_id}/accept", path)));
   const read = useAction(() => unwrap(api.POST("/api/quests/{quest_id}/read", path)));
   const send = useAction(() => unwrap(api.POST("/api/quests/{quest_id}/send", path)));
-  const tag = useAction((ids: string[]) => unwrap(api.PUT("/api/quests/{quest_id}/tags", { ...path, body: { ids } })));
   const close = useAction(async (note: string) => {
     await unwrap(api.POST("/api/quests/{quest_id}/close", { ...path, body: { note } }));
     setClosing(null);
@@ -162,7 +161,13 @@ function Overview({ quest: q, troupeId }: { quest: QuestOut; troupeId: string })
           ))}
           <p className="text-mist">{guidanceText(q.guidance)}</p>
           {q.staff_notes && <p className="whitespace-pre-line text-mist">Staff notes: {q.staff_notes}</p>}
-          <MotifTags troupeId={troupeId} tags={q.tags ?? []} canTag={!!q.can_tag} onSave={(ids) => tag.mutateAsync(ids)} />
+          <MotifTags
+            troupeId={troupeId}
+            tags={q.tags ?? []}
+            canTag={!!q.can_tag}
+            save={(ids) => unwrap(api.PUT("/api/quests/{quest_id}/tags", { ...path, body: { ids } }))}
+            shows={[["quest", q.id]]}
+          />
           {q.request && (
             <p className="text-mist">
               Asked for by {q.request.character_name} ({q.request.player_name}): “{q.request.objective}”
@@ -240,9 +245,7 @@ function Overview({ quest: q, troupeId }: { quest: QuestOut; troupeId: string })
 }
 
 function Requirements({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCharacterChoice[] }) {
-  const add = useAction((options: Option[]) =>
-    unwrap(api.POST("/api/quests/{quest_id}/requirements", { params: { path: { quest_id: q.id } }, body: { options } })),
-  );
+  const add = (options: Option[]) => unwrap(api.POST("/api/quests/{quest_id}/requirements", { params: { path: { quest_id: q.id } }, body: { options } }));
   const open = q.status === "draft" || q.status === "active";
   return (
     <Card title="Requirements">
@@ -255,7 +258,7 @@ function Requirements({ quest: q, everyone }: { quest: QuestOut; everyone: Quest
           ))}
         </ol>
       )}
-      {q.can_edit && open && <RequirementBuilder onAdd={(options) => add.mutateAsync(options)} pending={add.isPending} error={add.error} />}
+      {q.can_edit && open && <RequirementBuilder add={add} shows={[["quest", q.id]]} />}
     </Card>
   );
 }
@@ -863,9 +866,12 @@ function Party({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCharact
 
 function Tale({ quest: q }: { quest: QuestOut }) {
   const [tale, setTale] = useState<string | null>(null);
-  const save = useAction((approve: boolean) => unwrap(api.PUT("/api/quests/{quest_id}/tale", { params: { path: { quest_id: q.id } }, body: { tale: tale ?? q.tale, approve } })));
-  // Once the page is read again: until then it would show the old one.
-  const send = (approve: boolean) => save.mutate(approve, { onSuccess: () => setTale((now) => kept(now, tale, null)) });
+  const save = useAction(
+    ({ sent, approve }: { sent: string | null; approve: boolean }) => unwrap(api.PUT("/api/quests/{quest_id}/tale", { params: { path: { quest_id: q.id } }, body: { tale: sent ?? q.tale, approve } })),
+    [["quest", q.id]],
+    { done: (_, { sent }) => setTale((now) => kept(now, sent, null)) },
+  );
+  const send = (approve: boolean) => save.mutate({ sent: tale, approve });
   return (
     <Card title="Telling the Tale" actions={q.tale_approved ? <Badge tone="gold">Approved</Badge> : q.tale ? <Badge>Waiting for approval</Badge> : null}>
       <p className="mb-2 text-sm text-mist">The leader's player writes what happened; staff edit it and approve it as the official account (p. 102).</p>

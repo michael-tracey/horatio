@@ -36,11 +36,11 @@ export function CryptTemplates() {
     client.setQueryData(["tools", "crypt-templates"], done.tool);
     return done;
   });
-  const remove = useAction(async () => {
-    const done = await unwrap(api.DELETE("/api/tools/crypt-templates"));
-    setLast(null);
-    client.setQueryData(["tools", "crypt-templates"], done);
-    return done;
+  const remove = useAction(() => unwrap(api.DELETE("/api/tools/crypt-templates")), [["tools", "crypt-templates"]], {
+    done: () => {
+      setLast(null);
+      setRemoving(false);
+    },
   });
   const s = loaded.data;
 
@@ -102,7 +102,7 @@ export function CryptTemplates() {
         open={removing}
         pending={remove.isPending}
         onClose={() => setRemoving(false)}
-        onRemove={() => remove.mutate(undefined, { onSuccess: () => setRemoving(false) })}
+        onRemove={() => remove.mutate(undefined)}
       >
         The templates come off the server now. Jyhad cards go back to Horatio's own frame.
       </RemoveDialog>

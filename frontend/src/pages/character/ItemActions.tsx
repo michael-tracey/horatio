@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EquipmentItemOut, EquipmentReceiverOut } from "../../api/types";
 import { CharacterPicker } from "../../components/CharacterPicker";
 import { Button, ErrorText, Field, Input } from "../../components/ui";
@@ -39,8 +39,16 @@ export function ItemActions({
   );
 }
 
-/** Runs an action, keeping whether it is under way and why it failed; `onDone` once it has worked. */
+/** Runs an action, keeping whether it is under way and why it failed; `onDone` once it has
+ * worked, unless the form has gone by then: another may be open in its place. */
 function useRun(onDone: () => void) {
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const run = async (act: () => Promise<unknown> | void) => {
@@ -48,7 +56,7 @@ function useRun(onDone: () => void) {
     setError(null);
     try {
       await act();
-      onDone();
+      if (here.current) onDone();
     } catch (e) {
       setError(e);
     } finally {

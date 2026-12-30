@@ -27,13 +27,16 @@ export function SignetEditor({ characterId, characterName, signet }: { character
       }),
     ),
   );
-  const reset = useAction(() =>
-    unwrap(
-      api.PUT("/api/characters/{character_id}/signet", {
-        params: { path: { character_id: characterId } },
-        body: {},
-      }),
-    ),
+  const reset = useAction(
+    () =>
+      unwrap(
+        api.PUT("/api/characters/{character_id}/signet", {
+          params: { path: { character_id: characterId } },
+          body: {},
+        }),
+      ),
+    [["letters", "character", characterId]],
+    { done: (found) => setInitial(found.initial ?? "") },
   );
   const typed = (value: string) => {
     const letter =
@@ -109,9 +112,7 @@ export function SignetEditor({ characterId, characterName, signet }: { character
             variant="ghost"
             disabled={reset.isPending}
             onClick={() =>
-              reset.mutate(undefined, {
-                onSuccess: (found) => setInitial(found.initial ?? ""),
-              })
+              reset.mutate(undefined)
             }
           >
             Back to the default

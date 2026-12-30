@@ -1,9 +1,13 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { DefaultBloodlinesOut } from "../../api/types";
 import { bookDefault, DefaultBloodlinesCard, defaultText } from "./DefaultBloodlines";
 
 afterEach(cleanup);
+
+const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 
 const tzimisce = { clan: "Tzimisce", bloodlines: ["Tzimisce: Carpathian", "Tzimisce: Koldun"], book: { Camarilla: "Tzimisce: Carpathian" }, house: null };
 const gangrel = { clan: "Gangrel", bloodlines: ["Gangrel: Coyote", "Gangrel: Noiad"], book: { Sabbat: "Gangrel: Coyote" }, house: null };
@@ -31,7 +35,7 @@ describe("DefaultBloodlinesCard", () => {
   const data: DefaultBloodlinesOut = { setting: "Camarilla", clans: [gangrel, { ...tzimisce, house: "Tzimisce" }] };
 
   it("lists each clan's default, marking the troupe's own", () => {
-    render(<DefaultBloodlinesCard data={data} canEdit={false} save={async () => null} />);
+    render(<DefaultBloodlinesCard data={data} canEdit={false} save={async () => null} />, { wrapper });
     expect(screen.getByText("The plain Tzimisce, no bloodline (house rule)")).toBeTruthy();
     expect(screen.getByText("The plain Gangrel, no bloodline")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Edit default bloodlines" })).toBeNull();
@@ -39,7 +43,7 @@ describe("DefaultBloodlinesCard", () => {
 
   it("saves the clans chosen, leaving the rest to the book", async () => {
     const saved: Record<string, string>[] = [];
-    render(<DefaultBloodlinesCard data={data} canEdit save={async (d) => saved.push(d)} />);
+    render(<DefaultBloodlinesCard data={data} canEdit save={async (d) => saved.push(d)} />, { wrapper });
     fireEvent.click(screen.getByRole("button", { name: "Edit default bloodlines" }));
     const tzimisceBox = screen.getByLabelText<HTMLSelectElement>("Tzimisce default bloodline");
     expect(tzimisceBox.value).toBe("Tzimisce");

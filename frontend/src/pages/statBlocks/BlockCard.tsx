@@ -17,7 +17,7 @@ export type Place = { troupeId: string; characterId: string; sceneId?: string; o
 
 type Change = { line: string; label?: string; text: string; explained?: boolean; replaced: string; forGood: boolean };
 
-function useLineChanges({ troupeId, characterId, sceneId, onSaved }: Place) {
+function useLineChanges({ troupeId, characterId, sceneId, onSaved }: Place, done?: () => void) {
   const path = { troupe_id: troupeId, character_id: characterId };
   const put = ({ forGood, label = "", explained = false, ...rest }: Change) =>
     unwrap(
@@ -26,7 +26,7 @@ function useLineChanges({ troupeId, characterId, sceneId, onSaved }: Place) {
         body: { ...rest, label, explained, scene_id: sceneId ?? null, for_good: forGood },
       }),
     );
-  const save = useAction(async (change: Change | Promise<StatBlockSourceOut>) => onSaved(await (change instanceof Promise ? change : put(change))));
+  const save = useAction(async (change: Change | Promise<StatBlockSourceOut>) => onSaved(await (change instanceof Promise ? change : put(change))), [], { done });
   const putBack = useAction(async (line: string) =>
     onSaved(await unwrap(api.DELETE("/api/troupes/{troupe_id}/stat-blocks/{character_id}/lines", { params: { path, query: { line, scene_id: sceneId } } }))),
   );
@@ -93,7 +93,7 @@ function LineForm({ line, place, who, onDone }: { line: Line; place: Place; who:
   const [label, setLabel] = useState(line.label);
   const [text, setText] = useState(line.text);
   const [forGood, setForGood] = useState(place.sceneId ? !!line.changed?.forGood : true);
-  const { save } = useLineChanges(place);
+  const { save } = useLineChanges(place, onDone);
   // A name beside the boxes, or a heading; the kind after its name has neither. A member's name is one of its own numbers.
   const headed = line.key !== "kind" && line.key !== "turn" && !isMember(line.key);
   return (
@@ -102,7 +102,7 @@ function LineForm({ line, place, who, onDone }: { line: Line; place: Place; who:
       className="flex flex-col gap-2 rounded-md border border-ash p-2"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate({ line: line.key, label, text, replaced: said(line.own), forGood }, { onSuccess: onDone });
+        save.mutate({ line: line.key, label, text, replaced: said(line.own), forGood });
       }}
     >
       {headed && (
