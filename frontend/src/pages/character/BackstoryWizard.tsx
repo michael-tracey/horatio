@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
 import type { AnsweredQuestionOut, AnsweredSetOut } from "../../api/types";
 import { CouldntSave } from "../../components/CouldntSave";
-import { LeaveQuestion } from "../../components/LeaveGuard";
+import { LeaveQuestion, useSavedFirst } from "../../components/LeaveGuard";
 import { Badge, Button, Card, ErrorText, Input, Textarea } from "../../components/ui";
 import { RadioList } from "../../components/RadioList";
 import { useAction } from "../../hooks";
@@ -37,7 +37,7 @@ export function BackstoryWizard({
   const current = sets.find((s) => s.id === setId) ?? sets[0]!;
   const answers = useAnswers(characterId);
   const [confirming, setConfirming] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const leaving = useSavedFirst();
 
   const build = useAction(async (replace: boolean) => {
     if (!(await answers.saveAll())) throw new Error("Not every answer could be saved, so nothing was built.");
@@ -57,7 +57,7 @@ export function BackstoryWizard({
       title={`${troupeName}'s questions`}
       actions={
         onClose && (
-          <Button variant="ghost" onClick={() => (answers.stuck ? setLeaving(true) : onClose())}>
+          <Button variant="ghost" onClick={() => void leaving.leave(answers.beforeLeaving, onClose)}>
             Back to the backstory
           </Button>
         )
@@ -125,7 +125,14 @@ export function BackstoryWizard({
         )}
         <ErrorText error={confirming ? null : build.error} />
       </form>
-      <LeaveQuestion open={leaving} onStay={() => setLeaving(false)} onLeave={() => onClose?.()} />
+      <LeaveQuestion
+        open={leaving.asking}
+        onStay={leaving.stop}
+        onLeave={() => {
+          leaving.stop();
+          onClose?.();
+        }}
+      />
     </Card>
   );
 }

@@ -1,5 +1,5 @@
 import { hashKey, partialMatchKey, useIsMutating, useMutation, useQueries, useQuery, useQueryClient, type Query, type QueryKey } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { api, ApiError, unwrap } from "./api/client";
 import type { Me, Preferences } from "./api/types";
 import type { components } from "./api/schema";
@@ -31,8 +31,15 @@ export function useMe() {
 }
 
 /** The forms on screen with changes that going elsewhere in the app would lose, each with
- * the ?query name that says what it is for, if one does. */
-const unsavedForms = new Map<symbol, string | undefined>();
+ * the ?query name that says what it is for, if one does, and how to save it first, if it saves itself. */
+const unsavedForms = new Map<symbol, { query?: string; saved?: () => Promise<boolean> }>();
+
+/** Save what is about to be left (#1740): whether nothing would be lost now. Never where a form is saved only by its button. */
+export async function savedBeforeLeaving(): Promise<boolean> {
+  const forms = [...unsavedForms.values()];
+  if (!forms.every((form) => form.saved)) return false;
+  return (await Promise.all(forms.map((form) => form.saved!()))).every(Boolean);
+}
 
 /** The router state of the move to the landing page as someone signs out (#1180). */
 export const SIGNED_OUT = { signedOut: true } as const;
@@ -52,17 +59,24 @@ export function asksBeforeLeaving({
   if (unsavedForms.size === 0 || nextLocation.pathname === "/sign-in" || signedOut) return false;
   if (nextLocation.pathname !== currentLocation.pathname) return true;
   const [now, next] = [new URLSearchParams(currentLocation.search), new URLSearchParams(nextLocation.search)];
-  return [...unsavedForms.values()].some((query) => query !== undefined && (now.get(query) ?? "") !== (next.get(query) ?? ""));
+  return [...unsavedForms.values()].some(({ query }) => query !== undefined && (now.get(query) ?? "") !== (next.get(query) ?? ""));
 }
 
 /** Ask before leaving the page while `active`: there are changes not yet saved.
  * Closing the tab or reloading asks with the browser's own question. Going to
  * another page in the app asks too, with LeaveGuard's dialog, when `inApp`: a form
  * saved with its button loses its changes when it goes. One that saves itself
- * saves as it goes, so it asks in the app only while its last save failed. A page whose
+ * saves as it goes, so it asks in the app only while its last save failed; or with `saved`,
+ * which saves it and says whether all of it is, it is saved before the page goes, and
+ * asks only if it can't be (#1740). A page whose
  * address says in its ?query what the form is for (a reply, which letter: #1670) names it
  * in `query`: a change to it starts the form again, so it asks as another page does. */
-export function useLeaveWarning(active: boolean, { inApp = false, query }: { inApp?: boolean; query?: string } = {}) {
+export function useLeaveWarning(active: boolean, { inApp = false, query, saved }: { inApp?: boolean; query?: string; saved?: () => Promise<boolean> } = {}) {
+  const save = useRef(saved);
+  useEffect(() => {
+    save.current = saved;
+  });
+  const savesItself = !!saved;
   useEffect(() => {
     if (!active) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -75,11 +89,11 @@ export function useLeaveWarning(active: boolean, { inApp = false, query }: { inA
   useEffect(() => {
     if (!active || !inApp) return;
     const form = Symbol("unsaved form");
-    unsavedForms.set(form, query);
+    unsavedForms.set(form, { query, saved: savesItself ? async () => (await save.current?.()) ?? false : undefined });
     return () => {
       unsavedForms.delete(form);
     };
-  }, [active, inApp, query]);
+  }, [active, inApp, query, savesItself]);
 }
 
 /** Every setting's default, as the server has them, for before anyone signs in. */
