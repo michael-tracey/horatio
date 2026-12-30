@@ -232,7 +232,10 @@ def comings_and_goings(
                 label=label,
                 detail=f"A copy of {original}, retired" if original else "",
                 at=m.joined_at,
-                public=m.character_id in listed,
+                # A copy's coming is staff's to tell, by listing it themselves: not told
+                # when only a title it took lists it (#1712).
+                public=m.character_id in listed
+                and (original is None or (character is not None and character.on_whos_who)),
                 npc=npc,
             )
         )

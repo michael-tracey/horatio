@@ -7,8 +7,9 @@ import { useClanName } from "../../components/ClanNames";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { Markdown } from "../../components/Markdown";
-import { Button, Card, ErrorText, Field, Input, Loading, Textarea } from "../../components/ui";
+import { Button, Card, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { typeText } from "./locations";
 import { FORM_NAMES, type NpcForm } from "./npcKinds";
 import { npcsLink } from "./roster";
@@ -44,6 +45,7 @@ type Tone = (typeof TONES)["page"];
  */
 export function StoryBibleTab({ troupeId }: { troupeId: string }) {
   const bible = useStoryBible(troupeId);
+  const loaded = useLoaded(bible);
   const base = `/troupes/${troupeId}`;
   return (
     <div className="flex flex-col gap-4">
@@ -57,15 +59,13 @@ export function StoryBibleTab({ troupeId }: { troupeId: string }) {
           Print it
         </Link>
       </p>
-      {bible.isPending ? (
-        <Loading />
-      ) : bible.error ? (
-        <ErrorText error={bible.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : (
         <>
-          <Notes troupeId={troupeId} notes={bible.data.notes} />
+          <Notes troupeId={troupeId} notes={loaded.data.notes} />
           <Card>
-            <StoryBibleParts bible={bible.data} troupeId={troupeId} />
+            <StoryBibleParts bible={loaded.data} troupeId={troupeId} />
           </Card>
         </>
       )}

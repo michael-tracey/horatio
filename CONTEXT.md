@@ -178,7 +178,7 @@ Who sired whom in a troupe, as a family tree on its Who's Who. Its storytellers 
 _Avoid_: Lineage chart, bloodline (that is a clan's offshoot)
 
 **Retired Character**:
-A character its player has stopped playing: hidden from everyday lists and out of all downtimes, but kept with its full history. Retiring gives a reason, which is in-game information: Final Death, Off-field (alive, but away from the domain) or Inactive (the player stopped; it says nothing in game). The player chooses whether the troupe's Who's Who lists it under "No longer with us". Retiring gives up every title it holds, for any reason.
+A character its player has stopped playing: hidden from everyday lists and out of all downtimes, but kept with its full history. Retiring gives a reason, which is in-game information: Final Death, Off-field (alive, but away from the domain) or Inactive (the player stopped; it says nothing in game). The player chooses whether the troupe's Who's Who lists it under "No longer with us". Retiring gives up every title it holds, for any reason. The running staff of its home troupe can make an NPC of one, a copy named "[NPC] …", and can retire one still in play as they do; they choose whether its titles, status, equipment, standing boons and blood bonds go to the NPC or stay with it. Its player is told it was retired, by whom and why, and never of the NPC. An NPC that takes titles, boons or bonds has its name as it is, as players see who holds them.
 _Avoid_: Deleted, dead, inactive (except as the reason)
 
 **Splat**:
@@ -190,7 +190,7 @@ The drawback every vampire of a clan carries (MET: VTM p. 42): a bloodline's own
 _Avoid_: Curse, bane, clan flaw (a flaw is a trait)
 
 **Domitor**:
-The vampire a ghoul is bound to by its blood. A ghoul has no clan of its own: it takes its domitor's clan and bloodline, and its disciplines are its domitor's in-clan ones. The domitor is a PC or NPC in Horatio, or one known only by name.
+The vampire a ghoul is bound to by its blood. A ghoul has no clan of its own: it takes its domitor's clan and bloodline, and its disciplines are its domitor's in-clan ones. The domitor is a PC or NPC in Horatio, or one known only by name. When staff make an NPC of a domitor and its blood bonds go to the NPC, the NPC is the ghoul's domitor.
 _Avoid_: Master, regnant (that is any blood bond's), sire
 
 **Blood Bond**:

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Badge, Button, ErrorText, Loading } from "../../components/ui";
+import { Badge, Button } from "../../components/ui";
 import { Answers, BackstoryReview, BackstoryText, Thread, useBackstory, useBackstoryQuestions, useBackstoryStanding } from "../character/BackstoryTab";
+import { useLoaded } from "../../loaded";
 
 /**
  * A joining character's backstory in its home troupe request, beside the rest:
@@ -11,6 +12,7 @@ export function ApprovalBackstory({ characterId }: { characterId: string }) {
   const standing = useBackstoryStanding(characterId);
   const [open, setOpen] = useState(false);
   const backstory = useBackstory(characterId, open);
+  const loaded = useLoaded(backstory);
   const questions = useBackstoryQuestions(characterId, open);
   const s = standing.data;
   if (!s?.read) return null;
@@ -41,16 +43,14 @@ export function ApprovalBackstory({ characterId }: { characterId: string }) {
         )}
       </div>
       {open &&
-        (backstory.isPending ? (
-          <Loading />
-        ) : backstory.error ? (
-          <ErrorText error={backstory.error} />
+        (loaded.instead ? (
+          loaded.instead
         ) : (
           <div className="mt-3 flex flex-col gap-4">
-            <BackstoryText backstory={backstory.data} />
+            <BackstoryText backstory={loaded.data} />
             <Answers sets={questions.data?.sets ?? []} />
-            {backstory.data.thread.length > 0 && <Thread backstory={backstory.data} />}
-            {backstory.data.review && <BackstoryReview characterId={characterId} backstory={backstory.data} />}
+            {loaded.data.thread.length > 0 && <Thread backstory={loaded.data} />}
+            {loaded.data.review && <BackstoryReview characterId={characterId} backstory={loaded.data} />}
           </div>
         ))}
     </div>

@@ -13,6 +13,7 @@ import { pageLabel } from "../../components/TraitInfo";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { WhoPicker } from "../troupe/WhoPicker";
 import { capText, derivedLines, endingText, heldText, jurisdictionText, NO_RULES_YET, outsiderText, suppressedText, takenText, typeOrder } from "./status";
 
@@ -543,11 +544,12 @@ function NoStatus({ character, sect }: { character: StatusCharacter; sect: strin
  */
 export function StatusCard({ character }: { character: StatusCharacter }) {
   const status = useStatus(character.id);
+  const loaded = useLoaded(status);
   const [adding, setAdding] = useState(false);
   const [suppressing, setSuppressing] = useState(false);
   const dates = useDates();
-  if (!status.data) return status.error ? <ErrorText error={status.error} /> : null;
-  const s = status.data;
+  if (loaded.instead) return status.isPending ? null : loaded.instead;
+  const s = loaded.data;
   const nothing = !s.accepted && !s.outsider_sect && !s.derived.length && !s.held.length && !s.unresolved.length;
   if (nothing)
     return (

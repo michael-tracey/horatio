@@ -775,6 +775,23 @@ def stop_fading(db: Session, user: User, regnant: Character) -> None:
         staff_log(db, user, "bond.fading_stopped", bond)
 
 
+def pass_to(db: Session, was: Character, npc: Character, found: Sequence[BloodBond]) -> None:
+    """The bonds of a character go to the NPC made of it (horatio.npc_carrying), on
+    whichever side it was. One fading since its regnant died is felt again: its regnant
+    is still in play. Nothing is logged here, for the thrall's own log is their player's
+    to read."""
+    for bond in found:
+        if bond.thrall_id == was.id:
+            bond.thrall_id = npc.id
+            continue
+        bond.regnant_id = npc.id
+        if bond.status == "fading" and bond.fade_reason == REGNANT_DIED:
+            bond.status = "active"
+            bond.fades_on = None
+            bond.fade_reason = ""
+    db.flush()
+
+
 def thrall_died(db: Session, user: User, thrall: Character) -> None:
     """The thrall met Final Death: each bond it still felt ends. A regnant's player who
     knew of a bond goes on seeing it as it was until staff clear it."""

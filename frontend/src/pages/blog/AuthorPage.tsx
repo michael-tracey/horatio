@@ -76,6 +76,7 @@ function AuthorArticles({ handle, name }: { handle: string; name: string }) {
     placeholderData: keepPreviousData,
     retry: false,
   });
+  const loaded = useLoaded(found);
   const onPage = (n: number) => {
     setParams(n === 1 ? {} : { page: String(n) });
     window.scrollTo({ top: 0 });
@@ -85,7 +86,7 @@ function AuthorArticles({ handle, name }: { handle: string; name: string }) {
       <h2 id="author-articles" className="mb-3 text-lg text-gold">
         Articles
       </h2>
-      {found.isPending ? <Loading /> : found.error ? <ErrorText error={found.error} /> : <ArticleList found={found.data} none={`${name} has no articles published yet.`} onPage={onPage} />}
+      {loaded.instead ? loaded.instead : <ArticleList found={loaded.data} none={`${name} has no articles published yet.`} onPage={onPage} />}
     </section>
   );
 }

@@ -865,6 +865,27 @@ def give_up_on_retiring(db: Session, user: User, character: Character) -> None:
     db.flush()
 
 
+def pass_to(
+    db: Session,
+    staff: User,
+    troupe: Troupe,
+    npc: Character,
+    names: Sequence[str],
+    active: str | None,
+) -> None:
+    """The NPC made of a character holds the titles it held in the troupe
+    (horatio.npc_carrying): as they were, even one the troupe no longer gives."""
+    for name in names:
+        db.add(
+            CharacterTitle(
+                troupe_id=troupe.id, character_id=npc.id, name=name, active=name == active
+            )
+        )
+        title_history.began(db, troupe.id, npc, name, "given")
+        audit.record(db, staff, "title.given", troupe_id=troupe.id, character_id=npc.id, title=name)
+    db.flush()
+
+
 def drop_all(db: Session, troupe_id: uuid.UUID, character_id: uuid.UUID, how: str = "left") -> None:
     """A character leaving a troupe leaves its titles there; so does one retiring."""
     db.execute(

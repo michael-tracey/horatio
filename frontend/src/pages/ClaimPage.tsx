@@ -3,10 +3,11 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../api/client";
 import { Avatar } from "../components/Avatar";
 import { useToast } from "../components/Toast";
-import { Button, Card, ErrorText, Loading, SessionCheckFailed } from "../components/ui";
+import { Button, Card, ErrorText, SessionCheckFailed } from "../components/ui";
 import { LinkButton } from "../components/LinkButton";
 import { useDates } from "../dates";
 import { useAction, useMe } from "../hooks";
+import { useLoaded } from "../loaded";
 import { withNext } from "../next";
 
 /**
@@ -27,6 +28,7 @@ export function ClaimPage() {
     retry: false,
     enabled: !me.isPending,
   });
+  const loaded = useLoaded(claim);
   const take = useAction(async () => {
     const character = await unwrap(api.POST("/api/claims/{token}", { params: { path: { token } } }));
     toast({ message: `${character.name} is yours now.` });
@@ -37,29 +39,27 @@ export function ClaimPage() {
     <div className="mx-auto mt-2 max-w-sm sm:mt-8">
       <Card title="Claim your character">
         <div className="flex flex-col gap-4 text-sm">
-          {claim.isPending ? (
-            <Loading />
-          ) : claim.error ? (
-            <ErrorText error={claim.error} />
+          {loaded.instead ? (
+            loaded.instead
           ) : (
             <>
               <div className="flex items-center gap-4">
-                <Avatar name={claim.data.character_name} picture={claim.data.picture} clan={claim.data.clan} size="md" />
+                <Avatar name={loaded.data.character_name} picture={loaded.data.picture} clan={loaded.data.clan} size="md" />
                 <div>
-                  <p className="font-display text-lg text-gold">{claim.data.character_name}</p>
-                  <p className="text-mist">{claim.data.clan ? `${claim.data.clan}, of ${claim.data.troupe_name}` : claim.data.troupe_name}</p>
+                  <p className="font-display text-lg text-gold">{loaded.data.character_name}</p>
+                  <p className="text-mist">{loaded.data.clan ? `${loaded.data.clan}, of ${loaded.data.troupe_name}` : loaded.data.troupe_name}</p>
                 </div>
               </div>
               <p>
-                {claim.data.troupe_name} is giving you {claim.data.character_name}: once you claim it, it is your character, at home in the troupe and already accepted.
-                {claim.data.carried_xp > 0 && <> It comes with {claim.data.carried_xp} unspent XP carried over.</>}
+                {loaded.data.troupe_name} is giving you {loaded.data.character_name}: once you claim it, it is your character, at home in the troupe and already accepted.
+                {loaded.data.carried_xp > 0 && <> It comes with {loaded.data.carried_xp} unspent XP carried over.</>}
               </p>
-              <p className="text-xs text-mist">This link works once, until {dates.dateTime(claim.data.expires_at)}.</p>
+              <p className="text-xs text-mist">This link works once, until {dates.dateTime(loaded.data.expires_at)}.</p>
               {me.data ? (
                 <>
                   <ErrorText error={take.error} />
                   <Button onClick={() => take.mutate(undefined)} disabled={take.isPending}>
-                    Claim {claim.data.character_name}
+                    Claim {loaded.data.character_name}
                   </Button>
                   <p className="text-xs text-mist">Signed in as @{me.data.handle}. Not you? Sign out first.</p>
                 </>

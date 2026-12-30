@@ -830,7 +830,10 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
     ),
     (
         staff(TroupeAction.MANAGE_NPCS, of="pc"),
-        ("POST /characters/{character_id}/npc-copy",),
+        (
+            "POST /characters/{character_id}/npc-copy",
+            "POST /characters/{character_id}/retire-as-npc",
+        ),
     ),
     (
         staff(TroupeAction.MANAGE_TITLES),

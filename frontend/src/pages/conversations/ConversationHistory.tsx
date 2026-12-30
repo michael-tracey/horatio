@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { ConversationOut, HistoryHitOut, HistoryOut } from "../../api/types";
 import { LinkButton } from "../../components/LinkButton";
-import { Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
@@ -99,10 +99,11 @@ function History({ conversation: c, histories }: { conversation: ConversationOut
       ),
     enabled: history.parts > 0,
   });
+  const loaded = useLoaded(shown, { compact: true });
   // A search result opens its part and is shown there.
   useEffect(() => {
-    if (marked && shown.data) document.getElementById(`message-${marked}`)?.scrollIntoView({ block: "center" });
-  }, [marked, shown.data]);
+    if (marked && loaded.data) document.getElementById(`message-${marked}`)?.scrollIntoView({ block: "center" });
+  }, [marked, loaded.data]);
   const open = (hit: HistoryHitOut) => {
     setChosen(hit.history_id);
     setPart(hit.part);
@@ -158,7 +159,7 @@ function History({ conversation: c, histories }: { conversation: ConversationOut
         ) : (
           <>
             <Pager part={part} parts={history.parts} onChange={(n) => (setPart(n), setMarked(null))} />
-            {shown.isPending ? <Loading compact /> : shown.error ? <ErrorText error={shown.error} /> : <HistoryMessages messages={shown.data.messages} marked={marked} />}
+            {loaded.instead ? loaded.instead : <HistoryMessages messages={loaded.data.messages} marked={marked} />}
             {history.parts > 1 && <Pager part={part} parts={history.parts} onChange={(n) => (setPart(n), setMarked(null), window.scrollTo({ top: 0 }))} />}
           </>
         )}
@@ -194,6 +195,7 @@ function Search({ conversationId, onOpen }: { conversationId: string; onOpen: (h
     queryFn: () => unwrap(api.GET("/api/conversations/{conversation_id}/history/search", { params: { path: { conversation_id: conversationId }, query: { q: asked } } })),
     enabled: asked.length >= 2,
   });
+  const loaded = useLoaded(hits, { compact: true });
   return (
     <div className="flex flex-col gap-2">
       <form
@@ -213,15 +215,13 @@ function Search({ conversationId, onOpen }: { conversationId: string; onOpen: (h
         </Button>
       </form>
       {asked.length >= 2 &&
-        (hits.isPending ? (
-          <Loading compact />
-        ) : hits.error ? (
-          <ErrorText error={hits.error} />
-        ) : hits.data.length === 0 ? (
+        (loaded.instead ? (
+          loaded.instead
+        ) : loaded.data.length === 0 ? (
           <Empty>No message holds all of those words.</Empty>
         ) : (
           <ul aria-label="Found" className="flex flex-col divide-y divide-ash">
-            {hits.data.map((h) => (
+            {loaded.data.map((h) => (
               <li key={`${h.history_id}-${h.message.id}`} className="flex flex-wrap items-baseline gap-2 py-1.5">
                 <span className="text-xs text-mist">{dates.dateTime(h.message.at)}</span>
                 <span className="min-w-0 flex-1 truncate">

@@ -6,6 +6,7 @@ import type { ConversationOut } from "../../api/types";
 import { BackLink } from "../../components/BackLink";
 import { Badge, Button, Card, ErrorText, Field, Input, PageTitle, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
 import { useLoaded } from "../../loaded";
@@ -314,7 +315,10 @@ function End({ conversation }: { conversation: ConversationOut }) {
 /** Rename a conversation of three or more: its asker, and staff. */
 function Rename({ conversation }: { conversation: ConversationOut }) {
   const [name, setName] = useState("");
-  const rename = useAction(() => unwrap(api.PUT("/api/conversations/{conversation_id}/name", { params: { path: { conversation_id: conversation.id } }, body: { name } })));
+  const rename = useAction(async () => {
+    await unwrap(api.PUT("/api/conversations/{conversation_id}/name", { params: { path: { conversation_id: conversation.id } }, body: { name } }));
+    setName((now) => kept(now, name, ""));
+  });
   const slug = channelSlug(name);
   return (
     <Card title="Rename">
@@ -323,7 +327,7 @@ function Rename({ conversation }: { conversation: ConversationOut }) {
         className="flex flex-col gap-2 text-sm"
         onSubmit={(e) => {
           e.preventDefault();
-          rename.mutate(undefined, { onSuccess: () => setName("") });
+          rename.mutate(undefined);
         }}
       >
         <Field label="New name" hint={slug && conversation.place !== "horatio" ? `On Discord: #${slug}` : "Horatio never changes a name chosen for a conversation."}>

@@ -1,9 +1,10 @@
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
-import { Selection } from "@tiptap/pm/state";
+import { EditorState, Selection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { keepUnchanged, toDoc, toMarkdown } from "../../backstoryMarkdown";
 import { Button, Input } from "../../components/ui";
+import { sinceSent } from "../../draft";
 import { SAFE_LINK } from "../../markdown";
 import "./RichEditor.css";
 import { editorExtensions } from "./richEditorSchema";
@@ -25,6 +26,12 @@ function readCaret(view: EditorView, event: globalThis.KeyboardEvent) {
   return false;
 }
 
+/** What a page can do to the box from outside. */
+export type EditorBox = {
+  /** Take out what was `sent`, but not what was typed since, with the cursor left where it is. Undo doesn't bring it back. */
+  emptyOf: (sent: string) => void;
+};
+
 /**
  * The backstory's formatted editor (issue #426), loaded only when someone writes a
  * backstory, and a troupe's news (#510), a letter (#1473) or a message in a conversation
@@ -42,6 +49,7 @@ export default function RichEditor({
   pictures = false,
   panel,
   short = false,
+  box,
 }: {
   initial: string;
   onChange: (markdown: string) => void;
@@ -56,6 +64,8 @@ export default function RichEditor({
   panel?: ReactNode;
   /** A short box, for a message in a conversation (#1510), that grows as it is written in. */
   short?: boolean;
+  /** For a box that stays open once its words are sent (#1718); null until the editor is on the page. */
+  box?: Ref<EditorBox | null>;
 }) {
   const changed = useRef(onChange);
   changed.current = onChange;
@@ -99,6 +109,30 @@ export default function RichEditor({
     // In text: the troupe's question marks are lines that can't be typed over.
     editor.view.dispatch(editor.state.tr.setSelection(Selection.findFrom(doc.resolve(doc.content.size), -1, true) ?? Selection.atEnd(doc)));
   }, [editor]);
+
+  useImperativeHandle(
+    box,
+    () =>
+      editor && {
+        emptyOf: (sent) => {
+          if (editor.isDestroyed) return;
+          const { state, view } = editor;
+          const s = start.current ?? { original: initial, normalised: initial };
+          const now = keepUnchanged(toMarkdown(editor.getJSON()), s.original, s.normalised);
+          const rest = sinceSent(now, sent);
+          if (rest === now) return;
+          const doc = state.schema.nodeFromJSON(toDoc(rest, { pictures }));
+          // As far from the end as it was. A new state, not a change to this one, so that Undo starts afresh.
+          const caret = doc.content.size - (state.doc.content.size - state.selection.head);
+          view.updateState(EditorState.create({ doc, selection: Selection.near(doc.resolve(Math.max(0, caret)), -1), plugins: state.plugins }));
+          start.current = { original: rest, normalised: toMarkdown(editor.getJSON()) };
+          // Tells the toolbar.
+          view.dispatch(view.state.tr);
+          changed.current(rest);
+        },
+      },
+    [editor],
+  );
 
   return (
     <div className="rounded-md border border-line bg-night focus-within:border-gold/60">

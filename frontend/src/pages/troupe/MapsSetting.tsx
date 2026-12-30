@@ -14,6 +14,7 @@ import { useDates } from "../../dates";
 import { lazyPart } from "../../staleBuild";
 import { boxAround, viewBox } from "../maps/mapEdit";
 import { SETTINGS } from "./setupRegistry";
+import { useLoaded } from "../../loaded";
 
 // MapLibre loads only for a real-world map's view, as on the map screen.
 const WorldMap = lazyPart(() => import("../maps/WorldMap"));
@@ -42,16 +43,15 @@ export function MapsSetting({ troupe, canEdit }: { troupe: TroupeOut; canEdit: b
     queryKey: listKey(troupe.id),
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/maps", { params: { path: { troupe_id: troupe.id } } })),
   });
+  const loaded = useLoaded(list);
   const worldMaps = useQuery({ queryKey: ["world-maps"], queryFn: () => unwrap(api.GET("/api/world-maps")) });
   const keep = useKeeping(troupe.id);
-  const maps = list.data ?? [];
+  const maps = loaded.data ?? [];
   return (
     <SettingCard setting={SETTINGS.maps} readOnly={!canEdit && "The troupe's storytellers and assistant storytellers keep its maps."}>
       <div className="flex flex-col gap-4">
-        {list.isPending ? (
-          <Loading />
-        ) : list.error ? (
-          <ErrorText error={list.error} />
+        {loaded.instead ? (
+          loaded.instead
         ) : maps.length === 0 ? (
           <p className="text-sm text-mist">No maps yet.</p>
         ) : (

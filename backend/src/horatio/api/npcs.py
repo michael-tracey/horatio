@@ -10,13 +10,24 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from horatio import npc_copies, npc_numbers, npc_picks, npcs, play, quick_npcs, sheets
+from horatio import (
+    leaving,
+    npc_carrying,
+    npc_copies,
+    npc_numbers,
+    npc_picks,
+    npcs,
+    play,
+    quick_npcs,
+    sheets,
+)
 from horatio.api.characters import CharacterOut, character_out, characters_out
 from horatio.api.downtimes import staff_troupe
 from horatio.api.routing import APIRouter
 from horatio.api.sheets import players_character
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.models import Character, NpcClaim, RuleSet, Scene, StockNpc, Troupe
+from horatio.character_backup import Imported
+from horatio.models import Character, NpcClaim, RuleSet, Scene, StockNpc, Troupe, User
 from horatio.permissions import TroupeAction, assigned_only, playable_character, visible_character
 from horatio.rules import npc_numbers as npc_numbers_rules
 from horatio.rules import stock
@@ -818,11 +829,38 @@ class NpcCopyOut(BaseModel):
     left_out: list[str]
 
 
-@router.post("/characters/{character_id}/npc-copy", status_code=status.HTTP_201_CREATED)
-def copy_as_npc(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> NpcCopyOut:
-    """Copy a retired player character as a sheeted NPC of its home troupe, named
-    "[NPC] <name>" (horatio.npc_copies, #764), for the troupe's running staff. The
-    original stays as it is with its player, who isn't told."""
+class TakenIn(BaseModel):
+    """What an NPC made of a character takes with it (horatio.npc_carrying): what is
+    ticked moves to the NPC, and the rest stays."""
+
+    titles: bool = False
+    status: bool = False
+    equipment: bool = False
+    boons: bool = False
+    bonds: bool = False
+
+
+class RetireAsNpcIn(TakenIn):
+    reason: leaving.Reason
+    note: str = Field(default="", max_length=2000)
+    listed: bool = False
+
+
+class NpcCopyPreview(BaseModel):
+    """What the character has that an NPC of it could take: its titles in its home
+    troupe, and how many of the rest."""
+
+    titles: list[str]
+    status: int
+    equipment: int
+    boons: int
+    bonds: int
+
+
+def copied_character(
+    db: DbSession, user: User, character_id: uuid.UUID
+) -> tuple[Character, Troupe]:
+    """The player character, and its home troupe, whose running staff `user` is."""
     character = visible_character(db, user, character_id)
     if character.kind != "pc":
         raise HTTPException(status.HTTP_409_CONFLICT, f"{character.name} is already an NPC.")
@@ -831,8 +869,59 @@ def copy_as_npc(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Np
             status.HTTP_409_CONFLICT, f"{character.name} has no home troupe to keep it as an NPC."
         )
     troupe: Troupe = staff_troupe(db, user, character.home_troupe_id, TroupeAction.MANAGE_NPCS)
-    found = npc_copies.copy_as_npc(db, user, character, troupe)
+    return character, troupe
+
+
+@router.get("/characters/{character_id}/npc-copy")
+def npc_copy_preview(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> NpcCopyPreview:
+    """What an NPC made of the character could take with it, for the running staff of
+    its home troupe (horatio.npc_carrying)."""
+    character, troupe = copied_character(db, user, character_id)
+    found = npc_carrying.held(db, character, troupe)
+    return NpcCopyPreview(
+        titles=found.titles,
+        status=len(found.status),
+        equipment=len(found.equipment),
+        boons=len(found.boons),
+        bonds=len(found.bonds),
+    )
+
+
+@router.post("/characters/{character_id}/npc-copy", status_code=status.HTTP_201_CREATED)
+def copy_as_npc(
+    character_id: uuid.UUID, db: DbSession, user: CurrentUser, body: TakenIn | None = None
+) -> NpcCopyOut:
+    """Copy a retired player character as a sheeted NPC of its home troupe
+    (horatio.npc_copies, #764), for the troupe's running staff. What is ticked moves to
+    the NPC; the rest stays with the original and its player, who isn't told."""
+    character, troupe = copied_character(db, user, character_id)
+    character = sheets.lock_character(db, character.id)
+    ticked = npc_carrying.Ticked(**(body or TakenIn()).model_dump())
+    found = npc_copies.copy_as_npc(db, user, character, troupe, ticked)
     db.commit()
+    return npc_copy_out(db, found)
+
+
+@router.post("/characters/{character_id}/retire-as-npc", status_code=status.HTTP_201_CREATED)
+def retire_as_npc(
+    character_id: uuid.UUID, body: RetireAsNpcIn, db: DbSession, user: CurrentUser
+) -> NpcCopyOut:
+    """Retire an active player character and make an NPC of it, in one step, for the
+    running staff of its home troupe (horatio.npc_copies, #1712). Its player is told it
+    was retired, by whom and why, and not of the NPC."""
+    character, troupe = copied_character(db, user, character_id)
+    character = sheets.lock_character(db, character.id)
+    ticked = npc_carrying.Ticked(
+        **body.model_dump(include={"titles", "status", "equipment", "boons", "bonds"})
+    )
+    found = npc_copies.retire_and_copy(
+        db, user, character, troupe, ticked, body.reason, body.note, body.listed
+    )
+    db.commit()
+    return npc_copy_out(db, found)
+
+
+def npc_copy_out(db: DbSession, found: Imported) -> NpcCopyOut:
     return NpcCopyOut(
         character=character_out(db, found.character),
         left_out=[i.label for i in found.items if i.status == "cannot"],

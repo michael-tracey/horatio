@@ -4,11 +4,12 @@ import { Link, Route, Routes, useNavigate, useSearchParams } from "react-router"
 import { api, unwrap } from "../../api/client";
 import type { QuestIn, QuestRequestOut, QueuedApproval } from "../../api/types";
 import { Afresh } from "../../components/Afresh";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTabs, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, PageTabs, Select, Textarea } from "../../components/ui";
 import { WebLink } from "../../components/WebLink";
 import { SubPageTrail } from "../../components/Breadcrumb";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { buildsFromLocation, changeFromRequest, requestKindText } from "../quests/locationQuests";
 import { NewRequirements, useNewRequirements } from "../quests/NewRequirements";
 import { offerText, outcomeText, questsCrumbs, questStatus, questType, requestStatus } from "../quests/quests";
@@ -71,6 +72,7 @@ function Requests({ troupeId, running }: { troupeId: string; running: boolean })
     queryKey: ["quest-requests", troupeId, show],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/quest-requests", { params: { path: { troupe_id: troupeId }, query: { show } } })),
   });
+  const loaded = useLoaded(requests);
   const staff = useQuery({
     queryKey: ["staff", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/staff", { params: { path: { troupe_id: troupeId } } })),
@@ -85,15 +87,13 @@ function Requests({ troupeId, running }: { troupeId: string; running: boolean })
           </Button>
         ))}
       </div>
-      {requests.isPending ? (
-        <Loading />
-      ) : requests.error ? (
-        <ErrorText error={requests.error} />
-      ) : requests.data.length === 0 ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length === 0 ? (
         <Empty>No quest requests here.</Empty>
       ) : (
         <ul className="flex flex-col gap-3">
-          {requests.data.map((r) => (
+          {loaded.data.map((r) => (
             <RequestCard key={r.id} request={r} troupeId={troupeId} staff={staff.data ?? []} />
           ))}
         </ul>
@@ -341,10 +341,11 @@ function Repair({ request: r, troupeId, locationId }: { request: QuestRequestOut
     queryKey: ["location", locationId],
     queryFn: () => unwrap(api.GET("/api/locations/{location_id}", { params: { path: { location_id: locationId } } })),
   });
-  if (!location.data) return <ErrorText error={location.error} />;
+  const loaded = useLoaded(location, { compact: true });
+  if (loaded.instead) return loaded.instead;
   return (
     <div className="mt-3 border-t border-ash pt-3">
-      <RemoveNegative troupeId={troupeId} location={location.data} requestId={r.id} payer={r.character_id} />
+      <RemoveNegative troupeId={troupeId} location={loaded.data} requestId={r.id} payer={r.character_id} />
     </div>
   );
 }
@@ -355,6 +356,7 @@ function QuestList({ troupeId }: { troupeId: string }) {
     queryKey: ["troupe-quests", troupeId, show],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/quests", { params: { path: { troupe_id: troupeId }, query: { show } } })),
   });
+  const loaded = useLoaded(found);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Show quests">
@@ -371,15 +373,13 @@ function QuestList({ troupeId }: { troupeId: string }) {
           </Button>
         ))}
       </div>
-      {found.isPending ? (
-        <Loading />
-      ) : found.error ? (
-        <ErrorText error={found.error} />
-      ) : found.data.length === 0 ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length === 0 ? (
         <Empty>No quests here.</Empty>
       ) : (
         <ul className="flex flex-col gap-2">
-          {found.data.map((q) => (
+          {loaded.data.map((q) => (
             <li key={q.id} className="rounded-md border border-ash bg-dusk p-3 text-sm">
               <Link to={`/troupes/${troupeId}/quests/${q.id}`} className="text-gold hover:text-parchment">
                 {q.name}
@@ -516,16 +516,18 @@ function NewQuest({ troupeId }: { troupeId: string }) {
       unwrap(api.GET("/api/troupes/{troupe_id}/approvals", { params: { path: { troupe_id: troupeId }, query: { state: "pending", kind: "merit_flaw" } } })),
     enabled: !!approvalId,
   });
-  const from = request.data?.find((r) => r.id === requestId);
-  const answering = approvals.data?.find((a) => a.id === approvalId);
+  const requestLoaded = useLoaded(request);
+  const approvalsLoaded = useLoaded(approvals);
+  const from = requestLoaded.data?.find((r) => r.id === requestId);
+  const answering = approvalsLoaded.data?.find((a) => a.id === approvalId);
   const locationId = params.get("location");
-  if (requestId && request.isPending) return <Loading />;
-  if (approvalId && approvals.isPending) return <Loading />;
+  if (requestId && requestLoaded.instead) return requestLoaded.instead;
+  if (approvalId && approvalsLoaded.instead) return approvalsLoaded.instead;
   if (from && buildsFromLocation(from.kind) && from.location) {
     return <LocationQuestBuilder troupeId={troupeId} locationId={from.location.id} request={from} start={changeFromRequest(from)} />;
   }
   if (!requestId && locationId) return <LocationQuestBuilder troupeId={troupeId} locationId={locationId} />;
-  if (approvalId && !answering?.quest_suggestion) return <ErrorText error={approvals.error ?? "That request is already answered."} />;
+  if (approvalId && !answering?.quest_suggestion) return <ErrorText error="That request is already answered." />;
   return <QuestBuilder key={approvalId ?? requestId ?? ""} troupeId={troupeId} from={from} answering={answering} />;
 }
 

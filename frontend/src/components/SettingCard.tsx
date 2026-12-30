@@ -1,5 +1,6 @@
 import { createContext, useContext, useId, useState, type FormEvent, type ReactNode } from "react";
 import type { QueryKey } from "@tanstack/react-query";
+import { kept } from "../draft";
 import { useAction, useLeaveWarning } from "../hooks";
 import { useToast } from "./Toast";
 import { Badge, Button, ErrorText } from "./ui";
@@ -199,11 +200,11 @@ export function useSettingForm<T>(saved: T, submit: (value: T) => Promise<unknow
     set: (change) => setDraft((d) => ({ ...(d ?? saved), ...change })),
     reset: () => setDraft(null),
     unsaved,
-    // The fields go back to showing what is saved once the page has it again.
+    // The fields go back to showing what is saved once the page has it again, unless they were changed since.
     save: () =>
       mutation.mutate(value, {
         onSuccess: () => {
-          setDraft(null);
+          setDraft((now) => kept(now, value, null));
           toast({ message: "Saved." });
         },
       }),
