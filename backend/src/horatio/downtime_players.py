@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from sqlalchemy import ColumnElement, and_, exists, or_, select
 from sqlalchemy.orm import Session
 
-from horatio.models import Character, NpcAssignment, User
+from horatio.models import Character, CycleParticipant, NpcAssignment, User
 from horatio.permissions import plays_npc
 
 
@@ -64,6 +64,22 @@ def players_of(db: Session, characters: Sequence[Character]) -> dict[uuid.UUID, 
             if plays_npc(db, user, npcs[character_id]):
                 found[character_id].append(user)
     return found
+
+
+def played_by(
+    db: Session, cycle_id: uuid.UUID, character_id: uuid.UUID | None = None
+) -> dict[uuid.UUID, User]:
+    """Who played the downtimes of a cycle whose characters have since become NPCs
+    (horatio.npc_moves), by character id: their player then. With `character_id`, only
+    that one's."""
+    query = (
+        select(CycleParticipant.character_id, User)
+        .join(User, CycleParticipant.played_by_id == User.id)
+        .where(CycleParticipant.cycle_id == cycle_id)
+    )
+    if character_id is not None:
+        query = query.where(CycleParticipant.character_id == character_id)
+    return {found: user for found, user in db.execute(query)}
 
 
 def player_ids(db: Session, character: Character) -> list[uuid.UUID]:

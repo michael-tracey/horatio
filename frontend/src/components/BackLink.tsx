@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { LinkNow } from "./LinkNow";
 
 /**
  * The way back at the top of a page (#1325). On a phone, which has no hover to show
@@ -25,13 +25,14 @@ const PRINT = "inline-flex min-h-10 min-w-0 max-w-full items-center text-sm unde
 export function BackLink({
   label,
   to,
+  now,
   onClick,
   relative,
   print = false,
   className = "",
 }: { label: string; print?: boolean; className?: string } & (
-  | { to: string; relative?: "path"; onClick?: undefined }
-  | { onClick: () => void; to?: undefined; relative?: undefined }
+  | { to: string; now?: () => string; relative?: "path"; onClick?: undefined }
+  | { onClick: () => void; to?: undefined; now?: undefined; relative?: undefined }
 )) {
   const classes = `${print ? PRINT : PAGE} ${className}`;
   const text = <span className="truncate">← {label}</span>;
@@ -42,8 +43,8 @@ export function BackLink({
       </button>
     );
   return (
-    <Link to={to} relative={relative} className={classes}>
+    <LinkNow to={to} now={now} relative={relative} className={classes}>
       {text}
-    </Link>
+    </LinkNow>
   );
 }

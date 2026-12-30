@@ -147,13 +147,15 @@ GROUPS = (
                 "security",
                 "Your account's safety",
                 "The custodian viewing Horatio as you, merging your accounts, moving a"
-                " character to or from you, or resetting your two-step sign-in; a recovery"
+                " character to or from you, or resetting your two-step sign-in; your"
+                " troupe's storytellers retiring your character; a recovery"
                 " code used to sign in as you; and a troupe you run asking its staff to sign"
                 " in with two steps. Always in the bell.",
                 (
                     "account.viewed_as",
                     "account.merged",
                     "character.moved",
+                    "character.retired",
                     "account.two_step_reset",
                     "account.recovery_code_used",
                     "troupe.staff_two_step",

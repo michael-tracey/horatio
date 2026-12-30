@@ -1,14 +1,18 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import type { CharacterListOut } from "../api/types";
 import { catalogueKey } from "../catalogue";
 import { keeping, keptTroupes, recordKey, scenesKey, setKeeping, setKeptFor, tapsWaiting } from "./keep";
-import { memoryShelf } from "./shelf";
+import { memoryShelf, type Shelf } from "./shelf";
 import { BUILD } from "../build";
 import {
+  checkScenes,
   dropRestored,
   forget,
+  heardRefusal,
   indexKey,
+  keepScenes,
   keptIndex,
   keptOld,
   keptScenesSummary,
@@ -614,5 +618,61 @@ describe("a troupe's kept scenes", () => {
     await forget(signedIn(), ME, shelf);
     expect(shelf.items.has(scenesKey(ME, TROUPE))).toBe(false);
     expect(keptTroupes(ME)).toEqual([]);
+  });
+
+  it.each([403, 404])("goes once Update, or the app as it opens, hears it is no longer theirs: %s (#1737)", async (status) => {
+    for (const ask of [checkScenes, (client: QueryClient, id: string, shelf: Shelf) => keepScenes(client, id, TROUPE, shelf).catch(() => undefined)]) {
+      const shelf = memoryShelf();
+      const client = running();
+      await saveScenes(client, ME, TROUPE, shelf);
+      failing.set("/api/troupes/{troupe_id}/scenes", status);
+      failing.set("/api/troupes/{troupe_id}/scenes/kept", status);
+      await ask(client, ME, shelf);
+      expect(shelf.items.has(scenesKey(ME, TROUPE))).toBe(false);
+      expect(keptTroupes(ME)).toEqual([]);
+      expect(client.getQueryData(["play", NPC])).toBeUndefined();
+    }
+  });
+
+  it.each([500, 503, 401, "no answer"] as const)("stays when neither can say: %s (#1737)", async (fault) => {
+    const shelf = memoryShelf();
+    const client = running();
+    await saveScenes(client, ME, TROUPE, shelf);
+    failing.set("/api/troupes/{troupe_id}/scenes", fault);
+    failing.set("/api/troupes/{troupe_id}/scenes/kept", fault);
+    await checkScenes(client, ME, shelf);
+    await keepScenes(client, ME, TROUPE, shelf).catch(() => undefined);
+    expect(shelf.items.has(scenesKey(ME, TROUPE))).toBe(true);
+    expect(client.getQueryData(["play", NPC])).toBeDefined();
+  });
+
+  it("isn't put back by a write on its way as it is removed (#1737)", async () => {
+    const shelf = memoryShelf();
+    const client = running();
+    await saveScenes(client, ME, TROUPE, shelf);
+    const writing = saveScenes(client, ME, TROUPE, shelf);
+    await removeScenes(ME, TROUPE, shelf);
+    await writing;
+    expect(shelf.items.has(scenesKey(ME, TROUPE))).toBe(false);
+    expect(keptTroupes(ME)).toEqual([]);
+  });
+
+  it("is never opened for someone else signed in here, nor taken off the device by what they are refused (#1737)", async () => {
+    const shelf = memoryShelf();
+    await save(signedIn(), ME, shelf);
+    await saveScenes(running(), ME, TROUPE, shelf);
+    setKeeping(ME, "on");
+    setKeptFor(ME);
+    const opening = new QueryClient();
+    await restore(opening, shelf);
+    opening.setQueryData(["me"], { id: OTHER });
+    dropRestored(opening, OTHER);
+    expect(opening.getQueryData(["scene", SCENE])).toBeUndefined();
+    expect(opening.getQueryData(["play", NPC])).toBeUndefined();
+    await heardRefusal(opening, OTHER, ["play", ROSA], new ApiError(404, "No such character."), shelf);
+    await heardRefusal(opening, OTHER, ["scene", SCENE], new ApiError(403, "Not staff."), shelf);
+    await checkScenes(opening, OTHER, shelf);
+    expect((shelf.items.get(recordKey(ME)) as Kept).characters.map((c) => c.id)).toEqual([ROSA]);
+    expect(shelf.items.has(scenesKey(ME, TROUPE))).toBe(true);
   });
 });

@@ -135,6 +135,25 @@ export function keepsQuery(key: QueryKey, mine: Mine): boolean {
   return false;
 }
 
+/** What only someone the character is still theirs to see is answered: refused one of these, all of it is lost to them. */
+const WHOLE = new Set(["character", "sheet", "play", "play-reference"]);
+/** About a troupe or one of its scenes, named second in the key. */
+const TROUPE = new Set(["troupe", "agencies", "posts", "posts-glance", "scenes", "scene"]);
+
+/** Whether a query is about a character, with the character it is about. */
+export function aboutCharacter(key: QueryKey, id: string): boolean {
+  return typeof key[0] === "string" && CHARACTER.has(key[0]) && key[1] === id;
+}
+
+/** What a refusal of a query's answer says is lost (#1737): the character it is about, only
+ * itself, or nothing that is kept (who the person is, the rules). */
+export function lostWith(key: QueryKey): "character" | "itself" | null {
+  const [what, of] = key;
+  if (typeof what !== "string" || typeof of !== "string") return null;
+  if (WHOLE.has(what)) return "character";
+  return CHARACTER.has(what) || TROUPE.has(what) ? "itself" : null;
+}
+
 /** Taps waiting to be sent are kept as `horatio.play.<character id>` (play/tracker.ts). */
 const QUEUE = /^horatio\.play\.[0-9a-f-]{36}$/;
 /** What else the Play View has kept about a character on the device: its reference and

@@ -166,6 +166,28 @@ def cancel(db: Session, delivery: Delivery, actor: User | None) -> None:
     )
 
 
+def drop_waiting(db: Session, character: Character) -> None:
+    """The character is a player's no longer (horatio.npc_moves): its results and quest
+    news waiting to go to them are never sent."""
+    submissions = (
+        select(Submission.id)
+        .join(CycleParticipant, Submission.participant_id == CycleParticipant.id)
+        .where(CycleParticipant.character_id == character.id)
+    )
+    for found in db.scalars(
+        select(Delivery)
+        .where(
+            Delivery.status == "pending",
+            or_(Delivery.submission_id.in_(submissions), Delivery.character_id == character.id),
+        )
+        .with_for_update()
+    ):
+        found.status = "cancelled"
+        found.next_attempt_at = None
+        found.last_error = f"{character.name} became an NPC."
+    db.flush()
+
+
 def cancel_own_channel(db: Session, player: User, character: Character) -> int:
     """The player has turned off the character's own Discord channel (#1134): cancel
     its results and quest news waiting to go there, outside test mode. One the worker

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "../../api/client";
+import { useLoaded } from "../../loaded";
 
 /**
  * The Equipment tab's items: loaded when the Play View opens, asked again after any
@@ -19,5 +20,6 @@ export function useEquipment(characterId: string) {
     refetchOnWindowFocus: false,
     retry: 2,
   });
-  return { equipment: query.data, error: query.error };
+  const loaded = useLoaded(query);
+  return { equipment: loaded.data, instead: loaded.instead, loading: query.isPending };
 }

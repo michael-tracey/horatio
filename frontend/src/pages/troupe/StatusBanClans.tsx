@@ -7,6 +7,7 @@ import { CardHeading } from "../../components/Headings";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { Badge, Button, ErrorText } from "../../components/ui";
 import { SETTINGS } from "./setupRegistry";
+import { useLoaded } from "../../loaded";
 
 type Ban = ClanBansOut["bans"][number];
 
@@ -40,17 +41,18 @@ export function StatusBanClans({ troupeId, canEdit }: { troupeId: string; canEdi
     queryKey: ["status-ban-clans", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/status-ban-clans", path)),
   });
+  const loaded = useLoaded(bans);
   const save = useSaveOnChange((body: { key: string; clans: string[] }) => unwrap(api.PUT("/api/troupes/{troupe_id}/status-ban-clans", { ...path, body })), { rules: true });
-  if (!bans.data) return <ErrorText error={bans.error} />;
-  if (!bans.data.bans.length) return null;
+  if (loaded.instead) return bans.isPending ? null : loaded.instead;
+  if (!loaded.data.bans.length) return null;
   return (
     <SettingCard
       setting={SETTINGS.statusBans}
       readOnly={!canEdit}
     >
       <div className="flex flex-col gap-4">
-        {bans.data.bans.map((ban) => (
-          <BanClans key={ban.key} ban={ban} allClans={bans.data.all_clans} canEdit={canEdit} pending={save.isPending} onSave={(clans) => save.mutate({ key: ban.key, clans })} />
+        {loaded.data.bans.map((ban) => (
+          <BanClans key={ban.key} ban={ban} allClans={loaded.data.all_clans} canEdit={canEdit} pending={save.isPending} onSave={(clans) => save.mutate({ key: ban.key, clans })} />
         ))}
       </div>
       <ErrorText error={save.error} />

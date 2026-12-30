@@ -238,9 +238,35 @@ Sometimes a character belongs with a different player: it was built on the wrong
 
 ![Confirming a character's move to another player](images/custodian/move-character.png)
 
-The old player can no longer open the character; the new one can at once. A character in a game on the Play View can't be moved until the game ends with **Reset for next game**, and an NPC can't be moved at all: it belongs to its troupe. To undo a move, move it back.
+The old player can no longer open the character; the new one can at once. A character in a game on the Play View can't be moved until the game ends with **Reset for next game**, and an NPC can't be moved to a player this way: it belongs to its troupe. To undo a move, move it back.
 
-To hand an NPC to a player, give it instead: from the NPCs on the troupe's **Characters › Roster**, or the NPC's own page, choose **⋯ › Give to a player…** or **⋯ › Claim link…**. You can do this in any troupe, as its storytellers can (see [Giving an NPC to a player](running-a-troupe.md#giving-an-npc-to-a-player)). It becomes the player's character, at home and accepted in its troupe. If it went to the wrong person, move it to the right one as above. It can't be turned back into an NPC.
+To hand an NPC to a player, give it instead: from the NPCs on the troupe's **Characters › Roster**, or the NPC's own page, choose **⋯ › Give to a player…** or **⋯ › Claim link…**. You can do this in any troupe, as its storytellers can (see [Giving an NPC to a player](running-a-troupe.md#giving-an-npc-to-a-player)). It becomes the player's character, at home and accepted in its troupe. If it went to the wrong person, move it to the right one as above, or back to its troupe as below.
+
+### Moving a character to its troupe as an NPC
+
+When a player leaves for good, or a character passes to the storytellers, you can make the character itself an NPC of its home troupe. You need [custodian access](#custodian-access) on.
+
+It is a move, not a copy: **its player keeps nothing**. If they should keep theirs, retired, ask the troupe's staff to [make an NPC of it](running-a-troupe.md#making-an-npc-of-a-retired-character) instead.
+
+1. On the character's page, choose **⋯ › Move to the troupe as an NPC…**.
+2. Read what will happen: the troupe it goes to, the visits that end, and what is open and will be closed.
+3. Give a **Reason**. It's kept in the character's log, and told to its player and to the troupe's lead storyteller and storytellers.
+4. Choose **Move *name* to *troupe***.
+
+What happens:
+
+- Its sheet, name, picture, backstory, titles, status, equipment, boons, blood bonds, sire and history all stay with it. A retired character is active again.
+- It leaves the Who's Who unless it holds a title there; the troupe's staff can list it.
+- Its visits to other troupes end, with any titles it held in them.
+- Requests its player made that are still waiting are withdrawn, and letters they hadn't sent are thrown away.
+- A downtime already sent stays for staff to answer, and still says who played it. The player isn't told the results.
+- It stays in its private conversations, and its player is let out of them, and of its own Discord channel.
+- The player can no longer open it or anything of it, letters they wrote as it included.
+- Its XP history is kept, but doesn't show while it is an NPC.
+
+It's refused for a character with no home troupe, one whose home troupe is archived, and one in a game on the Play View.
+
+**To undo it**, give the NPC back to its player, or to another. It goes on from its own XP history, with its unspent XP as it was. Dots staff added to it as an NPC are bought at the troupe's prices, with an award that pays for them; dots they took off give their XP back.
 
 ### Changing someone's email
 

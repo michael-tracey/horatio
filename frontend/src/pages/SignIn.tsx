@@ -7,6 +7,7 @@ import type { components } from "../api/schema";
 import { FlickeringLogo } from "../components/Logo";
 import { Button, Card, ErrorText, Field, Input, Loading, Notice } from "../components/ui";
 import { useAction, useMe } from "../hooks";
+import { useLoaded } from "../loaded";
 import { manualLink } from "../manualLink";
 import { useNext, withNext } from "../next";
 import { forgetPasswordSignIn, markPasswordSignIn } from "../passkeyOffer";
@@ -345,6 +346,7 @@ export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState<string | null>(null);
   const help = useQuery({ queryKey: ["forgot"], queryFn: () => unwrap(api.GET("/api/auth/forgot")) });
+  const loaded = useLoaded(help);
   const ask = useAction(async () => {
     setSent((await unwrap(api.POST("/api/auth/forgot", { body: { email, next } }))).message);
   });
@@ -356,11 +358,9 @@ export function ForgotPasswordPage() {
 
   return (
     <Shell title="Forgot your password?">
-      {help.isPending ? (
-        <Loading />
-      ) : help.error ? (
-        <ErrorText error={help.error} />
-      ) : !help.data.can_email ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : !loaded.data.can_email ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm">Horatio can't send email here, so ask the custodian to make you a reset link.</p>
           {back}
@@ -406,6 +406,7 @@ export function ResetPasswordPage() {
     queryFn: () => unwrap(api.GET("/api/auth/reset/{token}", { params: { path: { token } } })),
     retry: false,
   });
+  const loaded = useLoaded(reset);
   // With a second step, the new password is set, and the second step still asked.
   const save = useAction(async () => {
     afterPassword(await unwrap(api.POST("/api/auth/reset", { body: { token, password } })));
@@ -415,9 +416,9 @@ export function ResetPasswordPage() {
     <Shell title="Set a new password">
       {reset.isPending ? (
         <Loading />
-      ) : reset.error ? (
+      ) : loaded.instead ? (
         <div className="flex flex-col gap-4">
-          <ErrorText error={reset.error} />
+          {loaded.instead}
           <Link to={withNext("/forgot-password", next)} className="text-center text-sm text-gold underline">
             Ask for a new link
           </Link>
@@ -434,10 +435,10 @@ export function ResetPasswordPage() {
           className="flex flex-col gap-4"
         >
           <p className="text-sm text-mist">
-            For {reset.data.display_name} ({reset.data.email}). This signs you out everywhere else.
+            For {loaded.data.display_name} ({loaded.data.email}). This signs you out everywhere else.
           </p>
           {/* Lets a password manager save the new password against the right account. */}
-          <input type="hidden" autoComplete="username" value={reset.data.email} readOnly />
+          <input type="hidden" autoComplete="username" value={loaded.data.email} readOnly />
           <Field label="New password" hint="At least 10 characters.">
             <Input type="password" required minLength={10} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>

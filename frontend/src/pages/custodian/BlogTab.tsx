@@ -1,12 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { BlogArticleOut, BlogTagOut } from "../../api/types";
+import type { BlogArticleOut, BlogQueueOut, BlogTagOut } from "../../api/types";
 import { Markdown } from "../../components/Markdown";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { sizesById } from "../../pictureSizes";
 import { toggled, working } from "../blog/blog";
 import { TagChips } from "../blog/TagChips";
@@ -27,11 +29,11 @@ export function useBlogTags() {
  */
 export function BlogTab() {
   const queue = useBlogQueue();
+  const loaded = useLoaded(queue);
   const tags = useBlogTags();
-  if (queue.isPending) return <Loading />;
-  if (!queue.data) return <ErrorText error={queue.error} />;
+  if (loaded.instead) return loaded.instead;
   const all = tags.data ?? [];
-  const { waiting, published, unpublished } = queue.data;
+  const { waiting, published, unpublished } = loaded.data;
 
   return (
     <div className="flex flex-col gap-6">
@@ -151,7 +153,14 @@ function Article({ article: a, tags, waiting = false, children }: { article: Blo
 /** Its address on the blog, which the custodian may change until it is first published. */
 function Address({ article: a }: { article: BlogArticleOut }) {
   const [slug, setSlug] = useState<string | null>(null);
-  const save = useAction(() => unwrap(api.PUT("/api/blog/articles/{article_id}/slug", { params: { path: { article_id: a.id } }, body: { slug: slug ?? "" } })), [["blog-queue"]]);
+  const client = useQueryClient();
+  const save = useAction(async () => {
+    const { slug: now } = await unwrap(api.PUT("/api/blog/articles/{article_id}/slug", { params: { path: { article_id: a.id } }, body: { slug: slug ?? "" } }));
+    // The new address shows at once, and the form closes, unless another was typed meanwhile (#1739).
+    const changed = (all: BlogArticleOut[]) => all.map((one) => (one.id === a.id ? { ...one, slug: now } : one));
+    client.setQueryData<BlogQueueOut>(["blog-queue"], (q) => q && { ...q, waiting: changed(q.waiting), unpublished: changed(q.unpublished) });
+    setSlug((typed) => kept(typed, slug, null));
+  }, [["blog-queue"]]);
   if (slug === null) {
     return (
       <p className="text-xs text-mist">
@@ -169,7 +178,7 @@ function Address({ article: a }: { article: BlogArticleOut }) {
       className="flex flex-wrap items-end gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: () => setSlug(null) });
+        save.mutate(undefined);
       }}
     >
       <Field label="Address" hint="Fixed once it is published, so links to it keep working.">

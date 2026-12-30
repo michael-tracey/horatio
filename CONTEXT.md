@@ -94,7 +94,7 @@ A player character: built by its player through character creation, and accepted
 _Avoid_: Primary, player character (in names)
 
 **NPC**:
-A character a troupe's storytellers or assistant storytellers make and keep for that troupe. It belongs to the troupe, needs no approval, takes no part in downtimes unless it is an **Assigned NPC**, and can be built quickly by setting ratings directly. Its storytellers can give a sheeted vampire or ghoul NPC to a player, directly or by a **claim link**, and it becomes that player's PC, at home in the troupe and accepted.
+A character a troupe's storytellers or assistant storytellers make and keep for that troupe. It belongs to the troupe, needs no approval, takes no part in downtimes unless it is an **Assigned NPC**, and can be built quickly by setting ratings directly. Its storytellers can give a sheeted vampire or ghoul NPC to a player, directly or by a **claim link**, and it becomes that player's PC, at home in the troupe and accepted. The custodian can move a PC to its home troupe as an NPC: the same character, with everything on it and in its history, of which its player keeps nothing. Its XP history is kept, but not shown while it is an NPC, and it goes on from it if it is given to a player again.
 _Avoid_: Secondary, antecedence
 
 **Assigned NPC**:
@@ -178,7 +178,7 @@ Who sired whom in a troupe, as a family tree on its Who's Who. Its storytellers 
 _Avoid_: Lineage chart, bloodline (that is a clan's offshoot)
 
 **Retired Character**:
-A character its player has stopped playing: hidden from everyday lists and out of all downtimes, but kept with its full history. Retiring gives a reason, which is in-game information: Final Death, Off-field (alive, but away from the domain) or Inactive (the player stopped; it says nothing in game). The player chooses whether the troupe's Who's Who lists it under "No longer with us". Retiring gives up every title it holds, for any reason.
+A character its player has stopped playing: hidden from everyday lists and out of all downtimes, but kept with its full history. Retiring gives a reason, which is in-game information: Final Death, Off-field (alive, but away from the domain) or Inactive (the player stopped; it says nothing in game). The player chooses whether the troupe's Who's Who lists it under "No longer with us". Retiring gives up every title it holds, for any reason. The running staff of its home troupe can make an NPC of one, a copy named "[NPC] …", and can retire one still in play as they do; they choose whether its titles, status, equipment, standing boons and blood bonds go to the NPC or stay with it. Its player is told it was retired, by whom and why, and never of the NPC. An NPC that takes titles, boons or bonds has its name as it is, as players see who holds them.
 _Avoid_: Deleted, dead, inactive (except as the reason)
 
 **Splat**:
@@ -190,7 +190,7 @@ The drawback every vampire of a clan carries (MET: VTM p. 42): a bloodline's own
 _Avoid_: Curse, bane, clan flaw (a flaw is a trait)
 
 **Domitor**:
-The vampire a ghoul is bound to by its blood. A ghoul has no clan of its own: it takes its domitor's clan and bloodline, and its disciplines are its domitor's in-clan ones. The domitor is a PC or NPC in Horatio, or one known only by name.
+The vampire a ghoul is bound to by its blood. A ghoul has no clan of its own: it takes its domitor's clan and bloodline, and its disciplines are its domitor's in-clan ones. The domitor is a PC or NPC in Horatio, or one known only by name. When staff make an NPC of a domitor and its blood bonds go to the NPC, the NPC is the ghoul's domitor.
 _Avoid_: Master, regnant (that is any blood bond's), sire
 
 **Blood Bond**:

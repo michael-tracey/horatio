@@ -729,6 +729,8 @@ The same tab shows what's kept now (the characters, when they were last updated 
 
 **Signing out** clears everything kept for you on the device, taps and notepads not yet sent included. If any are waiting, Horatio asks first. If your session ends while you're offline, your sheet still shows and your taps still wait; they're sent once you sign in again.
 
+**A character that's no longer yours** goes from the device as soon as Horatio hears of it, the next time there's signal: when it moves to another player or becomes an NPC, say. If taps on it were still waiting, its Play View says they couldn't be saved. Until there's signal your phone can't know, so its copy still opens. Trouble with the server or a lost signal never removes anything.
+
 **Installing it on your phone.** Horatio works best from your home screen, where it opens like an app. On Android, Chrome offers to install it, or choose **Add to Home screen** from its menu. On an iPhone there's no install prompt: open Horatio in Safari, then choose **Share › Add to Home Screen**.
 
 **iPhone storage.** Safari may clear what a home-screen app has stored if it hasn't been opened for a few weeks. If that happens, the first game after a long gap needs signal once, so open Horatio somewhere with signal before you go.
@@ -844,5 +846,7 @@ The dialog warns you first if it would tell others something they haven't been t
 > **If your troupe uses this:** with Remembrances, tick **Ask the storytellers to open remembrances in the next downtime**, and the troupe is asked for memories of the character once they confirm. The retired character's page keeps a **Remembrances** card with what the troupe wrote, newest month first, without names.
 
 A retired character is hidden from everyday lists and out of all downtimes, and its sheet can no longer change, but it's kept with its full history, and stays on your Characters page marked **Retired**. Its page shows why it left; you, or its home troupe's storytellers, can **Edit…** that, or whether it's listed, later. There's no way to bring a retired character back into play from the app.
+
+The storytellers of its home troupe can retire your character too. You're told who retired it and why, and it stays with you as any retired character does.
 
 ![The Retire dialog: Off-field chosen, the note box, and the box to list the character under No longer with us](images/players/retire.png)

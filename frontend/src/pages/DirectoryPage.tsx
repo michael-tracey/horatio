@@ -4,7 +4,8 @@ import { api, unwrap } from "../api/client";
 import { Checkbox } from "../components/Checkbox";
 import { Pager } from "../components/Pager";
 import { PublicTroupeRow } from "../components/PublicTroupeRow";
-import { Button, Card, Empty, Field, Input, Loaded, PageTitle, Select } from "../components/ui";
+import { Button, Card, Empty, Field, Input, PageTitle, Select } from "../components/ui";
+import { Loaded } from "../loaded";
 import { useSearchParamsUpdate } from "../useSearchParamsUpdate";
 import { ageFrom, apiQuery, DAYS, FREQUENCIES, NO_SEARCH, pageFrom, searchFrom, searching, TROUPES_PAGE_SIZE, withSearch, type Search } from "./directory";
 

@@ -35,7 +35,7 @@ import { hasStockPowers, StockPowers } from "./StockPowers";
 import { kindPools } from "./kindPools";
 import { OwnNumbersNote, ownTracks } from "./ownNumbers";
 import { attacksText } from "../troupe/stockNpcs";
-import { incapacitated, latestUndoable, type Damage, type Shown } from "./tracker";
+import { incapacitated, latestUndoable, loadQueue, type Damage, type Shown } from "./tracker";
 import { useModifiers } from "./useModifiers";
 import { useFightTicks } from "./useFightTicks";
 import { usePlay, type Play, type Sync } from "./usePlay";
@@ -48,6 +48,7 @@ import { MotifTags } from "../troupe/MotifTags";
 import { abilities } from "../troupe/roles";
 import { useCustodianOn } from "../../custodianAccess";
 import { useTitle } from "../../title";
+import { useLoaded } from "../../loaded";
 
 function cx(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(" ");
@@ -77,6 +78,8 @@ export function ScenePage() {
     refetchInterval: SCENE_REFRESH,
     refetchOnWindowFocus: true,
   });
+  // It goes from the screen, with who is in it, once it is gone or no longer theirs (#1736).
+  const { data: found, instead } = useLoaded(scene);
   // Unpinning shows at once, and the server's answer settles it. Pins go one at a
   // time, so two picked quickly stay in the order they were picked.
   const pinning = useMutation({
@@ -106,12 +109,15 @@ export function ScenePage() {
       setRanks((now) => (now[id] === rank ? now : { ...now, [id]: rank })),
     [],
   );
+  // What each card says of taps the server refused, to go on saying if the scene goes too.
+  const [lost, setLost] = useState<Record<string, string | null>>({});
+  const refusedTaps = useCallback((id: string, error: string | null) => setLost((now) => ((now[id] ?? null) === error ? now : { ...now, [id]: error })), []);
 
   const troupe = useQuery({
     queryKey: ["troupe", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupeId } } })),
   });
-  useTitle([scene.data?.name ?? "Scene", troupe.data?.name].filter(Boolean).join(" · "));
+  useTitle([found?.name ?? "Scene", troupe.data?.name].filter(Boolean).join(" · "));
   // The same query as the troupe's Roster tab, for the search.
   const roster = useQuery({
     queryKey: ["roster", troupeId],
@@ -156,17 +162,17 @@ export function ScenePage() {
   });
   // A tick shows at once, over the server's fight, and outlasts a reload (#1597).
   const ticking = useFightTicks(troupeId, sceneId, scene.isFetchedAfterMount && scene.isSuccess, fightQueue);
-  const pinned = scene.data?.characters ?? [];
-  const fight = scene.data?.fight ? withTicks(scene.data.fight, ticking.ticks) : null;
+  const pinned = found?.characters ?? [];
+  const fight = found?.fight ? withTicks(found.fight, ticking.ticks) : null;
   // In a fight the cards go in the order they act this round.
   const shown = fight ? fightOrder(pinned, ranks, fight) : sorted ? byInitiative(pinned, ranks) : pinned;
   const fightCards = new Map((fight?.cards ?? []).map((c) => [c.character_id, c]));
   const next = fight ? upNext(shown, fight) : null;
-  const stock = new Map((scene.data?.stock ?? []).map((s) => [s.character_id, s]));
+  const stock = new Map((found?.stock ?? []).map((s) => [s.character_id, s]));
   const names = new Map<string, string>([
     ...(roster.data ?? []).map((c): [string, string] => [c.character_id, c.character_name]),
     ...(quick.data ?? []).map((q): [string, string] => [q.character_id, q.name]),
-    ...(scene.data?.stock ?? []).map((s): [string, string] => [s.character_id, s.name]),
+    ...(found?.stock ?? []).map((s): [string, string] => [s.character_id, s.name]),
   ]);
   const fightOf = (id: string): CardFight | undefined => {
     const card = fightCards.get(id);
@@ -201,7 +207,7 @@ export function ScenePage() {
         <ScenesStrip troupeId={troupeId} />
       </header>
       <main className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-3">
-        {!scene.data ? (
+        {instead ? (
           scene.isPending && scene.fetchStatus === "paused" ? (
             <div role="status" className="py-8 text-center">
               <p>This scene isn't kept on this phone, so it needs a connection.</p>
@@ -213,7 +219,8 @@ export function ScenePage() {
             <Loading />
           ) : (
             <>
-              <ErrorText error={scene.error} />
+              {instead}
+              {scene.data && <TapsLeft pinned={scene.data.characters} lost={lost} fightError={ticking.error} />}
               <Link to={list} className="text-sm text-mist underline hover:text-parchment">
                 Back to the troupe's scenes
               </Link>
@@ -223,7 +230,7 @@ export function ScenePage() {
           <>
             {renaming ? (
               <RenameScene
-                name={scene.data.name}
+                name={found.name}
                 pending={changes.rename.isPending}
                 onSave={async (name) => {
                   await changes.rename.mutateAsync({ id: sceneId, name });
@@ -234,9 +241,9 @@ export function ScenePage() {
               />
             ) : (
               <div className="flex flex-wrap items-baseline gap-x-3">
-                <h1 className="text-xl text-gold">{scene.data.name}</h1>
-                <span className="text-xs text-mist">{scene.data.mine ? "Your scene" : `${scene.data.created_by_name}'s scene`}</span>
-                {scene.data.can_change && online && (
+                <h1 className="text-xl text-gold">{found.name}</h1>
+                <span className="text-xs text-mist">{found.mine ? "Your scene" : `${found.created_by_name}'s scene`}</span>
+                {found.can_change && online && (
                   <button type="button" className="text-xs text-mist underline hover:text-parchment" onClick={() => setRenaming(true)}>
                     Rename
                   </button>
@@ -246,7 +253,7 @@ export function ScenePage() {
             <ErrorText error={changes.rename.error} />
             <MotifTags
               troupeId={troupeId}
-              tags={scene.data.tags ?? []}
+              tags={found.tags ?? []}
               canTag={online}
               onSave={async (ids) => {
                 const data = await unwrap(api.PUT("/api/troupes/{troupe_id}/scenes/{scene_id}/tags", { params: { path: { troupe_id: troupeId, scene_id: sceneId } }, body: { ids } }));
@@ -313,7 +320,7 @@ export function ScenePage() {
                   const inFight = fightOf(id);
                   return (
                     <li key={id} className={cx("min-w-0", inFight && !inFight.card.acts && "opacity-60")}>
-                      {stocked ? <StockCard pin={stocked} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} fight={inFight} /> : <SceneCard characterId={id} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} fight={inFight} />}
+                      {stocked ? <StockCard pin={stocked} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} onLost={refusedTaps} fight={inFight} /> : <SceneCard characterId={id} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} onLost={refusedTaps} fight={inFight} />}
                     </li>
                   );
                 })}
@@ -329,6 +336,36 @@ export function ScenePage() {
           </>
         )}
       </main>
+    </div>
+  );
+}
+
+/**
+ * What is left to say of the taps once the scene is no longer theirs (#1736): each character's
+ * that wait go on being sent, and any the server refuses are said to be lost, naming nobody.
+ */
+function TapsLeft({ pinned, lost, fightError }: { pinned: string[]; lost: Record<string, string | null>; fightError: unknown }) {
+  // As the scene went: a character stays here once its taps are sent or refused, to say so.
+  const [waiting] = useState(() => pinned.filter((id) => loadQueue(id).length > 0));
+  const said = new Set(Object.entries(lost).flatMap(([id, error]) => (error && !waiting.includes(id) ? [error] : [])));
+  return (
+    <>
+      {waiting.map((id) => (
+        <CharacterTapsLeft key={id} characterId={id} />
+      ))}
+      {[...said].map((error) => (
+        <ErrorText key={error} error={new Error(error)} />
+      ))}
+      <ErrorText error={fightError} />
+    </>
+  );
+}
+
+function CharacterTapsLeft({ characterId }: { characterId: string }) {
+  const { sync } = usePlay(characterId);
+  return (
+    <div className="self-start">
+      <SyncStatus sync={sync} />
     </div>
   );
 }
@@ -691,6 +728,7 @@ function StockCard({
   back,
   onRemove,
   onRank,
+  onLost,
   fight,
 }: {
   pin: SceneOut["stock"][number];
@@ -698,10 +736,12 @@ function StockCard({
   back: string;
   onRemove?: () => void;
   onRank: (id: string, rank: Rank | undefined) => void;
+  onLost: (id: string, error: string | null) => void;
   fight?: CardFight;
 }) {
   const characterId = pin.character_id;
   const { view, shown, tap, sync, accept } = usePlay(characterId);
+  useEffect(() => onLost(characterId, sync.error), [characterId, sync.error, onLost]);
   const [open, setOpen] = useState(() => loadOpen(characterId));
   useEffect(() => saveOpen(characterId, open), [characterId, open]);
   const toggle = (next: Section) => setOpen((now) => toggleOpen(now, next));
@@ -722,6 +762,8 @@ function StockCard({
         ) : (
           <ErrorText error={view.error} />
         )}
+        {/* Its taps not yet saved, or refused with it (#1717). */}
+        {(sync.waiting > 0 || sync.error) && <SyncStatus sync={sync} />}
         <Button variant="secondary" className="self-start" onClick={onRemove} disabled={!onRemove}>
           Remove from the scene
         </Button>
@@ -872,6 +914,7 @@ function SceneCard({
   back,
   onRemove,
   onRank,
+  onLost,
   fight,
 }: {
   characterId: string;
@@ -879,9 +922,11 @@ function SceneCard({
   back: string;
   onRemove?: () => void;
   onRank: (id: string, rank: Rank | undefined) => void;
+  onLost: (id: string, error: string | null) => void;
   fight?: CardFight;
 }) {
   const { view, shown, tap, sync, accept } = usePlay(characterId);
+  useEffect(() => onLost(characterId, sync.error), [characterId, sync.error, onLost]);
   const loaded = useReference(characterId).reference;
   // With no clan weakness while a switch lifts it for the night (#1218).
   const reference = loaded && shown ? asShown(loaded, shown.powers) : loaded;
@@ -910,6 +955,8 @@ function SceneCard({
         ) : (
           <ErrorText error={view.error} />
         )}
+        {/* Its taps not yet saved, or refused with it (#1717). */}
+        {(sync.waiting > 0 || sync.error) && <SyncStatus sync={sync} />}
         <Button variant="secondary" className="self-start" onClick={onRemove} disabled={!onRemove}>
           Remove from the scene
         </Button>

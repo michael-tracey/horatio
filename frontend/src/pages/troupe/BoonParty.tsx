@@ -6,8 +6,10 @@ import { shortName, standingName } from "../../boons";
 import { BackLink } from "../../components/BackLink";
 import { CardHeading } from "../../components/Headings";
 import { LinkButton } from "../../components/LinkButton";
-import { Badge, Button, ErrorText, Loading } from "../../components/ui";
+import type { LinkTo } from "../../components/LinkNow";
+import { Badge, Button, Loading } from "../../components/ui";
 import type { LedgerParty } from "./boonSearch";
+import { useLoaded } from "../../loaded";
 
 const count = new Intl.NumberFormat("en-GB");
 const weight = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
@@ -35,7 +37,7 @@ export function BoonPartyHeader({
 }: {
   troupeId: string;
   party: LedgerParty;
-  back: string;
+  back: LinkTo;
   auditTo: string;
   // In the Play View with no signal (#985): what was read before shows, an audit waits.
   offline?: boolean;
@@ -50,9 +52,10 @@ export function BoonPartyHeader({
       ),
     placeholderData: (previous) => previous,
   });
+  const loaded = useLoaded(found);
   return (
     <section aria-label="Whose boons" className="flex flex-col gap-2">
-      <BackLink label="The whole ledger" to={back} className="self-start" />
+      <BackLink label="The whole ledger" {...back} className="self-start" />
       {/* Offline, whose page it was isn't kept up as theirs (#1031). */}
       {found.isPending || (found.isPlaceholderData && found.fetchStatus === "paused") ? (
         found.fetchStatus === "paused" ? (
@@ -60,12 +63,12 @@ export function BoonPartyHeader({
         ) : (
           <Loading compact />
         )
-      ) : found.error ? (
-        <ErrorText error={found.error} />
+      ) : loaded.instead ? (
+        loaded.instead
       ) : (
         // Whose page it was, dimmed, while theirs comes (#1031).
         <div aria-busy={found.isPlaceholderData || undefined} className={found.isPlaceholderData ? "opacity-60" : ""}>
-          <Head found={found.data} auditTo={auditTo} offline={offline} />
+          <Head found={loaded.data} auditTo={auditTo} offline={offline} />
         </div>
       )}
     </section>

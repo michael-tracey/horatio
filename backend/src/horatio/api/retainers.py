@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from horatio import (
     identities,
     identity_investigations,
+    npc_gifts,
     reference,
     responses,
     retainer_upkeep,
@@ -231,7 +232,7 @@ def listed(
                 upkeep=upkeep.each() if upkeep and retainer_upkeep.pays(e, upkeep, today) else None,
                 neglected_on=r.neglected_on if r else None,
                 banked_xp=banked.get(r.id, 0) if r else 0,
-                npc_xp=sheets.xp_balance(db, npc) if npc and rules.growth else None,
+                npc_xp=npc_gifts.balance_as_npc(db, npc) if npc and rules.growth else None,
             )
         )
     return out

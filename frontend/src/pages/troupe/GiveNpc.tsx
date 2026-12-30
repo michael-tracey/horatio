@@ -45,7 +45,16 @@ function WhatHappens({ preview: p, carried }: { preview: GivePreview; carried: n
         through approvals as any new character's do.
       </li>
       <li>
-        Its sheet costs {p.xp} XP at {p.troupe_name}'s prices: it gets an “Imported” award of that, spent on the sheet, so nothing is left unspent.
+        {p.own_xp == null ? (
+          <>
+            Its sheet costs {p.xp} XP at {p.troupe_name}'s prices: it gets an “Imported” award of that, spent on the sheet, so nothing is left unspent.
+          </>
+        ) : (
+          <>
+            It was a player's character, so it goes on from its own XP history, with {p.own_xp} XP unspent.
+            {p.xp > 0 && <> What staff added to its sheet as an NPC costs {p.xp} XP at {p.troupe_name}'s prices, and it gets an award of that to pay for it.</>}
+          </>
+        )}
         {carried > 0 && <> Then {carried} XP carried over, as its own entry.</>}
       </li>
       {p.free.length > 0 && <li>Kept as free dots, as the troupe's costs don't price them: {p.free.join(", ")}.</li>}

@@ -10,8 +10,10 @@ import { Button, ErrorText } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { MoveCharacter } from "../custodian/MoveCharacter";
+import { MoveToTroupe } from "../custodian/MoveToTroupe";
 import { ClaimLink, GiveToPlayer } from "../troupe/GiveNpc";
 import { MakeNpc } from "../troupe/MakeNpc";
+import { RetireAsNpc } from "./RetireAsNpc";
 import { ExportBackup } from "./Backup";
 import { PostAsNpc } from "./InCharacter";
 import { DiablerieForm, diablerieAction, useDiablerie } from "./Diablerie";
@@ -20,7 +22,8 @@ import { RetireCharacter } from "./Leaving";
 
 /**
  * The character's less-used actions, behind a ⋯ button beside Play, in groups:
- * Rename, Pronouns, Sire and Move to another player (the custodian's, for a PC); Give to a
+ * Rename, Pronouns, Sire, Move to another player and Move to the troupe as an NPC (the
+ * custodian's, for a PC: #271, #1711); Give to a
  * player and Claim link (an NPC's storytellers', for one they can give); diablerie
  * (staff record it, the player asks them to); Export (backup), for its player or an
  * NPC's staff, retired or not; Make an NPC of a retired PC, for its home troupe's
@@ -44,6 +47,7 @@ export function CharacterMenu({
   canGive = false,
   canExport = false,
   canMakeNpc = false,
+  canRetireAsNpc = false,
   canPostInCharacter = false,
   canArchive = false,
 }: {
@@ -64,6 +68,8 @@ export function CharacterMenu({
   canExport?: boolean;
   /** Copy a retired PC as an NPC of its home troupe (#764). */
   canMakeNpc?: boolean;
+  /** Retire a player's active character and make an NPC of it, for its home troupe's running staff (#1712). */
+  canRetireAsNpc?: boolean;
   /** Post in the troupe's In-Character channel on Discord as the NPC (#884). */
   canPostInCharacter?: boolean;
   /** Archive an NPC: out of the troupe's lists, search and pickers until unarchived (#1457). */
@@ -72,16 +78,18 @@ export function CharacterMenu({
   const [retiring, setRetiring] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [movingToTroupe, setMovingToTroupe] = useState(false);
   const [giving, setGiving] = useState<"give" | "claim" | null>(null);
   const [diablerie, setDiablerie] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [makingNpc, setMakingNpc] = useState(false);
+  const [retiringAsNpc, setRetiringAsNpc] = useState(false);
   const [postingIc, setPostingIc] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const dates = useDates();
   const diablerieList = useDiablerie(character);
   const diablerieItem = diablerieAction(diablerieList.data);
-  if (!canRename && !renameOn && !onPronouns && !onSire && !canRetire && !canDelete && !canMove && !canGive && !canExport && !canMakeNpc && !canPostInCharacter && !canArchive && !diablerieItem) return null;
+  if (!canRename && !renameOn && !onPronouns && !onSire && !canRetire && !canDelete && !canMove && !canGive && !canExport && !canMakeNpc && !canRetireAsNpc && !canPostInCharacter && !canArchive && !diablerieItem) return null;
 
   return (
     <div>
@@ -98,6 +106,7 @@ export function CharacterMenu({
           {onPronouns && <MenuItem onSelect={onPronouns}>Pronouns…</MenuItem>}
           {onSire && <MenuItem onSelect={onSire}>Sire…</MenuItem>}
           {canMove && <MenuItem onSelect={() => setMoving(true)}>Move to another player…</MenuItem>}
+          {canMove && <MenuItem onSelect={() => setMovingToTroupe(true)}>Move to the troupe as an NPC…</MenuItem>}
         </MenuGroup>
         <MenuGroup label="Give to a player">
           {canGive && <MenuItem onSelect={() => setGiving("give")}>Give to a player…</MenuItem>}
@@ -112,12 +121,18 @@ export function CharacterMenu({
         </MenuGroup>
         <MenuGroup label="Leaving">
           {canRetire && <MenuItem onSelect={() => setRetiring(true)}>Retire…</MenuItem>}
+          {canRetireAsNpc && <MenuItem onSelect={() => setRetiringAsNpc(true)}>Retire and make an NPC…</MenuItem>}
           {canDelete && <DeleteItem character={character} onDelete={() => setDeleting(true)} />}
         </MenuGroup>
       </ActionMenu>
       <Dialog title={`Move ${character.name} to another player`} open={moving} onClose={() => setMoving(false)}>
         <MoveCharacter characterId={character.id} characterName={character.name} playerId={character.player_id} onDone={() => setMoving(false)} />
       </Dialog>
+      {canMove && (
+        <Dialog title={`Move ${character.name} to its troupe`} open={movingToTroupe} onClose={() => setMovingToTroupe(false)} phoneFull>
+          {movingToTroupe && <MoveToTroupe characterId={character.id} characterName={character.name} onDone={() => setMovingToTroupe(false)} />}
+        </Dialog>
+      )}
       <Dialog
         title={diablerieList.data?.can_record ? `Record diablerie for ${character.name}` : "Ask staff about diablerie"}
         open={diablerie}
@@ -144,6 +159,11 @@ export function CharacterMenu({
       {canMakeNpc && (
         <Dialog title={`Make an NPC of ${character.name}`} open={makingNpc} onClose={() => setMakingNpc(false)}>
           {makingNpc && <MakeNpc characterId={character.id} name={character.name} onDone={() => setMakingNpc(false)} />}
+        </Dialog>
+      )}
+      {canRetireAsNpc && (
+        <Dialog title={`Retire ${character.name} and make an NPC`} open={retiringAsNpc} onClose={() => setRetiringAsNpc(false)} phoneFull>
+          {retiringAsNpc && <RetireAsNpc character={character} onDone={() => setRetiringAsNpc(false)} />}
         </Dialog>
       )}
       {canPostInCharacter && (

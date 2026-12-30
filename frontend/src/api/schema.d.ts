@@ -4025,6 +4025,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/move-to-troupe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Move To Troupe
+         * @description What making the character an NPC of its home troupe would do, for the custodian to
+         *     confirm.
+         */
+        get: operations["preview_move_to_troupe_api_characters__character_id__move_to_troupe_get"];
+        put?: never;
+        /**
+         * Move To Troupe
+         * @description Make the character an NPC of its home troupe, with everything it has: its player
+         *     keeps nothing. Only the custodian can, and only with a reason.
+         */
+        post: operations["move_to_troupe_api_characters__character_id__move_to_troupe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/next": {
         parameters: {
             query?: never;
@@ -4074,13 +4100,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Npc Copy Preview
+         * @description What an NPC made of the character could take with it, for the running staff of
+         *     its home troupe (horatio.npc_carrying).
+         */
+        get: operations["npc_copy_preview_api_characters__character_id__npc_copy_get"];
         put?: never;
         /**
          * Copy As Npc
-         * @description Copy a retired player character as a sheeted NPC of its home troupe, named
-         *     "[NPC] <name>" (horatio.npc_copies, #764), for the troupe's running staff. The
-         *     original stays as it is with its player, who isn't told.
+         * @description Copy a retired player character as a sheeted NPC of its home troupe
+         *     (horatio.npc_copies, #764), for the troupe's running staff. What is ticked moves to
+         *     the NPC; the rest stays with the original and its player, who isn't told.
          */
         post: operations["copy_as_npc_api_characters__character_id__npc_copy_post"];
         delete?: never;
@@ -4350,7 +4381,8 @@ export interface paths {
         post: operations["upload_picture_api_characters__character_id__picture_post"];
         /**
          * Remove Picture
-         * @description Take the picture away. Whoever uploaded it is told, unless it was them.
+         * @description Take the picture away. Whoever uploaded it is told, unless it was them, or they
+         *     don't see the character any more.
          */
         delete: operations["remove_picture_api_characters__character_id__picture_delete"];
         options?: never;
@@ -5464,6 +5496,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/retire-as-npc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire As Npc
+         * @description Retire an active player character and make an NPC of it, in one step, for the
+         *     running staff of its home troupe (horatio.npc_copies, #1712). Its player is told it
+         *     was retired, by whom and why, and not of the NPC.
+         */
+        post: operations["retire_as_npc_api_characters__character_id__retire_as_npc_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/shared-backgrounds": {
         parameters: {
             query?: never;
@@ -6249,7 +6303,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Xp History */
+        /**
+         * Xp History
+         * @description The character's XP history. An NPC that was a player's character keeps what it had
+         *     then for when it is given to a player again, and doesn't show it (horatio.npc_moves).
+         */
         get: operations["xp_history_api_characters__character_id__xp_get"];
         put?: never;
         /**
@@ -29774,6 +29832,12 @@ export interface components {
             /** While Held */
             while_held: string | null;
         };
+        /** EndingVisit */
+        EndingVisit: {
+            /** Titles */
+            titles: string[];
+            troupe: components["schemas"]["MoveTroupe"];
+        };
         /** EnterIn */
         EnterIn: {
             /** Level */
@@ -32029,6 +32093,8 @@ export interface components {
              * @default []
              */
             numbers: string[];
+            /** Own Xp */
+            own_xp?: number | null;
             /** Refusal */
             refusal: string | null;
             /** Retainers */
@@ -38035,6 +38101,13 @@ export interface components {
             /** Scenes */
             scenes: components["schemas"]["TaggedSceneOut"][];
         };
+        /** MoveDowntime */
+        MoveDowntime: {
+            /** Cycle */
+            cycle: string;
+            /** Sent */
+            sent: boolean;
+        };
         /** MoveIn */
         MoveIn: {
             /** Handle */
@@ -39075,6 +39148,23 @@ export interface components {
             /** Left Out */
             left_out: string[];
         };
+        /**
+         * NpcCopyPreview
+         * @description What the character has that an NPC of it could take: its titles in its home
+         *     troupe, and how many of the rest.
+         */
+        NpcCopyPreview: {
+            /** Bonds */
+            bonds: number;
+            /** Boons */
+            boons: number;
+            /** Equipment */
+            equipment: number;
+            /** Status */
+            status: number;
+            /** Titles */
+            titles: string[];
+        };
         /** NpcInfluenceOut */
         NpcInfluenceOut: {
             previous_cycle: components["schemas"]["CycleRefOut"] | null;
@@ -39180,6 +39270,37 @@ export interface components {
             /** To Page */
             to_page: number | null;
             vol2?: components["schemas"]["VariantOut"] | null;
+        };
+        /** NpcMoveIn */
+        NpcMoveIn: {
+            /** Reason */
+            reason: string;
+        };
+        /** NpcMovePreview */
+        NpcMovePreview: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Conversations */
+            conversations: number;
+            /** Downtimes */
+            downtimes: components["schemas"]["MoveDowntime"][];
+            /** Free Changes Open */
+            free_changes_open: boolean;
+            from_player: components["schemas"]["Someone"];
+            home_troupe: components["schemas"]["MoveTroupe"] | null;
+            /** Refusal */
+            refusal: string | null;
+            /** Retired */
+            retired: boolean;
+            /** Visits */
+            visits: components["schemas"]["EndingVisit"][];
+            /** Withdrawn */
+            withdrawn: string[];
         };
         /**
          * NpcNumbersIn
@@ -45300,6 +45421,49 @@ export interface components {
              */
             skills: string[];
         };
+        /** RetireAsNpcIn */
+        RetireAsNpcIn: {
+            /**
+             * Bonds
+             * @default false
+             */
+            bonds: boolean;
+            /**
+             * Boons
+             * @default false
+             */
+            boons: boolean;
+            /**
+             * Equipment
+             * @default false
+             */
+            equipment: boolean;
+            /**
+             * Listed
+             * @default false
+             */
+            listed: boolean;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "final_death" | "off_field" | "inactive";
+            /**
+             * Status
+             * @default false
+             */
+            status: boolean;
+            /**
+             * Titles
+             * @default false
+             */
+            titles: boolean;
+        };
         /** RetiredIn */
         RetiredIn: {
             /** Retired */
@@ -48908,6 +49072,38 @@ export interface components {
         TakeBackIn: {
             /** Ids */
             ids: string[];
+        };
+        /**
+         * TakenIn
+         * @description What an NPC made of a character takes with it (horatio.npc_carrying): what is
+         *     ticked moves to the NPC, and the rest stays.
+         */
+        TakenIn: {
+            /**
+             * Bonds
+             * @default false
+             */
+            bonds: boolean;
+            /**
+             * Boons
+             * @default false
+             */
+            boons: boolean;
+            /**
+             * Equipment
+             * @default false
+             */
+            equipment: boolean;
+            /**
+             * Status
+             * @default false
+             */
+            status: boolean;
+            /**
+             * Titles
+             * @default false
+             */
+            titles: boolean;
         };
         /** TaleIn */
         TaleIn: {
@@ -60677,6 +60873,70 @@ export interface operations {
             };
         };
     };
+    preview_move_to_troupe_api_characters__character_id__move_to_troupe_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NpcMovePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_to_troupe_api_characters__character_id__move_to_troupe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NpcMoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     character_next_steps_api_characters__character_id__next_get: {
         parameters: {
             query?: never;
@@ -60739,7 +60999,7 @@ export interface operations {
             };
         };
     };
-    copy_as_npc_api_characters__character_id__npc_copy_post: {
+    npc_copy_preview_api_characters__character_id__npc_copy_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -60749,6 +61009,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NpcCopyPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    copy_as_npc_api_characters__character_id__npc_copy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TakenIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -63358,6 +63653,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CharacterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retire_as_npc_api_characters__character_id__retire_as_npc_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RetireAsNpcIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NpcCopyOut"];
                 };
             };
             /** @description Validation Error */

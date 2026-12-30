@@ -10,6 +10,7 @@ import type { TroupeOut } from "../api/types";
 import { Badge, Button, Card, CountBubble, Empty, ErrorText, Field, Input, Loading, PageTitle, Select } from "../components/ui";
 import { LinkButton } from "../components/LinkButton";
 import { useAction, useMe } from "../hooks";
+import { useLoaded } from "../loaded";
 import { BuildFor } from "./character/BuildFor";
 import { seenUpTo } from "./character/resultsSeen";
 import { standing } from "./characterList";
@@ -219,7 +220,8 @@ function YourTroupes({ troupes, heading }: { troupes: TroupeOut[]; heading: bool
 
 function TroupeWaiting({ troupe }: { troupe: TroupeOut }) {
   const waiting = useWaiting(troupe.id);
-  const total = waitingTotal(waiting.data);
+  const loaded = useLoaded(waiting);
+  const total = waitingTotal(loaded.data);
   return (
     <Card
       title={
@@ -231,14 +233,12 @@ function TroupeWaiting({ troupe }: { troupe: TroupeOut }) {
       }
       actions={troupe.my_role && <Badge tone="gold">{roleLabel(troupe.my_role)}</Badge>}
     >
-      {waiting.isPending ? (
-        <Loading />
-      ) : waiting.error ? (
-        <ErrorText error={waiting.error} />
-      ) : waiting.data.length === 0 ? (
+      {loaded.instead ? (
+        loaded.instead
+      ) : loaded.data.length === 0 ? (
         <p className="text-sm text-mist">Nothing waiting.</p>
       ) : (
-        <WaitingList lines={waiting.data} label={`Waiting on you in ${troupe.name}`} />
+        <WaitingList lines={loaded.data} label={`Waiting on you in ${troupe.name}`} />
       )}
     </Card>
   );

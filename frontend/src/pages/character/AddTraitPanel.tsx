@@ -23,6 +23,7 @@ import { applyFilter, byKind, countOf, filterChoices, quickPicks } from "./trait
 import { CategoryMark, HouseWording } from "../../components/TroupeChange";
 import { bookSummary } from "../../houseWording";
 import { DisciplineDots } from "../../components/AboutTrait";
+import { useLoaded } from "../../loaded";
 
 /** A new trait for the cart. */
 export type NewTrait = {
@@ -148,9 +149,10 @@ export function AddTraitPanel({
     queryFn: () =>
       unwrap(api.GET("/api/characters/{character_id}/free-choices", { params: { path: { character_id: character.id }, query: { category, name } } })),
   });
-  const offers = free.data ?? [];
+  const loaded = useLoaded(free);
+  const offers = loaded.data ?? [];
   // Not added until they are known, or it would go in with none chosen (#576).
-  const choicesKnown = free.data !== undefined;
+  const choicesKnown = loaded.data !== undefined;
   const body = { category, name, detail, rating: cat?.rated ? (fixed ?? rating) : null, teacher: asksTeacher ? teacher : "" };
   const priced = !!trait && !!cat?.rated && !asking && (body.rating ?? 0) >= 1;
   const quote = useQuote(character.id, priced, body);
@@ -382,10 +384,10 @@ export function AddTraitPanel({
               <Input value={teacher} onChange={(e) => setTeacher(e.target.value)} />
             </Field>
           )}
-          {free.error ? (
-            <ErrorText error={free.error} />
-          ) : !choicesKnown ? (
+          {free.isPending ? (
             <Loading compact label="Loading its choices…" />
+          ) : loaded.instead ? (
+            loaded.instead
           ) : (
             offers.length > 0 && (
               <>

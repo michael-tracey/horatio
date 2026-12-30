@@ -821,6 +821,11 @@ MESSAGES: dict[str, str] = {
     " retired character {original} as it stood; parts left out: {left_out}.",
     "character.copied_as_npc": "{actor} made the NPC {npc} from a copy of {character}, which"
     " stays as it was.",
+    "npc.copied_from_character.carrying": "{actor} made the NPC {character}, a copy of"
+    " @{from_handle}'s retired character {original} as it stood, which took its {carried};"
+    " parts left out: {left_out}.",
+    "character.copied_as_npc.carrying": "{actor} made the NPC {npc} from a copy of {character},"
+    " which took its {carried}.",
     "npc.stock_changed": "{actor} changed the Stock NPC {character}.",
     "npc.numbers_changed": "{actor} set the NPC {character}'s own numbers: {what}.",
     "npc.stock_item_member": "{actor} set who carries {item} in the Stock NPC group"
@@ -837,6 +842,11 @@ MESSAGES: dict[str, str] = {
     " with {xp} XP for its sheet{carried}.",
     "npc.claimed": "{actor} claimed the NPC {character} with a claim link, at home here and"
     " accepted, with {xp} XP for its sheet{carried}.",
+    # One that was a player's character before (horatio.npc_moves).
+    "npc.given.own_xp": "{actor} gave the NPC {character} to @{to_handle}, at home here and"
+    " accepted, going on from its own XP history{carried}.",
+    "npc.claimed.own_xp": "{actor} claimed the NPC {character} with a claim link, at home here"
+    " and accepted, going on from its own XP history{carried}.",
     "npc.claim_link_made": "{actor} made a claim link for the NPC {character}.",
     "npc.claim_link_remade": "{actor} made a new claim link for the NPC {character}, replacing"
     " the old one.",
@@ -1213,6 +1223,8 @@ MESSAGES: dict[str, str] = {
     " their merged accounts: {error}",
     "character.moved": "The custodian, {actor}, moved {character} from @{from_handle} to"
     " @{to_handle}: {reason}",
+    "character.moved_to_troupe": "The custodian, {actor}, moved {character} from"
+    " @{from_handle} to {troupe}, as an NPC of the troupe: {reason}",
     "character.domitor": "{actor} made {domitor} {character}'s domitor, of {clan}; discipline"
     " dots {disciplines}.",
     "embrace.step": "{actor} Embraced {character}, {step}: {summary} ({xp} XP).",

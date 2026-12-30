@@ -218,7 +218,9 @@ def comings_and_goings(
         home = m.approved_version_id is not None
         npc = character is not None and character.kind == "npc"
         joined = "Accepted as home" if home else "Joined as a visitor"
-        label = "Added as an NPC" if npc else joined
+        # One accepted as a player's character, and moved to the troupe since
+        # (horatio.npc_moves), joined as that.
+        label = "Added as an NPC" if npc and not home else joined
         original = copies.get(m.character_id)
         events.append(
             Event(
@@ -230,7 +232,10 @@ def comings_and_goings(
                 label=label,
                 detail=f"A copy of {original}, retired" if original else "",
                 at=m.joined_at,
-                public=m.character_id in listed,
+                # A copy's coming is staff's to tell, by listing it themselves: not told
+                # when only a title it took lists it (#1712).
+                public=m.character_id in listed
+                and (original is None or (character is not None and character.on_whos_who)),
                 npc=npc,
             )
         )

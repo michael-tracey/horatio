@@ -13,6 +13,7 @@ import { pageLabel } from "../../components/TraitInfo";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { statusLink } from "../rules/rulesBrowser";
 import { aliasText, titleGives, titleGroups } from "../troupe/titleGroups";
 import { datedBanText, sectDatesText } from "./status";
@@ -61,8 +62,9 @@ function useTitles(characterId: string) {
  */
 export function TitlesCard({ character }: { character: CharacterOut }) {
   const titles = useTitles(character.id);
-  if (!titles.data) return titles.error ? <ErrorText error={titles.error} /> : null;
-  const t = titles.data;
+  const loaded = useLoaded(titles);
+  if (loaded.instead) return titles.isPending ? null : loaded.instead;
+  const t = loaded.data;
   const active = t.held.find((h) => h.active) ?? null;
   return (
     <Card

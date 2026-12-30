@@ -9,6 +9,7 @@ import { useOnline } from "../offline/connection";
 import { NeedsConnection } from "../offline/NeedsConnection";
 import { pipGroups } from "../ratings";
 import { openTab, tabOpens, textOf, useTitle } from "../title";
+import { useFollowNow } from "./LinkNow";
 import { RowChevron } from "./RowChevron";
 import { SectionPicker } from "./SectionPicker";
 
@@ -243,18 +244,6 @@ export function Loader({ compact = false, label = "Loading…" }: { compact?: bo
   );
 }
 
-/**
- * What a query found, once it has: the loader until then, and its error if it
- * failed. So a screen never says there is nothing before it knows (#568):
- * `<Loaded query={list}>{(items) => (items.length ? … : <Empty>None yet.</Empty>)}</Loaded>`.
- * For a query that runs; one waiting on something (not enabled) would load for ever.
- */
-export function Loaded<T>({ query, compact, children }: { query: { data: T | undefined; error: unknown }; compact?: boolean; children: (data: T) => ReactNode }) {
-  if (query.data !== undefined) return <>{children(query.data)}</>;
-  if (query.error) return <ErrorText error={query.error} />;
-  return <Loading compact={compact} />;
-}
-
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-4 text-sm text-mist">{children}</p>;
 }
@@ -303,8 +292,9 @@ export function CountBubble({ count, label }: { count: number; label: string }) 
  * built, #774) out of its group's "waiting" total. */
 /** A tab: `also` is another address under which it shows as open (see `tabOpens`).
  * `ariaLabel` names it for a screen reader when its label alone doesn't say enough
- * (a tab that leaves the page, #922). */
-export type Tab = { to: string; label: string; ariaLabel?: string; end?: boolean; also?: string; count?: number; countLabel?: string; countInGroup?: boolean };
+ * (a tab that leaves the page, #922). `now` is for `PageTabs` that carry the page's choices
+ * (see `LinkNow`). */
+export type Tab = { to: string; now?: () => string; label: string; ariaLabel?: string; end?: boolean; also?: string; count?: number; countLabel?: string; countInGroup?: boolean };
 
 /** How wide the fade is at an edge of a tab bar with more beyond it: as wide as the chevron over it. */
 const FADE_PX = 40;
@@ -522,12 +512,14 @@ export function PageTabs({ label, tabs, className, scrolls = false }: { label: s
   const row = useTabRow<HTMLDivElement>();
   const { pathname } = useLocation();
   useTitle(openTab(tabs, pathname)?.label, nav);
+  const follow = useFollowNow();
   const box = (
     <div className={cx("inline-flex gap-0.5 rounded-md border border-ash bg-night p-0.5", scrolls ? "shrink-0 sm:max-w-full sm:flex-wrap" : "max-w-full flex-wrap")}>
       {tabs.map((t) => (
         <NavLink
           key={t.to}
           to={t.to}
+          onClick={follow(t)}
           end={t.end}
           className={({ isActive }) =>
             // At least 40 px each way on a touch screen.

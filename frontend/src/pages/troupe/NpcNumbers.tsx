@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "../../api/client";
-import { Button, Card, ErrorText, Field, Input, Loading } from "../../components/ui";
+import { Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { useDraft } from "../../draft";
 import { useAction } from "../../hooks";
+import { useLoaded } from "../../loaded";
 import { bodyOf, bookHint, formOf, newTrack, takeIn, type NpcNumbers, type Source } from "./npcNumbers";
 
 const BOXES_MAX = 100;
@@ -21,6 +22,7 @@ export function NpcNumbersCard({ characterId, source, members = 1 }: { character
     queryKey: ["npc-numbers", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/npc/numbers", { params: { path: { character_id: characterId } } })),
   });
+  const loaded = useLoaded(numbers, { compact: true });
   return (
     <Card title="Its own numbers">
       <p className="mb-3 text-sm text-mist">
@@ -28,12 +30,10 @@ export function NpcNumbersCard({ characterId, source, members = 1 }: { character
         {members > 1 && " Each member of the group has these."}
         {source === "sheet" && " They go if you give it to a player."}
       </p>
-      {numbers.data ? (
-        <NumbersForm key={characterId} characterId={characterId} numbers={numbers.data} source={source} members={members} />
-      ) : numbers.error ? (
-        <ErrorText error={numbers.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : (
-        <Loading compact />
+        <NumbersForm key={characterId} characterId={characterId} numbers={loaded.data} source={source} members={members} />
       )}
     </Card>
   );

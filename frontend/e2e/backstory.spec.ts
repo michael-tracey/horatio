@@ -329,13 +329,28 @@ test("an answer to the troupe's questions typed just before leaving is saved: by
   await p.reload();
   await expect(box).toHaveValue("A weaver in Cork, then Dublin");
 
+  // A signal that is lost before the page has heard: the answer is tried as she goes Back, so it asks (#1740).
+  const answers = "**/backstory/answers/**";
+  await p.route(answers, (route) => route.abort("internetdisconnected"));
+  await box.click();
+  await p.keyboard.press("Control+End");
+  await p.keyboard.type(", or Paris");
+  await p.evaluate(() => history.back());
+  const leaving = p.getByRole("dialog", { name: "Leave this page?" });
+  await expect(leaving).toBeVisible();
+  await leaving.getByRole("button", { name: "Cancel" }).click();
+  await expect(box).toHaveValue("A weaver in Cork, then Dublin, or Paris");
+  await p.unroute(answers);
+  await box.fill("A weaver in Cork, then Dublin");
+  await expect.poll(() => kept(vera)).toBe("A weaver in Cork, then Dublin");
+  await expect(p.getByText("All answers saved.")).toBeVisible();
+
   // With no signal it can't be saved, so Back asks, and Cancel keeps the words, to save once the signal is back.
   await box.click();
   await p.keyboard.press("Control+End");
   await p.context().setOffline(true);
   await p.keyboard.type(". Then Paris");
   await p.evaluate(() => history.back());
-  const leaving = p.getByRole("dialog", { name: "Leave this page?" });
   await expect(leaving).toBeVisible();
   await p.screenshot(shots("backstory-answer-unsaved"));
   await leaving.getByRole("button", { name: "Cancel" }).click();

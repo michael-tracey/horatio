@@ -36,6 +36,7 @@ const CHECKED: Record<string, number> = {
   "pages/news/StoryPlace.tsx": 1, // nothing shown till the maps are in
   "pages/news/PostsSection.tsx": 1, // isPending first
   "pages/nominations/NominationsAbout.tsx": 1, // nothing shown for none
+  "pages/play/HarpyLedgerPage.tsx": 1, // useLoaded's `instead` first
   "pages/play/OnOthers.tsx": 1, // "No one else" only once answered
   "pages/play/Others.tsx": 1, // "No one" only once answered
   "pages/play/QuickStock.tsx": 1, // a menu's options

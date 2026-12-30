@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
-import { Badge, Button, Card, ErrorText, Field, Input, Loaded } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input } from "../../components/ui";
+import { Loaded } from "../../loaded";
 import { useToast } from "../../components/Toast";
 import { useDates } from "../../dates";
 import { useDraft } from "../../draft";

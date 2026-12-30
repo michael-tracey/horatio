@@ -12,7 +12,7 @@ import { InfoButton } from "../../components/InfoButton";
 import { LogList } from "../../components/LogList";
 import { Markdown } from "../../components/Markdown";
 import { useToast } from "../../components/Toast";
-import { Badge, Button, Card, Empty, ErrorText, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Input, Select } from "../../components/ui";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { BackLink } from "../../components/BackLink";
 import { SectionLabel } from "../../components/Headings";
@@ -337,6 +337,7 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
     queryKey: ["location", locationId],
     queryFn: () => unwrap(api.GET("/api/locations/{location_id}", { params: { path: { location_id: locationId } } })),
   });
+  const loaded = useLoaded(location);
   const remove = useAction(async () => {
     await unwrap(api.DELETE("/api/locations/{location_id}", { params: { path: { location_id: locationId } } }));
     navigate(back);
@@ -346,20 +347,18 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
   return (
     <div className="flex flex-col gap-4">
       <BackLink label="All locations" to={back} className="self-start" />
-      {location.isPending ? (
-        <Loading />
-      ) : location.error ? (
-        <ErrorText error={location.error} />
+      {loaded.instead ? (
+        loaded.instead
       ) : (
         <>
           <Warnings warnings={warnings} />
           {editing ? (
-            <Card title={`Edit ${location.data.name}`}>
+            <Card title={`Edit ${loaded.data.name}`}>
               <LocationForm
                 troupeId={troupeId}
                 catalogue={catalogue}
                 others={locations.filter((l) => l.id !== locationId)}
-                location={location.data}
+                location={loaded.data}
                 onSaved={(_, w) => {
                   setWarnings(w);
                   setEditing(false);
@@ -369,44 +368,44 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
             </Card>
           ) : (
             <Record
-              location={location.data}
+              location={loaded.data}
               catalogue={catalogue}
               onEdit={() => setEditing(true)}
-              onQuest={questsOn && location.data.when !== "ended" ? () => navigate(`/troupes/${troupeId}/quests/new?location=${locationId}`) : undefined}
+              onQuest={questsOn && loaded.data.when !== "ended" ? () => navigate(`/troupes/${troupeId}/quests/new?location=${locationId}`) : undefined}
             />
           )}
-          {!editing && <OnTheMap location={location.data} />}
-          {!editing && <Dated location={location.data} />}
-          {location.data.haven_over && (
+          {!editing && <OnTheMap location={loaded.data} />}
+          {!editing && <Dated location={loaded.data} />}
+          {loaded.data.haven_over && (
             <Card title="Too many advantages">
-              <p className="text-sm text-blood-bright">{location.data.haven_over}</p>
+              <p className="text-sm text-blood-bright">{loaded.data.haven_over}</p>
             </Card>
           )}
-          {location.data.forfeit && (
+          {loaded.data.forfeit && (
             <Card title="Forfeit">
-              <p className="text-sm text-blood-bright">{location.data.forfeit}</p>
+              <p className="text-sm text-blood-bright">{loaded.data.forfeit}</p>
               <Button className="mt-2" variant="danger" disabled={forfeit.isPending} onClick={() => forfeit.mutate(undefined)}>
                 Confirm: nobody controls it now
               </Button>
               <ErrorText error={forfeit.error} />
             </Card>
           )}
-          {location.data.negatives.length > 0 && !editing && (
+          {loaded.data.negatives.length > 0 && !editing && (
             <Card title="Remove a negative">
-              <RemoveNegative troupeId={troupeId} location={location.data} />
+              <RemoveNegative troupeId={troupeId} location={loaded.data} />
             </Card>
           )}
           {!editing && (
             <Card title="Who has held it">
               <p className="mb-2 text-xs text-mist">Only staff see this. Horatio keeps each controller as they change.</p>
-              <LocationHolders location={location.data} characters={catalogue.characters} />
+              <LocationHolders location={loaded.data} characters={catalogue.characters} />
             </Card>
           )}
-          {!editing && <Breaches location={location.data} catalogue={catalogue} />}
-          {location.data.subsidiaries.length > 0 && (
+          {!editing && <Breaches location={loaded.data} catalogue={catalogue} />}
+          {loaded.data.subsidiaries.length > 0 && (
             <Card title="Subsidiaries">
               <ul className="flex flex-col gap-1 text-sm">
-                {location.data.subsidiaries.map((s) => (
+                {loaded.data.subsidiaries.map((s) => (
                   <li key={s.id}>
                     <Link to={`${back}/${s.id}`} className="text-gold hover:text-parchment">
                       {s.name}
@@ -418,18 +417,18 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
                   </li>
                 ))}
               </ul>
-              {location.data.not_counted && location.data.when !== "ended" && <p className="mt-2 text-xs text-mist">Its controller has it free: {location.data.not_counted}, outside the control limit.</p>}
+              {loaded.data.not_counted && loaded.data.when !== "ended" && <p className="mt-2 text-xs text-mist">Its controller has it free: {loaded.data.not_counted}, outside the control limit.</p>}
             </Card>
           )}
           <Card title="Log">
-            {location.data.log.length ? <LogList entries={location.data.log} /> : <Empty>Nothing yet.</Empty>}
+            {loaded.data.log.length ? <LogList entries={loaded.data.log} /> : <Empty>Nothing yet.</Empty>}
           </Card>
           <div>
             <Button
               variant="danger"
               disabled={remove.isPending}
               onClick={async () => {
-                const ask = { title: `Remove ${location.data.name} from the troupe's locations?`, body: "Its log stays in the troupe's log.", action: "Remove" };
+                const ask = { title: `Remove ${loaded.data.name} from the troupe's locations?`, body: "Its log stays in the troupe's log.", action: "Remove" };
                 if (await confirmed(ask)) remove.mutate(undefined);
               }}
             >

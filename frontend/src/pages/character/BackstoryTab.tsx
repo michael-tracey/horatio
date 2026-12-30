@@ -7,6 +7,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { CardHeading } from "../../components/Headings";
 import { Badge, Button, Card, ErrorText, Field, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import { headings } from "../../markdown";
 import { useLoaded } from "../../loaded";
@@ -236,7 +237,7 @@ export function BackstoryReview({ characterId, backstory: b }: { characterId: st
   const path = { params: { path: { character_id: characterId } } };
   const feedback = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/backstory/feedback", { ...path, body: { body, section } }));
-    setBody("");
+    setBody((now) => sinceSent(now, body));
   });
   const approve = useAction(() => unwrap(api.POST("/api/characters/{character_id}/backstory/approve", { ...path, body: { version: b.version, note } })));
 

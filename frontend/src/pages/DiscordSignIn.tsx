@@ -5,6 +5,7 @@ import { api, ApiError, unwrap } from "../api/client";
 import type { components } from "../api/schema";
 import { Button, ErrorText, Field, Input, Loading } from "../components/ui";
 import { useAction, useMe } from "../hooks";
+import { useLoaded } from "../loaded";
 import { useNext, withNext } from "../next";
 import { Shell } from "./SignIn";
 import { page } from "../navigate";
@@ -79,21 +80,22 @@ export function DiscordSignUpPage() {
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
+  const loaded = useLoaded(waiting);
 
   if (me.data) return <Navigate to={next ?? "/characters"} replace />;
   return (
     <Shell title="Sign up with Discord">
       {waiting.isPending ? (
         <Loading />
-      ) : waiting.error ? (
+      ) : loaded.instead ? (
         <div className="flex flex-col gap-4">
-          <ErrorText error={waiting.error} />
+          {loaded.instead}
           <Link to={withNext("/sign-up", next)} className="text-center text-sm text-gold underline">
             Start again
           </Link>
         </div>
       ) : (
-        <DiscordSignUpForm said={waiting.data} />
+        <DiscordSignUpForm said={loaded.data} />
       )}
     </Shell>
   );

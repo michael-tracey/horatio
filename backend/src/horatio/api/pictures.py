@@ -23,7 +23,7 @@ from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User
 from horatio.notifications import notify
-from horatio.permissions import playable_character, visible_character
+from horatio.permissions import can_view_character, playable_character, visible_character
 
 router = APIRouter(prefix="/characters/{character_id}", tags=["pictures"])
 
@@ -166,7 +166,8 @@ def crop_picture(
 
 @router.delete("/picture", status_code=status.HTTP_204_NO_CONTENT)
 def remove_picture(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> None:
-    """Take the picture away. Whoever uploaded it is told, unless it was them."""
+    """Take the picture away. Whoever uploaded it is told, unless it was them, or they
+    don't see the character any more."""
     character = changeable(db, user, character_id)
     if character.picture_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The character has no picture.")
@@ -177,10 +178,11 @@ def remove_picture(character_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
     character.picture_at = None
     troupe_id = log_troupe(character)
     record(db, user, "picture.removed", troupe_id=troupe_id, character_id=character.id)
-    if uploader is not None and uploader != user.id:
+    told = db.get(User, uploader) if uploader is not None and uploader != user.id else None
+    if told is not None and can_view_character(db, told, character):
         notify(
             db,
-            [uploader],
+            [told.id],
             "picture.removed",
             f"{user.display_name} removed {character.name}'s picture.",
             f"/characters/{character.id}",

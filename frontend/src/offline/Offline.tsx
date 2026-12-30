@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
-import { api, unwrap } from "../api/client";
+import { api, ApiError, unwrap } from "../api/client";
 import type { CharacterListOut, Me, TapIn as Tap } from "../api/types";
 import { Dialog } from "../components/Dialog";
 import { Button, ErrorText } from "../components/ui";
@@ -11,7 +11,7 @@ import { isNoAnswer, useOnline } from "./connection";
 import { dropSent, keeping, keepsQuery, markAsked, mineOf, setKeeping, setKeptFor, tapsWaiting, waitingTaps, wasAsked, type Keeping } from "./keep";
 import { notepadSaved, waitingNotepads } from "../pages/play/notepad";
 import { stopPushHere } from "./push";
-import { choicesChanged, dropRestored, forget, keptIndex, keptOld, keptSummary, keptVersion, refresh, removeKept, save, saveScenes, scenesTouched, subscribe, type KeptIndex, type KeptSummary } from "./store";
+import { checkScenes, choicesChanged, dropRestored, forget, heardAnswer, heardRefusal, keptIndex, keptOld, keptSummary, keptVersion, refresh, removeKept, save, saveScenes, scenesTouched, screenLeft, subscribe, type KeptIndex, type KeptSummary } from "./store";
 
 /** This person's choice on this device, kept up to date as it changes. */
 export function useKeepChoice(userId: string | undefined): Keeping | null {
@@ -77,12 +77,20 @@ export function useKeptOnDevice() {
       );
     };
     const unsubscribe = client.getQueryCache().subscribe((event) => {
-      if (event.type !== "updated" || event.action.type !== "success") return;
       const key = event.query.queryKey;
+      if (event.type === "observerRemoved") screenLeft(client, event.query);
+      if (event.type !== "updated") return;
+      // What is no longer theirs goes at once, before the signal can (#1737).
+      if (event.action.type === "error") void heardRefusal(client, id, key, event.action.error).catch(() => undefined);
+      if (event.action.type !== "success") return;
+      heardAnswer(key);
       // A kept troupe's scenes follow what its staff see online: a new pin, a card's taps (#503).
       for (const troupeId of scenesTouched(key)) later(`scenes:${troupeId}`, () => saveScenes(client, id, troupeId));
       const list = client.getQueryData<CharacterListOut[]>(["characters"]);
-      if (list && !keepsQuery(key, mineOf(list, id))) return;
+      const mine = list && mineOf(list, id);
+      if (mine && !keepsQuery(key, mine)) return;
+      // A kept character isn't on their list any more: it goes now, before the signal can (#1737).
+      if (mine && key[0] === "characters" && keptSummary()?.characters.some((c) => !mine.characters.has(c.id))) void save(client, id).catch(() => undefined);
       later("person", () => save(client, id));
     });
     return () => {
@@ -97,6 +105,8 @@ export function useKeptOnDevice() {
     if (!now && Date.now() - lastRefresh < REFRESH_EVERY) return;
     lastRefresh = Date.now();
     if (now) oldRefreshed = true;
+    // Whether the scenes kept here are still theirs to open: nothing else asks until one is opened (#1737).
+    void checkScenes(client, id).catch(() => undefined);
     void refresh(client, id).catch(() => {
       // No answer at all (the connection dropped again): try again when it's back.
       if (now) oldRefreshed = false;
@@ -181,6 +191,7 @@ export function OfflineStrip() {
  * notepad left unsaved (#1410).
  */
 export function useSendWaiting() {
+  const client = useQueryClient();
   const me = useMe();
   const online = useOnline();
   const signedIn = !!me.data;
@@ -193,8 +204,13 @@ export function useSendWaiting() {
         try {
           await unwrap(api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: taps as Tap[] } }));
           dropSent(characterId, taps.map((t) => t.id));
-        } catch {
-          // Left for the Play View, which says what went wrong.
+        } catch (error) {
+          // Left for the Play View, which says what went wrong. Refused, is the character still
+          // theirs? If not, what is kept of it goes (useKeptOnDevice).
+          if (error instanceof ApiError && [403, 404, 410].includes(error.status)) {
+            const path = { params: { path: { character_id: characterId } } };
+            await client.fetchQuery({ queryKey: ["play", characterId], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/play", path)) }).catch(() => undefined);
+          }
         }
       }
       for (const { characterId, text } of waitingNotepads()) {
@@ -210,7 +226,7 @@ export function useSendWaiting() {
     return () => {
       stopped = true;
     };
-  }, [signedIn, online]);
+  }, [client, signedIn, online]);
 }
 
 /** Signing out clears what is kept here for the person, asking first if taps haven't been

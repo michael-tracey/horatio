@@ -1926,6 +1926,58 @@ test("kept on the phone, a player's character opens with no signal: the sheet, t
   expect(left).toBeNull();
 });
 
+test("a character kept on the phone stops opening with no signal once the phone has heard it is no longer theirs, and never for a fault of the server's (#1737)", async ({ browser }) => {
+  const { page: p } = await person(browser, "offline-lost", { serviceWorkers: "allow", storageState: { cookies: [], origins: [] } });
+  const question = p.getByRole("dialog", { name: "Your own phone?" });
+  const id = await builtVampire(p, "Lanternjaw", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  await question.getByRole("button", { name: "Yes, keep them here" }).click();
+  await expect(question).toBeHidden();
+  await p.goto("/account/device");
+  await p.getByRole("button", { name: "Update now" }).click();
+  await expect(p.getByRole("group", { name: "Kept on this device" })).toContainText("Kept here now: Lanternjaw");
+  await p.evaluate(async () => void (await navigator.serviceWorker.ready));
+  const name = p.getByRole("heading", { name: "Lanternjaw" });
+  const header = p.getByRole("status").filter({ hasText: /Saving|Saved|Offline/ });
+
+  // The server is having trouble: the copy stays, and opens with no signal, with a tap to send.
+  const trouble = { status: 503, json: { detail: "Down for a moment." } };
+  await p.route(`**/api/characters/${id}/**`, (route) => route.fulfill(trouble));
+  const refused = p.waitForResponse((r) => r.url().endsWith(`/characters/${id}/play`) && r.status() === 503);
+  await p.goto(`/play/characters/${id}`);
+  await refused;
+  await expect(name).toBeVisible();
+  await p.context().setOffline(true);
+  await p.reload();
+  await expect(name).toBeVisible();
+  await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
+  await expect(header).toContainText("Offline, 1 tap waiting");
+
+  // It has moved to another player: with signal the phone hears so, and says the tap is lost.
+  await p.unrouteAll();
+  const gone = { status: 404, json: { detail: "No such character." } };
+  await p.route(`**/api/characters/${id}`, (route) => route.fulfill(gone));
+  await p.route(`**/api/characters/${id}/**`, (route) => route.fulfill(gone));
+  await p.route("**/api/characters", (route) => route.fulfill({ json: [] }));
+  await p.context().setOffline(false);
+  await expect(name).toHaveCount(0, { timeout: 40_000 });
+  await expect(p.getByText("Some taps could not be saved: No such character.")).toBeVisible({ timeout: 20_000 });
+
+  // No signal again: neither it nor its name is on the phone.
+  await p.context().setOffline(true);
+  await p.reload();
+  await expect(p.getByText(/needs a connection/).first()).toBeVisible();
+  await expect(p.getByText("Lanternjaw")).toHaveCount(0);
+  await p.screenshot(shots("offline-lost"));
+  await p.goto("/characters");
+  await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
+  await expect(p.getByText("Lanternjaw")).toHaveCount(0);
+  await p.context().setOffline(false);
+});
+
 test("online only, nothing is kept: with no signal, the app says it needs a connection (#502)", async ({ browser }) => {
   // A browser that answered "No, online only" (the suite's), with the service worker.
   const { page: p } = await person(browser, "offline-borrow", { serviceWorkers: "allow" });
@@ -3587,4 +3639,41 @@ test("a flaw held without whom it is about: the sheet asks for it, then the shee
   await p.getByRole("tab", { name: "Pools" }).click();
   await expect(p.getByText(/forced to work with Tremere/i).first()).toBeVisible();
   await expect(p.getByText(/someone you're intolerant of/i)).toHaveCount(0);
+});
+
+test("a Play View stays with its waiting tap through a fault of the server's, and goes once the character is refused, saying the tap is lost (#1717)", async ({ browser }) => {
+  const { page: p } = await person(browser, "play-refused");
+  await p.getByLabel("Name").fill("Candlewick");
+  await p.getByRole("button", { name: "Create" }).click();
+  await expect(p.getByRole("heading", { name: "Concept" })).toBeVisible();
+  const id = new URL(p.url()).pathname.split("/")[2]!;
+  await p.goto(`/play/characters/${id}?tab=tracker`);
+  const name = p.getByRole("heading", { name: "Candlewick" });
+  await expect(name).toBeVisible();
+
+  // The server is having trouble: what is on the screen stays, and a tap waits.
+  let status = 500;
+  let asked = 0;
+  const refuse = (detail: string) => ({ status, contentType: "application/json", body: JSON.stringify({ detail }) });
+  await p.route(`**/api/characters/${id}/play`, (route) => {
+    asked += 1;
+    return route.fulfill(refuse(status === 500 ? "The server is having a moment." : "This character isn't yours."));
+  });
+  await p.route(`**/api/characters/${id}/play/taps`, (route) => route.fulfill(refuse(status === 500 ? "The server is having a moment." : "This character isn't yours.")));
+  await p.getByRole("button", { name: "Spend Blood", exact: true }).click();
+  const header = p.getByRole("status").filter({ hasText: /Saving|Saved|Offline/ });
+  await expect(header).toContainText("1 tap waiting");
+  // Asked again, as on coming back to it.
+  await p.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => asked, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect(name).toBeVisible();
+  await expect(header).toContainText("1 tap waiting");
+
+  // No longer theirs: it goes, and the header says what became of the tap.
+  status = 403;
+  await p.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await expect(name).toHaveCount(0, { timeout: 40_000 });
+  await expect(p.getByText("This character isn't yours.", { exact: true })).toBeVisible();
+  await expect(p.getByText("Some taps could not be saved: This character isn't yours.")).toBeVisible({ timeout: 20_000 });
+  await p.screenshot(shots("play-refused"));
 });

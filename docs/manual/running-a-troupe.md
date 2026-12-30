@@ -357,6 +357,7 @@ Giving it makes it the player's character, at home in your troupe and already ac
 
 - its sheet as it stands becomes its accepted sheet, so later changes go through your approvals and [free changes](#free-changes) as any new character's do;
 - its XP balances: each trait's dots are bought at your troupe's prices, and an **Imported** award gives that much, so nothing is left unspent. A trait your costs don't price is kept as free dots;
+- an NPC that was a player's character before the custodian [moved it to your troupe](custodian.md#moving-a-character-to-its-troupe-as-an-npc) goes on from its own XP history instead, with its unspent XP as it was. Only the dots you added since are bought, with an award that pays for them;
 - XP the player had banked elsewhere goes in **Unspent XP to carry over**, as its own entry with your reason. Neither is checked against your [XP floor and ceiling](#xp-settings);
 - any [numbers you set on it](#an-npcs-own-numbers) as an NPC go, and it has what its sheet gives it;
 - it leaves the NPCs and shows among the player characters, and on the Who's Who as a player's character. A Retainer linked to it is unlinked, with a line in its owner's log;
@@ -376,7 +377,7 @@ For someone who hasn't signed up yet, send a **claim link** instead:
 
 While a link is out, the NPC's row says **Claim link out**. **Claim link…** shows when it expires and who made it; **Cancel the link** stops it working, and **Make a new link** replaces it. Giving the NPC directly also ends its link.
 
-A character given to the wrong person is put right by the custodian [moving it to the right player](custodian.md#moving-a-character-to-another-player). It can't be turned back into an NPC.
+A character given to the wrong person is put right by the custodian [moving it to the right player](custodian.md#moving-a-character-to-another-player), or [back to your troupe as an NPC](custodian.md#moving-a-character-to-its-troupe-as-an-npc).
 
 ### Assigning an NPC to play
 
@@ -400,12 +401,29 @@ Every assignment and every removal, whatever caused it, is in the NPC's log and 
 
 ### Making an NPC of a retired character
 
-When a player's character turns villain, or its player can no longer run it, staff can take a copy of it to play as an NPC. Only a retired character can be copied, however it left: Final Death too, as a character believed dead may not be. Its home troupe's storytellers and assistant storytellers can do it, from **⋯ › Make an NPC…** on its row of the Roster (take off the **Is active** filter to see retired characters) or on its own page.
+When a player's character turns villain, or its player can no longer run it, staff can take a copy of it to play as an NPC. Its home troupe's storytellers and assistant storytellers can do it:
+
+- **If it is retired already**, however it left (Final Death too, as a character believed dead may not be): **⋯ › Make an NPC…** on its row of the Roster (take off the **Is active** filter to see retired characters) or on its own page.
+- **If it is still in play**, retire it and make the NPC in one step: **⋯ › Retire and make an NPC…** on its own page. Say why it left, add a note, and choose whether the Who's Who lists it, as its player would. If either part can't be done, neither is. Retiring a character without making an NPC of it stays its player's to do.
+
+What happens:
 
 - The troupe gets a new sheeted NPC named **[NPC] *name***, so it doesn't collide with the original. It has the original's sheet as it stands (clan, sect, disciplines, merits and flaws, backgrounds, Humanity or Path), its sire, backstory and picture.
-- The original stays as it is, retired, in its player's characters. Changing one never changes the other.
-- Its boons, blood bonds, titles, status, equipment, Retainers' records and Who's Who listing stay with the original: give the NPC what it needs by hand. The NPC starts off the Who's Who, with no XP history.
-- Its player isn't told, so a turn to villainy can stay a surprise in play. The NPC's log, the original's log and the troupe log say who made the copy and when; the player's own view of the original's log leaves it out.
+- The original stays retired, in its player's characters. Changing one never changes the other.
+- Its Retainers' records and Who's Who listing stay with the original. The NPC has no XP history, and starts off the Who's Who unless it takes a title.
+
+**What the NPC takes.** Tick what should move from the original to the NPC. All of it is off to start, and what you leave stays with the original. The dialog says what players could notice:
+
+- **Titles**: those it holds in your troupe. A retired character gives up its titles, so this is for one still in play. Everyone sees the name go on holding them, on the Who's Who and in the court history, now with no player named.
+- **Status** and **Equipment**: its player can see that they're gone from their character. A Boonbreaker's mark, and the Disgraced it gave, stay with the original.
+- **Standing boons**: those in your ledger, on either side. The other side and the Harpy see them stand as before.
+- **Blood bonds**: those your troupe keeps, on either side. They neither fade nor end if the original met Final Death, and one already fading is felt again. The other side sees no change. A ghoul of your troupe bound to it as its domitor has the NPC as its domitor from then on: its clan and disciplines stay the same, and its player isn't told.
+
+Players see the name of whoever holds a title, a boon or a bond. So an NPC that takes any of those is named as the original is, without **[NPC]**: go by its **NPC** badge.
+
+**What its player is told.** If you retire it, they're told that you did, and why. They're never told of the NPC, so a turn to villainy can stay a surprise in play. The NPC's log, the original's log and the troupe log say who made the copy, when, and what it took; the player's own view of the original's log leaves it out.
+
+To make the character itself an NPC, leaving its player nothing, ask the custodian to [move it to your troupe](custodian.md#moving-a-character-to-its-troupe-as-an-npc).
 
 ### Archiving or deleting an NPC
 
@@ -2002,7 +2020,7 @@ With signal, kept scenes follow what you see: a scene you open, a character you 
 
 With no signal, the Scenes page and every kept scene open as usual. Tap the cards as ever: the taps wait on the phone, and a line under the header says how old the scenes are and how many taps are waiting. When the phone gets signal again they're sent. Two storytellers tapping the same NPC on two phones both count, in the order they were tapped. Changing a scene needs signal: making, renaming or removing one, and putting a character in or taking one out, all say **Needs a connection**. A scene made after you kept them says it isn't kept on this phone. No other staff screen works without signal.
 
-Kept scenes are listed in **This device**, each troupe with its own **Remove**. Turning **Keep my characters on this device** off, or signing out, removes them.
+Kept scenes are listed in **This device**, each troupe with its own **Remove**. Turning **Keep my characters on this device** off, or signing out, removes them. So does leaving the troupe's staff: they go from your phone the next time it has signal.
 
 ### Resetting after the game
 
