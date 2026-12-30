@@ -1,11 +1,12 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { ConversationMessagesOut, ConversationOut, MessageOut } from "../../api/types";
 import { Markdown } from "../../components/Markdown";
 import { Badge, Button, Card, Empty, ErrorText, Field, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
-import { useAction } from "../../hooks";
+import { useAction, useLeaveWarning } from "../../hooks";
+import { useSaves } from "../../savesItself";
 import { lazyPart } from "../../staleBuild";
 import { ACCEPT, MAX_BYTES } from "../news/PostForm";
 import { useLoaded } from "../../loaded";
@@ -133,27 +134,49 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
   const [blank, setBlank] = useState(false);
   const [as, setAs] = useState(draft?.character_id ?? data.write_as[0]?.id ?? "");
   const [tooBig, setTooBig] = useState(false);
+  // The same, up to date at once, and as the server has it.
+  const written = useRef(text);
   const saved = useRef(draft?.text ?? "");
+  const write = (now: string) => {
+    written.current = now;
+    setText(now);
+  };
   // While the message is being sent or thrown away, no draft of it is kept; then what was typed since is.
-  const leaving = useRef(false);
+  const going = useRef<Promise<unknown> | null>(null);
   const [left, setLeft] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const body = (written = text) => ({ text: written, character_id: as || null });
   // Kept quietly: the messages aren't asked for again for a draft only its writer sees.
-  const keep = useMutation({ mutationFn: (written: string) => unwrap(api.PUT("/api/conversations/{conversation_id}/draft", { ...path, body: body(written) })) });
+  const client = useQueryClient();
+  const keep = useMutation({
+    // One at a time, in the order written.
+    scope: { id: `conversation-draft-${c.id}` },
+    mutationFn: (words: string) => unwrap(api.PUT("/api/conversations/{conversation_id}/draft", { ...path, body: body(words) })),
+    onSuccess: (draft, words) => {
+      saved.current = words;
+      // For when they come back to it: the box opens with what is kept here.
+      client.setQueriesData<ConversationMessagesOut>({ queryKey: ["conversations", "messages", c.id] }, (old) => old && { ...old, draft });
+    },
+  });
+  const saves = useSaves<string>();
+  const keepNow = () => {
+    const words = written.current;
+    if (!going.current && words !== saved.current && !saves.onItsWay(words)) saves.sending(words, keep.mutateAsync(words));
+  };
   /** Send or throw away what is written: it goes from the box as soon as the server has done so, and what was typed since stays (#1718). */
   const letGo = async (go: () => Promise<unknown>) => {
-    leaving.current = true;
+    const answer = go();
+    going.current = answer;
     try {
-      await go();
+      await answer;
       saved.current = "";
       if (box.current) box.current.emptyOf(text);
       else {
-        setText("");
+        write("");
         setBlank(true);
       }
     } finally {
-      leaving.current = false;
+      going.current = null;
       setLeft((n) => n + 1);
     }
   };
@@ -178,13 +201,15 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
   const remove = useAction((name: string) => unwrap(api.DELETE("/api/conversations/{conversation_id}/draft/pictures/{name}", { params: { path: { conversation_id: c.id, name } } })));
   useEffect(() => {
     if (text === saved.current) return;
-    const timer = setTimeout(() => {
-      if (leaving.current) return;
-      saved.current = text;
-      keep.mutate(text);
-    }, DRAFT_KEPT_AFTER);
+    const timer = setTimeout(keepNow, DRAFT_KEPT_AFTER);
     return () => clearTimeout(timer);
   }, [text, left]);
+  // Leaving keeps it first, and asks when that can't be done (#1748): once it has gone, if it is on its way.
+  const beforeLeaving = async () => {
+    while (going.current) await going.current.catch(() => undefined);
+    return saves.toLeave(() => (written.current === saved.current ? null : written.current), keepNow);
+  };
+  useLeaveWarning(text !== saved.current, { inApp: true, saved: beforeLeaving });
   const files = draft?.files ?? [];
   const busy = keep.isPending || throwAway.isPending || send.isPending || attach.isPending || remove.isPending;
   const something = text.trim().length > 0 || files.length > 0;
@@ -209,7 +234,7 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
           </Select>
         </Field>
       )}
-      <RichEditor key={String(blank)} box={box} initial={blank ? "" : (draft?.text ?? "")} label={label} describedBy={hintId} placeholder="Write a message…" short onChange={setText} />
+      <RichEditor key={String(blank)} box={box} initial={blank ? "" : (draft?.text ?? "")} label={label} describedBy={hintId} placeholder="Write a message…" short onChange={write} />
       <p id={hintId} className="text-xs text-mist">
         Up to {data.text_limit.toLocaleString("en-GB")} characters{text.length > data.text_limit * 0.8 ? ` (${text.length.toLocaleString("en-GB")} so far)` : ""}. Until you send it, only you see it,
         and you can change it or throw it away. Once sent, it can't be changed or deleted.

@@ -5238,6 +5238,15 @@ test("in a troupe without Discord, two players' characters hold a conversation i
   await m.unroute(messages);
   await mine.getByRole("button", { name: "Throw it away" }).click();
   await expect(toWrite).toHaveText("");
+  // Leaving the moment it is typed keeps it, for when she comes back (#1748).
+  await toWrite.click();
+  await m.keyboard.type("Bring the map.");
+  await m.getByRole("link", { name: "Horatio", exact: true }).click();
+  await expect(toWrite).toHaveCount(0);
+  await m.goBack();
+  await expect(toWrite).toHaveText("Bring the map.");
+  await mine.getByRole("button", { name: "Throw it away" }).click();
+  await expect(toWrite).toHaveText("");
   await expect(sent.getByRole("article", { name: /^Isolde Marsh/ })).toContainText("Meet me by the lantern at midnight.");
   await expect(sent.getByRole("img", { name: "lantern.png" })).toBeVisible();
   // Once sent it is final: nothing on it changes or deletes it.

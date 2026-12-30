@@ -3,11 +3,13 @@ import { useEffect, useId, useReducer, useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { BackstoryOut } from "../../api/types";
 import { CouldntSave } from "../../components/CouldntSave";
+import { LeaveQuestion, useSavedFirst } from "../../components/LeaveGuard";
 import { Markdown } from "../../components/Markdown";
 import { Segmented } from "../../components/Segmented";
 import { Badge, Button, Card, ErrorText, Field, Loading, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useLeaveWarning } from "../../hooks";
+import { useSaves } from "../../savesItself";
 import { lazyPart } from "../../staleBuild";
 import { behind, opened, unsaved, writingReducer, type Writing } from "./backstoryDraft";
 import { Differences } from "./BackstoryDifferences";
@@ -108,14 +110,15 @@ export function BackstoryEditor({ characterId, backstory, onDone }: { characterI
   const saving = save.isPending;
   const busy = submit.isPending || discard.isPending;
   // For the timer and for leaving, which run after the render they were set up in.
-  const latest = useRef({ w, inFlight: undefined as number | undefined, busy, mutate: save.mutate });
+  const latest = useRef({ w, busy });
   useEffect(() => {
-    latest.current = { w, inFlight: save.isPending ? save.variables?.edit : undefined, busy, mutate: save.mutate };
+    latest.current = { w, busy };
   });
-  const saveNow = (always = false) => {
-    const { w, inFlight, busy, mutate } = latest.current;
-    if (busy || inFlight === w.edit || (!always && !unsaved(w))) return;
-    mutate(sent(w));
+  const saves = useSaves<number>();
+  const send = (w: Writing) => saves.sending(w.edit, save.mutateAsync(sent(w)));
+  const saveNow = () => {
+    const { w, busy } = latest.current;
+    if (!busy && unsaved(w) && !saves.has(w.edit)) send(w);
   };
 
   // Autosave once typing stops. A save that failed isn't tried again until the next edit.
@@ -133,12 +136,14 @@ export function BackstoryEditor({ characterId, backstory, onDone }: { characterI
       saveNow();
     };
   }, []);
-  // Going to another page saves at once (above), so only a failed save asks first.
-  useLeaveWarning(dirty || saving, { inApp: failed });
+  // Leaving, or closing the editor, saves first, and asks when that can't be done (#1748).
+  const beforeLeaving = async () => !failed && (await saves.toLeave(() => (unsaved(latest.current.w) ? latest.current.w.edit : null), saveNow));
+  useLeaveWarning(dirty || saving, { inApp: true, saved: beforeLeaving });
+  const closing = useSavedFirst();
 
   const submitNow = () => {
     // The draft first, so the server knows the submission is the draft and lets it go.
-    if (dirty) save.mutate(sent(w));
+    if (dirty) send(w);
     submit.mutate(sent(w));
   };
   const pick = (next: View) => {
@@ -153,7 +158,7 @@ export function BackstoryEditor({ characterId, backstory, onDone }: { characterI
   const status = saving ? (
     "Saving…"
   ) : failed ? (
-    <CouldntSave onRetry={() => saveNow(true)} />
+    <CouldntSave onRetry={saveNow} />
   ) : dirty ? (
     "Not saved yet"
   ) : (
@@ -231,7 +236,7 @@ export function BackstoryEditor({ characterId, backstory, onDone }: { characterI
           Submit the backstory
         </Button>
         {/* Closing saves what isn't saved yet, as leaving the editor any other way does. */}
-        <Button variant="ghost" onClick={onDone}>
+        <Button variant="ghost" onClick={() => void closing.leave(beforeLeaving, onDone)}>
           Close
         </Button>
         <p className="text-xs text-mist" role="status" aria-live="polite">
@@ -268,6 +273,14 @@ export function BackstoryEditor({ characterId, backstory, onDone }: { characterI
         <ErrorText error={submit.error} />
         <ErrorText error={discard.error} />
       </div>
+      <LeaveQuestion
+        open={closing.asking}
+        onStay={closing.stop}
+        onLeave={() => {
+          closing.stop();
+          onDone();
+        }}
+      />
     </Card>
   );
 }

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
@@ -7,8 +7,9 @@ import { Dialog } from "../../components/Dialog";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTitle, Select, Textarea } from "../../components/ui";
 import { Breadcrumb } from "../../components/Breadcrumb";
 import { useDraft } from "../../draft";
-import { useAction } from "../../hooks";
+import { useAction, useLeaveWarning } from "../../hooks";
 import { useLoaded } from "../../loaded";
+import { useSaves } from "../../savesItself";
 import { EquipmentTab, useCharacterEquipment } from "../character/EquipmentTab";
 import { GiveEquipment } from "../character/GiveEquipment";
 import { CharacterPicture } from "../character/Picture";
@@ -114,8 +115,8 @@ function Builder({
   const [pick, setPick] = useState("");
 
   // Each change goes to the server with the rest as it is saved.
-  const save = useAction(async (changes: Partial<{ npc_kind: string; rating: number; count: number; specializations: Specialization[]; notes: string; size: StockSize }>) => {
-    await unwrap(
+  const put = (changes: Partial<{ npc_kind: string; rating: number; count: number; specializations: Specialization[]; notes: string; size: StockSize }>) =>
+    unwrap(
       api.PUT("/api/characters/{character_id}/npc/stock", {
         ...path,
         body: {
@@ -128,6 +129,8 @@ function Builder({
         },
       }),
     );
+  const save = useAction(async (changes: Parameters<typeof put>[0] | Promise<unknown>) => {
+    await (changes instanceof Promise ? changes : put(changes));
     await refresh();
   });
   // Its sect, the one trait it holds, as a sheeted NPC's is chosen: its titles need it (#1243).
@@ -140,11 +143,22 @@ function Builder({
     await refresh();
   });
   // Saved as the box is left. What was sent counts as held from then, so that notes put back meanwhile save too.
+  const saves = useSaves<string>();
   const saveNotes = () => {
     if (notes === heldNotes) return;
     settleNotes(notes);
-    save.mutate({ notes }, { onError: () => settleNotes(stock.notes) });
+    const answer = put({ notes });
+    saves.sending(notes, answer);
+    answer.catch(() => settleNotes(stock.notes));
+    save.mutate(answer);
   };
+  // Leaving with the cursor still in the box saves them first, and asks when that can't be done (#1748).
+  const latest = useRef({ notes, held: stock.notes, saveNotes });
+  useEffect(() => {
+    latest.current = { notes, held: stock.notes, saveNotes };
+  });
+  const beforeLeaving = () => saves.toLeave(() => (latest.current.notes === latest.current.held ? null : latest.current.notes), () => latest.current.saveNotes());
+  useLeaveWarning(notes !== stock.notes, { inApp: true, saved: beforeLeaving });
   const allowed = allowedPowers(kind, disciplines);
   const others = disciplines.filter((d) => !allowed.includes(d));
   const add = () => {

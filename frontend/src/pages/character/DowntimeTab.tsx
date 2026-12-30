@@ -6,6 +6,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea }
 import { useDates } from "../../dates";
 import { feedingActionsSpent } from "../../feeding";
 import { useAction } from "../../hooks";
+import { useSaves } from "../../savesItself";
 import { chosenAction, offered, reachable, reachNote } from "../../influence";
 import { DISCOVERY_BLOCK, LOOKUP_LEVEL, LOOKUP_NOTE } from "../../influenceLookups";
 import { questChoiceText } from "../quests/quests";
@@ -122,13 +123,16 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
     setSavedAt(new Date());
     return saved;
   });
+  const saves = useSaves<number>();
   const submit = useAction(async (sent: Sent) => {
-    await unwrap(
+    const answers = unwrap(
       api.PUT("/api/characters/{character_id}/downtime/answers", {
         ...path,
         body: { answers: sent.answers, feeding: sent.feeding },
       }),
     );
+    saves.sending(sent.version, answers);
+    await answers;
     change({ type: "saved", version: sent.version });
     setSavedAt(new Date());
     const submitted = await unwrap(api.POST("/api/characters/{character_id}/downtime/submit", path));
@@ -150,22 +154,19 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
     form,
     data: downtime.data,
     busy: submit.isPending,
-    inFlight: undefined as number | undefined,
-    mutate: save.mutate,
   });
   useEffect(() => {
     latest.current = {
       form,
       data: downtime.data,
       busy: submit.isPending,
-      inFlight: save.isPending ? save.variables?.version : undefined,
-      mutate: save.mutate,
     };
   });
+  /** `always`: the button, which says it is saved even with nothing new. */
   const saveNow = (always = false) => {
-    const { form, data, busy, inFlight, mutate } = latest.current;
-    if (!data || busy || inFlight === form.version || (!always && !unsaved(form))) return;
-    mutate(sent(form, data));
+    const { form, data, busy } = latest.current;
+    if (!data || busy) return;
+    if (always ? !saves.onItsWay(form.version) : unsaved(form) && !saves.has(form.version)) saves.sending(form.version, save.mutateAsync(sent(form, data)));
   };
 
   // Autosave once typing stops. A save that failed isn't tried again until the next edit.
@@ -183,8 +184,9 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
       saveNow();
     };
   }, []);
-  // Going to another page saves at once (above), so only a failed save asks first.
-  useLeaveWarning(dirty || saving, { inApp: failed });
+  // Leaving saves first, and asks when that can't be done (#1748).
+  const beforeLeaving = async () => !failed && (await saves.toLeave(() => (unsaved(latest.current.form) ? latest.current.form.version : null), saveNow));
+  useLeaveWarning(dirty || saving, { inApp: true, saved: beforeLeaving });
 
   const loaded = useLoaded(downtime);
   if (loaded.instead) return loaded.instead;

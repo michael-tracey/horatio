@@ -199,9 +199,11 @@ describe("from one character to another", () => {
     await pass(2_100);
     expect(drafts()).toEqual([["mara", "Mara fled"]]);
     type(EDITOR, "Mara fled to Cork.");
+    // The page waits for them to be saved (#1748).
     await app.go("/characters/nils/backstory");
-    await heading("Nils");
+    await heading("Mara");
     letGo();
+    await heading("Nils");
     await pass(10_000);
     expect(drafts()).toEqual([
       ["mara", "Mara fled"],
