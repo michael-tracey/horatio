@@ -3,12 +3,14 @@
  * an attack more or fewer, the Celerity rounds. Each shows at once, over the server's
  * fight, and they go one at a time, so a page reloaded soon after a few quick taps still
  * has some to send. They are kept on the device until the server has them, as the Play
- * View's taps are (tracker.ts), and sent when the scene opens again.
+ * View's taps are (tracker.ts), for whoever made them (#1789), and sent when they open the
+ * scene again. Each function here is told whose: `who`, or null where nobody is known.
  *
  * They aren't kept to send later: a fight needs a connection, and one tapped without
  * fails at once and says so (useFightTicks.ts).
  */
 import type { FightCardOut, FightOut } from "../../api/types";
+import { readOwn, writeOwn } from "../../offline/keep";
 import { tapId } from "./tracker";
 import { changed, type CardChange } from "./fight";
 
@@ -29,10 +31,10 @@ export type Tick = {
 const KEY = "horatio.fight.";
 const NONE: Tick[] = [];
 
-/** The ticks a scene had waiting when its page was last left. */
-export function loadTicks(sceneId: string, storage: Storage | undefined = globalThis.localStorage): Tick[] {
+/** The ticks a person had waiting for a scene when its page was last left. */
+export function loadTicks(sceneId: string, who: string | null, storage: Storage | undefined = globalThis.localStorage): Tick[] {
   try {
-    const parsed: unknown = JSON.parse(storage?.getItem(KEY + sceneId) ?? "[]");
+    const parsed: unknown = JSON.parse(readOwn(KEY + sceneId, who, storage) ?? "[]");
     if (!Array.isArray(parsed)) return NONE;
     const ticks = (parsed as Tick[]).filter((t) => t && typeof t.id === "string" && typeof t.character === "string" && typeof t.fight === "string" && !!t.change);
     return ticks.length ? ticks.map((t) => ({ ...t, again: true })) : NONE;
@@ -41,22 +43,19 @@ export function loadTicks(sceneId: string, storage: Storage | undefined = global
   }
 }
 
-export function saveTicks(sceneId: string, ticks: Tick[], storage: Storage | undefined = globalThis.localStorage): void {
-  try {
-    if (ticks.length) storage?.setItem(KEY + sceneId, JSON.stringify(ticks));
-    else storage?.removeItem(KEY + sceneId);
-  } catch {
-    // A private window keeps nothing: they last as long as the page.
-  }
+export function saveTicks(sceneId: string, who: string | null, ticks: Tick[], storage: Storage | undefined = globalThis.localStorage): void {
+  // A private window keeps nothing: they last as long as the page.
+  writeOwn(KEY + sceneId, who, ticks.length ? JSON.stringify(ticks) : null, storage);
 }
 
-// --- The ticks waiting, by scene, for as long as the page is open --------------
+// --- The ticks waiting, by scene and person, for as long as the page is open ---
 
 const waiting = new Map<string, Tick[]>();
+const of = (sceneId: string, who: string | null) => `${sceneId}.${who ?? ""}`;
 const listeners = new Set<() => void>();
 
-function set(sceneId: string, ticks: Tick[]) {
-  waiting.set(sceneId, ticks.length ? ticks : NONE);
+function set(sceneId: string, who: string | null, ticks: Tick[]) {
+  waiting.set(of(sceneId, who), ticks.length ? ticks : NONE);
   for (const listener of listeners) listener();
 }
 
@@ -65,41 +64,47 @@ export function subscribeTicks(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** A scene's ticks waiting, oldest first: with those from before a reload, the first time it is asked. */
-export function ticksOf(sceneId: string): Tick[] {
-  const now = waiting.get(sceneId);
+/** A person's ticks waiting for a scene, oldest first: with those from before a reload, the first time it is asked. */
+export function ticksOf(sceneId: string, who: string | null): Tick[] {
+  const now = waiting.get(of(sceneId, who));
   if (now) return now;
-  const kept = loadTicks(sceneId);
-  waiting.set(sceneId, kept);
+  const kept = loadTicks(sceneId, who);
+  waiting.set(of(sceneId, who), kept);
   return kept;
 }
 
 /** The scene's page is left: what is still waiting is read back from the device next time, so signing out, which clears it there, clears it here too. */
-export function leaveTicks(sceneId: string): void {
-  waiting.delete(sceneId);
+export function leaveTicks(sceneId: string, who: string | null): void {
+  waiting.delete(of(sceneId, who));
 }
 
 /** A new tick on a card, kept before anything is sent. */
-export function addTick(sceneId: string, fight: FightOut, character: string, change: CardChange): Tick {
+export function addTick(sceneId: string, who: string | null, fight: FightOut, character: string, change: CardChange): Tick {
   const tick: Tick = { id: tapId(), character, change, fight: fight.id, turn: fight.turn, round: fight.round };
-  const ticks = [...ticksOf(sceneId), tick];
-  saveTicks(sceneId, ticks);
-  set(sceneId, ticks);
+  const ticks = [...ticksOf(sceneId, who), tick];
+  saveTicks(sceneId, who, ticks);
+  set(sceneId, who, ticks);
   return tick;
 }
 
 /** The tick is on its way: keep the count it was made at, in case the page goes before the answer. */
-export function tickSent(sceneId: string, id: string, was: number): void {
-  const ticks = ticksOf(sceneId).map((t) => (t.id === id ? { ...t, was } : t));
-  saveTicks(sceneId, ticks);
-  set(sceneId, ticks);
+export function tickSent(sceneId: string, who: string | null, id: string, was: number): void {
+  const ticks = ticksOf(sceneId, who).map((t) => (t.id === id ? { ...t, was } : t));
+  saveTicks(sceneId, who, ticks);
+  set(sceneId, who, ticks);
 }
 
 /** The server has the tick, or it couldn't be saved and the page has said so. */
-export function dropTick(sceneId: string, id: string): void {
-  const ticks = ticksOf(sceneId).filter((t) => t.id !== id);
-  saveTicks(sceneId, ticks);
-  set(sceneId, ticks);
+export function dropTick(sceneId: string, who: string | null, id: string): void {
+  const ticks = ticksOf(sceneId, who).filter((t) => t.id !== id);
+  saveTicks(sceneId, who, ticks);
+  set(sceneId, who, ticks);
+}
+
+/** Someone else is signed in: none goes until whoever made them is again, as if the page had been reloaded since. */
+export function holdTicks(sceneId: string, who: string | null): void {
+  const ticks = waiting.get(of(sceneId, who)) ?? NONE;
+  if (ticks.some((t) => !t.again)) set(sceneId, who, ticks.map((t) => ({ ...t, again: true })));
 }
 
 // --- Showing them --------------------------------------------------------------

@@ -30,12 +30,15 @@ export function FeedButton({ onClick }: { onClick: () => void }) {
  */
 export function Feed({
   view,
+  who,
   asking,
   onClose,
   tap,
   notes = [],
 }: {
   view: Shown;
+  /** Whose page it is: the feeding is theirs, as its tap is (#1789). */
+  who: string | null;
   asking: boolean;
   onClose: () => void;
   tap: Tap;
@@ -43,7 +46,7 @@ export function Feed({
   notes?: string[];
 }) {
   const characterId = view.character_id;
-  const [feeding, setFeeding] = useState<Feeding | null>(() => loadFeeding(characterId));
+  const [feeding, setFeeding] = useState<Feeding | null>(() => loadFeeding(characterId, who));
   const [sound, setSound] = useState(loadSound);
   const shown = usePageShown();
   const running = !!feeding && !feeding.result;
@@ -53,7 +56,7 @@ export function Feed({
   const added = useRef<string | null>(null);
 
   const change = (next: Feeding | null) => {
-    saveFeeding(characterId, next);
+    saveFeeding(characterId, who, next);
     setFeeding(next);
   };
 

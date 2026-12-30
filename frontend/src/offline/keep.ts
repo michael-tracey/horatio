@@ -162,7 +162,7 @@ const QUEUE = /^horatio\.play\.([0-9a-f-]{36})(?:\.([0-9a-f-]{36}))?$/;
 /** What else the Play View has kept about a character on the device: its reference and
  * equipment (before #502), the modifiers set on it, its notepad not yet saved (#1410),
  * and a feeding under way; and the ticks on a scene's fight a reload left to send (#1597), and whose waiting taps are (#1747). */
-const CHARACTER_DATA = /^horatio\.(play\.(reference|equipment|modifiers|notepad|taps)\.|(feed|fight)\.[0-9a-f-]{36}$)/;
+const CHARACTER_DATA = /^horatio\.(play\.(reference|equipment|modifiers|notepad|taps)\.|(feed|fight)\.[0-9a-f-]{36}(\.|$))/;
 
 function keysOf(storage: Storage | undefined): string[] {
   try {
@@ -176,7 +176,18 @@ function keysOf(storage: Storage | undefined): string[] {
 const TAPS_OF = "horatio.play.taps.";
 
 /** What a person's own taps are kept under, and their record: with nobody known, the character alone. */
-const under = (characterId: string, who: string | null) => characterId + (who ? `.${who}` : "");
+const under = (key: string, who: string | null) => key + (who ? `.${who}` : "");
+
+/** What is kept on the device under `key` for one person (#1789), or what was kept there before it said whose it is. */
+export function readOwn(key: string, who: string | null, storage: Storage | undefined = globalThis.localStorage): string | null {
+  return (who ? read(storage, under(key, who)) : null) ?? read(storage, key);
+}
+
+/** Keeps it for that person alone, or with null keeps nothing. One from before is what they began from, so it goes. */
+export function writeOwn(key: string, who: string | null, value: string | null, storage: Storage | undefined = globalThis.localStorage): void {
+  write(storage, under(key, who), value);
+  if (who) write(storage, key, null);
+}
 
 function tapsIn(storage: Storage | undefined, key: string): { id: string }[] {
   try {
@@ -247,13 +258,14 @@ export function tapsWaiting(who: string | null, storage: Storage | undefined = g
   return waitingTaps(who, storage).reduce((n, q) => n + q.taps.length, 0);
 }
 
-/** What waits on the device for one person: their taps, whose those are, and a notepad not yet saved (pages/play/notepad.ts). */
-const ONE_PERSONS = /^horatio\.play\.(?:(?:notepad|taps)\.)?[0-9a-f-]{36}\.([0-9a-f-]{36})$/;
+/** What is kept on the device for one person: their taps, whose those are, a notepad not yet saved (pages/play/notepad.ts),
+ * and their modifiers, a feeding under way and ticks on a scene's fight (#1789). */
+const ONE_PERSONS = /^horatio\.(?:play\.(?:(?:notepad|taps|modifiers)\.)?|feed\.|fight\.)[0-9a-f-]{36}\.([0-9a-f-]{36})$/;
 /** Taps, or whose they are, from before each person had their own. */
 const BEFORE = /^horatio\.play\.(?:taps\.)?([0-9a-f-]{36})$/;
 
-/** At sign-out: the taps waiting and anything kept about a character go, but for what someone
- * other than `who` has waiting, taps (#1782) or a notepad (#1770): it waits for them. The app
+/** At sign-out: the taps waiting and anything kept about a character go, but for what is
+ * someone's other than `who`: their taps (#1782), a notepad (#1770) and the rest (#1789) stay for them. The app
  * loads no one's answers as it opens. The person's choice stays, so signing in again
  * on their own phone keeps their characters again; it holds nothing about them. */
 export function clearDevice(storage: Storage | undefined = globalThis.localStorage, who: string | null = null): void {

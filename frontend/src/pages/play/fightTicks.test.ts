@@ -73,37 +73,37 @@ describe("withTicks", () => {
 describe("the ticks kept on the device", () => {
   it("keeps each from the tap until the server has it, with the count it was sent at", () => {
     const now = fight([card("wren")]);
-    const first = addTick("s1", now, "wren", { attacked: "physical", by: 1 });
-    const second = addTick("s1", now, "wren", { attacked: "physical", by: -1 });
-    tickSent("s1", first.id, 0);
+    const first = addTick("s1", null, now, "wren", { attacked: "physical", by: 1 });
+    const second = addTick("s1", null, now, "wren", { attacked: "physical", by: -1 });
+    tickSent("s1", null, first.id, 0);
     // What the page would find if it were reloaded here.
-    expect(loadTicks("s1")).toEqual([
+    expect(loadTicks("s1", null)).toEqual([
       { ...first, was: 0, again: true },
       { ...second, again: true },
     ]);
-    dropTick("s1", first.id);
-    expect(ticksOf("s1")).toEqual([second]);
-    dropTick("s1", second.id);
-    expect(ticksOf("s1")).toEqual([]);
+    dropTick("s1", null, first.id);
+    expect(ticksOf("s1", null)).toEqual([second]);
+    dropTick("s1", null, second.id);
+    expect(ticksOf("s1", null)).toEqual([]);
     expect(memory.size).toBe(0);
   });
 
   it("is read back when the scene is opened again, but not after signing out", () => {
     const scene = "0193f1c2-7a6b-7c3d-8e9f-0a1b2c3d4e5f";
-    const made = addTick(scene, fight([card("wren")]), "wren", { acted: true });
-    leaveTicks(scene);
-    expect(ticksOf(scene)).toEqual([{ ...made, again: true }]);
+    const made = addTick(scene, null, fight([card("wren")]), "wren", { acted: true });
+    leaveTicks(scene, null);
+    expect(ticksOf(scene, null)).toEqual([{ ...made, again: true }]);
     clearDevice({ ...storage, length: memory.size, key: (i: number) => [...memory.keys()][i] ?? null } as Storage);
-    leaveTicks(scene);
-    expect(ticksOf(scene)).toEqual([]);
+    leaveTicks(scene, null);
+    expect(ticksOf(scene, null)).toEqual([]);
   });
 
   it("reads back nothing from what it can't read", () => {
     memory.set("horatio.fight.s3", "not json");
-    expect(loadTicks("s3")).toEqual([]);
+    expect(loadTicks("s3", null)).toEqual([]);
     memory.set("horatio.fight.s3", JSON.stringify([null, { id: 1 }]));
-    expect(loadTicks("s3")).toEqual([]);
-    saveTicks("s3", [more]);
-    expect(loadTicks("s3")).toHaveLength(1);
+    expect(loadTicks("s3", null)).toEqual([]);
+    saveTicks("s3", null, [more]);
+    expect(loadTicks("s3", null)).toHaveLength(1);
   });
 });
