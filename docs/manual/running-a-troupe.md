@@ -2020,7 +2020,7 @@ With signal, kept scenes follow what you see: a scene you open, a character you 
 
 With no signal, the Scenes page and every kept scene open as usual. Tap the cards as ever: the taps wait on the phone, and a line under the header says how old the scenes are and how many taps are waiting. When the phone gets signal again they're sent. Two storytellers tapping the same NPC on two phones both count, in the order they were tapped. Changing a scene needs signal: making, renaming or removing one, and putting a character in or taking one out, all say **Needs a connection**. A scene made after you kept them says it isn't kept on this phone. No other staff screen works without signal.
 
-Kept scenes are listed in **This device**, each troupe with its own **Remove**. Turning **Keep my characters on this device** off, or signing out, removes them.
+Kept scenes are listed in **This device**, each troupe with its own **Remove**. Turning **Keep my characters on this device** off, or signing out, removes them. So does leaving the troupe's staff: they go from your phone the next time it has signal.
 
 ### Resetting after the game
 

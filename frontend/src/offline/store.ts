@@ -1,4 +1,4 @@
-import { dehydrate, hashKey, hydrate, type DehydratedState, type QueryClient } from "@tanstack/react-query";
+import { dehydrate, hashKey, hydrate, type DehydratedState, type Query, type QueryClient } from "@tanstack/react-query";
 import { api, ApiError, unwrap } from "../api/client";
 import type { CharacterListOut, Me, PlayView, SceneOut } from "../api/types";
 import { BUILD } from "../build";
@@ -7,12 +7,14 @@ import { fetchMe } from "../hooks";
 import { rulesTroupe } from "../pages/character/rules";
 import { fetchThrowImages, THROW_IMAGES } from "../pages/play/chosenThrows";
 import {
+  aboutCharacter,
   clearDevice,
   keepsQuery,
   keepsSceneQuery,
   keptCharacters,
   keptFor,
   keptTroupes,
+  lostWith,
   mineOf,
   recordKey,
   scenesKey,
@@ -215,6 +217,108 @@ export async function loadSummary(userId: string, shelf: Shelf = indexedShelf): 
   return found;
 }
 
+// --- Heard to be no longer theirs (#1737) ----------------------------------------
+
+/** Answers the server has refused since it last gave them: never written again until it does. */
+const refused = new Set<string>();
+/** Answers to forget once no screen has them: what a screen shows of a refusal is its own (loaded.tsx). */
+const leaving = new Set<string>();
+
+/** Forget the answers the app has under these keys: at once, or as the screen on them is left. */
+function letGo(client: QueryClient, which: (key: readonly unknown[]) => boolean): void {
+  const cache = client.getQueryCache();
+  for (const query of cache.findAll({ predicate: (q) => which(q.queryKey) })) {
+    if (query.getObserversCount() === 0) cache.remove(query);
+    else leaving.add(query.queryHash);
+  }
+}
+
+/** A screen let go of an answer: it goes from the app if it was only waiting for that. */
+export function screenLeft(client: QueryClient, query: Query): void {
+  if (query.getObserversCount() === 0 && leaving.delete(query.queryHash)) client.getQueryCache().remove(query);
+}
+
+/** Whether the server's last word on an answer was a refusal. */
+function isRefused(client: QueryClient, hash: string): boolean {
+  if (refused.has(hash) && client.getQueryCache().get(hash)?.state.status === "success") refused.delete(hash);
+  return refused.has(hash);
+}
+
+/** The server gave an answer: it is theirs, whatever was said before. */
+export function heardAnswer(key: readonly unknown[]): void {
+  refused.delete(hashKey(key));
+  leaving.delete(hashKey(key));
+}
+
+/**
+ * Whether an error is the server's word that something isn't theirs. Not one for want of two-step
+ * sign-in, which refuses them everything until they set it up, their own characters too.
+ */
+async function isRefusal(client: QueryClient, error: unknown): Promise<boolean> {
+  if (!nothingThere(error)) return false;
+  if ((error as ApiError).status !== 403) return true;
+  try {
+    const me = client.getQueryData<Me | null>(["me"])?.two_step_needed ? null : await fetchMe();
+    return !!me && !me.two_step_needed;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The server refused an answer. If it is kept here it goes from the device at once, before the
+ * signal can: a character no longer theirs with all that is kept of it, a scene that is gone, or
+ * all of a troupe's scenes for someone no longer on its staff. A fault of the server's or no
+ * answer takes nothing. Nor does this take taps waiting to be sent: the Play View says what
+ * becomes of those.
+ */
+export async function heardRefusal(client: QueryClient, userId: string, key: readonly unknown[], error: unknown, shelf: Shelf = indexedShelf): Promise<void> {
+  const lost = lostWith(key);
+  const id = key[1] as string;
+  if (!lost || !nothingThere(error) || client.getQueryData<Me | null>(["me"])?.id !== userId) return;
+  const list = client.getQueryData<CharacterListOut[]>(["characters"]) ?? (usable(await shelf.get<Kept>(recordKey(userId)))?.queries.find((q) => q.queryHash === hashKey(["characters"]))?.state.data as CharacterListOut[] | undefined);
+  // Or still kept, though the list has just come without it.
+  const theirs = keepsQuery(key, mineOf(list, userId)) || !!summary?.characters.some((c) => aboutCharacter(key, c.id));
+  const inScenes = scenesTouched(key);
+  if ((theirs || inScenes.length > 0) && !(await isRefusal(client, error))) return;
+  refused.add(hashKey(key));
+  letGo(client, (k) => hashKey(k) === hashKey(key));
+  if (theirs) {
+    // Off their list too, and with it everything kept of the character (`save`).
+    if (lost === "character") client.setQueryData<CharacterListOut[]>(["characters"], (now) => (now ?? list)?.filter((c) => c.id !== id));
+    await save(client, userId, shelf);
+  }
+  for (const troupeId of inScenes) {
+    if (key[0] === "troupe" || key[0] === "scenes" || (key[0] === "scene" && (error as ApiError).status === 403)) await loseScenes(client, userId, troupeId, shelf);
+    else await saveScenes(client, userId, troupeId, shelf);
+  }
+  // Then what is theirs now, while there is a connection: the rest may have gone with it.
+  if (theirs && lost === "character") await client.fetchQuery({ queryKey: ["characters"], queryFn: () => unwrap(api.GET("/api/characters")), staleTime: 0 }).catch(() => undefined);
+  if (key[0] === "scene" && inScenes.length > 0) await checkScenes(client, userId, shelf);
+}
+
+/** Whether the person may still open the scenes kept here: a troupe's go once the server says not. */
+export async function checkScenes(client: QueryClient, userId: string, shelf: Shelf = indexedShelf): Promise<void> {
+  for (const troupeId of keptTroupes(userId)) {
+    try {
+      await unwrap(api.GET("/api/troupes/{troupe_id}/scenes", { params: { path: { troupe_id: troupeId } } }));
+    } catch (error) {
+      if (await isRefusal(client, error)) await loseScenes(client, userId, troupeId, shelf);
+    }
+  }
+}
+
+/** A troupe's scenes are no longer theirs to open: off the device, and out of the app but for their own characters. */
+async function loseScenes(client: QueryClient, userId: string, troupeId: string, shelf: Shelf): Promise<void> {
+  const kept = sceneSummaries.get(troupeId);
+  if (kept) {
+    const set = setOf(kept);
+    const mine = mineOf(client.getQueryData<CharacterListOut[]>(["characters"]), userId);
+    letGo(client, (key) => key[0] !== "troupe" && keepsSceneQuery(key, set) && !keepsQuery(key, mine));
+  }
+  await removeScenes(userId, troupeId, shelf);
+}
+
 // --- The list of kept characters (#1462) ---------------------------------------
 
 /**
@@ -275,7 +379,7 @@ type Refreshed = { at: number; failed: number; gone: unknown[][] };
  * failure to refresh, and nothing to keep for it; only no answer, or a 5xx, is.
  */
 function nothingThere(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 404 || error.status === 403);
+  return error instanceof ApiError && [403, 404, 410].includes(error.status);
 }
 
 /**
@@ -306,12 +410,14 @@ export async function save(client: QueryClient, userId: string, shelf: Shelf = i
   const list = client.getQueryData<CharacterListOut[]>(["characters"]);
   const ids = new Set(before?.characters.map((c) => c.id));
   const mine: Mine = list ? mineOf(list, userId) : { characters: ids, plays: ids, troupes: new Set(before?.troupes) };
+  // Nor does the app go on having what was kept of a character no longer theirs, but for its card in a kept scene.
+  for (const id of ids) if (!mine.characters.has(id)) letGo(client, (key) => aboutCharacter(key, id) && scenesTouched(key).length === 0);
   const now = dehydrate(client, { shouldDehydrateQuery: (q) => q.state.status === "success" && keepsQuery(q.queryKey, mine) }).queries;
   const gone = new Set(refreshed?.gone.map((key) => hashKey(key)));
   const merged = merge(
     before,
     now,
-    (q) => keepsQuery(q.queryKey, mine) && !gone.has(q.queryHash),
+    (q) => keepsQuery(q.queryKey, mine) && !gone.has(q.queryHash) && !isRefused(client, q.queryHash),
     !!refreshed && !refreshed.failed,
   );
   const kept: Omit<Kept, "bytes"> = {
@@ -430,6 +536,8 @@ export async function forget(client: QueryClient, userId: string, shelf: Shelf =
   await removeAllScenes(userId, shelf, storage);
   restored = null;
   index = null;
+  refused.clear();
+  leaving.clear();
   // Answers on their way were asked for while still signed in: a refresh of what's kept
   // asks who they are, and the server may have answered before the sign-out ended the
   // session. Landing now, that would sign them back in on screen (#1489).
@@ -490,18 +598,19 @@ function setOf(k: Pick<KeptScenes, "troupeId" | "sceneIds" | "cards">): SceneSet
 export async function saveScenes(client: QueryClient, userId: string, troupeId: string, shelf: Shelf = indexedShelf, keptAt?: number): Promise<KeptScenesSummary | null> {
   if (client.getQueryData<Me | null>(["me"])?.id !== userId) return null;
   const begun = clearedAt;
+  const removed = scenesRemoved.get(troupeId);
   const before = usable(await shelf.get<KeptScenes>(scenesKey(userId, troupeId)));
   // Every scene, as the All list last said, and any of the person's own made since.
   const all = client.getQueryData<{ id: string }[]>(["scenes", troupeId, false]);
   const mine = client.getQueryData<{ id: string }[]>(["scenes", troupeId, true]) ?? [];
-  const sceneIds = [...new Set([...(all ? all.map((s) => s.id) : (before?.sceneIds ?? [])), ...mine.map((s) => s.id)])];
+  const sceneIds = [...new Set([...(all ? all.map((s) => s.id) : (before?.sceneIds ?? [])), ...mine.map((s) => s.id)])].filter((id) => !isRefused(client, hashKey(["scene", id])));
   const cards = [
     ...new Set(sceneIds.flatMap((id) => client.getQueryData<SceneOut>(["scene", id])?.characters ?? (before?.queries.find((q) => q.queryKey[0] === "scene" && q.queryKey[1] === id)?.state.data as SceneOut | undefined)?.characters ?? [])),
   ];
   const kept = setOf({ troupeId, sceneIds, cards });
   const now = dehydrate(client, { shouldDehydrateQuery: (q) => q.state.status === "success" && keepsSceneQuery(q.queryKey, kept) }).queries;
   // Keep (and Update) ask for all of it afresh.
-  const merged = merge(before, now, (q) => keepsSceneQuery(q.queryKey, kept), keptAt !== undefined);
+  const merged = merge(before, now, (q) => keepsSceneQuery(q.queryKey, kept) && !isRefused(client, q.queryHash), keptAt !== undefined);
   const plays = merged.queries.filter((q) => q.queryKey[0] === "play").map((q) => q.state.data as PlayView | undefined);
   const record: Omit<KeptScenes, "bytes"> = {
     troupeId,
@@ -516,7 +625,9 @@ export async function saveScenes(client: QueryClient, userId: string, troupeId: 
     format: OFFLINE_FORMAT,
   };
   const full: KeptScenes = { ...record, bytes: new Blob([JSON.stringify(record)]).size };
-  if (!(await keep(client, userId, begun, shelf, scenesKey(userId, troupeId), full))) return null;
+  // Taken off the device while this was on its way: not put back (#1737).
+  const taken = () => scenesRemoved.get(troupeId) !== removed;
+  if (taken() || !(await keep(client, userId, begun, shelf, scenesKey(userId, troupeId), full)) || taken()) return null;
   setKeptTroupes(userId, [...keptTroupes(userId), troupeId]);
   const found = summariseScenes(full);
   sceneSummaries.set(troupeId, found);
@@ -531,7 +642,10 @@ export async function keepScenes(client: QueryClient, userId: string, troupeId: 
   const [bundle] = await Promise.all([
     unwrap(api.GET("/api/troupes/{troupe_id}/scenes/kept", path)),
     client.fetchQuery({ queryKey: ["troupe", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", path)), staleTime: 0 }),
-  ]);
+  ]).catch(async (error: unknown) => {
+    if (await isRefusal(client, error)) await loseScenes(client, userId, troupeId, shelf);
+    throw error;
+  });
   client.setQueryData(["scenes", troupeId, false], bundle.scenes);
   client.setQueryData(
     ["scenes", troupeId, true],
@@ -545,6 +659,9 @@ export async function keepScenes(client: QueryClient, userId: string, troupeId: 
   return saveScenes(client, userId, troupeId, shelf, Date.now());
 }
 
+/** Moves on, by troupe, as its scenes are taken off the device, so that a write already on its way doesn't put them back. */
+const scenesRemoved = new Map<string, number>();
+
 /** A troupe's kept scenes off the device. */
 export async function removeScenes(userId: string, troupeId: string, shelf: Shelf = indexedShelf, storage: Storage | undefined = globalThis.localStorage): Promise<void> {
   setKeptTroupes(
@@ -552,6 +669,8 @@ export async function removeScenes(userId: string, troupeId: string, shelf: Shel
     keptTroupes(userId, storage).filter((t) => t !== troupeId),
     storage,
   );
+  scenesRemoved.set(troupeId, (scenesRemoved.get(troupeId) ?? 0) + 1);
+  await Promise.allSettled([...writing]);
   await shelf.remove(scenesKey(userId, troupeId));
   sceneSummaries.delete(troupeId);
   told(undefined);
