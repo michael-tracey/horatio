@@ -1,7 +1,7 @@
 import { useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { api, ApiError, unwrap } from "../../../api/client";
+import { api, ApiError, sentFor, unwrap } from "../../../api/client";
 import type { BuildingTroupeOut, CatalogueOut, CharacterOut, CreationOut, SheetOut, TraitOut, TraitRefOut } from "../../../api/types";
 import { useClanName } from "../../../components/ClanNames";
 import { ClanWeakness } from "../../../components/ClanWeakness";
@@ -9,7 +9,7 @@ import { toName, WeaknessDetailField } from "../WeaknessDetail";
 import { Dialog } from "../../../components/Dialog";
 import { Button, Card, ErrorText, Field, Input, Loading, Notice, Textarea } from "../../../components/ui";
 import { useSaves } from "../../../savesItself";
-import { useAction, useLeaveWarning, useRatingRefusals, useRefusals, useUnavailable } from "../../../hooks";
+import { useAction, useLeaveWarning, useOpener, useRatingRefusals, useRefusals, useUnavailable } from "../../../hooks";
 import { BuildFor } from "../BuildFor";
 import { useCart } from "../cart";
 import { editsForPlayer } from "../sheetAccess";
@@ -537,6 +537,7 @@ function StepView({
   // The categories whose picks or fields differ from those saved.
   const changed = step.categories.filter((c) => differs(picks[c] ?? {}, details[c] ?? {}, before[c] ?? {}, savedDetail[c] ?? {}));
   const trimmed = (category: string) => Object.fromEntries(Object.entries(details[category] ?? {}).map(([key, value]) => [key, value.trim()]));
+  const who = useOpener();
   const put = (category: string, was: ReturnType<typeof asSent> | null) =>
     unwrap(
       api.PUT("/api/characters/{character_id}/creation/categories/{category}", {
@@ -544,6 +545,7 @@ function StepView({
         body: { picks: asSent(picks[category], details[category]), was },
         // Kept going if the page is closed meanwhile.
         keepalive: true,
+        ...sentFor(who),
       }),
     );
   const client = useQueryClient();

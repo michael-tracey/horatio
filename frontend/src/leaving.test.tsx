@@ -126,6 +126,9 @@ const FORMS: Form[] = [
 let signal: boolean;
 let letGo: (() => void) | null;
 let sent: Json[];
+/** Whose each was sent as, and whether the server refuses it as no longer theirs to send. */
+let as: unknown[];
+let refused: boolean;
 
 beforeAll(() => {
   // jsdom has no modal dialogs.
@@ -141,6 +144,8 @@ beforeEach(() => {
   signal = true;
   letGo = null;
   sent = [];
+  as = [];
+  refused = false;
   localStorage.clear();
 });
 afterEach(() => {
@@ -174,8 +179,10 @@ describe.each(FORMS)("$form", ({ held = {}, draw, field, words = (body) => body.
     const ok = (data: unknown) => ({ data: structuredClone(data), response: new Response(null, { status: 200 }) });
     vi.spyOn(api, "GET").mockImplementation((async (url: string) =>
       url in held ? ok(held[url]) : { error: { detail: "No such thing." }, response: new Response(null, { status: 404 }) }) as never);
-    vi.spyOn(api, "PUT").mockImplementation((async (url: string, init: { body: Json }) => {
+    vi.spyOn(api, "PUT").mockImplementation((async (url: string, init: { body: Json; headers?: unknown }) => {
       sent.push(init.body);
+      as.push(init.headers);
+      if (refused) return { error: { detail: "Whoever made this isn't signed in here any more." }, response: new Response(null, { status: 401 }) };
       if (!signal) throw new OfflineError();
       await new Promise<void>((go) => (letGo = go));
       if (url.endsWith("/downtime/answers")) return ok({ ...downtime, answers: init.body.answers });
@@ -198,15 +205,17 @@ describe.each(FORMS)("$form", ({ held = {}, draw, field, words = (body) => body.
       ],
       { initialEntries: ["/before", "/here"] },
     );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } } });
+    client.setQueryData(["me"], { id: "u1" });
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } } })}>
+      <QueryClientProvider client={client}>
         <RouterProvider router={router} />
       </QueryClientProvider>,
     );
     const box = await waitFor(() => screen.getByLabelText<HTMLTextAreaElement>(field, { selector: "input, textarea" }), { timeout: 5000 });
     expect(box.value).toBe(PRIOR);
     fireEvent.change(box, { target: { value: WORDS } });
-    return { box, back: async () => (await act(() => router.navigate(-1)), await settle()) };
+    return { client, box, back: async () => (await act(() => router.navigate(-1)), await settle()) };
   }
   const gone = () => screen.queryByText("The page before") !== null;
   const asking = () => screen.queryAllByRole("dialog").find((d) => within(d).queryByText("Leave this page?"));
@@ -230,5 +239,18 @@ describe.each(FORMS)("$form", ({ held = {}, draw, field, words = (body) => body.
     expect(gone()).toBe(true);
     expect(asking()).toBeUndefined();
     expect(sent.map(words)).toEqual([WORDS]);
+  });
+
+  it("goes only as whoever opened the page, and stays on it when someone else has signed in since (#1791)", async () => {
+    const { client, box, back } = await typed();
+    refused = true;
+    await act(async () => void client.setQueryData(["me"], { id: "u2" }));
+    await back();
+    expect(sent.map(words)).toEqual([WORDS]);
+    expect(as).toEqual([{ "X-Horatio-For": "u1" }]);
+    expect(gone()).toBe(false);
+    expect(asking()).toBeDefined();
+    expect(box.isConnected && box.value).toBe(WORDS);
+    expect(screen.getAllByText(/isn't signed in here any more|Couldn't save/).length).toBeGreaterThan(0);
   });
 });

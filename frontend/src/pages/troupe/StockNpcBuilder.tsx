@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { api, unwrap } from "../../api/client";
+import { api, sentFor, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { Dialog } from "../../components/Dialog";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTitle, Select, Textarea } from "../../components/ui";
 import { Breadcrumb } from "../../components/Breadcrumb";
 import { useDraft } from "../../draft";
-import { useAction, useLeaveWarning } from "../../hooks";
+import { useAction, useLeaveWarning, useOpener } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { useSaves } from "../../savesItself";
 import { EquipmentTab, useCharacterEquipment } from "../character/EquipmentTab";
@@ -113,6 +113,7 @@ function Builder({
   const [name, setName] = useState(character.name);
   const [notes, setNotes, settleNotes, heldNotes] = useDraft(stock.notes);
   const [pick, setPick] = useState("");
+  const who = useOpener();
 
   // Each change goes to the server with the rest as it is saved.
   const put = (changes: Partial<{ npc_kind: string; rating: number; count: number; specializations: Specialization[]; notes: string; size: StockSize }>) =>
@@ -127,6 +128,7 @@ function Builder({
           notes: stock.notes,
           ...changes,
         },
+        ...sentFor(who),
       }),
     );
   const save = useAction(async (changes: Parameters<typeof put>[0] | Promise<unknown>) => {

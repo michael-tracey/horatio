@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
-import { api, unwrap } from "../../api/client";
+import { api, sentFor, unwrap } from "../../api/client";
 import type { ConversationMessagesOut, ConversationOut, MessageOut } from "../../api/types";
 import { Markdown } from "../../components/Markdown";
 import { Badge, Button, Card, Empty, ErrorText, Field, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
-import { useAction, useLeaveWarning } from "../../hooks";
+import { useAction, useLeaveWarning, useOpener } from "../../hooks";
 import { useSaves } from "../../savesItself";
 import { lazyPart } from "../../staleBuild";
 import { ACCEPT, MAX_BYTES } from "../news/PostForm";
@@ -148,10 +148,11 @@ function Write({ conversation: c, data }: { conversation: ConversationOut; data:
   const body = (written = text) => ({ text: written, character_id: as || null });
   // Kept quietly: the messages aren't asked for again for a draft only its writer sees.
   const client = useQueryClient();
+  const who = useOpener();
   const keep = useMutation({
     // One at a time, in the order written.
     scope: { id: `conversation-draft-${c.id}` },
-    mutationFn: (words: string) => unwrap(api.PUT("/api/conversations/{conversation_id}/draft", { ...path, body: body(words) })),
+    mutationFn: (words: string) => unwrap(api.PUT("/api/conversations/{conversation_id}/draft", { ...path, body: body(words), ...sentFor(who) })),
     onSuccess: (draft, words) => {
       saved.current = words;
       // For when they come back to it: the box opens with what is kept here.

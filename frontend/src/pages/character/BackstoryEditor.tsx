@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useReducer, useRef, useState } from "react";
-import { api, unwrap } from "../../api/client";
+import { api, sentFor, unwrap } from "../../api/client";
 import type { BackstoryOut } from "../../api/types";
 import { CouldntSave } from "../../components/CouldntSave";
 import { LeaveQuestion, useSavedFirst } from "../../components/LeaveGuard";
@@ -8,7 +8,7 @@ import { Markdown } from "../../components/Markdown";
 import { Segmented } from "../../components/Segmented";
 import { Badge, Button, Card, ErrorText, Field, Loading, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
-import { useLeaveWarning } from "../../hooks";
+import { useLeaveWarning, useOpener } from "../../hooks";
 import { useSaves } from "../../savesItself";
 import { lazyPart } from "../../staleBuild";
 import { behind, opened, unsaved, writingReducer, type Writing } from "./backstoryDraft";
@@ -56,6 +56,7 @@ const sent = (w: Writing): Sent => ({ edit: w.edit, text: w.text, basedOn: w.bas
  */
 export function BackstoryEditor({ characterId, backstory, onDone }: { characterId: string; backstory: BackstoryOut; onDone: () => void }) {
   const path = { params: { path: { character_id: characterId } } };
+  const who = useOpener();
   const key = ["backstory", characterId];
   const scope = { id: `backstory-${characterId}` };
   const client = useQueryClient();
@@ -72,7 +73,7 @@ export function BackstoryEditor({ characterId, backstory, onDone }: { characterI
   // Saves wait on their own answer, not a refetch, and go one at a time, before a submission.
   const save = useMutation({
     scope,
-    mutationFn: (s: Sent) => unwrap(api.PUT("/api/characters/{character_id}/backstory/draft", { ...path, body: { text: s.text, based_on: s.basedOn } })),
+    mutationFn: (s: Sent) => unwrap(api.PUT("/api/characters/{character_id}/backstory/draft", { ...path, body: { text: s.text, based_on: s.basedOn }, ...sentFor(who) })),
     onSuccess: (result, s) => {
       change({ type: "saved", edit: s.edit, version: result.version, draft: result.draft ?? null });
       setSavedAt(new Date());

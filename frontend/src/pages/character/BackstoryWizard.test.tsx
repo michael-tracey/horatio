@@ -141,10 +141,10 @@ const asking = () =>
 const closingAsks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
 /** Mara's questions open, come to from Nils's backstory. */
-async function answering() {
+async function answering(client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } } })) {
   const router = createMemoryRouter(routes, { initialEntries: ["/characters/nils/backstory"] });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } } })}>
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -156,6 +156,17 @@ async function answering() {
   await screen.findByLabelText(LIFE);
   return { go };
 }
+
+it("saves an answer as whoever opened the page, though someone else has signed in since (#1791)", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } } });
+  client.setQueryData(["me"], { id: "u1", preferences: DEFAULT_PREFERENCES });
+  await answering(client);
+  await act(async () => void client.setQueryData(["me"], { id: "u2", preferences: DEFAULT_PREFERENCES }));
+  type(LIFE, "A weaver in Cork.");
+  await pass(3000);
+  expect(sent).toHaveLength(1);
+  expect(vi.mocked(api.PUT).mock.lastCall![1]).toMatchObject({ headers: { "X-Horatio-For": "u1" } });
+});
 
 describe("leaving with the cursor still in the box", () => {
   it.each([

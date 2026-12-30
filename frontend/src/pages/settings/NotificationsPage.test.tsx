@@ -75,7 +75,7 @@ const PAGE: NotificationSettingsOut = {
 
 /** The page, with `/api/notification-settings` answering `page`; a choice answers it back.
  * The person's settings are `prefs`, and a change to them is kept. */
-function show(page: NotificationSettingsOut = PAGE, prefs: Partial<Preferences> = {}) {
+function show(page: NotificationSettingsOut = PAGE, prefs: Partial<Preferences> = {}, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   let kept: Preferences = { ...DEFAULT_PREFERENCES, ...prefs };
   vi.spyOn(api, "PATCH").mockImplementation((async (_path: string, { body }: { body: Partial<Preferences> }) => {
     kept = { ...kept, ...body };
@@ -94,7 +94,7 @@ function show(page: NotificationSettingsOut = PAGE, prefs: Partial<Preferences> 
     return { data: { ...page, devices }, response: new Response(null, { status: 200 }) };
   }) as never);
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <MemoryRouter>
         <NotificationsPage />
       </MemoryRouter>
@@ -150,6 +150,18 @@ describe("Account › Notifications", () => {
       fireEvent.blur(start);
       await vi.waitFor(() => expect(api.PATCH).toHaveBeenCalledWith("/api/preferences", { body: { quiet_start: "23:30" } }));
       expect(within(quiet).getByLabelText("Quiet hours end")).toHaveProperty("value", "08:00");
+    });
+
+    it("saves a time as whoever opened the page, though someone else has signed in since (#1791)", async () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const me = { id: "u1", handle: "agnes", display_name: "Agnes", preferences: { ...DEFAULT_PREFERENCES, quiet_hours: true } } as Me;
+      client.setQueryData(["me"], me);
+      show(PAGE, me.preferences, client);
+      const start = await screen.findByLabelText("Quiet hours start");
+      client.setQueryData(["me"], { ...me, id: "u2" });
+      fireEvent.change(start, { target: { value: "23:30" } });
+      fireEvent.blur(start);
+      await vi.waitFor(() => expect(api.PATCH).toHaveBeenCalledWith("/api/preferences", { body: { quiet_start: "23:30" }, headers: { "X-Horatio-For": "u1" } }));
     });
 
     it("leaves quiet hours out where the server can't push", async () => {

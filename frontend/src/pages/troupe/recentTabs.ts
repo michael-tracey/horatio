@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router";
-import { api, unwrap } from "../../api/client";
+import { api, sentFor, unwrap } from "../../api/client";
 import type { Tab } from "../../components/ui";
+import { useOpener } from "../../hooks";
 import { openTab } from "../../title";
 
 /** How many of the tabs opened last head the phone's tab list, not counting the open one (#1048). */
@@ -48,6 +49,7 @@ export function useRecentTabs(troupeId: string, tabs: Tab[], enabled: boolean): 
   const base = `/troupes/${troupeId}`;
   const { pathname } = useLocation();
   const client = useQueryClient();
+  const who = useOpener();
   const saved = useQuery({
     queryKey: key(troupeId),
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/recent-tabs", { params: { path: { troupe_id: troupeId } } })),
@@ -70,7 +72,7 @@ export function useRecentTabs(troupeId: string, tabs: Tab[], enabled: boolean): 
     pending.current = null;
     if (!due || client.getQueryData(["view-as"])) return;
     void api
-      .PUT("/api/troupes/{troupe_id}/recent-tabs", { params: { path: { troupe_id: due.troupeId } }, body: { tabs: due.tabs }, keepalive: true })
+      .PUT("/api/troupes/{troupe_id}/recent-tabs", { params: { path: { troupe_id: due.troupeId } }, body: { tabs: due.tabs }, keepalive: true, ...sentFor(who) })
       .then(({ response }) => {
         // Kept, and nothing opened since: the account is up to date.
         if (response.ok && mine.current.tabs === due.mine) mine.current = { troupeId: due.troupeId, tabs: [] };

@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { api, unwrap } from "../../api/client";
+import { api, sentFor, unwrap } from "../../api/client";
 import type { AnsweredQuestionOut, CharacterQuestionsOut } from "../../api/types";
-import { useLeaveWarning } from "../../hooks";
+import { useLeaveWarning, useOpener } from "../../hooks";
 import { useOnline } from "../../offline/connection";
 
 /** How long typing has to stop for before the answers are saved, as in the backstory editor. */
@@ -31,6 +31,7 @@ const unsaved = (t: Typed) => t.edit > t.saved;
 export function useAnswers(characterId: string) {
   const client = useQueryClient();
   const online = useOnline();
+  const who = useOpener();
   const [typed, setTyped] = useState<Record<string, Typed>>({});
   // The same, up to date at once: an answer picked is saved before the next render, and leaving after the last.
   const latest = useRef(typed);
@@ -47,6 +48,7 @@ export function useAnswers(characterId: string) {
         api.PUT("/api/characters/{character_id}/backstory/answers/{question_id}", {
           params: { path: { character_id: s.characterId, question_id: s.id } },
           body: { answer: s.text },
+          ...sentFor(who),
         }),
       ),
     onSuccess: (kept, s) => {
