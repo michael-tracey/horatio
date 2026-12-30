@@ -71,7 +71,7 @@ export function waitingNotepads(storage: Storage | undefined = globalThis.localS
 }
 
 /** Whether a failed save is worth trying again: no answer, or the server busy or
- * the session ended (it goes once signed in again). Anything else it will never take. */
+ * the session ended or someone else's now (it goes once they are signed in again). Anything else it will never take. */
 export function tryAgain(error: unknown): boolean {
   if (!(error instanceof ApiError)) return true;
   return error.status >= 500 || error.status === 401 || error.status === 408 || error.status === 429;

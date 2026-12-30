@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { api, ApiError, unwrap } from "../api/client";
+import { api, ApiError, sentFor, unwrap } from "../api/client";
 import type { CharacterListOut, Me, TapIn as Tap } from "../api/types";
 import { Dialog } from "../components/Dialog";
 import { Button, ErrorText, Textarea } from "../components/ui";
@@ -251,7 +251,7 @@ export function useSendWaiting(): ReactNode {
         if (of && of.who !== id) continue;
         const ids = taps.map((t) => t.id);
         try {
-          await unwrap(api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: taps as Tap[] } }));
+          await unwrap(api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: taps as Tap[] }, ...sentFor(id) }));
           dropSent(characterId, ids);
           say(characterId, "", { taps: [] });
         } catch (error) {
@@ -265,7 +265,7 @@ export function useSendWaiting(): ReactNode {
         if (stopped) return;
         if ((who && who !== id) || leftWaiting.current.has(`${id}.${characterId}`)) continue;
         try {
-          await unwrap(api.PUT("/api/characters/{character_id}/play/notepad", { params: { path: { character_id: characterId } }, body: { text } }));
+          await unwrap(api.PUT("/api/characters/{character_id}/play/notepad", { params: { path: { character_id: characterId } }, body: { text }, ...sentFor(id) }));
           notepadSaved(characterId, who, text);
           say(characterId, "", { notepad: null });
         } catch (error) {

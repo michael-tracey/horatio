@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, ApiError, unwrap } from "../../api/client";
-import type { Me, PlayView } from "../../api/types";
+import { api, ApiError, sentFor, unwrap } from "../../api/client";
+import type { PlayView } from "../../api/types";
+import { useLeaveWarning, useWho } from "../../hooks";
 import { useLoaded } from "../../loaded";
-import { rememberTaps } from "../../offline/keep";
+import { rememberTaps, tapsOf } from "../../offline/keep";
 import { surelyRefused } from "../../offline/store";
 import { afterSending, ITEM, loadQueue, saveQueue, withPending, type makeTap, type Shown, type Tap } from "./tracker";
 import { tapsFor } from "./flaws";
@@ -12,6 +13,17 @@ import { USE } from "../../production";
 // How often to look for taps from other devices, and to retry sending.
 const REFRESH = 15_000;
 const RETRY = 10_000;
+
+/** The taps waiting here, and whose they are: they are only ever sent as theirs (#1785). */
+type Held = { who: string | null; taps: Tap[] };
+
+/** Whether the taps the device keeps for a character are someone else's, who will send them. */
+function keptForAnother(characterId: string, who: string | null): boolean {
+  const of = tapsOf(characterId);
+  return !!of && !!who && of.who !== who;
+}
+
+const heldFor = (characterId: string, who: string | null): Held => ({ who, taps: keptForAnother(characterId, who) ? [] : loadQueue(characterId) });
 
 export type Sync = {
   online: boolean;
@@ -32,6 +44,9 @@ export type Sync = {
  * What it shows stays through a lost connection or a fault of the server's, and goes only
  * once the server says the character is gone or no longer theirs (#1717): `refused`, with
  * what to show `instead`. The taps go on being sent then, and `sync` says if they can't be.
+ *
+ * While someone else's taps for the character wait on the device, this person's are kept on the
+ * page alone, and leaving it before they are sent asks first.
  */
 export function usePlay(characterId: string) {
   const client = useQueryClient();
@@ -45,25 +60,33 @@ export function usePlay(characterId: string) {
   const loaded = useLoaded(asked);
   const view = { data: loaded.data, isPending: asked.isPending, fetchStatus: asked.fetchStatus, error: asked.error };
   const refused = !loaded.data && asked.data !== undefined;
-  const [queue, setQueue] = useState<Tap[]>(() => loadQueue(characterId));
+  const who = useWho();
+  const [held, setHeld] = useState(() => heldFor(characterId, who));
+  // Someone else has signed in since: the taps stay on the device for whoever made them.
+  if (held.who !== who) setHeld(heldFor(characterId, who));
+  const queue = held.taps;
+  const setQueue = useCallback((next: (now: Tap[]) => Tap[]) => setHeld((now) => ({ ...now, taps: next(now.taps) })), []);
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The last send got no good answer: wait for the next retry rather than at once.
   const [failed, setFailed] = useState(false);
   const busy = useRef(false);
-  const latest = useRef(queue);
-  latest.current = queue;
+  const latest = useRef(held);
+  latest.current = held;
 
-  useEffect(() => saveQueue(characterId, queue), [characterId, queue]);
+  useEffect(() => {
+    if (!keptForAnother(characterId, held.who)) saveQueue(characterId, held.taps);
+  }, [characterId, held]);
   // Whose the taps are, and on whom, for as long as any wait: said if they can never be sent (#1747).
-  const who = client.getQueryData<Me | null>(["me"])?.id;
   const name = loaded.data?.character_name;
   const none = queue.length === 0;
   useEffect(() => {
+    if (keptForAnother(characterId, who)) return;
     if (none) rememberTaps(characterId, null);
     else if (who && name) rememberTaps(characterId, { who, name });
   }, [characterId, none, who, name]);
+  useLeaveWarning(!none && keptForAnother(characterId, who), { inApp: true });
 
   useEffect(() => {
     const up = () => {
@@ -89,13 +112,13 @@ export function usePlay(characterId: string) {
   );
 
   const flush = useCallback(async () => {
-    const batch = latest.current;
+    const { who, taps: batch } = latest.current;
     if (busy.current || batch.length === 0) return;
     busy.current = true;
     setSending(true);
     try {
       const data = await unwrap(
-        api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: batch } }),
+        api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: batch }, ...sentFor(who ?? tapsOf(characterId)?.who ?? null) }),
       );
       setQueue((now) => afterSending(now, batch));
       setOnline(true);
@@ -106,7 +129,7 @@ export function usePlay(characterId: string) {
       if (batch.some((t) => t.kind === "undo" || t.tracker.startsWith(ITEM) || t.tracker.startsWith(USE))) void client.invalidateQueries({ queryKey: ["character-equipment"] });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
-        // Signed out (the session ended while offline): the taps wait, and go once signed in again.
+        // Signed out (the session ended while offline), or someone else is signed in: the taps wait, and go once their maker is again.
         setFailed(true);
       } else if (e instanceof ApiError && e.status === 403 && who && !(await surelyRefused(who, e))) {
         // Refused for want of two-step sign-in, say, not for the taps (#1747): they wait as well.
@@ -123,7 +146,7 @@ export function usePlay(characterId: string) {
       busy.current = false;
       setSending(false);
     }
-  }, [accept, characterId, client, who]);
+  }, [accept, characterId, client, setQueue]);
 
   // Send whenever there is something to send, and keep trying while it waits.
   useEffect(() => {
@@ -144,7 +167,7 @@ export function usePlay(characterId: string) {
       setQueue((now) => [...now, ...made]);
       return made;
     },
-    [view.data?.game?.id],
+    [setQueue, view.data?.game?.id],
   );
   const tap = useCallback((what: Parameters<typeof makeTap>[0]): Tap => taps(what)[0]!, [taps]);
 

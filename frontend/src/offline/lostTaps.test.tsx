@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import type { CharacterListOut, Me } from "../api/types";
-import { clearDevice, rememberTaps, tapsWaiting } from "./keep";
+import { clearDevice, rememberTaps, tapsOf, tapsWaiting, waitingTaps } from "./keep";
 import { keepNotepad, waitingNotepads } from "../pages/play/notepad";
 import { usePlay } from "../pages/play/usePlay";
 import { useSendWaiting } from "./Offline";
@@ -329,8 +329,13 @@ describe("a notepad waiting for a character no longer theirs (#1762)", () => {
 });
 
 function PlayView() {
-  const { sync } = usePlay(ROSA);
-  return <p>{sync.error ?? `${sync.waiting} waiting`}</p>;
+  const { sync, tap } = usePlay(ROSA);
+  return (
+    <>
+      <p>{sync.error ?? `${sync.waiting} waiting`}</p>
+      <button onClick={() => tap({ kind: "note", note: "Mine" })}>Tap</button>
+    </>
+  );
 }
 
 describe("taps the Play View sends (#1747)", () => {
@@ -343,7 +348,45 @@ describe("taps the Play View sends (#1747)", () => {
         <PlayView />
       </QueryClientProvider>,
     );
+    return client;
   }
+  const OTHER = "22222222-2222-4222-8222-222222222222";
+  /** Whose the server was told each tap sent was, and what it said. */
+  const told = () => vi.mocked(api.POST).mock.calls.map(([, init]) => init as unknown as { headers?: Record<string, string>; body: { taps: { id: string }[] } }).map((i) => [i.headers?.["X-Horatio-For"], i.body.taps.map((t) => t.id)]);
+
+  it("go as their maker's, and wait for them once someone else has signed in (#1785)", async () => {
+    Object.assign(failing, { [TAPS]: 401, [PLAY]: 503 });
+    rememberTaps(ROSA, { who: ME, name: "Rosa" });
+    const client = openPlay();
+    await settled();
+    expect(told()).toEqual([[ME, ["a"]]]);
+    expect(screen.getByText("1 waiting")).toBeTruthy();
+    // The page hears who is signed in now: none of it is theirs.
+    act(() => client.setQueryData(["me"], { ...person!, id: OTHER }));
+    expect(await screen.findByText("0 waiting")).toBeTruthy();
+    await settled();
+    expect(told()).toHaveLength(1);
+    expect(waitingTaps()).toEqual([{ characterId: ROSA, taps: [expect.objectContaining({ id: "a" })] }]);
+    expect(tapsOf(ROSA)?.who).toBe(ME);
+  });
+
+  it("are the person's own alone, while another's wait on the device (#1785)", async () => {
+    Object.assign(failing, { [TAPS]: 503, [PLAY]: 503 });
+    rememberTaps(ROSA, { who: OTHER, name: "Rosa" });
+    openPlay();
+    await settled();
+    expect(sent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Tap" }));
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+    await settled();
+    expect(told()[0]![0]).toBe(ME);
+    expect(told()[0]![1]).toHaveLength(1);
+    expect(told()[0]![1]).not.toContain("a");
+    // Theirs waits on the page, and the other's stays as it was.
+    expect(screen.getByText("1 waiting")).toBeTruthy();
+    expect(waitingTaps()).toEqual([{ characterId: ROSA, taps: [expect.objectContaining({ id: "a" })] }]);
+    expect(tapsOf(ROSA)?.who).toBe(OTHER);
+  });
 
   it("wait when they are refused only for want of two-step sign-in", async () => {
     gone(403);

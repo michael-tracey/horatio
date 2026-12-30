@@ -25,6 +25,12 @@ const csrf: Middleware = {
   },
 };
 
+/** Says whose work a request sends, for what a page keeps and sends by itself: the server refuses it
+ * (401) if anyone else has signed in on this browser since, which the page can't tell (#1785). */
+export function sentFor(who: string | null): { headers?: Record<string, string> } {
+  return who ? { headers: { "X-Horatio-For": who } } : {};
+}
+
 // A request with no answer at all means no connection (offline/connection.ts): it
 // fails saying so, and any answer means the connection is back.
 const connection: Middleware = {
