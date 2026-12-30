@@ -213,15 +213,19 @@ export function useSendWaiting(): ReactNode {
       // As they knew it, before what is kept of it goes (useKeptOnDevice).
       const known = [...(keptSummary()?.characters ?? []), ...(client.getQueryData<CharacterListOut[]>(["characters"]) ?? [])];
       const name = tapsOf(characterId)?.name ?? known.find((c) => c.id === characterId)?.name;
-      const path = { params: { path: { character_id: characterId } } };
+      // Asked of the server itself, not through the app's answers: what is kept of the character can go
+      // from those at any moment, as the list comes without it, and the question with it.
+      const play = () => unwrap(api.GET("/api/characters/{character_id}/play", { params: { path: { character_id: characterId } } }));
       try {
-        await client.fetchQuery({ queryKey: ["play", characterId], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/play", path)) });
+        await play();
         return null;
       } catch (error) {
+        // Then what is kept of it goes, if anything is (useKeptOnDevice).
+        void client.prefetchQuery({ queryKey: ["play", characterId], queryFn: play });
         // With no name, there is no knowing that they were this person's taps.
         if (!name || !(await surelyRefused(id, error))) return null;
       }
-      const list = await client.fetchQuery({ queryKey: ["characters"], queryFn: () => unwrap(api.GET("/api/characters")), staleTime: 0 }).catch(() => null);
+      const list = await unwrap(api.GET("/api/characters")).catch(() => null);
       return list && !list.some((c) => c.id === characterId) ? name : null;
     };
 
