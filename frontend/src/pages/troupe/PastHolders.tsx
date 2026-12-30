@@ -79,7 +79,7 @@ function PastHolders({ name, its, holders, characters, clansOf }: { name: string
     const after = was ? await holders.change(was.id, bodyOf(d)) : await holders.add(bodyOf(d));
     const added = after.find((p) => !before.some((b) => b.id === p.id));
     // Changed since: it stays open, on the one just saved.
-    setDraft((now) => now && kept(now, d, null) && { ...now, id: was?.id ?? added!.id });
+    setDraft((now) => now && kept(now, d, null) && { ...now, id: was?.id ?? added?.id ?? now.id });
     if (was) return said(`Changed when ${was.words} held ${name}.`, () => holders.change(was.id, bodyOf(draftOf(was))));
     if (added) said(`Added ${added.words} to who has held ${name}.`, () => holders.remove(added.id));
   });

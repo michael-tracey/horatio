@@ -155,7 +155,7 @@ function AddMap({ troupeId, keep, worldMaps }: { troupeId: string; keep: Keeping
         setPlace((now) => kept(now, place, ""));
         // Another picture may have been chosen since.
         setFile((now) => (now === file ? null : now));
-        if (picture.current?.files?.[0] === (file ?? undefined)) picture.current!.value = "";
+        if (picture.current && (picture.current.files?.[0] ?? null) === file) picture.current.value = "";
         return out;
       },
       `Added the map ${named}.`,

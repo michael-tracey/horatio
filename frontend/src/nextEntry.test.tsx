@@ -1206,3 +1206,31 @@ describe("a new feeding territory", () => {
     expect(server.sent[1]!.url).toBe("/api/troupes/{troupe_id}/feeding-territories/{territory_id}");
   });
 });
+
+describe("a new real-world map", () => {
+  // Its form has no picture to clear.
+  it("is added, and its form emptied", async () => {
+    const server = serve(
+      {
+        "/api/troupes/{troupe_id}/maps": [],
+        "/api/world-maps": { available: true },
+      },
+      { saved: () => ({ id: "m1", result: "found", latitude: 53.8, longitude: -1.5 }) },
+    );
+    draw(<MapsSetting troupe={{ id: "t1", name: "Court of Lanterns" } as TroupeOut} canEdit />);
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: SENT } });
+    fireEvent.click(screen.getByRole("radio", { name: "A real-world map" }));
+    fireEvent.change(screen.getByLabelText("Where"), { target: { value: "Leeds" } });
+    const add = screen.getByRole("button", { name: "Add the map" }) as HTMLButtonElement;
+    await waitFor(() => expect(add.disabled).toBe(false));
+    fireEvent.click(add);
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    await server.answer();
+    await server.reread();
+    // The place looked up, its streets asked for, then the map.
+    expect(server.sent).toHaveLength(3);
+    expect(await screen.findByText(`Added the map ${SENT}.`)).toBeTruthy();
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Where") as HTMLInputElement).value).toBe("");
+  });
+});
