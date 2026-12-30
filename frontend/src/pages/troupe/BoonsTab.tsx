@@ -1,12 +1,13 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Fragment, useContext, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BoonGameOut, BoonOut, TroupeBoonsOut } from "../../api/types";
 import { BOON_PAGE, kindName, stateText, type BoonView } from "../../boons";
 import { weight } from "../../boonStandings";
 import { DataTable, type Column, type DataGroup } from "../../components/DataTable";
 import { InfoButton } from "../../components/InfoButton";
+import { LinkNow, type LinkTo } from "../../components/LinkNow";
 import { Pager } from "../../components/Pager";
 import { SidePanel, useSideBySide } from "../../components/SidePanel";
 import { SortHeading } from "../../components/SortHeading";
@@ -91,7 +92,7 @@ function Ledger({ troupeId, reviewTo }: { troupeId: string; reviewTo?: string })
   // Each change to the URL builds on the address as it now is, not as the page was last
   // drawn: on a phone a boon's dialog says it has closed a moment after it goes, and a
   // view chosen in that moment was undone, or the boon opened again (#1025).
-  const [params, setParams] = useSearchParamsUpdate();
+  const [params, setParams, read] = useSearchParamsUpdate();
   // A page, from 1, in the URL as ?page= so a reload or a link keeps it (#978).
   const pageOf = (key: string) => Math.max(1, Math.floor(Number(params.get(key))) || 1);
   const setPage = (key: string, to: number, replace = false) =>
@@ -247,11 +248,14 @@ function Ledger({ troupeId, reviewTo }: { troupeId: string; reviewTo?: string })
       return { header: <SortHeading label={label} sort={way} onSort={() => update((now) => sortBy({ ...now, sort: sorted(now) }, by))} />, label, sort: way };
     };
   // A name on a boon goes to their own page (#980); on a phone, out of the boon's dialog.
-  const partyTo = (p: BoonOut["debtor"]) => {
-    const next = writeLedger(params, onParty(search, p));
-    if (!docked) next.delete("boon");
-    return `?${next}`;
-  };
+  // It takes the view and the order with it, as they are when it is followed (#1726).
+  const linkTo = (address: (now: URLSearchParams) => URLSearchParams): LinkTo => ({ to: `?${address(params)}`, now: () => `?${address(read())}` });
+  const partyTo = (p: BoonOut["debtor"]) =>
+    linkTo((now) => {
+      const next = writeLedger(now, onParty(readLedger(now), p));
+      if (!docked) next.delete("boon");
+      return next;
+    });
   // Boons just registered that the search hides: "Show them" clears it (#983).
   const reveal: Reveal = (made, game) => (made.every((b) => shows(search, b, game)) ? null : () => update((now) => showing(now, made)));
   const register = (!harpy || harpy.add) && <RegisterBoons troupeId={troupeId} characters={characters} reveal={reveal} disabled={offline} />;
@@ -324,7 +328,7 @@ function Ledger({ troupeId, reviewTo }: { troupeId: string; reviewTo?: string })
 
       <div ref={top} className="flex scroll-mt-4 flex-col gap-3">
         {party ? (
-          <BoonPartyHeader troupeId={troupeId} party={party} back={`?${writeLedger(params, { ...search, character: "", name: "" })}`} auditTo="audits" offline={offline} />
+          <BoonPartyHeader troupeId={troupeId} party={party} back={linkTo((now) => writeLedger(now, { ...readLedger(now), character: "", name: "" }))} auditTo="audits" offline={offline} />
         ) : (
           whole.data && <BoonTotals totals={whole.data.totals} review={reviews && reviewTo ? { count: toReview, to: reviewTo } : null} search={search} show={update} />
         )}
@@ -450,7 +454,7 @@ function BoonTable({
   // A column's heading, which sorts by it (#976).
   sorting: (label: string, by: LedgerSort) => Pick<Column<BoonOut>, "header" | "label" | "sort">;
   party?: BoonSide;
-  partyTo: (party: BoonOut["debtor"]) => string;
+  partyTo: (party: BoonOut["debtor"]) => LinkTo;
   // The boon open in the side panel, and opening one.
   opened: string | null;
   onOpen: (boonId: string) => void;
@@ -578,17 +582,17 @@ function GroupHeading({ group, night, game }: { group: BoonGroup; night: string 
  * court knows it, for a Harpy); marked when they're a Boonbreaker (#717), or, as
  * the creditor, Disgraced (the sentence is in the detail).
  */
-function PartyName({ party, disgraced = false, to }: { party: BoonOut["debtor"]; disgraced?: boolean; to: string }) {
+function PartyName({ party, disgraced = false, to }: { party: BoonOut["debtor"]; disgraced?: boolean; to: LinkTo }) {
   return (
     <span className="flex max-w-full min-w-0 items-center gap-1">
-      <Link
-        to={to}
+      <LinkNow
+        {...to}
         // On a phone a tap on the row opens the boon, whose detail links each name.
         className={`max-w-full min-w-0 truncate text-parchment hover:text-gold hover:underline max-lg:pointer-events-none lg:max-w-48 ${party.character_id ? "" : "pr-0.5 italic"}`}
         title={party.name}
       >
         {party.name}
-      </Link>
+      </LinkNow>
       {party.left && <Badge className="shrink-0">{LEFT[party.left]}</Badge>}
       {party.archived && <Badge className="shrink-0">Archived</Badge>}
       {party.boonbreaker && (

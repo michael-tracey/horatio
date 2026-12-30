@@ -338,6 +338,15 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   const view = l.getByRole("navigation", { name: "View" });
   await expect(view.getByRole("link", { name: "Characters" })).toHaveAttribute("aria-current", "page");
   await expect(l.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
+  // A clan chosen just before the link is followed goes with it (#1726).
+  await l.evaluate(() => {
+    const clan = document.querySelector<HTMLSelectElement>('select[aria-label="Clan"]')!;
+    clan.value = "Toreador";
+    clan.dispatchEvent(new Event("change", { bubbles: true }));
+    [...document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="View"] a')].find((a) => a.textContent === "Sire lines")!.click();
+  });
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who/sire-lines\\?clan=Toreador$`));
+  await l.goto(`/troupes/${troupeId}/whos-who`);
   await view.getByRole("link", { name: "Sire lines" }).click();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who/sire-lines$`));
   const trail = l.getByRole("navigation", { name: "Breadcrumb" });

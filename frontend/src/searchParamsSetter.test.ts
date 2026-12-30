@@ -17,7 +17,6 @@ const CHECKED: Record<string, string> = {
   "pages/custodian/AuditTab.tsx": "a whole form, sent at once",
   "pages/custodian/BoonImportTab.tsx": "the troupe alone",
   "pages/custodian/YorickImportTab.tsx": "the troupe alone",
-  "pages/help/HelpPage.tsx": "the search box alone",
   "pages/rules/RulesPage.tsx": "copied from what the page keeps itself",
   "pages/troupe/BondsTab.tsx": "one button, which clears it",
   "pages/troupe/ParticipantsTab.tsx": "which participants show, alone",
