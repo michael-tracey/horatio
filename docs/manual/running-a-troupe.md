@@ -988,9 +988,13 @@ Switch on **Need an approved backstory before accepting a character** to make ap
 
 #### Teachers
 
-> **If your troupe uses this:** by default only discipline dots need a teacher.
+By the book, a discipline learned out of clan needs a teacher who has it in-clan at the level learned or more, and who spends 1 Willpower for each power (MET: VtM core p. 112). Horatio keeps this for every troupe. The buyer picks the teacher, the teacher's player confirms, and the Willpower stays out of the teacher's Play View until it returns: one at a time, each after two games attended or a month, whichever is longer.
 
-**Teachers**, in the Settings of **Characters › Approvals**, adds kinds of trait that need a teacher here. A rule names which traits, for whom (everyone or only characters who meet a condition) and when (after creation only, or always), what the teacher must hold, and what learning takes. **Start from an example** fills one in. Removing a rule stops it applying at once; purchases already waiting keep their teacher.
+**Teachers**, in **Setup › Advancement**, has **Out-of-clan disciplines need a teacher** to switch that off, and **Games before each Willpower returns** and **Months before each Willpower returns** to change the wait. A change is for teaching asked from then on: Willpower already out keeps the wait it had. An NPC teacher's Willpower returns by the troupe's games, since NPCs don't check in. A character moved to your troupe as an NPC, or given to a player, keeps what it had counted so far. Only NPCs on the Who's Who are offered to players; they can name any other in words, and a teacher named in words spends nothing.
+
+> **If your troupe uses this:** nothing else needs a teacher until you add a rule.
+
+A teacher rule adds kinds of trait that need a teacher here. A rule names which traits, for whom (everyone or only characters who meet a condition) and when (after creation only, or always), what the teacher must hold, and what learning takes: downtime actions, and Willpower of the teacher, which all returns together after a number of games, and a number of months too if you set one. A rule of yours about disciplines takes the place of the book's for those it covers, so no teacher pays twice. **Start from an example** fills one in. Removing a rule stops it applying at once; purchases already waiting keep their teacher.
 
 ### Who may join
 
@@ -1526,6 +1530,8 @@ Approving accepts the character: its sheet as it stands becomes the accepted she
 
 A discipline dot bought by a character whose home this is waits as **Discipline** (or **Taught**, for another trait that needs a teacher under [Teachers](#teachers)). The XP is already spent: approving keeps the dot; declining refunds the XP and takes the dot back. The approval says who taught it, and whether the teacher's player has confirmed spending the Willpower teaching costs. It can be approved once they have.
 
+**Teaching done another way**, such as at a game, is recorded on the teacher's sheet: **Record teaching** on the **Teaching** card takes what was taught, to whom (a character of the troupe, or anyone by name) and the Willpower spent, which goes out at once. It doesn't change the student's sheet. **End early** gives back what is still out of one teaching. The lead storyteller, storytellers and assistant storytellers of the character's home troupe do both, for its player characters and its NPCs but not for a character of their own, and both go in the log.
+
 ### Merit and flaw requests
 
 Once a character is accepted, a player asks to add or remove a merit or flaw, marked **Merit** or **Flaw**. Nothing changes on the sheet until you approve. A merit's XP, or the XP to buy off a flaw, is held meanwhile and refunded if you decline.
@@ -2020,7 +2026,7 @@ With signal, kept scenes follow what you see: a scene you open, a character you 
 
 With no signal, the Scenes page and every kept scene open as usual. Tap the cards as ever: the taps wait on the phone, and a line under the header says how old the scenes are and how many taps are waiting. When the phone gets signal again they're sent. Two storytellers tapping the same NPC on two phones both count, in the order they were tapped. Changing a scene needs signal: making, renaming or removing one, and putting a character in or taking one out, all say **Needs a connection**. A scene made after you kept them says it isn't kept on this phone. No other staff screen works without signal.
 
-Kept scenes are listed in **This device**, each troupe with its own **Remove**. Turning **Keep my characters on this device** off, or signing out, removes them.
+Kept scenes are listed in **This device**, each troupe with its own **Remove**. Turning **Keep my characters on this device** off, or signing out, removes them. So does leaving the troupe's staff: they go from your phone the next time it has signal.
 
 ### Resetting after the game
 

@@ -26,10 +26,17 @@ def take(
     name: str,
     rating: int | None = 1,
     detail: str = "",
+    teacher: str = "",
 ) -> Any:
     return person.client.put(
         f"/characters/{character_id}/traits",
-        json={"category": category, "name": name, "rating": rating, "detail": detail},
+        json={
+            "category": category,
+            "name": name,
+            "rating": rating,
+            "detail": detail,
+            "teacher": teacher,
+        },
     )
 
 
@@ -101,8 +108,9 @@ def test_before_acceptance_out_of_clan_is_common_only_and_up_to_three(troupe: Tr
 
     make_home(troupe, character_id)
 
-    # Afterwards the home troupe approves each dot instead.
-    assert take(troupe.player, character_id, "disciplines", "Protean", 1).status_code == 200
+    # Afterwards the home troupe approves each dot instead, and someone teaches it.
+    taught = take(troupe.player, character_id, "disciplines", "Protean", 1, teacher="Marcus")
+    assert taught.status_code == 200
 
 
 def caitiff_build(troupe: Troupe, thin_blooded: bool) -> str:

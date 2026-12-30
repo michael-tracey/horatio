@@ -84,6 +84,12 @@ export function useAnswers(characterId: string) {
     return (await Promise.all(ids.map((id) => sending.current.get(id)?.taken))).every((taken) => taken !== false);
   };
 
+  /** Save all of it to leave, with anything typed meanwhile: whether it can be left. */
+  const savedToLeave = async () => {
+    while (Object.values(latest.current).some(unsaved)) if (!(await saveAll())) return false;
+    return true;
+  };
+
   const all = Object.values(typed);
   const dirty = all.some(unsaved);
   const saving = save.isPending;
@@ -103,10 +109,12 @@ export function useAnswers(characterId: string) {
       void saveAll();
     };
   }, []);
-  // Leaving saves at once (above), so it asks first only when that can't be done.
+  // Leaving saves first, and asks when that can't be done: at once where that's known, and
+  // else once the save has failed, as a lost signal may not have been noticed yet (#1740).
   const failed = all.find((t) => unsaved(t) && t.failed)?.failed;
   const stuck = dirty && (!!failed || !online);
-  useLeaveWarning(dirty || saving, { inApp: stuck });
+  const beforeLeaving = async () => !stuck && (await savedToLeave());
+  useLeaveWarning(dirty || saving, { inApp: true, saved: beforeLeaving });
 
   return {
     /** The answer as typed here, else as the server has it. */
@@ -114,9 +122,9 @@ export function useAnswers(characterId: string) {
     type: (id: string, text: string) => change(id, (t) => ({ ...t, text, edit: t.edit + 1 })),
     saveNow,
     saveAll,
+    beforeLeaving,
     dirty,
     saving,
     error: failed?.error ?? null,
-    stuck,
   };
 }

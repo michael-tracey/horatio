@@ -530,6 +530,25 @@ SETTINGS: dict[str, Setting] = {
             on_off,
         ),
         Setting(
+            "discipline_teachers",
+            "actions",
+            "Out-of-clan disciplines need a teacher",
+            bool,
+            on_off,
+        ),
+        Setting(
+            "discipline_teacher_games",
+            "actions",
+            "Games before a teacher's Willpower returns",
+            Annotated[int, Field(ge=0, le=12)],
+        ),
+        Setting(
+            "discipline_teacher_months",
+            "actions",
+            "Months before a teacher's Willpower returns",
+            Annotated[int, Field(ge=0, le=12)],
+        ),
+        Setting(
             "languages",
             "languages",
             "Languages Linguistics gives",

@@ -377,7 +377,7 @@ LINKS: tuple[Link, ...] = (
         "kept",
         "teaching it gave",
         _kept(Teaching.teacher_id, spent_game_id=None),
-        **_other(Teaching.character_id),
+        **_other(Teaching.character_id, Teaching.student_name),
     ),
     Link(
         Approval.character_id,

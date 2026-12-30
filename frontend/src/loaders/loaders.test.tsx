@@ -6,7 +6,8 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Loaded, Loading, LOADING_DELAY_MS } from "../components/ui";
+import { Loading, LOADING_DELAY_MS } from "../components/ui";
+import { Loaded } from "../loaded";
 import { loaders } from "./art";
 import { sayIfScriptsFail } from "./failed";
 import { withLoadingScreen } from "./indexHtml";
@@ -64,23 +65,25 @@ describe("Loading", () => {
 });
 
 describe("Loaded", () => {
+  const query = <T,>(data: T | undefined, error: Error | null = null) => ({ data, dataUpdatedAt: 0, error, isPending: data === undefined && !error, refetch: () => {} });
+
   it("shows the loader until the answer, never what it would say for none", () => {
     const none = (items: string[]) => (items.length ? items.join(", ") : "No characters match.");
-    const { rerender } = show(<Loaded query={{ data: undefined as string[] | undefined, error: null }}>{none}</Loaded>);
+    const { rerender } = show(<Loaded query={query<string[]>(undefined)}>{none}</Loaded>);
     wait(LOADING_DELAY_MS);
     expect(screen.getByRole("status", { name: "Loading…" })).toBeTruthy();
     expect(screen.queryByText("No characters match.")).toBeNull();
 
     rerender(
       <QueryClientProvider client={new QueryClient()}>
-        <Loaded query={{ data: [] as string[], error: null }}>{none}</Loaded>
+        <Loaded query={query<string[]>([])}>{none}</Loaded>
       </QueryClientProvider>,
     );
     expect(screen.getByText("No characters match.")).toBeTruthy();
   });
 
   it("shows the error, not the loader, when the question failed", () => {
-    show(<Loaded query={{ data: undefined, error: new Error("Down for a moment.") }}>{() => "found"}</Loaded>);
+    show(<Loaded query={query(undefined, new Error("Down for a moment."))}>{() => "found"}</Loaded>);
     expect(screen.getByRole("alert").textContent).toBe("Down for a moment.");
   });
 });

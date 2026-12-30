@@ -593,6 +593,57 @@ test("two storytellers share a troupe's named scenes: each pins, taps and sees t
   );
 });
 
+test("a scene goes from the screen of a storyteller who leaves the staff, and stays through a fault of the server's (#1736)", async ({ browser }) => {
+  const custodian = await person(browser, "shut-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "shut-lead");
+  const leaver = await person(browser, "shut-leaver");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Closed Doors ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const staffed = await lead.page.request.put(`/api/troupes/${troupeId}/staff`, { headers, data: { handle: leaver.handle, role: "storyteller" } });
+  expect(staffed.status(), await staffed.text()).toBe(200);
+  const npc = await lead.page.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Tallow", wizard: false } });
+  expect(npc.status(), await npc.text()).toBe(201);
+  const scene = await lead.page.request.post(`/api/troupes/${troupeId}/scenes`, { headers, data: { name: "Vestry", characters: [(await npc.json()).id] } });
+  expect(scene.status(), await scene.text()).toBe(201);
+  const sceneId: string = (await scene.json()).id;
+
+  const p = leaver.page;
+  await p.goto(`/play/troupes/${troupeId}/scenes/${sceneId}`);
+  const card = p.getByRole("article", { name: "Tallow" });
+  await expect(card.getByRole("status")).toHaveText("Saved");
+  // Asked again, as on coming back to it.
+  const again = () => p.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+
+  // The server is having trouble: the scene stays, and a tap waits.
+  let asked = 0;
+  const trouble = { status: 500, json: { detail: "The server is having a moment." } };
+  await p.route(`**/scenes/${sceneId}`, (route) => {
+    asked += 1;
+    return route.fulfill(trouble);
+  });
+  await p.route("**/play/taps", (route) => route.fulfill(trouble));
+  await card.getByRole("button", { name: "Spend Blood", exact: true }).click();
+  await again();
+  await expect.poll(() => asked, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect(p.getByRole("heading", { name: "Vestry" })).toBeVisible();
+  await expect(card.getByRole("status")).toContainText("1 tap waiting");
+
+  // No longer staff: the scene goes, and what became of the tap is said.
+  const { id: leaverId } = await (await p.request.get("/api/auth/me")).json();
+  const left = await lead.page.request.delete(`/api/troupes/${troupeId}/staff/${leaverId}`, { headers });
+  expect(left.status(), await left.text()).toBe(204);
+  await p.unrouteAll();
+  await again();
+  await expect(p.getByRole("heading", { name: "Vestry" })).toHaveCount(0, { timeout: 40_000 });
+  await expect(p.getByText("Tallow")).toHaveCount(0);
+  await expect(p.getByText(/^Some taps could not be saved: /)).toBeVisible({ timeout: 20_000 });
+  await expect(p.getByRole("link", { name: "Back to the troupe's scenes" })).toBeVisible();
+  await p.screenshot(shots("scene-refused"));
+});
+
 test("staff tag a scene with the setting's themes and moods, The setting tab counts what each touches, and a player sees none of it (#880)", async ({ browser }) => {
   const custodian = await person(browser, "scenetag-custodian");
   makeCustodian(custodian.email);
@@ -743,6 +794,50 @@ test("staff keep a troupe's scenes on their phones: with no signal both tap the 
   await (await topBar(l)).getByRole("button", { name: "Sign out" }).click();
   await expect(l.getByRole("heading", { name: "Welcome to Horatio", level: 1 })).toBeVisible();
   expect(await l.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("horatio.offline.scenes.")))).toEqual([]);
+});
+
+test("scenes kept on the phone of someone who leaves the staff go the next time it has signal, and stay until then (#1737)", async ({ browser }) => {
+  const custodian = await person(browser, "unkept-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "unkept-lead");
+  const leaver = await person(browser, "unkept-leaver", { serviceWorkers: "allow", storageState: { cookies: [], origins: [] } });
+  const p = leaver.page;
+  await p.getByRole("dialog", { name: "Your own phone?" }).getByRole("button", { name: "Yes, keep them here" }).click();
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Borrowed Keys ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const l = lead.page;
+  const staffed = await l.request.put(`/api/troupes/${troupeId}/staff`, { headers, data: { handle: leaver.handle, role: "storyteller" } });
+  expect(staffed.status(), await staffed.text()).toBe(200);
+  const npc = await l.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Oxblood", wizard: false } });
+  expect(npc.status(), await npc.text()).toBe(201);
+  const scene = await l.request.post(`/api/troupes/${troupeId}/scenes`, { headers, data: { name: "Boathouse", characters: [(await npc.json()).id] } });
+  expect(scene.status(), await scene.text()).toBe(201);
+  const sceneUrl = `/play/troupes/${troupeId}/scenes/${(await scene.json()).id}`;
+  await p.goto(`/play/troupes/${troupeId}/scenes`);
+  const keep = p.getByRole("region", { name: "Kept on this phone" });
+  await keep.getByRole("button", { name: "Keep tonight's scenes on this phone" }).click();
+  await expect(keep).toContainText(/^Kept .* · 1 scene, 1 NPC/);
+  await p.evaluate(async () => void (await navigator.serviceWorker.ready));
+  const { id: leaverId } = await (await p.request.get("/api/auth/me")).json();
+
+  // Off the staff while the phone has no signal: it can't know, so the scene still opens.
+  await p.context().setOffline(true);
+  const left = await l.request.delete(`/api/troupes/${troupeId}/staff/${leaverId}`, { headers });
+  expect(left.status(), await left.text()).toBe(204);
+  await p.goto(sceneUrl);
+  await expect(p.getByRole("article", { name: "Oxblood" })).toBeVisible();
+
+  // Signal, on another page: the phone hears, and the scenes are gone from it.
+  await p.context().setOffline(false);
+  await p.goto("/characters");
+  await expect.poll(() => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("horatio.offline.scenes.")))).toEqual([]);
+  await p.context().setOffline(true);
+  await p.goto(sceneUrl);
+  await expect(p.getByText("This scene isn't kept on this phone, so it needs a connection.")).toBeVisible();
+  await expect(p.getByText("Oxblood")).toHaveCount(0);
+  await p.context().setOffline(false);
 });
 
 test("a Stock werewolf in a scene: Rage and health tapped on its card and undone, and its Stock Play View from Full view", async ({ browser }) => {

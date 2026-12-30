@@ -14,6 +14,7 @@ describe("the issue's examples", () => {
   it("builds Lore specialisations after creation, with a downtime action", () => {
     expect(body(example("Lore specialisations"))).toEqual({
       splat: "vampire",
+      months: 0,
       category: "lore_specializations",
       names: [],
       name_prefix: null,
@@ -80,6 +81,7 @@ describe("draftOf", () => {
     actions: 0,
     willpower: 0,
     games: 0,
+    months: 0,
     ...rule,
   });
 
@@ -130,4 +132,7 @@ describe("teachable", () => {
 it("says the teacher's Willpower in words", () => {
   expect(willpowerText(1, 2)).toBe("1 Willpower, back after 2 games");
   expect(willpowerText(2, 1)).toBe("2 Willpower, back after 1 game");
+  // An out-of-clan discipline's come back one at a time, each after the games or the months (#1713).
+  expect(willpowerText(3, 2, 1, true)).toBe("3 Willpower, back one at a time, each after 2 games or a month, whichever is longer");
+  expect(willpowerText(1, 0, 2, true)).toBe("1 Willpower, back after 2 months");
 });

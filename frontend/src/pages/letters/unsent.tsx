@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { Button, Field, Input, Textarea } from "../../components/ui";
+import type { LetterOut } from "../../api/types";
 import { useLeaveWarning } from "../../hooks";
 import type { Awards } from "./LetterAwards";
 import type { Touches } from "./LetterTouches";
@@ -9,8 +10,8 @@ import type { LetterFields } from "./WriteLetter";
 /** All a letter's form holds. */
 export type Written = { fields: LetterFields; touches: Touches; awards: Awards; enclose: string };
 
-/** A letter being written, and what its subject and words were as the form opened: a reply's quote. */
-type Unsent = Written & { at: string; opened: { subject: string; body: string } };
+/** A letter being written, what its subject and words were as the form opened: a reply's quote, and the draft it was saved as from here, if it was. */
+type Unsent = Written & { at: string; opened: { subject: string; body: string }; made: LetterOut | null };
 
 const Kept = createContext<{ current: Unsent | null } | null>(null);
 

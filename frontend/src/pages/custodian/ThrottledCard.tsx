@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
-import { Button, Card, Empty, ErrorText, Loaded } from "../../components/ui";
+import { Button, Card, Empty, ErrorText } from "../../components/ui";
+import { Loaded } from "../../loaded";
 import { useToast } from "../../components/Toast";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";

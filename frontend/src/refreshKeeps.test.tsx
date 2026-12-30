@@ -14,6 +14,7 @@ import { ProjectsCard } from "./pages/character/Projects";
 import { CharacterSire } from "./pages/character/Sire";
 import { XpTab } from "./pages/character/XpTab";
 import { CharacterConversations } from "./pages/conversations/TalkPrivately";
+import { AuditLogCard } from "./pages/custodian/AuditLogCard";
 import { BlogTagsTab } from "./pages/custodian/BlogTagsTab";
 import { VtesSymbols } from "./pages/custodian/tools/VtesSymbols";
 import { DiscordSignUpPage } from "./pages/DiscordSignIn";
@@ -22,6 +23,7 @@ import { JyhadCardPage } from "./pages/jyhad/JyhadCardPage";
 import { PostsSection } from "./pages/news/PostsSection";
 import { ScenesPage } from "./pages/play/ScenesPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "./pages/SignIn";
+import { BlogAuthorPage } from "./pages/settings/BlogAuthorPage";
 import { AllowancesSection } from "./pages/troupe/AllowancesSection";
 import { ApprovalBackstory } from "./pages/troupe/ApprovalBackstory";
 import { AuditsCard } from "./pages/troupe/BoonAudits";
@@ -132,6 +134,8 @@ const answers: Record<string, unknown> = {
   "/api/characters/{character_id}/background-lowering": [{ trait: "Contacts", detail: "", now: 2 }],
   "/api/characters/{character_id}/projects": { projects: [], paths: [], staff: true, quests: false, troupe_id: "leeds" },
   "/api/blog/tags/kept": [],
+  "/api/blog/author": { bio: "", display_name: "Wren", handle: "wren", links: [], picture: null, picture_crop: null, pictures_available: false, public: false, saved: false },
+  "/api/audit/settings": { record: "info", keep_debug: 30, keep_info: 365, show_ips: false, last_purge: null },
   "/api/troupes/{troupe_id}/allowances": { rules: [], action_kinds: [{ key: "general", name: "General action" }] },
   "/api/troupes/{troupe_id}/clan-rarity": { clans: [{ clan: "Toreador", house: "rare", note: "", book: { Camarilla: "common" } }], setting: null, sects: ["Camarilla"] },
   "/api/troupes/{troupe_id}/keywords": { keywords: [], fields: [], action_kinds: {}, steps: [], ages: [] },
@@ -309,6 +313,9 @@ const FORMS: Form[] = [
   { name: "feedback on a backstory, in Approvals", page: <ApprovalBackstory characterId="mara" />, path: "/api/characters/{character_id}/backstory", label: "Feedback for the player", start: "Read the backstory" },
   { name: "an influence log entry", page: <InfluenceLogTab troupeId="leeds" troupeName="Leeds" />, path: "/api/troupes/{troupe_id}/influence-log", label: "Purpose", start: "Edit" },
   { name: "why a quest request is refused", page: <QuestsTab troupeId="leeds" troupeName="Leeds" running />, path: "/api/troupes/{troupe_id}/quest-requests", label: "Why it is refused", start: "Refuse" },
+  // Shown with `Loaded` (#1736).
+  { name: "a blog author's bio", page: <BlogAuthorPage />, path: "/api/blog/author", label: "Bio" },
+  { name: "how long the audit log is kept", page: <AuditLogCard />, path: "/api/audit/settings", label: /debug events for/, typed: "90" },
   // Kept, but whatever the error (#1717).
   { name: "an NPC's own numbers", page: <NpcNumbersCard characterId="nils" source="sheet" />, path: "/api/characters/{character_id}/npc/numbers", label: "Willpower", typed: "9" },
   { name: "a troupe's XP range", page: <XpRangeCard troupeId="leeds" canEdit />, path: "/api/troupes/{troupe_id}/xp-range", label: "Floor", typed: "12" },

@@ -159,7 +159,7 @@ export function HouseRulesTab({ troupe, staff }: { troupe: TroupeOut; staff: boo
 
       {(r.teachers?.length ?? 0) > 0 && (
         <Card title="Teachers">
-          <p className="mb-2 text-sm text-mist">Beyond discipline dots, these need a teacher here: a character of the troupe who qualifies, or an NPC the storytellers approve.</p>
+          <p className="mb-2 text-sm text-mist">Where learning from a teacher differs from the book here. A teacher is a character of the troupe who qualifies, or an NPC the storytellers approve.</p>
           <ul aria-label="Teacher rules" className="list-disc space-y-1 pl-5 text-sm">
             {r.teachers?.map((t) => <li key={t}>{t}</li>)}
           </ul>

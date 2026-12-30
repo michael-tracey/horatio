@@ -278,6 +278,7 @@ def test_every_change_to_a_troupes_rules_changes_its_version(
     walk.call("PUT", "/starting-blood", {"blood": 3}, changes=False)
     walk.call("PUT", "/diablerie-flaws", {"setting": "remove"}, changes=False)
     walk.call("PUT", "/rare-disciplines", {"on": True}, changes=False)
+    walk.call("PUT", "/discipline-teachers", {"on": True, "games": 3, "months": 0}, changes=False)
     # Read from the troupe as it is checked, as the rare disciplines option is (#1360).
     walk.call("PUT", "/npc-specializations", {"on": True}, changes=False)
     # Read from the troupe as a Stock NPC is checked, as that is (#1382).

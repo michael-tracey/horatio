@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { ApiError } from "./api/client";
 import { Button, ErrorText, Loading } from "./components/ui";
 
@@ -36,7 +36,7 @@ type Query<T> = { data: T | undefined; dataUpdatedAt: number; error: unknown; is
  *     if (loaded.instead) return loaded.instead;
  *     const q = loaded.data;
  *
- * For a query that runs, as `Loaded` is (components/ui.tsx).
+ * For a query that runs; one waiting on something (not enabled) would load for ever.
  */
 export function useLoaded<T>(query: Query<T>, { compact }: { compact?: boolean } = {}): { data: T; instead: null } | { data: undefined; instead: ReactElement } {
   const { data, error, dataUpdatedAt: at } = query;
@@ -49,4 +49,15 @@ export function useLoaded<T>(query: Query<T>, { compact }: { compact?: boolean }
   if (query.isPending) return { data: undefined, instead: <Loading compact={compact} /> };
   if (now || data === undefined) return { data: undefined, instead: <NeverLoaded query={{ error: now?.error ?? error, refetch: query.refetch }} /> };
   return { data, instead: null };
+}
+
+/**
+ * The same for a part of a page (#1736): what a query found, once it has, by the rules of
+ * `useLoaded`. So a screen never says there is nothing before it knows (#568):
+ * `<Loaded query={list}>{(items) => (items.length ? … : <Empty>None yet.</Empty>)}</Loaded>`.
+ */
+export function Loaded<T>({ query, compact, children }: { query: Query<T>; compact?: boolean; children: (data: T) => ReactNode }) {
+  const loaded = useLoaded(query, { compact });
+  if (loaded.instead) return loaded.instead;
+  return <>{children(loaded.data)}</>;
 }

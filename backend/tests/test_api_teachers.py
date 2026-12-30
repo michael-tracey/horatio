@@ -575,7 +575,8 @@ def test_games_not_attended_do_not_count(troupe: Troupe, gunman: str, session: S
     )
     session.flush()
 
-    assert teaching.games_attended(session, rook, since, datetime.now(UTC)) == 1
+    counted = teaching.games_ended(session, rook, uuid.UUID(troupe.id), since, datetime.now(UTC))
+    assert len(counted) == 1
 
 
 def test_the_teacher_says_no_and_staff_decline(

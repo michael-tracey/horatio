@@ -6,6 +6,7 @@ import { Field, Input } from "../../components/ui";
 import { makeUp } from "./xpRange";
 import { SectionLabel } from "../../components/Headings";
 import { SETTINGS } from "./setupRegistry";
+import { sinceSent } from "../../draft";
 import { useLoaded } from "../../loaded";
 
 const KINDS: Record<string, string> = { game: "Game", downtime: "Downtime", set: "Set by hand" };
@@ -24,7 +25,7 @@ export function XpRangeCard({ troupeId, canEdit, link }: { troupeId: string; can
   const [reason, setReason] = useState("");
   const form = useSettingForm({ floor: range.data?.floor ?? 0, ceiling: range.data?.ceiling ?? 0 }, async (value) => {
     await unwrap(api.PUT("/api/troupes/{troupe_id}/xp-range", { ...path, body: { ...value, reason } }));
-    setReason("");
+    setReason((now) => sinceSent(now, reason));
   });
   const [showAll, setShowAll] = useState(false);
   if (loaded.instead) return range.isPending ? null : loaded.instead;

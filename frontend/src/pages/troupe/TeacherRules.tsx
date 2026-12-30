@@ -5,13 +5,14 @@ import type { TeacherRuleIn, TeacherRuleOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { RowEditor, useRowEditor } from "../../components/RowEditor";
-import { SettingCard } from "../../components/SettingCard";
+import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
+import { Toggle } from "../../components/Toggle";
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { TraitList } from "./HouseEffects";
 import { Blocks } from "./OwnChecks";
 import { namesIn } from "./ownChecks";
-import { EMPTY, EXAMPLES, draftOf, teachable, toBody, topOf, type Draft, type WhichHow } from "./teacherRules";
+import { EMPTY, EXAMPLES, draftOf, teachable, toBody, topOf, waitText, type Draft, type WhichHow } from "./teacherRules";
 import { useCatalogue } from "../../catalogue";
 import { CardHeading } from "../../components/Headings";
 import { SETTINGS } from "./setupRegistry";
@@ -24,8 +25,8 @@ const sameRule = (a: TeacherRuleOut | "new", b: TeacherRuleOut | "new") => (a ==
 
 /**
  * The troupe's teacher rules, in the Settings at the top of Characters › Approvals (#785): kinds of trait that
- * need a teacher here beyond discipline dots. None by default, and then nothing
- * changes. Storytellers add one, change it or remove it; each change goes in the
+ * need a teacher here beyond out-of-clan disciplines, whose own setting is above them.
+ * None by default, and then nothing changes. Storytellers add one, change it or remove it; each change goes in the
  * troupe's log, and the players' House rules tab lists them.
  */
 export function TeacherRules({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
@@ -53,6 +54,7 @@ export function TeacherRules({ troupeId, canEdit }: { troupeId: string; canEdit:
         )
       }
     >
+      <DisciplineTeachers troupeId={troupeId} canEdit={canEdit} />
       {editing === "new" && (
         <RowEditor className="mb-4">
           <TeacherRuleEditor troupeId={troupeId} editing="new" onClose={editor.close} />
@@ -61,7 +63,7 @@ export function TeacherRules({ troupeId, canEdit }: { troupeId: string; canEdit:
       {list.isPending && <Loading />}
       <ErrorText error={list.error} />
       {list.data?.length === 0 && editing !== "new" && (
-        <EmptyState title="No teacher rules.">{canEdit ? "Only discipline dots need a teacher. Add a rule to ask one for more." : "Only discipline dots need a teacher."}</EmptyState>
+        <EmptyState title="No teacher rules.">{canEdit ? "Nothing else needs a teacher. Add a rule to ask one for more." : "Nothing else needs a teacher."}</EmptyState>
       )}
       {list.data && list.data.length > 0 && (
         <ul className="divide-y divide-ash" aria-label="Teacher rules">
@@ -114,6 +116,60 @@ export function TeacherRules({ troupeId, canEdit }: { troupeId: string; canEdit:
         <ErrorText error={remove.error} />
       </Dialog>
     </SettingCard>
+  );
+}
+
+/** The book's teachers for out-of-clan disciplines (MET: VtM core p. 112): on or off, and how long each Willpower is out. */
+function DisciplineTeachers({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
+  const path = { params: { path: { troupe_id: troupeId } } };
+  const troupe = useQuery({ queryKey: ["troupe", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", path)) });
+  const save = useSaveOnChange((body: { on: boolean; games: number; months: number }) => unwrap(api.PUT("/api/troupes/{troupe_id}/discipline-teachers", { ...path, body })));
+  if (!troupe.data) return null;
+  const now = { on: troupe.data.discipline_teachers, games: troupe.data.discipline_teacher_games, months: troupe.data.discipline_teacher_months };
+  if (!canEdit)
+    return (
+      <p className="mb-3 text-sm">
+        {now.on
+          ? `Out-of-clan disciplines need a teacher who has them in-clan, who spends 1 Willpower for each power, back one at a time, each ${waitText(now.games, now.months)}.`
+          : "Out-of-clan disciplines need no teacher picked here, and cost no one Willpower."}
+      </p>
+    );
+  return (
+    <div className="mb-4 flex flex-col gap-3 border-b border-ash pb-4 text-sm">
+      <Toggle
+        label="Out-of-clan disciplines need a teacher"
+        hint="One who has it in-clan at the level learned or more, and spends 1 Willpower for each power (MET: VtM core p. 112). Off, the player may write a teacher's name, and no Willpower is spent."
+        checked={now.on}
+        disabled={save.isPending}
+        onChange={(on) => save.mutate({ ...now, on })}
+      />
+      {now.on && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Games before each Willpower returns" hint="Games the teacher attends.">
+              <Select value={now.games} disabled={save.isPending} onChange={(e) => save.mutate({ ...now, games: Number(e.target.value) })}>
+                {numbers(now.months ? 0 : 1, 12).map((n) => (
+                  <option key={n} value={n}>
+                    {n === 0 ? "None" : n}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Months before each Willpower returns" hint="Whichever is longer, the games or the months.">
+              <Select value={now.months} disabled={save.isPending} onChange={(e) => save.mutate({ ...now, months: Number(e.target.value) })}>
+                {numbers(now.games ? 0 : 1, 12).map((n) => (
+                  <option key={n} value={n}>
+                    {n === 0 ? "None" : n}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <p className="text-xs text-mist">They return one at a time. Willpower already out keeps the wait it had.</p>
+        </>
+      )}
+      <ErrorText error={save.error} />
+    </div>
   );
 }
 
@@ -310,6 +366,17 @@ function TeacherRuleEditor({ troupeId, editing, onClose }: { troupeId: string; e
                   {numbers(1, 12).map((n) => (
                     <option key={n} value={n}>
                       {n}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            {draft.willpower > 0 && (
+              <Field label="Months until it returns" hint="As well as the games: whichever is longer.">
+                <Select value={draft.months} onChange={(e) => set("months", Number(e.target.value))}>
+                  {numbers(0, 12).map((n) => (
+                    <option key={n} value={n}>
+                      {n === 0 ? "None" : n}
                     </option>
                   ))}
                 </Select>

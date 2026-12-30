@@ -114,6 +114,11 @@ class TroupeOut(BaseModel):
     # House option: a dot of a rare discipline from a teacher takes two downtime actions
     # (MET: VtM core p. 113).
     rare_disciplines_two_actions: bool = False
+    # Out-of-clan discipline dots need a teacher, who spends Willpower (MET: VtM core
+    # p. 112); and the games and months before each returns.
+    discipline_teachers: bool = True
+    discipline_teacher_games: int = 2
+    discipline_teacher_months: int = 1
     # House option: the troupe's NPCs choose specialisations from its lists, as its
     # player characters do (#1360).
     npcs_choose_from_lists: bool = False
@@ -490,6 +495,9 @@ def one_out(
         diablerie_flaws=troupe.diablerie_flaws,
         golconda_enlightened=troupe.golconda_enlightened,
         rare_disciplines_two_actions=troupe.rare_disciplines_two_actions,
+        discipline_teachers=troupe.discipline_teachers,
+        discipline_teacher_games=troupe.discipline_teacher_games,
+        discipline_teacher_months=troupe.discipline_teacher_months,
         npcs_choose_from_lists=troupe.npcs_choose_from_lists,
         stock_epic=troupe.stock_epic,
         vol2_npc_kinds=list(troupe.vol2_npc_kinds),

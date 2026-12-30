@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
-import { asksBeforeLeaving } from "../hooks";
+import { asksBeforeLeaving, savedBeforeLeaving } from "../hooks";
 import { Dialog } from "./Dialog";
 import { Button } from "./ui";
 
@@ -20,11 +21,51 @@ export function LeaveQuestion({ open, onStay, onLeave }: { open: boolean; onStay
   );
 }
 
+/** How long leaving waits for what is unsaved to be saved before it asks. */
+const SLOW_MS = 3000;
+
+/**
+ * Leaving once `saved` says nothing would be lost (#1740): `leave` goes at once if so, and
+ * otherwise, or when saving is slow, it asks. Saved while it asks, it goes too. `stop` to stay.
+ */
+export function useSavedFirst() {
+  const [asking, setAsking] = useState(false);
+  const now = useRef(0);
+  const stop = () => {
+    now.current += 1;
+    setAsking(false);
+  };
+  const leave = async (saved: () => Promise<boolean>, go: () => void) => {
+    const mine = (now.current += 1);
+    const here = () => now.current === mine;
+    const slow = setTimeout(() => here() && setAsking(true), SLOW_MS);
+    const safe = await saved();
+    clearTimeout(slow);
+    if (!here()) return;
+    if (!safe) return setAsking(true);
+    stop();
+    go();
+  };
+  return { asking, leave, stop };
+}
+
 /** Once, round every page: going to another page in the app while a form has
  * changes not saved (useLeaveWarning with `inApp`) asks first. Cancel stays with
- * the changes; Leave goes on without them. */
+ * the changes; Leave goes on without them. One that can be saved is, and asks only
+ * if that fails or is slow. */
 export function LeaveGuard() {
   const blocker = useBlocker(asksBeforeLeaving);
+  const { asking, leave, stop } = useSavedFirst();
+  const blocked = blocker.state === "blocked";
+  const latest = useRef(blocker);
+  useEffect(() => {
+    latest.current = blocker;
+  });
+  useEffect(() => {
+    if (!blocked) return;
+    void leave(savedBeforeLeaving, () => latest.current.proceed?.());
+    return stop;
+  }, [blocked]);
   // Only a blocked navigation has reset and proceed; once it goes on, closing is nothing.
-  return <LeaveQuestion open={blocker.state === "blocked"} onStay={() => blocker.reset?.()} onLeave={() => blocker.proceed?.()} />;
+  return <LeaveQuestion open={blocked && asking} onStay={() => blocker.reset?.()} onLeave={() => blocker.proceed?.()} />;
 }
