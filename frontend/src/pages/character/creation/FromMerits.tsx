@@ -3,8 +3,9 @@ import { api, unwrap } from "../../../api/client";
 import type { CatalogueOut, CharacterOut, CreationOut, PoolOut, SheetOut, TraitOut } from "../../../api/types";
 import { CardHeading } from "../../../components/Headings";
 import { Toggle } from "../../../components/Toggle";
-import { Badge, ErrorText } from "../../../components/ui";
+import { Badge, ErrorText, Loading } from "../../../components/ui";
 import { useAction, useRefusals } from "../../../hooks";
+import { NeverLoaded } from "../../../loaded";
 import { FreeChoicesStep } from "./FreeChoicesStep";
 import { pageText } from "../../troupe/bookPage";
 import { Because } from "./Because";
@@ -35,7 +36,8 @@ export type FromMeritsProps = {
  * Merits or flaws whose point is a choice on an earlier step, taken from that step
  * as well as from Merits & flaws (#192). Each comes from its budget, and Merits &
  * flaws shows it as taken. What the character can take, and why not, is the
- * server's to say: what nothing could allow (another clan's merit) is left out.
+ * server's to say: what nothing could allow (another clan's merit) is left out. Those
+ * already taken show without waiting for that answer, or if it never comes (#1744).
  */
 export function FromMerits({ character, creation, sheet, catalogue, traits, choices, steps, step }: FromMeritsProps) {
   const categories = [...new Set(traits.map((t) => t.category))];
@@ -112,16 +114,15 @@ function FromBudget({
     // Taken some other way than from the budget (bought on the Sheet tab): taken off.
     return unwrap(api.PUT("/api/characters/{character_id}/traits", { ...path, body: { category: pool.category, name: trait.name, detail, rating: 0, teacher: "" } }));
   });
-  if (!barred.data) return null;
   // What nothing could allow (another clan's merit) is left out; what a pick on this step
   // could put right (a Generation that Thin Blooded is refused for) is shown, with why.
   const here = new Set(step?.categories ?? []);
   const fixable = (name: string) => {
-    const why = barred.data![name];
+    const why = barred.data?.[name];
     return !!why && why.because.length > 0 && why.because.every((b) => here.has(b.category));
   };
-  const shown = traits.filter((t) => held(t.name) || !(t.name in barred.data!) || fixable(t.name));
-  if (!shown.length) return null;
+  const shown = traits.filter((t) => held(t.name) || (barred.data && (!(t.name in barred.data) || fixable(t.name))));
+  if (barred.data && !shown.length) return null;
   const kind = pool.category === "flaws" ? "flaw" : "merit";
   return (
     <div className="flex flex-col gap-2">
@@ -133,7 +134,7 @@ function FromBudget({
         {shown.map((t) => {
           const mine = held(t.name);
           const points = t.fixed_rating ?? 1;
-          const refusal = mine ? undefined : (refusals[t.name] ?? (fixable(t.name) ? barred.data![t.name] : undefined));
+          const refusal = mine ? undefined : (refusals[t.name] ?? (fixable(t.name) ? barred.data?.[t.name] : undefined));
           const refused = refusal?.message;
           // Flaws can go past their budget, with the Storyteller's OK (p. 85).
           const short = !mine && !pool.past_budget && points > pool.remaining;
@@ -216,6 +217,7 @@ function FromBudget({
           );
         })}
       </ul>
+      {!barred.data && (barred.isPending ? <Loading compact label={`Checking which ${kind}s can be taken…`} /> : <NeverLoaded query={barred} />)}
       <ErrorText error={change.error} />
     </div>
   );
