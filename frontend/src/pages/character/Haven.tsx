@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut, HavenOut, OwnHavenIn } from "../../api/types";
@@ -152,24 +152,26 @@ function HavenForm({ character, found, onDone }: { character: CharacterOut; foun
   const set = (change: Partial<OwnHavenIn>) => setD((was) => ({ ...was, ...change }));
   const chosen = d.haven_advantages ?? [];
   const path = { params: { path: { character_id: character.id } }, body: d };
-  const save = useAction(
-    () =>
-      unwrap(
-        haven
-          ? api.PUT("/api/characters/{character_id}/haven", path)
-          : found.drafting
-            ? api.PUT("/api/characters/{character_id}/haven/draft", path)
-            : api.POST("/api/characters/{character_id}/haven", path),
-      ),
-    [["haven", character.id]],
-  );
+  const client = useQueryClient();
+  const save = useAction(async () => {
+    const saved = await unwrap(
+      haven
+        ? api.PUT("/api/characters/{character_id}/haven", path)
+        : found.drafting
+          ? api.PUT("/api/characters/{character_id}/haven/draft", path)
+          : api.POST("/api/characters/{character_id}/haven", path),
+    );
+    // Done once the save is answered: `save` goes on until the page is read again,
+    // what the rules refuse with it, which can take seconds (#1730).
+    client.setQueryData(["haven", character.id], saved);
+    onDone();
+  }, [["haven", character.id]]);
   return (
     <form
       className="flex flex-col gap-3"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
-        await save.mutateAsync(undefined);
-        onDone();
+        save.mutate(undefined);
       }}
     >
       <Field label="Name">
