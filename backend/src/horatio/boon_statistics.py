@@ -24,12 +24,13 @@ import uuid
 from collections import Counter, defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import boon_standings as standings
+from horatio import troupe_zones
 from horatio.boon_standings import Ledger, Row, Scope, Who, rounded
 from horatio.models import ScheduledGame, Troupe
 
@@ -153,20 +154,26 @@ def group_of(value: str | None, who: Who) -> str:
     return "Not known" if who.character_id is not None else "Name only"
 
 
-def trends(rows: Sequence[Row], weights: Mapping[str, float], today: date) -> list[MonthLine]:
+def trends(
+    rows: Sequence[Row], weights: Mapping[str, float], today: date, zone: tzinfo
+) -> list[MonthLine]:
     """By month and kind, from the first boon entered or settled to this month:
-    registered and settled that month, and open at its end.
+    registered and settled that month, and open at its end. Each moment falls on its day
+    in `zone`, the troupe's, as `today` does (#1764).
 
     A boon's dates needn't agree (#1020): one entered after today counts as entered
     this month; one settled before it was entered counts as settled in the month it
     was settled, and never stood open."""
 
+    def day(moment: datetime) -> date:
+        return aware(moment).astimezone(zone).date()
+
     def entered_on(r: Row) -> date:
         assert r.entered_at is not None
-        return min(r.entered_at.date(), today)
+        return min(day(r.entered_at), today)
 
     def settled_on(r: Row) -> date | None:
-        closed = r.closed_at.date() if r.closed_at else None
+        closed = day(r.closed_at) if r.closed_at else None
         return closed if r.state == "settled" and closed is not None and closed <= today else None
 
     entered = [r for r in rows if r.entered_at is not None]
@@ -188,7 +195,7 @@ def trends(rows: Sequence[Row], weights: Mapping[str, float], today: date) -> li
             done = lines[(month_of(settled), r.kind)]
             done.settled += 1
             done.settled_weight += w
-        closed = r.closed_at.date() if r.closed_at else None
+        closed = day(r.closed_at) if r.closed_at else None
         # Open at the end of every month from the one it went in until it closed.
         for m in months[place[went_in] :]:
             if closed is not None and closed <= month_end(m):
@@ -289,10 +296,12 @@ def compute(
     weights: Mapping[str, float],
     games: Sequence[Game] = (),
     scope: Scope = "active",
-    today: date | None = None,
+    *,
+    today: date,
+    zone: tzinfo = UTC,
 ) -> Statistics:
-    """Every chart's data, from the ledger's rows and the troupe's games."""
-    today = today or date.today()
+    """Every chart's data, from the ledger's rows and the troupe's games: `today` and
+    `zone` are the troupe's."""
     people = ledger.people
 
     def gone(r: Row) -> bool:
@@ -308,7 +317,7 @@ def compute(
     standing_open = [r for r in kept if r.state == "registered"]
 
     # Each party's standing, as the standings work it out.
-    places = standings.compute(ledger, weights, scope, today).characters
+    places = standings.compute(ledger, weights, scope, today=today).characters
     nodes = [Node(s.who, s.owes, s.owed, s.owes_count, s.owed_count) for s in places]
 
     owing: dict[tuple[str, str], list[Row]] = defaultdict(list)
@@ -331,7 +340,7 @@ def compute(
     return Statistics(
         scope=scope,
         weights=dict(weights),
-        by_entered=trends(kept, weights, today),
+        by_entered=trends(kept, weights, today, zone),
         by_night=by_night(kept, weights),
         nodes=nodes,
         links=links,
@@ -368,5 +377,6 @@ def statistics_of(
         standings.weights_of(troupe),
         games_of(db, troupe, now),
         scope,
-        now.date(),
+        today=troupe_zones.rule_day(troupe, now),
+        zone=troupe_zones.rule_zone(troupe),
     )

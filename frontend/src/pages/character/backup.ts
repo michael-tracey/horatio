@@ -23,14 +23,11 @@ export function namePart(name: string): string {
   return folded.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) || "character";
 }
 
-/** The day as YYYY-MM-DD, where you are. */
-const day = (on: Date) => [on.getFullYear(), on.getMonth() + 1, on.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-
-/** A backup's files are named for the character and the day: "AgnesdeVries-2026-11-09". */
-export const fileStem = (name: string, on: Date) => `${namePart(name)}-${day(on)}`;
+/** A backup's files are named for the character and the day it was exported: "AgnesdeVries-2026-11-09". */
+export const fileStem = (name: string, on: string) => `${namePart(name)}-${on}`;
 
 /** The file one character is exported as: "AgnesdeVries-2026-11-09.horatio-character.json". */
-export const backupFileName = (name: string, on: Date) => `${fileStem(name, on)}.horatio-character.json`;
+export const backupFileName = (name: string, on: string) => `${fileStem(name, on)}.horatio-character.json`;
 
 /** The query string for the sections chosen: "?sections=equipment&sections=titles", or "". */
 export function sectionsQuery(chosen: ReadonlySet<Section>, extra: Record<string, string> = {}): string {

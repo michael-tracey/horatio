@@ -8,8 +8,9 @@ import { RadioList } from "../../components/RadioList";
 import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, ErrorText, Loading, Notice, PageTitle } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
-import { useAction } from "../../hooks";
+import { useAction, usePreferences } from "../../hooks";
 import { useLoaded } from "../../loaded";
+import { ruleDay, useTroupeDay } from "../../troupeDay";
 import { BuildFor } from "./BuildFor";
 import { MAX_BYTES, SECTIONS, STATUS, backupFileName, countsText, isZip, reviewCounts, sectionsQuery, type Section } from "./backup";
 
@@ -52,12 +53,17 @@ function save(blob: Blob, name: string) {
  */
 export function ExportBackup({ character, onDone }: { character: CharacterOut; onDone: () => void }) {
   const [chosen, setChosen] = useState<Set<Section>>(new Set());
+  // As the server dates it (horatio.character_backup.day_of): on its troupe's day, or in none, the person's own.
+  const { time_zone } = usePreferences();
+  const home = character.home_troupe_id ?? character.owner_troupe_id ?? null;
+  const troupeDay = useTroupeDay(home);
+  const today = home ? troupeDay() : ruleDay({ time_zone_set: time_zone ?? null });
   const download = useMutation({
     mutationFn: async () => {
       const found = await unwrap(
         api.GET("/api/characters/{character_id}/backup", { params: { path: { character_id: character.id }, query: { sections: [...chosen] } } }),
       );
-      save(new Blob([JSON.stringify(found, null, 2)], { type: "application/json" }), backupFileName(character.name, new Date()));
+      save(new Blob([JSON.stringify(found, null, 2)], { type: "application/json" }), backupFileName(character.name, found.exported_on ?? today));
     },
   });
   return (
@@ -76,7 +82,7 @@ export function ExportBackup({ character, onDone }: { character: CharacterOut; o
           {download.isPending ? "Exporting…" : "Download backup"}
         </Button>
       </div>
-      <p className="text-right text-xs text-mist">{backupFileName(character.name, new Date())}</p>
+      <p className="text-right text-xs text-mist">{backupFileName(character.name, today)}</p>
     </div>
   );
 }

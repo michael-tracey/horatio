@@ -36,7 +36,6 @@ and its catalogues (horatio.settings_share_catalogues).
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import date
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any, Literal
 
@@ -66,6 +65,7 @@ from horatio import (
     titles,
     troupe_abbreviations,
     troupe_settings,
+    troupe_zones,
 )
 from horatio.models import RuleSet, Troupe, User
 from horatio.rules import locations as location_catalogue
@@ -172,7 +172,7 @@ def export(db: Session, troupe: Troupe) -> SettingsDocument:
         horatio=horatio_version(),
         rule_sets=dict(sorted(versions.items())),
         troupe=troupe.name,
-        exported_on=date.today(),
+        exported_on=troupe_zones.rule_day(troupe),
         sections=Sections.model_validate(
             {k: [i.model_dump() for i in v] for k, v in sections.items()}
         ),

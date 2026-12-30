@@ -212,11 +212,13 @@ def standing(
     db: Session, row: CharacterCondition, character: Character, at: datetime | None = None
 ) -> Standing:
     at = at or now()
+    troupe = db.get(Troupe, row.troupe_id)
     if row.ended_at is not None:
-        return Standing(over=True, text=f"Ended {day_text(row.ended_at.date())}")
+        ended = troupe_zones.rule_day(troupe, row.ended_at)
+        return Standing(over=True, text=f"Ended {day_text(ended)}")
     if row.ends == "staff":
         return Standing(over=False, text="Until staff end it")
-    today = troupe_zones.rule_day(db.get(Troupe, row.troupe_id), at)
+    today = troupe_zones.rule_day(troupe, at)
     if row.ends == "date":
         assert row.ends_on is not None
         return Standing(over=today >= row.ends_on, text=f"Ends {day_text(row.ends_on)}")

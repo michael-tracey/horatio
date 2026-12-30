@@ -42,7 +42,7 @@ from datetime import UTC, datetime
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, boon_harpy, boons, notifications, quick_npcs
+from horatio import audit, boon_harpy, boons, notifications, quick_npcs, troupe_zones
 from horatio.models import (
     Boon,
     BoonEvent,
@@ -299,7 +299,7 @@ def flag_new(db: Session, troupe: Troupe, made: Sequence[Boon]) -> list[BoonFlag
                     other_boon_id=twin.id,
                     detail=f"Like {debtor.shown}'s {boons.KINDS[twin.kind].lower()} boon to"
                     f" {creditor.shown} of {boons.when(twin.made_on)}, registered"
-                    f" {boons.when(twin.created_at.date())}.",
+                    f" {boons.when(troupe_zones.rule_day(troupe, twin.created_at))}.",
                 )
             )
     db.add_all(flags)

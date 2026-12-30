@@ -32,9 +32,9 @@ const review = (items: ShareReviewItemOut[]) =>
 
 describe("sharing settings (#521)", () => {
   it("names the file for the troupe and the day", () => {
-    expect(fileName("Court of Ashes", new Date(2026, 10, 7))).toBe("court-of-ashes-settings-2026-11-07.json");
-    expect(fileName("Les Enfants Perdus — Nuit", new Date(2026, 0, 2))).toBe("les-enfants-perdus-nuit-settings-2026-01-02.json");
-    expect(fileName("!!!", new Date(2026, 0, 2))).toBe("troupe-settings-2026-01-02.json");
+    expect(fileName("Court of Ashes", "2026-11-07")).toBe("court-of-ashes-settings-2026-11-07.json");
+    expect(fileName("Les Enfants Perdus — Nuit", "2026-01-02")).toBe("les-enfants-perdus-nuit-settings-2026-01-02.json");
+    expect(fileName("!!!", "2026-01-02")).toBe("troupe-settings-2026-01-02.json");
   });
 
   it("exports only the sections chosen", () => {

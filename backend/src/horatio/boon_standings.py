@@ -30,7 +30,7 @@ from typing import Literal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, boon_harpy, boons, court_knows, social_age, titles
+from horatio import audit, boon_harpy, boons, court_knows, social_age, titles, troupe_zones
 from horatio.boon_harpy import Keeper
 from horatio.models import Boon, Character, CharacterTitle, Troupe, User
 from horatio.sheets import unprocessable
@@ -227,7 +227,7 @@ def load(db: Session, troupe: Troupe, court: Collection[uuid.UUID] | None = None
             state=b.state,
             made_on=b.made_on,
             settled_how=b.settled_how,
-            closed_on=b.closed_at.date() if b.closed_at else None,
+            closed_on=troupe_zones.rule_day(troupe, b.closed_at) if b.closed_at else None,
             entered_at=b.created_at,
             closed_at=b.closed_at,
             game_id=b.game_id,
@@ -438,10 +438,11 @@ def compute(
     ledger: Ledger,
     weights: Mapping[str, float],
     scope: Scope = "active",
-    today: date | None = None,
+    *,
+    today: date,
 ) -> Standings:
-    """Every section of the standings, from the ledger's rows."""
-    today = today or date.today()
+    """Every section of the standings, from the ledger's rows. A debt's age is counted
+    to `today`, the troupe's day (horatio.troupe_zones.rule_day, #1764)."""
     rows, people = ledger.rows, ledger.people
 
     def weight(r: Row) -> float:
@@ -696,4 +697,6 @@ def standings_of(
 ) -> Standings:
     """The troupe's standings, read from its ledger now; with `court`, as a Harpy
     reads them (`load`)."""
-    return compute(load(db, troupe, court), weights_of(troupe), scope)
+    return compute(
+        load(db, troupe, court), weights_of(troupe), scope, today=troupe_zones.rule_day(troupe)
+    )

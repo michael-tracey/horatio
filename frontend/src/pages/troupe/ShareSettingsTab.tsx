@@ -9,6 +9,7 @@ import { Badge, Button, Card, ErrorText, Field, Input, Loading, Notice, Select, 
 import { useRulesAction } from "../../hooks";
 import { manualLink } from "../../manualLink";
 import { useLoaded } from "../../loaded";
+import { ruleDay } from "../../troupeDay";
 import { abilities } from "./roles";
 import {
   counts,
@@ -66,10 +67,10 @@ function useExport(troupeId: string, enabled = true) {
   });
 }
 
-function download(document_: SettingsDocument, troupe: string) {
+function download(document_: SettingsDocument, troupe: TroupeOut) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([JSON.stringify(document_, null, 2)], { type: "application/json" }));
-  link.download = fileName(troupe, new Date());
+  link.download = fileName(troupe.name, document_.exported_on ?? ruleDay(troupe));
   link.click();
   URL.revokeObjectURL(link.href);
 }
@@ -126,10 +127,10 @@ function ExportCard({ troupe }: { troupe: TroupeOut }) {
           </p>
           <ExportChecklist sections={sections} chosen={chosen} onChange={set} />
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button onClick={() => download(withSections(loaded.data.document, chosen), troupe.name)} disabled={chosen.size === 0}>
+            <Button onClick={() => download(withSections(loaded.data.document, chosen), troupe)} disabled={chosen.size === 0}>
               Export
             </Button>
-            <span className="text-sm text-mist">{fileName(troupe.name, new Date())}</span>
+            <span className="text-sm text-mist">{fileName(troupe.name, loaded.data.document.exported_on ?? ruleDay(troupe))}</span>
           </div>
         </>
       )}
@@ -447,12 +448,12 @@ function BackupLink({ troupe }: { troupe: TroupeOut }) {
   const found = useExport(troupe.id, wanted);
   useEffect(() => {
     if (wanted && found.data) {
-      download(found.data.document, troupe.name);
+      download(found.data.document, troupe);
       setWanted(false);
     }
-  }, [wanted, found.data, troupe.name]);
+  }, [wanted, found.data, troupe]);
   return (
-    <button type="button" className="text-parchment underline hover:text-gold" onClick={() => (found.data ? download(found.data.document, troupe.name) : setWanted(true))}>
+    <button type="button" className="text-parchment underline hover:text-gold" onClick={() => (found.data ? download(found.data.document, troupe) : setWanted(true))}>
       Download this troupe's settings first
     </button>
   );

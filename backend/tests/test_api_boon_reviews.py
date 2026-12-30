@@ -7,7 +7,9 @@ kept out of the standings, the statistics, the exports and audits."""
 
 import io
 import json
+import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import openpyxl
@@ -15,6 +17,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio.models import Boon
+from horatio.models import Troupe as TroupeRow
 from tests.api_helpers import Person, Troupe
 from tests.test_api_boon_export import HEADER, rows
 from tests.test_api_boons import Ledger, named, row, who
@@ -456,3 +460,19 @@ def test_pending_boons_are_absent_from_standings_statistics_exports_and_audits(
         201,
     )
     assert (audit["owes"], [line["reason"] for line in audit["owed"]]) == ([], ["Standing"])
+
+
+def test_a_duplicate_s_flag_names_the_troupe_s_day_its_twin_was_registered(
+    ledger: Ledger, session: Session
+) -> None:
+    first = ledger.one(ledger.agnes, ledger.bram, reason="Directions")
+    # 11:30 pm on 31 October in New York; 1 November in UTC (#1764).
+    session.get_one(Boon, uuid.UUID(first["id"])).created_at = datetime(
+        2026, 11, 1, 3, 30, tzinfo=UTC
+    )
+    session.get_one(TroupeRow, uuid.UUID(ledger.troupe.id)).time_zone = "America/New_York"
+    session.flush()
+
+    ledger.one(ledger.agnes, ledger.bram, reason="Directions")
+
+    assert queue(ledger)[0]["flags"][0]["detail"].endswith("registered 31 Oct 2026.")

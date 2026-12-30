@@ -6,7 +6,7 @@ import json
 import uuid
 import zipfile
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,8 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio import troupe_zones
 from horatio.character_backup import file_stem, name_part
 from horatio.models import BackstoryFeedback, Diablerie
+from horatio.models import Troupe as TroupeRow
 from horatio.rules.model import CostRuleData
 from horatio.rules.store import add_house_rule
 from tests.api_helpers import Person, Troupe, finish, new_character, sign_up
@@ -26,6 +28,11 @@ from tests.test_api_troupe_equipment import DAGGER, given
 
 # Balances here are about what comes across, not banking creation XP.
 pytestmark = pytest.mark.usefixtures("without_bank")
+
+
+def today() -> date:
+    """The day an export is dated for a troupe, or a person, with no time zone chosen."""
+    return troupe_zones.rule_day(None)
 
 
 @pytest.fixture
@@ -235,7 +242,7 @@ def test_the_printable_sheet_is_an_html_file(troupe: Troupe) -> None:
     response = troupe.player.client.get(f"/characters/{agnes}/backup/sheet")
 
     assert response.headers["content-type"].startswith("text/html")
-    assert f'filename="Agnes-{date.today()}.html"' in response.headers["content-disposition"]
+    assert f'filename="Agnes-{today()}.html"' in response.headers["content-disposition"]
     assert "<h1>Agnes</h1>" in response.text
     assert "Celerity" in response.text
 
@@ -251,7 +258,7 @@ def test_export_all_is_a_zip_of_the_players_characters(troupe: Troupe) -> None:
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         names = sorted(archive.namelist())
         manifest = json.loads(archive.read("manifest.json"))
-    on = date.today()
+    on = today()
     assert names == [
         f"characters/Agnes-{on}-2.horatio-character.json",
         f"characters/Agnes-{on}.horatio-character.json",
@@ -278,8 +285,8 @@ def test_a_troupe_exports_its_own_characters_and_npcs(troupe: Troupe) -> None:
 
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         manifest = json.loads(archive.read("manifest.json"))
-        agnes = json.loads(archive.read(f"characters/Agnes-{date.today()}.horatio-character.json"))
-        lucien = json.loads(archive.read(f"npcs/Lucien-{date.today()}.horatio-character.json"))
+        agnes = json.loads(archive.read(f"characters/Agnes-{today()}.horatio-character.json"))
+        lucien = json.loads(archive.read(f"npcs/Lucien-{today()}.horatio-character.json"))
     assert manifest["troupe"] == "Lords of the Night"
     assert [(c["name"], c["kind"]) for c in manifest["characters"]] == [
         ("Lucien", "npc"),
@@ -299,7 +306,7 @@ def test_a_troupe_exports_its_own_characters_and_npcs(troupe: Troupe) -> None:
     assert troupe.assistant.client.get(path, params={"emails": True}).status_code == 403
     with_emails = troupe.storyteller.client.get(path, params={"emails": True})
     with zipfile.ZipFile(io.BytesIO(with_emails.content)) as archive:
-        agnes = json.loads(archive.read(f"characters/Agnes-{date.today()}.horatio-character.json"))
+        agnes = json.loads(archive.read(f"characters/Agnes-{today()}.horatio-character.json"))
     assert agnes["player"]["email"] == troupe.player.email
 
     assert troupe.narrator.client.get(path).status_code == 403
@@ -458,7 +465,7 @@ def test_the_import_is_in_its_log(troupe: Troupe, heir: Person) -> None:
 
     assert log.status_code == 200, log.text
     assert [e["message"] for e in log.json() if e["action"] == "character.imported"] == [
-        f"heir imported Agnes from a backup file exported outside any troupe on {date.today()};"
+        f"heir imported Agnes from a backup file exported outside any troupe on {today()};"
         " parts left out: 0."
     ]
 
@@ -481,9 +488,9 @@ def test_its_picture_comes_with_it(
     assert picture["crop"] == pytest.approx(document["picture"]["crop"], abs=0.01)
     everything = troupe.player.client.get("/character-backups")
     with zipfile.ZipFile(io.BytesIO(everything.content)) as archive:
-        assert f"pictures/Agnes-{date.today()}.webp" in archive.namelist()
-        inside = json.loads(archive.read(f"characters/Agnes-{date.today()}.horatio-character.json"))
-    assert inside["picture"]["file"] == f"pictures/Agnes-{date.today()}.webp"
+        assert f"pictures/Agnes-{today()}.webp" in archive.namelist()
+        inside = json.loads(archive.read(f"characters/Agnes-{today()}.horatio-character.json"))
+    assert inside["picture"]["file"] == f"pictures/Agnes-{today()}.webp"
     assert inside["picture"]["data"] is None
 
 
@@ -495,3 +502,45 @@ def test_a_stock_npc_cant_become_a_players_character(troupe: Troupe, heir: Perso
 
     assert response.status_code == 422
     assert "can't be a player's character" in response.json()["detail"]
+
+
+def test_a_backup_is_dated_on_its_troupe_s_day_and_one_in_no_troupe_on_the_person_s(
+    troupe: Troupe, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.test_api_downtimes import member_character
+
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    loner = built(troupe, troupe.player, "Loner")
+    session.get_one(TroupeRow, uuid.UUID(troupe.id)).time_zone = "America/New_York"
+    session.flush()
+    # 11:30 pm on 31 October in New York; 1 November in UTC, and for a player with no zone.
+    late = datetime(2026, 11, 1, 3, 30, tzinfo=UTC)
+    monkeypatch.setattr(troupe_zones, "now", lambda: late)
+
+    def sheet_name(character: str) -> str:
+        found = troupe.player.client.get(f"/characters/{character}/backup/sheet")
+        return found.headers["content-disposition"]
+
+    assert exported(troupe.player, agnes)["exported_on"] == "2026-10-31"
+    assert 'filename="Agnes-2026-10-31.html"' in sheet_name(agnes)
+    assert exported(troupe.player, loner)["exported_on"] == "2026-11-01"
+
+    # A player's own .zip is theirs, and each character in it is dated as it is alone.
+    mine = troupe.player.client.get("/character-backups")
+    assert "horatio-characters-2026-11-01.zip" in mine.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(mine.content)) as archive:
+        assert json.loads(archive.read("manifest.json"))["exported_on"] == "2026-11-01"
+        file = json.loads(archive.read("characters/Agnes-2026-10-31.horatio-character.json"))
+        assert file["exported_on"] == "2026-10-31"
+        assert "characters/Loner-2026-11-01.horatio-character.json" in archive.namelist()
+
+    # The troupe's is the troupe's.
+    theirs = troupe.storyteller.client.get(f"/troupes/{troupe.id}/character-backups")
+    assert "-characters-2026-10-31.zip" in theirs.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(theirs.content)) as archive:
+        assert json.loads(archive.read("manifest.json"))["exported_on"] == "2026-10-31"
+
+    chosen = troupe.player.client.patch("/preferences", json={"time_zone": "America/Los_Angeles"})
+    assert chosen.status_code == 200, chosen.text
+    assert exported(troupe.player, loner)["exported_on"] == "2026-10-31"
+    assert 'filename="Loner-2026-10-31.html"' in sheet_name(loner)
