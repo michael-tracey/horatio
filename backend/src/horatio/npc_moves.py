@@ -36,13 +36,20 @@ and one with a Play View game under way, as a move to another player is.
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, conversations, free_changes, play, reconciliation, titles
+from horatio import (
+    audit,
+    conversations,
+    downtime_players,
+    free_changes,
+    play,
+    reconciliation,
+    titles,
+)
 from horatio.models import (
     Approval,
-    AuditEvent,
     Character,
     Conversation,
     ConversationMember,
@@ -338,27 +345,6 @@ def preview(db: Session, character: Character) -> Preview:
 # --- the move -------------------------------------------------------------------------------
 
 
-def keep_who_played(db: Session, character: Character, player: User) -> None:
-    """Name `player` on the downtimes they played as the character: those sent, and
-    those of cycles over, since it became theirs."""
-    since = db.scalar(
-        select(func.max(AuditEvent.created_at)).where(
-            AuditEvent.character_id == character.id,
-            AuditEvent.action.in_(("npc.given", "npc.claimed", "character.moved")),
-        )
-    )
-    sent = select(Submission.participant_id).where(Submission.status == "submitted")
-    over = select(DowntimeCycle.id).where(DowntimeCycle.status.in_(("closed", "complete")))
-    query = update(CycleParticipant).where(
-        CycleParticipant.character_id == character.id,
-        CycleParticipant.played_by_id.is_(None),
-        or_(CycleParticipant.id.in_(sent), CycleParticipant.cycle_id.in_(over)),
-    )
-    if since is not None:
-        query = query.where(CycleParticipant.created_at > since)
-    db.execute(query.values(played_by_id=player.id))
-
-
 def move(db: Session, actor: User, character: Character, reason: str) -> None:
     """Make the character an NPC of its home troupe, as the custodian `actor`, for
     `reason`. In its log and the troupe's; its player and the troupe's lead storyteller
@@ -401,7 +387,7 @@ def move(db: Session, actor: User, character: Character, reason: str) -> None:
     if free_changes.window(db, character) is not None:
         free_changes.end(db, character, "it became an NPC", tell=False)
     domain_editors.character_left(db, actor, character, "became an NPC", home)
-    keep_who_played(db, character, player)
+    downtime_players.keep_who_played(db, character, player)
     # What was still to be sent to its player about it isn't.
     delivery.drop_waiting(db, character)
     # The sheet as it leaves its player, from which giving it back goes on.
