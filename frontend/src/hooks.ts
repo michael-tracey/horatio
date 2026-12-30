@@ -1,6 +1,6 @@
 import { hashKey, partialMatchKey, useIsMutating, useMutation, useQueries, useQuery, useQueryClient, type Query, type QueryKey } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef } from "react";
-import { api, ApiError, unwrap } from "./api/client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, ApiError, sentFor, unwrap } from "./api/client";
 import type { Me, Preferences } from "./api/types";
 import type { components } from "./api/schema";
 
@@ -36,6 +36,14 @@ export function useWho(): string | null {
   const last = useRef(id);
   if (id) last.current = id;
   return last.current;
+}
+
+/** The id of whoever opened the page, though someone else signs in while it is open: whose what a
+ * page saves by itself is, to send with it (`sentFor`), so that it is never saved as theirs (#1791). */
+export function useOpener(): string | null {
+  const client = useQueryClient();
+  const [who] = useState(() => client.getQueryData<Me | null>(["me"])?.id ?? null);
+  return who;
 }
 
 /** The forms on screen with changes that going elsewhere in the app would lose, each with
@@ -144,12 +152,13 @@ export function useSavingPreferences(): boolean {
 }
 
 /** Change some settings. Takes effect at once: the page shows them before the
- * server answers, and goes back if it refuses. */
+ * server answers, and goes back if it refuses, as it does anyone but who opened the page. */
 export function useSetPreferences() {
   const client = useQueryClient();
+  const who = useOpener();
   return useMutation({
     mutationKey: PREFERENCES,
-    mutationFn: (changes: Partial<Preferences>) => unwrap(api.PATCH("/api/preferences", { body: changes })),
+    mutationFn: (changes: Partial<Preferences>) => unwrap(api.PATCH("/api/preferences", { body: changes, ...sentFor(who) })),
     onMutate: async (changes) => {
       await client.cancelQueries({ queryKey: ["me"] });
       const before = client.getQueryData<Me | null>(["me"]);

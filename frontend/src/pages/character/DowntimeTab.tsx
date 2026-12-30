@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
-import { api, ApiError, unwrap } from "../../api/client";
+import { api, ApiError, sentFor, unwrap } from "../../api/client";
 import type { AllowanceLineOut, AnswerIn, FeedingIn, HeldLetterOut, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, PackageChoicesOut, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, RecipeChoiceOut, TargetChoiceOut, TerritoryOut, UpkeepIn } from "../../api/types";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { feedingActionsSpent } from "../../feeding";
-import { useAction } from "../../hooks";
+import { useAction, useOpener } from "../../hooks";
 import { useSaves } from "../../savesItself";
 import { chosenAction, offered, reachable, reachNote } from "../../influence";
 import { DISCOVERY_BLOCK, LOOKUP_LEVEL, LOOKUP_NOTE } from "../../influenceLookups";
@@ -53,6 +53,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
   const path = { params: { path: { character_id: characterId } } };
   const key = ["downtime", characterId];
   const client = useQueryClient();
+  const who = useOpener();
   const downtime = useQuery({
     queryKey: key,
     queryFn: async () => {
@@ -87,6 +88,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
         api.PUT("/api/characters/{character_id}/downtime/answers", {
           ...path,
           body: { answers, feeding },
+          ...sentFor(who),
         }),
       ),
     onSuccess: (saved, sent) => {
@@ -104,6 +106,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
       api.PUT("/api/characters/{character_id}/downtime/answers", {
         ...path,
         body: { answers: toAnswers(form.draft), feeding: fed, quick_hands: on },
+        ...sentFor(who),
       }),
     );
     client.setQueryData(key, saved);
@@ -117,6 +120,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
       api.PUT("/api/characters/{character_id}/downtime/answers", {
         ...path,
         body: { answers: toAnswers(form.draft), feeding: d.feeding && form.feeding ? form.feeding : null, upkeep: withChoice(d.upkeep ?? [], change) },
+        ...sentFor(who),
       }),
     );
     client.setQueryData(key, saved);
@@ -129,6 +133,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
       api.PUT("/api/characters/{character_id}/downtime/answers", {
         ...path,
         body: { answers: sent.answers, feeding: sent.feeding },
+        ...sentFor(who),
       }),
     );
     saves.sending(sent.version, answers);

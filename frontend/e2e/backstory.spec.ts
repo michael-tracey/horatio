@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, builtVampire, closeContextsAfterEach, makeCustodian, person, run, shots, characterTab, tabSettings } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, builtVampire, choosePick, closeContextsAfterEach, creatingVampire, makeCustodian, PASSWORD, person, run, shots, characterTab, tabSettings } from "./support";
 
 /** A character's backstory: written in the editor or built from the troupe's questions, and approved as part of accepting the character. */
 
@@ -251,6 +251,51 @@ test("the cursor stays where the player writes: an autosave coming back never mo
   await p.keyboard.type(" Then Paris.");
   await expect.poll(async () => (await stored(p, id)).draft?.text).toBe(`${written} Then Paris.`);
   await expect(editor.getByRole("paragraph")).toHaveText(["Born in 1890. In Dublin. Then Cork.", "She fled to Chicago. Then Paris."]);
+});
+
+test("a backstory and a wizard step left open never save as whoever signed in since: the words stay, not saved (#1791)", async ({ browser }) => {
+  const custodian = await person(browser, "openpage-cust");
+  makeCustodian(custodian.email);
+  const heir = await person(browser, "openpage-heir");
+  const { page: p } = await person(browser, "openpage-play");
+  const id = await creatingVampire(p, "Quillon Ashdown", "Brujah", []);
+  await p.goto(`/characters/${id}/backstory`);
+  await p.getByRole("button", { name: "Write the backstory" }).click();
+  const editor = richEditor(p);
+  await editor.click();
+  await p.keyboard.type("Born in Leith.");
+  await expect.poll(async () => (await stored(p, id)).draft?.text).toBe("Born in Leith.");
+  const step = await p.context().newPage();
+  await step.goto(`/characters/${id}/create/skills`);
+  await expect(step.getByRole("heading", { name: "Skills", exact: true }).first()).toBeVisible();
+
+  // It moves to the other player, who may change it now, and signs in on the same browser with both pages open.
+  await custodian.page.reload();
+  const headers = { "X-Horatio": "1" };
+  const moved = await custodian.page.request.post(`/api/characters/${id}/move`, { headers, data: { handle: heir.handle, reason: "The player asked" } });
+  expect(moved.status(), await moved.text()).toBe(204);
+  expect((await p.request.post("/api/auth/logout", { headers })).ok()).toBe(true);
+  const signed = await p.request.post("/api/auth/login", { headers, data: { login: heir.email, password: PASSWORD } });
+  expect(signed.status(), await signed.text()).toBeLessThan(300);
+  const before = await stored(heir.page, id);
+
+  const pick = step.waitForResponse((r) => r.url().includes("/creation/categories/") && r.request().method() === "PUT");
+  await choosePick(step, "Skills", 4, "Brawl");
+  expect((await pick).status()).toBe(401);
+  await expect(step.getByText("Whoever made this isn't signed in here any more.").first()).toBeVisible();
+
+  await p.bringToFront();
+  const draft = p.waitForResponse((r) => r.url().endsWith("/backstory/draft") && r.request().method() === "PUT");
+  await editor.click();
+  await p.keyboard.press("Control+End");
+  await p.keyboard.type(" Drowned there.");
+  expect((await draft).status()).toBe(401);
+  await expect(p.getByText("Couldn't save")).toBeVisible();
+  await expect(editor).toHaveText("Born in Leith. Drowned there.");
+
+  expect(await stored(heir.page, id)).toEqual(before);
+  const { traits } = await (await heir.page.request.get(`/api/characters/${id}/sheet`)).json();
+  expect(traits.filter((t: { category: string }) => t.category === "skills")).toEqual([]);
 });
 
 test("going straight from one character's editor to another's backstory saves the writing to the character it was for (#1666)", async ({ browser }) => {

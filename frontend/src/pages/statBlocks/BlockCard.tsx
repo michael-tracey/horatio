@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { api, unwrap } from "../../api/client";
+import { api, sentFor, unwrap } from "../../api/client";
 import type { StatBlockSourceOut } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
 import { RadioList } from "../../components/RadioList";
 import { Badge, Button, ErrorText, Field, Input, Textarea } from "../../components/ui";
-import { useAction, useLeaveWarning } from "../../hooks";
+import { useAction, useLeaveWarning, useOpener } from "../../hooks";
 import { useSaves } from "../../savesItself";
 import { isBlank, isMember, said, type Block, type BlockPower, type Line } from "./blocks";
 import { LineWords } from "./Words";
@@ -19,11 +19,13 @@ type Change = { line: string; label?: string; text: string; explained?: boolean;
 
 function useLineChanges({ troupeId, characterId, sceneId, onSaved }: Place, done?: () => void) {
   const path = { troupe_id: troupeId, character_id: characterId };
+  const who = useOpener();
   const put = ({ forGood, label = "", explained = false, ...rest }: Change) =>
     unwrap(
       api.PUT("/api/troupes/{troupe_id}/stat-blocks/{character_id}/lines", {
         params: { path },
         body: { ...rest, label, explained, scene_id: sceneId ?? null, for_good: forGood },
+        ...sentFor(who),
       }),
     );
   const save = useAction(async (change: Change | Promise<StatBlockSourceOut>) => onSaved(await (change instanceof Promise ? change : put(change))), [], { done });

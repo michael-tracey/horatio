@@ -44,6 +44,7 @@ describe("the tabs opened last (#1048)", () => {
 /** The hook on a troupe's page, its list read from the account only when `answer` is called. */
 function page() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["me"], { id: "u1" });
   const answers: ((tabs: string[]) => void)[] = [];
   vi.spyOn(api, "GET").mockImplementation((() =>
     new Promise((resolve) => answers.push((tabs) => resolve({ data: { tabs }, response: new Response(null, { status: 200 }) })))) as never);
@@ -69,6 +70,17 @@ describe("useRecentTabs (#1208)", () => {
     answer(["/elsewhere"]);
     await waitFor(() => expect(hook.result.current.recent).toEqual(["Roster", "Approvals", "Overview"]));
     expect(client.getQueryData(["recent-tabs", "t1"])).toEqual({ tabs: ["/downtimes", "/roster", "/approvals", ""] });
+  });
+
+  it("sends them as whoever opened the page, though someone else has signed in since (#1791)", async () => {
+    const { client, hook, answer, go, put } = page();
+    await waitFor(() => expect(api.GET).toHaveBeenCalledOnce());
+    answer([]);
+    go(`${base}/approvals`);
+    await waitFor(() => expect(client.getQueryData(["recent-tabs", "t1"])).toEqual({ tabs: ["/approvals", ""] }));
+    act(() => void client.setQueryData(["me"], { id: "u2" }));
+    hook.unmount();
+    expect(put).toHaveBeenCalledExactlyOnceWith("/api/troupes/{troupe_id}/recent-tabs", expect.objectContaining({ headers: { "X-Horatio-For": "u1" } }));
   });
 
   it("keeps the tabs opened here on top of a list read again, as when the page comes back into view", async () => {
