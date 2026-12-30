@@ -245,7 +245,7 @@ describe("the Play View", () => {
     expect(screen.getByText("Mara")).toBeTruthy();
     fireEvent.click(spend());
     await refresh();
-    expect(loadQueue("mara")).toHaveLength(1);
+    expect(loadQueue("mara", "u1")).toHaveLength(1);
     expect(screen.getByText("Mara")).toBeTruthy();
   });
 
@@ -256,7 +256,7 @@ describe("the Play View", () => {
     fireEvent.click(spend());
     await refresh();
     await waitFor(() => expect(screen.queryByText("Mara")).toBeNull());
-    expect(loadQueue("mara")).toHaveLength(1);
+    expect(loadQueue("mara", "u1")).toHaveLength(1);
     expect(screen.getByRole("status").textContent).toContain("1 tap waiting");
   });
 
@@ -343,7 +343,7 @@ describe("a scene", () => {
     await refresh();
     fireEvent.click(spend());
     await refresh();
-    expect(loadQueue("mara")).toHaveLength(1);
+    expect(loadQueue("mara", "u1")).toHaveLength(1);
     expect(screen.getByLabelText("Name of the scene")).toBe(name);
     expect(name.value).toBe("The deeper crypt");
   });
@@ -359,7 +359,7 @@ describe("a scene", () => {
     act(() => void window.dispatchEvent(new Event("online")));
     expect(await screen.findByText(/Some taps could not be saved: The server said 403\./)).toBeTruthy();
     await gone();
-    expect(loadQueue("mara")).toHaveLength(0);
+    expect(loadQueue("mara", "u1")).toHaveLength(0);
   });
 
   it("goes on saying that taps were lost just before it went", async () => {
@@ -381,7 +381,7 @@ describe("a scene", () => {
     failing[SCENE] = 404;
     await refresh();
     await gone();
-    expect(loadQueue("mara")).toHaveLength(1);
+    expect(loadQueue("mara", "u1")).toHaveLength(1);
     expect(screen.getByRole("status").textContent).toContain("1 tap waiting");
   });
 });

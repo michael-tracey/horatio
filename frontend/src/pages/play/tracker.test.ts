@@ -645,16 +645,16 @@ describe("the queue on the device", () => {
   it("keeps taps per character until they are sent", () => {
     const storage = memory();
     const taps = [change("blood", -1, 1), change("blood", -1, 2)];
-    saveQueue("c1", taps, storage);
+    saveQueue("c1", null, taps, storage);
 
-    expect(loadQueue("c1", storage)).toEqual(taps);
-    expect(loadQueue("c2", storage)).toEqual([]);
+    expect(loadQueue("c1", null, storage)).toEqual(taps);
+    expect(loadQueue("c2", null, storage)).toEqual([]);
 
     // A tap made while the first batch was on its way stays.
     const later = change("willpower", -1, 3);
     const left = afterSending([...taps, later], taps);
     expect(left).toEqual([later]);
-    saveQueue("c1", [], storage);
+    saveQueue("c1", null, [], storage);
     expect(storage.length).toBe(0);
   });
 
@@ -667,12 +667,12 @@ describe("the queue on the device", () => {
         throw new Error("blocked");
       },
     } as unknown as Storage;
-    expect(loadQueue("c1", broken)).toEqual([]);
-    expect(() => saveQueue("c1", [change("blood", -1, 1)], broken)).not.toThrow();
+    expect(loadQueue("c1", null, broken)).toEqual([]);
+    expect(() => saveQueue("c1", null, [change("blood", -1, 1)], broken)).not.toThrow();
 
     const storage = memory();
     storage.setItem("horatio.play.c1", "{not json");
-    expect(loadQueue("c1", storage)).toEqual([]);
+    expect(loadQueue("c1", null, storage)).toEqual([]);
   });
 });
 

@@ -100,15 +100,16 @@ export function KeepScenes({ troupeId }: { troupeId: string }) {
   );
 }
 
-/** How many taps wait on this device, counted again every few seconds (the cards keep their own). */
+/** How many taps the person has waiting on this device, counted again every few seconds (the cards keep their own). */
 function useTapsWaiting(active: boolean): number {
-  const [count, setCount] = useState(() => tapsWaiting());
+  const who = useMe().data?.id ?? null;
+  const [count, setCount] = useState(() => tapsWaiting(who));
   useEffect(() => {
     if (!active) return;
-    setCount(tapsWaiting());
-    const timer = window.setInterval(() => setCount(tapsWaiting()), 1000);
+    setCount(tapsWaiting(who));
+    const timer = window.setInterval(() => setCount(tapsWaiting(who)), 1000);
     return () => window.clearInterval(timer);
-  }, [active]);
+  }, [active, who]);
   return count;
 }
 
