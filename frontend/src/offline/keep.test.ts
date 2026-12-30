@@ -129,17 +129,30 @@ describe("taps waiting and signing out", () => {
     storage.setItem(`horatio.play.${ROSA}`, JSON.stringify([tap("a"), tap("b")]));
     storage.setItem(`horatio.play.${NEW}`, JSON.stringify([tap("c")]));
     storage.setItem(`horatio.play.reference.${ROSA}`, JSON.stringify({ traits: [] }));
-    expect(tapsWaiting(storage)).toBe(3);
-    expect(waitingTaps(storage).map((q) => q.characterId).sort()).toEqual([ROSA, NEW].sort());
+    expect(tapsWaiting(null, storage)).toBe(3);
+    expect(waitingTaps(null, storage).map((q) => q.characterId).sort()).toEqual([ROSA, NEW].sort());
   });
 
   it("drops the taps sent, keeping any made since", () => {
     const storage = new MemoryStorage();
     storage.setItem(`horatio.play.${ROSA}`, JSON.stringify([tap("a"), tap("b")]));
-    dropSent(ROSA, ["a"], storage);
-    expect(waitingTaps(storage)[0]!.taps.map((t) => t.id)).toEqual(["b"]);
-    dropSent(ROSA, ["b"], storage);
+    dropSent(ROSA, null, ["a"], storage);
+    expect(waitingTaps(null, storage)[0]!.taps.map((t) => t.id)).toEqual(["b"]);
+    dropSent(ROSA, null, ["b"], storage);
     expect(storage.getItem(`horatio.play.${ROSA}`)).toBeNull();
+  });
+
+  it("reads taps kept before each person had their own, with any made since, and keeps them together (#1782)", () => {
+    const storage = new MemoryStorage();
+    storage.setItem(`horatio.play.${ROSA}`, JSON.stringify([tap("a")]));
+    storage.setItem(`horatio.play.taps.${ROSA}`, JSON.stringify({ who: ME, name: "Rosa" }));
+    storage.setItem(`horatio.play.${ROSA}.${ME}`, JSON.stringify([tap("b")]));
+    expect(waitingTaps(ME, storage)).toEqual([{ characterId: ROSA, name: "Rosa", taps: [tap("a"), tap("b")] }]);
+    dropSent(ROSA, ME, ["a"], storage);
+    expect(waitingTaps(ME, storage)).toEqual([{ characterId: ROSA, name: "Rosa", taps: [tap("b")] }]);
+    expect(storage.getItem(`horatio.play.${ROSA}`)).toBeNull();
+    dropSent(ROSA, ME, ["b"], storage);
+    expect([...Array(storage.length).keys()].map((i) => storage.key(i))).toEqual([]);
   });
 
   it("clears the taps and what is kept about characters at sign-out, and leaves the device's own settings", () => {
@@ -156,7 +169,7 @@ describe("taps waiting and signing out", () => {
     setKeptFor(ME, storage);
     markAsked(storage);
     clearDevice(storage);
-    expect(tapsWaiting(storage)).toBe(0);
+    expect(tapsWaiting(null, storage)).toBe(0);
     expect(storage.getItem(`horatio.play.reference.${ROSA}`)).toBeNull();
     expect(storage.getItem(`horatio.play.equipment.${ROSA}`)).toBeNull();
     expect(storage.getItem(`horatio.play.modifiers.${ROSA}`)).toBeNull();

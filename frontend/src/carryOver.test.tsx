@@ -8,6 +8,7 @@ import type { BackstoryOut, CharacterOut, Me, PlayerOut, QuestOut, TroupeOut } f
 import { routes } from "./App";
 import { DEFAULT_PREFERENCES } from "./hooks";
 import { OfflineError } from "./offline/connection";
+import { loadQueue } from "./pages/play/tracker";
 
 /**
  * Going straight from one character, player or troupe to another, both loaded already
@@ -255,7 +256,7 @@ describe("from one character to another", () => {
   });
 
   it("never sends one character's Play View taps to another, or loses either's", async () => {
-    const queue = (id: string) => JSON.parse(localStorage.getItem(`horatio.play.${id}`) ?? "[]").map((t: { id: string }) => t.id);
+    const queue = (id: string) => loadQueue(id, me.id).map((t) => t.id);
     const tap = (id: string) => JSON.stringify([{ id, kind: "change", tracker: "blood", amount: -1, at: "2026-12-26T00:00:00Z" }]);
     localStorage.setItem("horatio.play.mara", tap("mara-tap"));
     localStorage.setItem("horatio.play.nils", tap("nils-tap"));

@@ -10,7 +10,7 @@ import { useClanName } from "../../components/ClanNames";
 import { SectionLabel } from "../../components/Headings";
 import { Button, Empty, ErrorText, Input, Loading } from "../../components/ui";
 import { kept } from "../../draft";
-import { usePreferences } from "../../hooks";
+import { useMe, usePreferences } from "../../hooks";
 import { NotUsed } from "./NotUsed";
 import { FlawNotes } from "./FlawNotes";
 import { beastNotes, hurtsOn, remindersAt } from "./flaws";
@@ -346,7 +346,8 @@ export function ScenePage() {
  */
 function TapsLeft({ pinned, lost, fightError }: { pinned: string[]; lost: Record<string, string | null>; fightError: unknown }) {
   // As the scene went: a character stays here once its taps are sent or refused, to say so.
-  const [waiting] = useState(() => pinned.filter((id) => loadQueue(id).length > 0));
+  const who = useMe().data?.id ?? null;
+  const [waiting] = useState(() => pinned.filter((id) => loadQueue(id, who).length > 0));
   const said = new Set(Object.entries(lost).flatMap(([id, error]) => (error && !waiting.includes(id) ? [error] : [])));
   return (
     <>
