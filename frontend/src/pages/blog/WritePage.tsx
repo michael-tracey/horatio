@@ -202,34 +202,46 @@ function ArticleEditor({ article: given, writer, tags, author }: { article?: Blo
   const waiting = article?.status === "submitted" || article?.waiting === "changes";
   const published = article?.status === "published";
   const ownTags = taggable(article);
-  const body = { title: form.title, summary: form.summary, body: form.body, troupe_id: form.troupeId || null };
 
   /** Save the fields, and its tags while they are its author's, as a new article or onto this one. */
-  const write = async (): Promise<BlogArticleOut> => {
+  const write = async (sent: Fields): Promise<BlogArticleOut> => {
+    const body = { title: sent.title, summary: sent.summary, body: sent.body, troupe_id: sent.troupeId || null };
     let done = article
       ? await unwrap(api.PUT("/api/blog/articles/{article_id}", { params: { path: { article_id: article.id } }, body }))
       : await unwrap(api.POST("/api/blog/articles", { body }));
-    if (ownTags && !sameTags(form.tagIds, done.tags.map((t) => t.id)))
-      done = await unwrap(api.PUT("/api/blog/articles/{article_id}/tags", { params: { path: { article_id: done.id } }, body: { tag_ids: form.tagIds } }));
+    if (ownTags && !sameTags(sent.tagIds, done.tags.map((t) => t.id)))
+      done = await unwrap(api.PUT("/api/blog/articles/{article_id}/tags", { params: { path: { article_id: done.id } }, body: { tag_ids: sent.tagIds } }));
     return done;
   };
   /** The form as the server kept it (the title and summary trimmed), and a new article's own page. */
-  const keep = (done: BlogArticleOut) => {
-    const kept = { ...fieldsOf(done, ""), body: form.body };
+  const keep = (done: BlogArticleOut, sent: Fields) => {
+    const kept = { ...fieldsOf(done, ""), body: sent.body };
     setSaved(kept);
-    setForm((now) => keepTyped(now, form, kept));
+    setForm((now) => keepTyped(now, sent, kept));
     if (given) return;
-    if (same(latest.current, form)) setGoTo(`/blog/write/${done.id}`);
+    if (same(latest.current, sent)) setGoTo(`/blog/write/${done.id}`);
     else setMade(done);
   };
   const path = { params: { path: { article_id: article?.id ?? "" } } };
-  const save = useAction(write, [MINE]);
-  const submit = useAction(async () => {
-    const done = await write();
-    return unwrap(api.POST("/api/blog/articles/{article_id}/submit", { params: { path: { article_id: done.id } } }));
-  }, [MINE]);
+  const save = useAction(write, [MINE], { done: keep });
+  const submit = useAction(
+    async (sent: Fields) => {
+      const done = await write(sent);
+      return unwrap(api.POST("/api/blog/articles/{article_id}/submit", { params: { path: { article_id: done.id } } }));
+    },
+    [MINE],
+    { done: keep },
+  );
   const withdraw = useAction(() => unwrap(api.POST("/api/blog/articles/{article_id}/withdraw", path)), [MINE]);
-  const discard = useAction(() => unwrap(api.DELETE("/api/blog/articles/{article_id}/revision", path)), [MINE]);
+  const discard = useAction(() => unwrap(api.DELETE("/api/blog/articles/{article_id}/revision", path)), [MINE], {
+    done: (article) => {
+      const back = fieldsOf(article, "");
+      setSaved(back);
+      setForm(back);
+      setEditorKey((k) => k + 1);
+      setPlacing(null);
+    },
+  });
   // Not a useAction: the list is asked again only once this page has gone, which it would otherwise leave with "No such article".
   const remove = useMutation({
     mutationFn: () => unwrap(api.DELETE("/api/blog/articles/{article_id}", path)),
@@ -238,7 +250,7 @@ function ArticleEditor({ article: given, writer, tags, author }: { article?: Blo
       setGoTo("/blog/write");
     },
   });
-  const picture = useAction(async ({ file, crop }: { file: File; crop: Crop | null }) => {
+  const picture = useAction(async ({ file, crop }: { file: File; crop: Crop | null; done: () => void }) => {
     const sent = new FormData();
     sent.append("file", file);
     if (crop) {
@@ -248,7 +260,7 @@ function ArticleEditor({ article: given, writer, tags, author }: { article?: Blo
     }
     // The form goes as it is: multipart, with the browser's own boundary.
     return unwrap(api.POST("/api/blog/articles/{article_id}/picture", { ...path, body: sent as never, bodySerializer: (b: unknown) => b as FormData }));
-  }, [MINE]);
+  }, [MINE], { done: (_, { done }) => done() });
   const unpicture = useAction(() => unwrap(api.DELETE("/api/blog/articles/{article_id}/picture", path)), [MINE]);
   const busy = [save, submit, withdraw, discard, remove, picture, unpicture].some((a) => a.isPending);
 
@@ -354,7 +366,7 @@ function ArticleEditor({ article: given, writer, tags, author }: { article?: Blo
                 disabled={waiting}
                 saving={picture.isPending || unpicture.isPending}
                 error={picture.error ?? unpicture.error}
-                onUpload={(file, crop, done) => picture.mutate({ file, crop }, { onSuccess: done })}
+                onUpload={(file, crop, done) => picture.mutate({ file, crop, done })}
                 onRemove={() => unpicture.mutate(undefined)}
               />
             ) : (
@@ -403,10 +415,10 @@ function ArticleEditor({ article: given, writer, tags, author }: { article?: Blo
         <div className="flex flex-wrap gap-2">
           {!waiting && (
             <>
-              <Button type="button" disabled={busy || !written || unchanged} onClick={() => submit.mutate(undefined, { onSuccess: keep })}>
+              <Button type="button" disabled={busy || !written || unchanged} onClick={() => submit.mutate(form)}>
                 {published ? "Propose the changes" : "Submit to the custodian"}
               </Button>
-              <Button type="button" variant="secondary" disabled={busy || !form.title.trim() || (!!article && !dirty)} onClick={() => save.mutate(undefined, { onSuccess: keep })}>
+              <Button type="button" variant="secondary" disabled={busy || !form.title.trim() || (!!article && !dirty)} onClick={() => save.mutate(form)}>
                 {published ? "Save the changes" : "Save draft"}
               </Button>
             </>
@@ -423,15 +435,7 @@ function ArticleEditor({ article: given, writer, tags, author }: { article?: Blo
               disabled={busy}
               onClick={async () => {
                 if (!(await confirmed({ title: "Throw away your changes?", body: "The article stays on the blog as it is now, and your changes are lost.", action: "Throw them away" }))) return;
-                discard.mutate(undefined, {
-                  onSuccess: (done) => {
-                    const back = fieldsOf(done, "");
-                    setSaved(back);
-                    setForm(back);
-                    setEditorKey((k) => k + 1);
-                    setPlacing(null);
-                  },
-                });
+                discard.mutate(undefined);
               }}
             >
               Throw away the changes

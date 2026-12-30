@@ -1,32 +1,36 @@
+import type { QueryKey } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode, type Ref } from "react";
 import { Button, ErrorText, Field, Input, Select } from "../../components/ui";
 import { kept } from "../../draft";
+import { useAction } from "../../hooks";
 import { emptyDraft, MOST, OPTION_KINDS, optionsFrom, requirementStarted, TRAIT_KINDS, type Option, type OptionDraft, type OptionKind } from "./quests";
 
 /**
  * A requirement's alternatives, any one of which meets it ("Medicine 3 or Science
  * (Biology)"): each a trait, an aspect, something to expend, or words. Used for a
  * quest's requirements, and made to be used for anything else with requirements.
+ * `shows` names what lists them, read again before the fields are emptied.
  */
 export function RequirementBuilder({
-  onAdd,
-  pending,
-  error,
+  add,
+  shows,
   submitLabel = "Add requirement",
 }: {
-  onAdd: (options: Option[]) => Promise<unknown>;
-  pending: boolean;
-  error: unknown;
+  add: (options: Option[]) => Promise<unknown>;
+  shows: QueryKey[];
   submitLabel?: string;
 }) {
   const [drafts, setDrafts] = useState<OptionDraft[]>([emptyDraft()]);
   const [problem, setProblem] = useState<string | null>(null);
+  const save = useAction(({ options }: { options: Option[]; sent: OptionDraft[] }) => add(options), shows, {
+    done: (_, { sent }) => setDrafts((now) => kept(now, sent, [emptyDraft()])),
+  });
 
   return (
     <form
       aria-label="New requirement"
       className="flex flex-col gap-3"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault();
         const options = optionsFrom(drafts);
         if (typeof options === "string") {
@@ -34,17 +38,16 @@ export function RequirementBuilder({
           return;
         }
         setProblem(null);
-        await onAdd(options);
-        setDrafts((now) => kept(now, drafts, [emptyDraft()]));
+        save.mutate({ options, sent: drafts });
       }}
     >
       <Alternatives drafts={drafts} onChange={setDrafts}>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={save.isPending}>
           {submitLabel}
         </Button>
       </Alternatives>
       {problem && <ErrorText error={problem} />}
-      <ErrorText error={error} />
+      <ErrorText error={save.error} />
     </form>
   );
 }

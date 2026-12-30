@@ -1,9 +1,10 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryKey } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { MotifTagOut, SettingEntryOut } from "../../api/types";
 import { Badge, Button, Card, ErrorText } from "../../components/ui";
+import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { setupLink } from "./setupRegistry";
 import { useSetting } from "./SettingDocument";
@@ -13,14 +14,12 @@ import { toggled, touchedText } from "./motifTags";
 /**
  * A scene's or quest's themes and moods from the troupe's setting (#880), for staff
  * only: its tags as chips, and, for those who may, a way to change them. Tagging
- * changes nothing players read.
+ * changes nothing players read. `shows` names what `tags` is read from, unless `save`
+ * puts the answer there itself.
  */
-export function MotifTags({ troupeId, tags, canTag, onSave }: { troupeId: string; tags: MotifTagOut[]; canTag: boolean; onSave: (ids: string[]) => Promise<unknown> }) {
+export function MotifTags({ troupeId, tags, canTag, save: send, shows }: { troupeId: string; tags: MotifTagOut[]; canTag: boolean; save: (ids: string[]) => Promise<unknown>; shows?: QueryKey[] }) {
   const [picked, setPicked] = useState<string[] | null>(null);
-  const save = useMutation({
-    mutationFn: onSave,
-    onSuccess: (_, sent) => setPicked((now) => kept(now, sent, null)),
-  });
+  const save = useAction(send, shows, { done: (_, sent) => setPicked((now) => kept(now, sent, null)) });
   return (
     <div className="flex flex-col gap-2 text-sm" role="group" aria-label="Themes and moods">
       <div className="flex flex-wrap items-center gap-2">

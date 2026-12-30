@@ -31,13 +31,16 @@ export function IdentityNote({ identity, className = "text-xs text-mist" }: { id
 export function IdentityPanel({ character, detail }: { character: CharacterOut; detail: string }) {
   const data = useIdentities(character.id);
   const [accepted, setAccepted] = useState<string | null>(null);
-  const save = useAction((by: string) =>
-    unwrap(
-      api.PUT("/api/characters/{character_id}/identities", {
-        params: { path: { character_id: character.id } },
-        body: { identities: [{ name: detail, accepted_by: by }] },
-      }),
-    ),
+  const save = useAction(
+    (by: string) =>
+      unwrap(
+        api.PUT("/api/characters/{character_id}/identities", {
+          params: { path: { character_id: character.id } },
+          body: { identities: [{ name: detail, accepted_by: by.trim() }] },
+        }),
+      ),
+    [["identities", character.id]],
+    { done: (_, by) => setAccepted((now) => kept(now, by, null)) },
   );
   const identity = data.data?.identities.find((i) => i.name === detail);
   if (!data.data || !identity) return null;
@@ -56,10 +59,9 @@ export function IdentityPanel({ character, detail }: { character: CharacterOut; 
       ) : (
         <form
           className="mt-1 flex flex-wrap items-center gap-1.5"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            await save.mutateAsync(accepted.trim());
-            setAccepted((now) => kept(now, accepted, null));
+            save.mutate(accepted);
           }}
         >
           <Input aria-label={`Who Accepts ${label}`} value={accepted} onChange={(e) => setAccepted(e.target.value)} placeholder="Such as the Sabbat; empty for none" className="min-h-7 w-56 py-0.5 text-xs" />
