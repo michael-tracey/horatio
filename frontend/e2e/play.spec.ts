@@ -2101,6 +2101,53 @@ test("a notepad not yet saved for a character that has moved to someone else is 
   expect((await read.json()).text).toBe("");
 });
 
+test("a page left open never sends its taps or notepad as whoever signed in since on the phone: they wait for the player who made them (#1785)", async ({ browser }) => {
+  const custodian = await person(browser, "oldpage-cust");
+  makeCustodian(custodian.email);
+  const heir = await person(browser, "oldpage-heir");
+  const { page: p } = await person(browser, "oldpage-play");
+  const id = await builtVampire(p, "Merrowdown", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  const headers = { "X-Horatio": "1" };
+  const willpower = async () => (await (await heir.page.request.get(`/api/characters/${id}/play`)).json()).willpower;
+
+  // The server is in trouble, so a tap and the words wait on the page.
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  const writing = p.getByRole("textbox", { name: "Notepad" });
+  await expect(writing).toBeVisible();
+  const sends = /\/play\/(notepad|taps)$/;
+  await p.route(sends, (route) => route.fulfill({ status: 503, json: { detail: "Down for a moment." } }));
+  const answered = (what: string, status: number) => p.waitForResponse((r) => r.url().endsWith(`/play/${what}`) && r.request().method() !== "GET" && r.status() === status);
+  const down = Promise.all([answered("notepad", 503), answered("taps", 503)]);
+  const words = "The lantern is hollow";
+  await writing.fill(words);
+  await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
+  await down;
+
+  // It moves to the other player, who signs in on the same phone while the page is still open.
+  await custodian.page.reload();
+  const moved = await custodian.page.request.post(`/api/characters/${id}/move`, { headers, data: { handle: heir.handle, reason: "The player asked" } });
+  expect(moved.status(), await moved.text()).toBe(204);
+  const before = await willpower();
+  expect((await p.request.post("/api/auth/logout", { headers })).ok()).toBe(true);
+  const signed = await p.request.post("/api/auth/login", { headers, data: { login: heir.email, password: PASSWORD } });
+  expect(signed.status(), await signed.text()).toBeLessThan(300);
+
+  // The page tries again by itself, with their session: refused, both wait where they were.
+  const refused = Promise.all([answered("notepad", 401), answered("taps", 401)]);
+  await p.unroute(sends);
+  await refused;
+  const kept = await p.evaluate(() => JSON.stringify({ ...localStorage }));
+  expect(kept).toContain(words);
+  expect(kept).toContain(`horatio.play.${id}.`);
+  await expect(p.getByText(/couldn't save|could not be saved/i)).toHaveCount(0);
+  expect((await (await heir.page.request.get(`/api/characters/${id}/play/notepad`)).json()).text).toBe("");
+  expect(await willpower()).toEqual(before);
+});
+
 test("signing out asks about a notepad not yet saved, and leaves one someone else wrote on the same phone (#1770)", async ({ browser }) => {
   const guest = await person(browser, "outnote-guest");
   const { page: p, email } = await person(browser, "outnote-play");
