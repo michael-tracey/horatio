@@ -1,0 +1,235 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../api/client";
+import type { CharacterListOut, Me } from "../api/types";
+import { clearDevice, rememberTaps, tapsWaiting } from "./keep";
+import { usePlay } from "../pages/play/usePlay";
+import { useSendWaiting } from "./Offline";
+
+/**
+ * Taps left waiting for a character that has left the person's list (#1747): the app says once
+ * that they couldn't be saved, and only then lets them go. Never for a fault of the server's, no
+ * answer or an ended session, and never about another person's taps.
+ */
+
+const ME = "11111111-1111-4111-8111-111111111111";
+const ROSA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const BRAM = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const LIST = "/api/characters";
+const PLAY = "/api/characters/{character_id}/play";
+const TAPS = "/api/characters/{character_id}/play/taps";
+
+type Fault = number | "no answer";
+/** What the server says instead of its answer, by path. */
+let failing: Record<string, Fault>;
+let person: Me | null;
+let list: CharacterListOut[];
+const sent = vi.fn();
+const rosa = { id: ROSA, name: "Rosa", player_id: ME, kind: "pc" } as CharacterListOut;
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+});
+
+beforeEach(() => {
+  failing = {};
+  person = { id: ME, display_name: "Wren", two_step_needed: false } as Me;
+  list = [];
+  sent.mockClear();
+  localStorage.clear();
+  const answer = async (path: string) => {
+    const fault = failing[path];
+    if (fault === "no answer") throw new TypeError("Failed to fetch");
+    if (fault) return { error: { detail: `The server said ${fault}.` }, response: new Response(null, { status: fault }) };
+    return { data: path === "/api/auth/me" ? person : path === LIST ? list : { of: path }, response: new Response(null, { status: 200 }) };
+  };
+  vi.spyOn(api, "GET").mockImplementation(answer as never);
+  vi.spyOn(api, "POST").mockImplementation((async (path: string, init: { params: { path: { character_id: string } } }) => {
+    sent(init.params.path.character_id);
+    return answer(path);
+  }) as never);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function Shell(): ReactNode {
+  return useSendWaiting();
+}
+
+function open() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["me"], person);
+  render(
+    <QueryClientProvider client={client}>
+      <Shell />
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+const waits = (id: string, taps: string[], name: string, who = ME) => {
+  localStorage.setItem(`horatio.play.${id}`, JSON.stringify(taps.map((t) => ({ id: t }))));
+  rememberTaps(id, { who, name });
+};
+/** It has moved: the server knows nothing of it for this person any more. */
+const gone = (status: number) => Object.assign(failing, { [PLAY]: status, [TAPS]: status });
+const settled = () => act(() => new Promise((done) => setTimeout(done, 100)));
+const said = () => screen.queryByText(/couldn't be saved\.$/)?.textContent ?? null;
+
+describe("taps waiting for a character no longer theirs (#1747)", () => {
+  it.each([403, 404, 410])("are said to be lost, by the name it had, and go once that is read: %s", async (status) => {
+    gone(status);
+    waits(ROSA, ["a", "b"], "Rosa");
+    open();
+    await waitFor(() => expect(said()).toBe("You can no longer open Rosa's Play View, so 2 taps waiting on this device couldn't be saved."));
+    // Not before.
+    expect(tapsWaiting()).toBe(2);
+    fireEvent.click(await screen.findByRole("button", { name: "OK" }));
+    expect(said()).toBeNull();
+    expect(tapsWaiting()).toBe(0);
+    // Nor is its name left behind, or anything said again.
+    expect(JSON.stringify({ ...localStorage })).not.toContain("Rosa");
+    cleanup();
+    open();
+    await settled();
+    expect(said()).toBeNull();
+  });
+
+  it("are said again if the app closes before it is read", async () => {
+    gone(404);
+    waits(ROSA, ["a"], "Rosa");
+    open();
+    await waitFor(() => expect(said()).toContain("1 tap waiting"));
+    cleanup();
+    expect(tapsWaiting()).toBe(1);
+    open();
+    await waitFor(() => expect(said()).toContain("Rosa's Play View, so 1 tap waiting on this device"));
+  });
+
+  it("are said for each character, all at once", async () => {
+    gone(404);
+    waits(ROSA, ["a"], "Rosa");
+    waits(BRAM, ["b"], "Bram");
+    open();
+    await waitFor(() => expect(screen.getAllByText(/couldn't be saved\.$/)).toHaveLength(2));
+    fireEvent.click(await screen.findByRole("button", { name: "Close" }));
+    expect(tapsWaiting()).toBe(0);
+  });
+
+  it("are looked at as the list comes without it, while the app is open", async () => {
+    failing[TAPS] = 503;
+    list = [rosa];
+    waits(ROSA, ["a"], "Rosa");
+    const client = open();
+    await settled();
+    expect(said()).toBeNull();
+    gone(404);
+    list = [];
+    act(() => client.setQueryData(["characters"], []));
+    await waitFor(() => expect(said()).toContain("Rosa"));
+  });
+
+  it.each<[string, Record<string, Fault>]>([
+    ["the server is down", { [TAPS]: 503, [PLAY]: 503, [LIST]: 503 }],
+    ["there is no answer", { [TAPS]: "no answer" }],
+    ["the session has ended", { [TAPS]: 401, [PLAY]: 401, [LIST]: 401 }],
+    ["the signal goes once its taps are refused", { [TAPS]: 404, [PLAY]: "no answer" }],
+    ["the server fails once its taps are refused", { [TAPS]: 404, [PLAY]: 500 }],
+    ["the list can't be had", { [TAPS]: 404, [PLAY]: 404, [LIST]: 502 }],
+    ["who they are can't be had", { [TAPS]: 403, [PLAY]: 403, "/api/auth/me": "no answer" }],
+    ["the character still opens", { [TAPS]: 403 }],
+  ])("wait, and nothing is said, when %s", async (_, faults) => {
+    Object.assign(failing, faults);
+    waits(ROSA, ["a"], "Rosa");
+    open();
+    await settled();
+    expect(sent).toHaveBeenCalled();
+    expect(said()).toBeNull();
+    expect(tapsWaiting()).toBe(1);
+  });
+
+  it("wait while it is still on their list, or two-step sign-in is needed", async () => {
+    gone(404);
+    list = [rosa];
+    waits(ROSA, ["a"], "Rosa");
+    open();
+    await settled();
+    expect(said()).toBeNull();
+    cleanup();
+    gone(403);
+    list = [];
+    person = { ...person!, two_step_needed: true };
+    open();
+    await settled();
+    expect(said()).toBeNull();
+    expect(tapsWaiting()).toBe(1);
+  });
+
+  it("are neither sent nor spoken of to someone else who signs in on the device", async () => {
+    gone(404);
+    waits(ROSA, ["a"], "Rosa", "22222222-2222-4222-8222-222222222222");
+    open();
+    await settled();
+    expect(sent).not.toHaveBeenCalled();
+    expect(said()).toBeNull();
+    expect(tapsWaiting()).toBe(1);
+  });
+
+  it("send if it is theirs again by the time the device asks", async () => {
+    waits(ROSA, ["a"], "Rosa");
+    open();
+    await waitFor(() => expect(tapsWaiting()).toBe(0));
+    expect(said()).toBeNull();
+    expect(JSON.stringify({ ...localStorage })).not.toContain("Rosa");
+  });
+
+  it("go with the name at sign-out", () => {
+    waits(ROSA, ["a"], "Rosa");
+    clearDevice();
+    expect(localStorage.length).toBe(0);
+  });
+});
+
+function PlayView() {
+  const { sync } = usePlay(ROSA);
+  return <p>{sync.error ?? `${sync.waiting} waiting`}</p>;
+}
+
+describe("taps the Play View sends (#1747)", () => {
+  function openPlay() {
+    localStorage.setItem(`horatio.play.${ROSA}`, JSON.stringify([{ id: "a", kind: "note", tracker: "", amount: 0, note: "", happened_at: "2026-12-29T20:00:00Z" }]));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["me"], person);
+    render(
+      <QueryClientProvider client={client}>
+        <PlayView />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("wait when they are refused only for want of two-step sign-in", async () => {
+    gone(403);
+    person = { ...person!, two_step_needed: true };
+    openPlay();
+    await settled();
+    expect(screen.getByText("1 waiting")).toBeTruthy();
+    expect(tapsWaiting()).toBe(1);
+  });
+
+  it("are said to be lost there when the character is refused them", async () => {
+    gone(403);
+    openPlay();
+    expect(await screen.findByText("Some taps could not be saved: The server said 403.")).toBeTruthy();
+    expect(tapsWaiting()).toBe(0);
+  });
+});

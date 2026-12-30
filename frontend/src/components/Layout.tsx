@@ -20,7 +20,8 @@ export function Layout() {
   useAppearance();
   // Signing out clears what is kept on this device for the person (#502).
   const signOut = useSignOut();
-  useSendWaiting();
+  // Taps still waiting on this device go, or it says they can't (#1747).
+  const lostTaps = useSendWaiting();
   // Table pages ask to be wider (#913); the header and footer follow, to stay aligned.
   const page = usePageWidth();
 
@@ -86,6 +87,7 @@ export function Layout() {
       </header>
       <OfflineStrip />
       {signOut.dialog}
+      {lostTaps}
       <main className={`mx-auto ${page.width} px-4 py-6 sm:py-8`}>
         {/* After a password sign-in, once on each device (#1193). */}
         <PasskeyOffer />

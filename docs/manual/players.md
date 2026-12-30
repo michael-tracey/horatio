@@ -731,7 +731,7 @@ The same tab shows what's kept now (the characters, when they were last updated 
 
 **Signing out** clears everything kept for you on the device, taps and notepads not yet sent included. If any are waiting, Horatio asks first. If your session ends while you're offline, your sheet still shows and your taps still wait; they're sent once you sign in again.
 
-**A character that's no longer yours** goes from the device as soon as Horatio hears of it, the next time there's signal: when it moves to another player or becomes an NPC, say. If taps on it were still waiting, its Play View says they couldn't be saved. Until there's signal your phone can't know, so its copy still opens. Trouble with the server or a lost signal never removes anything.
+**A character that's no longer yours** goes from the device as soon as Horatio hears of it, the next time there's signal: when it moves to another player or becomes an NPC, say. If taps on it were still waiting, Horatio tells you once, on whatever page you're on, that they couldn't be saved, and then lets them go. Until there's signal your phone can't know, so its copy still opens. Trouble with the server or a lost signal never removes anything.
 
 **Installing it on your phone.** Horatio works best from your home screen, where it opens like an app. On Android, Chrome offers to install it, or choose **Add to Home screen** from its menu. On an iPhone there's no install prompt: open Horatio in Safari, then choose **Share › Add to Home Screen**.
 
