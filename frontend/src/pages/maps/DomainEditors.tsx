@@ -13,6 +13,7 @@ import { added, areaName, domainHolding, dropPoint, FEWEST_POINTS, type Point } 
 import { domainName, placeWhat } from "./mapLayers";
 import { ToolIcon } from "./mapParts";
 import { OverlapWarning } from "./OverlapWarning";
+import { kept } from "../../draft";
 import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type HolderDraft } from "./TerritoryHolder";
 
 /*
@@ -83,7 +84,7 @@ export function DomainEditorsSection({ map, area, troupeId, changes }: { map: Ma
     if (!picked) return;
     const was = editors.find((e) => e.character_id === picked.id) ?? null;
     const after = await set({ character_id: picked.id, name: picked.name }, level, was);
-    if (after) setPicked(null);
+    if (after) setPicked((now) => kept(now, picked, null));
   };
   const remove = (e: DomainEditorOut) =>
     void changes.run({
@@ -370,7 +371,7 @@ function DomainTerritoryPanel({
         message: `Assigned ${name}.`,
         undo: () => drawing.changeArea(map.id, area.id, { holder: holderBody(saved) }),
       })
-      .then((after) => after && setEdited(null));
+      .then((after) => after && setEdited((now) => kept(now, edited, null)));
   };
   const revoke = () => {
     onClose();

@@ -8,6 +8,7 @@ import { BackLink } from "../../components/BackLink";
 import { Checkbox } from "../../components/Checkbox";
 import { useToast } from "../../components/Toast";
 import { Button, Card, ErrorText, Field, Input, Loading, PageTitle } from "../../components/ui";
+import { keepTyped, sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { useTitle } from "../../title";
@@ -100,8 +101,8 @@ function ClearCard({ author }: { author: Author }) {
   const clear = useAction(async () => {
     const page = await unwrap(api.POST("/api/blog/authors/{handle}/clear", { params: { path: { handle: author.handle } }, body: { ...chosen, reason } }));
     client.setQueryData(["blog-authors", author.handle], page);
-    setChosen({ bio: false, links: false, picture: false });
-    setReason("");
+    setChosen((now) => keepTyped(now, chosen, { bio: false, links: false, picture: false }));
+    setReason((now) => sinceSent(now, reason));
     toast({ message: "Cleared, and noted in the audit log." });
   });
   const parts = [

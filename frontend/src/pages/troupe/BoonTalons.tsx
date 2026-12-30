@@ -7,6 +7,7 @@ import { useToast } from "../../components/Toast";
 import { Toggle } from "../../components/Toggle";
 import { Button, Card, Empty, ErrorText, Field, Select } from "../../components/ui";
 import { type Dates, useDates } from "../../dates";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 
@@ -273,7 +274,7 @@ export function TalonsCard({ troupeId }: { troupeId: string }) {
     );
     const name = out.talons.find((t) => t.character_id === id)?.name ?? "They";
     toast({ message: `${name} has access to the ledger.` });
-    setWho("");
+    setWho((now) => kept(now, id, ""));
   });
   const loaded = useLoaded(talons, { compact: true });
   if (loaded.instead) return loaded.instead;

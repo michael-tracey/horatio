@@ -7,6 +7,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { useToast } from "../../components/Toast";
 import { SettingCard, showFound } from "../../components/SettingCard";
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { HolderFields, holderOf, holderReady, NO_HOLDER, type HolderDraft } from "../maps/TerritoryHolder";
 import { territoryRow } from "../maps/territoryLinks";
@@ -93,9 +94,11 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
   const toast = useToast();
   const save = useAction(async ({ id, draft }: { id: string | null; draft: TerritoryDraft }) => {
     const body = bodyOf(draft);
-    if (id) await unwrap(api.PUT("/api/troupes/{troupe_id}/feeding-territories/{territory_id}", { params: { path: { troupe_id: troupeId, territory_id: id } }, body }));
-    else await unwrap(api.POST("/api/troupes/{troupe_id}/feeding-territories", { ...path, body }));
-    setEditing(null);
+    const saved = id
+      ? await unwrap(api.PUT("/api/troupes/{troupe_id}/feeding-territories/{territory_id}", { params: { path: { troupe_id: troupeId, territory_id: id } }, body }))
+      : await unwrap(api.POST("/api/troupes/{troupe_id}/feeding-territories", { ...path, body }));
+    // Changed since: it stays open, on the one just saved.
+    setEditing((now) => now && kept(now, { id, draft }, null) && { ...now, id: saved.id });
     toast({ message: id ? `Saved ${draft.name}.` : `Added ${draft.name}.` });
   });
   const remove = useAction(async (t: TerritoryOut) => {

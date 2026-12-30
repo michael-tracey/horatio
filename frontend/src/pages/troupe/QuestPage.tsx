@@ -6,7 +6,7 @@ import type { QuestCharacterChoice, QuestConsequenceOut, QuestOut, QuestRequirem
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, RichText, Select, Textarea } from "../../components/ui";
 import { Checkbox } from "../../components/Checkbox";
 import { useDates } from "../../dates";
-import { sinceSent } from "../../draft";
+import { kept, sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import {
   guidanceText,
@@ -68,7 +68,7 @@ function Overview({ quest: q, troupeId }: { quest: QuestOut; troupeId: string })
   });
   const save = useAction(async (draft: QuestDraft) => {
     await unwrap(api.PUT("/api/quests/{quest_id}", { ...path, body: draft }));
-    setEditing(null);
+    setEditing((now) => kept(now, draft, null));
   });
   const assign = useAction((value: string) =>
     unwrap(api.PUT("/api/quests/{quest_id}/assignment", { ...path, body: value === "any" ? { any_narrator: true } : { any_narrator: false, user_id: value || null } })),
@@ -378,7 +378,7 @@ function Scenarios({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCha
         },
       }),
     );
-    setEditing(null);
+    setEditing((now) => kept(now, scenarios, null));
   });
   const next = q.scenarios.find((s) => s.result !== "passed");
   return (
@@ -800,7 +800,7 @@ function Party({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCharact
   const path = { params: { path: { quest_id: q.id } } };
   const add = useAction(async (joined: boolean) => {
     await unwrap(api.POST("/api/quests/{quest_id}/members", { ...path, body: { character_ids: [who], joined } }));
-    setWho("");
+    setWho((now) => kept(now, who, ""));
   });
   const remove = useAction((characterId: string) =>
     unwrap(api.DELETE("/api/quests/{quest_id}/members/{character_id}", { params: { path: { quest_id: q.id, character_id: characterId } } })),
@@ -863,10 +863,9 @@ function Party({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCharact
 
 function Tale({ quest: q }: { quest: QuestOut }) {
   const [tale, setTale] = useState<string | null>(null);
-  const save = useAction(async (approve: boolean) => {
-    await unwrap(api.PUT("/api/quests/{quest_id}/tale", { params: { path: { quest_id: q.id } }, body: { tale: tale ?? q.tale, approve } }));
-    setTale(null);
-  });
+  const save = useAction((approve: boolean) => unwrap(api.PUT("/api/quests/{quest_id}/tale", { params: { path: { quest_id: q.id } }, body: { tale: tale ?? q.tale, approve } })));
+  // Once the page is read again: until then it would show the old one.
+  const send = (approve: boolean) => save.mutate(approve, { onSuccess: () => setTale((now) => kept(now, tale, null)) });
   return (
     <Card title="Telling the Tale" actions={q.tale_approved ? <Badge tone="gold">Approved</Badge> : q.tale ? <Badge>Waiting for approval</Badge> : null}>
       <p className="mb-2 text-sm text-mist">The leader's player writes what happened; staff edit it and approve it as the official account (p. 102).</p>
@@ -875,7 +874,7 @@ function Tale({ quest: q }: { quest: QuestOut }) {
           className="flex flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate(true);
+            send(true);
           }}
         >
           <Field label="The tale">
@@ -885,7 +884,7 @@ function Tale({ quest: q }: { quest: QuestOut }) {
             <Button type="submit" disabled={save.isPending}>
               Approve the tale
             </Button>
-            <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(false)}>
+            <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => send(false)}>
               Save without approving
             </Button>
           </div>

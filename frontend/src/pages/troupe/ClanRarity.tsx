@@ -5,6 +5,7 @@ import type { ClanRarityOut } from "../../api/types";
 import { useClanName } from "../../components/ClanNames";
 import { Button, ErrorText, Input, Select } from "../../components/ui";
 import { SettingCard } from "../../components/SettingCard";
+import { kept } from "../../draft";
 import { useRulesAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { SETTINGS } from "./setupRegistry";
@@ -38,15 +39,16 @@ export function bookRarity(row: ClanRarityOut["clans"][number], setting: string 
 export function ClanRarity({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
   const path = { params: { path: { troupe_id: troupeId } } };
   const rarity = useQuery({ queryKey: ["clan-rarity", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/clan-rarity", path)) });
-  const [editing, setEditing] = useState<Record<string, string> | null>(null);
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  // Each clan's rarity, and why it is as rare as that.
+  const [editing, setEditing] = useState<{ rarities: Record<string, string>; notes: Record<string, string> } | null>(null);
   const named = useClanName();
-  const save = useRulesAction(async (rarities: Record<string, string>) => {
-    const kept = Object.fromEntries(Object.entries(notes).filter(([clan, note]) => rarities[clan] && note.trim()));
+  const save = useRulesAction(async (sent: NonNullable<typeof editing>) => {
+    const { rarities } = sent;
+    const notes = Object.fromEntries(Object.entries(sent.notes).filter(([clan, note]) => rarities[clan] && note.trim()));
     await unwrap(
-      api.PUT("/api/troupes/{troupe_id}/clan-rarity", { ...path, body: { rarities: rarities as Record<string, (typeof RARITIES)[number]>, notes: kept } }),
+      api.PUT("/api/troupes/{troupe_id}/clan-rarity", { ...path, body: { rarities: rarities as Record<string, (typeof RARITIES)[number]>, notes } }),
     );
-    setEditing(null);
+    setEditing((now) => kept(now, sent, null));
   });
   const loaded = useLoaded(rarity);
   if (loaded.instead) return loaded.instead;
@@ -63,10 +65,7 @@ export function ClanRarity({ troupeId, canEdit }: { troupeId: string; canEdit: b
             variant="secondary"
             className="min-h-8 px-3"
             aria-label="Edit clan rarity"
-            onClick={() => {
-              setNotes(Object.fromEntries(clans.filter((c) => c.house && c.note).map((c) => [c.clan, c.note!])));
-              setEditing(own);
-            }}
+            onClick={() => setEditing({ rarities: own, notes: Object.fromEntries(clans.filter((c) => c.house && c.note).map((c) => [c.clan, c.note!])) })}
           >
             Edit
           </Button>
@@ -108,12 +107,12 @@ export function ClanRarity({ troupeId, canEdit }: { troupeId: string; canEdit: b
                 <Select
                   aria-label={`${named(c.clan)} rarity`}
                   className="h-9 w-auto py-0"
-                  value={editing[c.clan] ?? ""}
+                  value={editing.rarities[c.clan] ?? ""}
                   onChange={(e) => {
-                    const next = { ...editing };
+                    const next = { ...editing.rarities };
                     if (e.target.value) next[c.clan] = e.target.value;
                     else delete next[c.clan];
-                    setEditing(next);
+                    setEditing({ ...editing, rarities: next });
                   }}
                 >
                   <option value="">By the book: {bookRarity(c, setting)}</option>
@@ -123,14 +122,14 @@ export function ClanRarity({ troupeId, canEdit }: { troupeId: string; canEdit: b
                     </option>
                   ))}
                 </Select>
-                {editing[c.clan] && (
+                {editing.rarities[c.clan] && (
                   <Input
-                    aria-label={`Why the ${named(c.clan)} are ${editing[c.clan]}`}
+                    aria-label={`Why the ${named(c.clan)} are ${editing.rarities[c.clan]}`}
                     placeholder="Why, such as due to story (optional)"
                     maxLength={200}
                     className="h-9 w-full"
-                    value={notes[c.clan] ?? ""}
-                    onChange={(e) => setNotes({ ...notes, [c.clan]: e.target.value })}
+                    value={editing.notes[c.clan] ?? ""}
+                    onChange={(e) => setEditing({ ...editing, notes: { ...editing.notes, [c.clan]: e.target.value } })}
                   />
                 )}
               </li>

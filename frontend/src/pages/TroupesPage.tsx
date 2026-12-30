@@ -8,6 +8,7 @@ import { EmptyState } from "../components/EmptyState";
 import { useToast } from "../components/Toast";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTitle, Textarea } from "../components/ui";
 import { useDates } from "../dates";
+import { keepTyped } from "../draft";
 import { useAction } from "../hooks";
 import { useSuspendedIds } from "./custodian/Suspension";
 import { newPlayersText } from "./troupe/profile";
@@ -153,7 +154,7 @@ function AskForTroupe() {
   const { zone } = useDates();
   const ask = useAction(async () => {
     await unwrap(api.POST("/api/troupe-requests", { body: { ...form, time_zone: zone } }));
-    setForm(blank);
+    setForm((now) => keepTyped(now, form, blank));
     setOpen(false);
     toast({ message: "Request sent to the custodian" });
   });

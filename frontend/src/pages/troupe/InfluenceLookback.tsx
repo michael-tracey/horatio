@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import { SettingCard } from "../../components/SettingCard";
 import { Button, ErrorText, Input } from "../../components/ui";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { SETTINGS } from "./setupRegistry";
 
@@ -13,7 +14,7 @@ export function InfluenceLookback({ troupeId, canEdit }: { troupeId: string; can
   const [days, setDays] = useState<number | null>(null);
   const save = useAction(async (value: number) => {
     await unwrap(api.PUT("/api/troupes/{troupe_id}/influence-lookback", { ...path, body: { days: value } }));
-    setDays(null);
+    setDays((now) => kept(now, value, null));
   });
   if (!troupe.data) return null;
   const now = troupe.data.influence_lookback_days;

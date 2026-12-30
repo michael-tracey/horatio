@@ -15,6 +15,7 @@ import {
 } from "../../components/ui";
 import { useDates } from "../../dates";
 import { isOpen, requestStatus, requestWhat } from "../../gameRequests";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 
@@ -113,7 +114,7 @@ function RequestRow({
         ...path,
         body: { to: person },
       }),
-    ).then(() => setTo("")),
+    ).then(() => setTo((now) => kept(now, person, ""))),
   );
   const close = useAction((words: string) =>
     unwrap(

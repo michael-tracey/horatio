@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import type { EffectIn, LowerIn, ResponseEffectsOut, WorkItemOut } from "../api/types";
+import { kept } from "../draft";
 import { useAction } from "../hooks";
 import { LowerBackgroundForm } from "./LowerBackground";
 import { Button, ErrorText, Field, Select } from "./ui";
@@ -71,8 +72,8 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
         api.POST("/api/responses/{response_id}/effects", { ...path, body: { kind: choice.kind, award: choice.award ?? null, finding: choice.finding ?? null, character_id: target || null, lowered: lowered ?? null } }),
       );
       client.setQueryData(key, found);
-      setKind("");
-      setTarget("");
+      setKind((now) => kept(now, choice.key, ""));
+      setTarget((now) => kept(now, target, ""));
     },
     [["background-changes"], ["background-lowering"]],
   );
