@@ -573,6 +573,9 @@ test("the custodian searches the audit log across troupes by person, days and ch
     return response.json();
   };
   await custodian.page.reload();
+  // The day it all begins, on the browser's own clock, and the one before: midnight may come before it is looked for (#1746).
+  const dayOf = (at: number) => custodian.page.evaluate((ms) => new Date(ms).toLocaleDateString("en-CA"), at);
+  const [began, dayBefore] = await Promise.all([dayOf(Date.now()), dayOf(Date.now() - 86_400_000)]);
   // The lead makes the player a narrator in each of two troupes: one change in each.
   for (const name of [inkwells, seals]) {
     const troupe = await send(custodian.page, "POST", "/api/troupes", { name, lead_handle: lead.handle });
@@ -593,12 +596,11 @@ test("the custodian searches the audit log across troupes by person, days and ch
   await c.getByRole("link", { name: "Audit", exact: true }).click();
   const found = c.getByRole("list", { name: "Audit log" }).getByRole("listitem");
 
-  // Everything the lead did today, in both troupes.
-  const today = await c.evaluate(() => new Date().toLocaleDateString("en-CA"));
+  // Everything the lead did since then, in both troupes.
   await c.getByLabel("Who did it").fill(lead.handle);
   await c.getByRole("option").filter({ hasText: lead.handle }).click();
-  await c.getByLabel("From", { exact: true }).fill(today);
-  await c.getByLabel("To", { exact: true }).fill(today);
+  await c.getByLabel("From", { exact: true }).fill(began);
+  await c.getByLabel("To", { exact: true }).fill(await dayOf(Date.now()));
   await c.getByRole("button", { name: "Search", exact: true }).click();
   await expect(found).toHaveCount(2);
   await expect(found.filter({ hasText: seals })).toContainText("logsearch-lead made logsearch-play narrator.");
@@ -618,8 +620,8 @@ test("the custodian searches the audit log across troupes by person, days and ch
   expect(byLead).toContain(inkwells);
   expect(byLead).toContain(seals);
 
-  // The same days, nothing yesterday.
-  await c.getByLabel("To", { exact: true }).fill(await c.evaluate(() => new Date(Date.now() - 86_400_000).toLocaleDateString("en-CA")));
+  // Nothing up to the day before.
+  await c.getByLabel("To", { exact: true }).fill(dayBefore);
   await c.getByLabel("From", { exact: true }).fill("");
   await c.getByRole("button", { name: "Search", exact: true }).click();
   await expect(c.getByText("Nothing in the log matches.")).toBeVisible();
