@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
-import type { NotepadOut, PlayView } from "../../api/types";
+import type { Me, NotepadOut, PlayView } from "../../api/types";
 import { Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { keepNotepad, NOTEPAD_MOST, notepadSaved, tryAgain, waitingNotepad } from "./notepad";
@@ -23,7 +23,7 @@ export function Notepad({ characterId, notepad, name, online }: { characterId: s
           Notepad
         </h2>
       </header>
-      {notepad.writes ? <Writing characterId={characterId} notepad={notepad} online={online} /> : <Reading notepad={notepad} name={name} />}
+      {notepad.writes ? <Writing characterId={characterId} notepad={notepad} name={name} online={online} /> : <Reading notepad={notepad} name={name} />}
     </section>
   );
 }
@@ -43,29 +43,30 @@ function Reading({ notepad, name }: { notepad: NotepadOut; name: string }) {
 
 type Saving = { state: "saved" | "waiting" | "sending" } | { state: "refused"; message: string };
 
-function Writing({ characterId, notepad, online }: { characterId: string; notepad: NotepadOut; online: boolean }) {
+function Writing({ characterId, notepad, name, online }: { characterId: string; notepad: NotepadOut; name: string; online: boolean }) {
   const client = useQueryClient();
+  const who = client.getQueryData<Me | null>(["me"])?.id ?? null;
   const hintId = useId();
   // What waits on the device from before (written offline, say) comes first.
-  const [text, setText] = useState(() => waitingNotepad(characterId) ?? notepad.text);
-  const [saving, setSaving] = useState<Saving>(() => ({ state: waitingNotepad(characterId) === null ? "saved" : "waiting" }));
+  const [text, setText] = useState(() => waitingNotepad(characterId, who) ?? notepad.text);
+  const [saving, setSaving] = useState<Saving>(() => ({ state: waitingNotepad(characterId, who) === null ? "saved" : "waiting" }));
   // When this device last saved it: an older copy from a refresh doesn't replace what was typed since.
   const savedAt = useRef(0);
   const busy = useRef(false);
 
   const send = async () => {
-    const sent = waitingNotepad(characterId);
+    const sent = waitingNotepad(characterId, who);
     if (sent === null || busy.current) return;
     busy.current = true;
     setSaving({ state: "sending" });
     try {
       const saved = await unwrap(api.PUT("/api/characters/{character_id}/play/notepad", { params: { path: { character_id: characterId } }, body: { text: sent } }));
-      notepadSaved(characterId, sent);
+      notepadSaved(characterId, who, sent);
       savedAt.current = saved.saved_at ? Date.parse(saved.saved_at) : Date.now();
       // A refresh already on its way would bring back the old text.
       await client.cancelQueries({ queryKey: ["play", characterId] });
       client.setQueryData<PlayView>(["play", characterId], (view) => view && { ...view, notepad: saved });
-      setSaving({ state: waitingNotepad(characterId) === null ? "saved" : "waiting" });
+      setSaving({ state: waitingNotepad(characterId, who) === null ? "saved" : "waiting" });
     } catch (e) {
       setSaving(tryAgain(e) ? { state: "waiting" } : { state: "refused", message: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -96,10 +97,10 @@ function Writing({ characterId, notepad, online }: { characterId: string; notepa
   }, []);
   // Changed on another device: shown here, unless something typed here hasn't been saved yet.
   useEffect(() => {
-    if (waitingNotepad(characterId) !== null || busy.current) return;
+    if (waitingNotepad(characterId, who) !== null || busy.current) return;
     if (notepad.saved_at && Date.parse(notepad.saved_at) < savedAt.current) return;
     setText(notepad.text);
-  }, [characterId, notepad.text, notepad.saved_at]);
+  }, [characterId, who, notepad.text, notepad.saved_at]);
 
   const status =
     saving.state === "refused"
@@ -122,7 +123,7 @@ function Writing({ characterId, notepad, online }: { characterId: string; notepa
         value={text}
         onChange={(e) => {
           setText(e.target.value);
-          keepNotepad(characterId, e.target.value);
+          keepNotepad(characterId, who, { text: e.target.value, name });
           setSaving({ state: "waiting" });
         }}
       />
