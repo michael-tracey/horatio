@@ -7,6 +7,7 @@ import { Badge, Button, Card, ErrorText } from "../../components/ui";
 import { useLoaded } from "../../loaded";
 import { setupLink } from "./setupRegistry";
 import { useSetting } from "./SettingDocument";
+import { kept } from "../../draft";
 import { toggled, touchedText } from "./motifTags";
 
 /**
@@ -18,7 +19,7 @@ export function MotifTags({ troupeId, tags, canTag, onSave }: { troupeId: string
   const [picked, setPicked] = useState<string[] | null>(null);
   const save = useMutation({
     mutationFn: onSave,
-    onSuccess: () => setPicked(null),
+    onSuccess: (_, sent) => setPicked((now) => kept(now, sent, null)),
   });
   return (
     <div className="flex flex-col gap-2 text-sm" role="group" aria-label="Themes and moods">

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BlogArticleOut, BlogBodyPictureOut, BlogTagOut, BlogTroupeOut, BlogWriterOut, MyAuthor } from "../../api/types";
@@ -11,6 +11,7 @@ import { LinkButton } from "../../components/LinkButton";
 import { Segmented } from "../../components/Segmented";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, PageTitle, Select, Textarea } from "../../components/ui";
 import { useDates, type Dates } from "../../dates";
+import { keepTyped } from "../../draft";
 import { useAction, useLeaveWarning, useMe } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { manualLink } from "../../manualLink";
@@ -159,7 +160,10 @@ const sameTags = (a: string[], b: string[]) => a.length === b.length && a.every(
 const same = (a: Fields, b: Fields) => a.title === b.title && a.summary === b.summary && a.body === b.body && a.troupeId === b.troupeId && sameTags(a.tagIds, b.tagIds);
 
 /** One article to write: its fields, or a preview of it as the blog will show it, where it stands, and what its author can do with it now. */
-function ArticleEditor({ article, writer, tags, author }: { article?: BlogArticleOut; writer: BlogWriterOut; tags: BlogTagOut[]; author: MyAuthor | undefined }) {
+function ArticleEditor({ article: given, writer, tags, author }: { article?: BlogArticleOut; writer: BlogWriterOut; tags: BlogTagOut[]; author: MyAuthor | undefined }) {
+  // A new article saved while more was typed: it stays here, and the next save goes to it.
+  const [made, setMade] = useState<BlogArticleOut>();
+  const article = given ?? made;
   const navigate = useNavigate();
   const me = useMe();
   const dates = useDates();
@@ -169,6 +173,11 @@ function ArticleEditor({ article, writer, tags, author }: { article?: BlogArticl
   const [saved, setSaved] = useState(() => fieldsOf(article, startTroupe));
   const [form, setForm] = useState(saved);
   const set = (change: Partial<Fields>) => setForm((f) => ({ ...f, ...change }));
+  // For a save to compare with what it sent.
+  const latest = useRef(form);
+  useEffect(() => {
+    latest.current = form;
+  });
   // The editor starts again from the words when they are put back (changes thrown away).
   const [editorKey, setEditorKey] = useState(0);
   const [mode, setMode] = useState<"write" | "preview">("write");
@@ -208,8 +217,10 @@ function ArticleEditor({ article, writer, tags, author }: { article?: BlogArticl
   const keep = (done: BlogArticleOut) => {
     const kept = { ...fieldsOf(done, ""), body: form.body };
     setSaved(kept);
-    setForm(kept);
-    if (!article) setGoTo(`/blog/write/${done.id}`);
+    setForm((now) => keepTyped(now, form, kept));
+    if (given) return;
+    if (same(latest.current, form)) setGoTo(`/blog/write/${done.id}`);
+    else setMade(done);
   };
   const path = { params: { path: { article_id: article?.id ?? "" } } };
   const save = useAction(write, [MINE]);

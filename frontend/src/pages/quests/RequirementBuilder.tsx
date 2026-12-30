@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode, type Ref } from "react";
 import { Button, ErrorText, Field, Input, Select } from "../../components/ui";
+import { kept } from "../../draft";
 import { emptyDraft, MOST, OPTION_KINDS, optionsFrom, requirementStarted, TRAIT_KINDS, type Option, type OptionDraft, type OptionKind } from "./quests";
 
 /**
@@ -34,7 +35,7 @@ export function RequirementBuilder({
         }
         setProblem(null);
         await onAdd(options);
-        setDrafts([emptyDraft()]);
+        setDrafts((now) => kept(now, drafts, [emptyDraft()]));
       }}
     >
       <Alternatives drafts={drafts} onChange={setDrafts}>

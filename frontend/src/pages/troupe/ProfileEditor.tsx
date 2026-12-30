@@ -10,6 +10,7 @@ import { Button, ErrorText, Field, Input, Notice, Select, Textarea } from "../..
 import type { Crop } from "../../components/crop";
 import { zoneWords } from "../../components/ZonePicker";
 import { useDatesIn } from "../../dates";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { Cropper } from "../character/Picture";
 import { editable, LINKS } from "./profile";
@@ -203,8 +204,8 @@ export function Games({ profile }: { profile: TroupeProfileOut }) {
         body: { starts_at: dates.fromInput(starts).toISOString(), ends_at: dates.fromInput(ends).toISOString() },
       }),
     );
-    setStarts("");
-    setEnds("");
+    setStarts((now) => kept(now, starts, ""));
+    setEnds((now) => kept(now, ends, ""));
   });
   const remove = useAction((game_id: string) => unwrap(api.DELETE("/api/troupes/{troupe_id}/games/{game_id}", { params: { path: { troupe_id: profile.id, game_id } } })));
 

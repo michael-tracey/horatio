@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut, IdentityOut } from "../../api/types";
 import { Button, ErrorText, Input } from "../../components/ui";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { actionsText, testText } from "../../identityInvestigations";
 
@@ -58,7 +59,7 @@ export function IdentityPanel({ character, detail }: { character: CharacterOut; 
           onSubmit={async (e) => {
             e.preventDefault();
             await save.mutateAsync(accepted.trim());
-            setAccepted(null);
+            setAccepted((now) => kept(now, accepted, null));
           }}
         >
           <Input aria-label={`Who Accepts ${label}`} value={accepted} onChange={(e) => setAccepted(e.target.value)} placeholder="Such as the Sabbat; empty for none" className="min-h-7 w-56 py-0.5 text-xs" />

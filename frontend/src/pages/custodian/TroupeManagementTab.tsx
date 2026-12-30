@@ -8,6 +8,7 @@ import { Dialog } from "../../components/Dialog";
 import { PersonPicker } from "../../components/PersonPicker";
 import { Button, Card, Empty, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { keepTyped } from "../../draft";
 import { useAction } from "../../hooks";
 import { RenameTroupe } from "../troupe/RenameTroupe";
 import { useLoaded } from "../../loaded";
@@ -68,7 +69,7 @@ function NewTroupe() {
   const { zone } = useDates();
   const create = useAction(async () => {
     await unwrap(api.POST("/api/troupes", { body: { ...form, time_zone: zone } }));
-    setForm({ name: "", description: "", lead_handle: "" });
+    setForm((now) => keepTyped(now, form, { name: "", description: "", lead_handle: "" }));
   });
   return (
     <Card>

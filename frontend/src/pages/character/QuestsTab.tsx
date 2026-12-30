@@ -9,6 +9,7 @@ import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, ErrorText, Field, Input, Notice, RichText, Select, Textarea } from "../../components/ui";
 import { BackLink } from "../../components/BackLink";
 import { useDates } from "../../dates";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { NEGATIVES, REQUEST_KINDS, type RequestKind } from "../quests/locationQuests";
 import { outcomeText, questStatus, questType, requestStatus, requirementsMetText, resultText, roleText, testedText } from "../quests/quests";
@@ -429,7 +430,7 @@ function Share({ characterId, questId }: { characterId: string; questId: string 
   });
   const share = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/quests/{quest_id}/share", { ...path, body: { character_ids: [who] } }));
-    setWho("");
+    setWho((now) => kept(now, who, ""));
   });
   return (
     <Card title="Share it">
@@ -466,7 +467,6 @@ function Tale({ characterId, quest: q }: { characterId: string; quest: PlayerQue
     await unwrap(
       api.PUT("/api/characters/{character_id}/quests/{quest_id}/tale", { params: { path: { character_id: characterId, quest_id: q.id } }, body: { tale: tale ?? q.tale, approve: false } }),
     );
-    setTale(null);
   });
   return (
     <Card title="Telling the Tale" actions={q.tale_approved ? <Badge tone="gold">Approved</Badge> : q.tale ? <Badge>Waiting for approval</Badge> : null}>
@@ -475,7 +475,8 @@ function Tale({ characterId, quest: q }: { characterId: string; quest: PlayerQue
           className="flex flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate(undefined);
+            // Once the page is read again: until then it would show the old one.
+            save.mutate(undefined, { onSuccess: () => setTale((now) => kept(now, tale, null)) });
           }}
         >
           <p className="text-sm text-mist">Write what happened on the quest, together with the party; the storytellers approve it as the official account.</p>

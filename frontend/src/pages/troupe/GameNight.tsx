@@ -13,6 +13,7 @@ import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useTitle } from "../../title";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { catchUpExtra, caughtUpLine, extraText } from "./catchUp";
@@ -179,8 +180,8 @@ function AttendanceCard({ night }: { night: GameNight }) {
     async () => {
       const done = await unwrap(api.POST("/api/troupes/{troupe_id}/games/{game_id}/attendance", { ...path, body: { character_id: chosen, rested } }));
       toast({ message: `Checked in: ${done.character_name}` });
-      setChosen("");
-      setRested(true);
+      setChosen((now) => kept(now, chosen, ""));
+      setRested((now) => kept(now, rested, true));
     },
     [["game-night", night.id]],
   );
@@ -202,7 +203,7 @@ function AttendanceCard({ night }: { night: GameNight }) {
         on ? api.PUT("/api/troupes/{troupe_id}/games/{game_id}/absentee/{character_id}", params) : api.DELETE("/api/troupes/{troupe_id}/games/{game_id}/absentee/{character_id}", params),
       );
       toast({ message: on ? `Marked absentee: ${done.character_name}` : `No longer absentee: ${done.character_name}` });
-      if (on) setChosen("");
+      if (on) setChosen((now) => kept(now, id, ""));
     },
     [["game-night", night.id]],
   );

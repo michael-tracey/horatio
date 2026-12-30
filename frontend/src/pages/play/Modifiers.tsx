@@ -3,6 +3,7 @@ import type { PoolModifier, TestPool } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
 import { Button, ErrorText, Input, Select } from "../../components/ui";
 import { describe } from "./pools";
+import { keepTyped } from "../../draft";
 import type { ModifierFields, useModifiers } from "./useModifiers";
 
 const EMPTY: ModifierFields = { label: "", amount: 1, pools: "all", when: "" };
@@ -49,7 +50,7 @@ function ModifierForm({
         e.preventDefault();
         try {
           await submit({ ...form, label: form.label.trim() });
-          setForm(EMPTY);
+          setForm((now) => keepTyped(now, form, EMPTY));
         } catch {
           // The error shows under the form.
         }

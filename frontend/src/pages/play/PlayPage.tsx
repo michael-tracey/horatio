@@ -9,6 +9,7 @@ import { useToast } from "../../components/Toast";
 import { Button, Empty, ErrorText, Input, Loader, Loading, Select } from "../../components/ui";
 import { BackLink } from "../../components/BackLink";
 import { useDates } from "../../dates";
+import { keepTyped } from "../../draft";
 import { useAction, usePreferences } from "../../hooks";
 import { offered, reachNote, TYPE_NAMES } from "../../influence";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
@@ -935,7 +936,7 @@ function Expendables({
   const [adding, setAdding] = useState(false);
   const add = useAction(async () => {
     await onChange(await unwrap(api.POST("/api/characters/{character_id}/play/counters", { ...path, body: form })));
-    setForm({ name: "", uses: 3 });
+    setForm((now) => keepTyped(now, form, { name: "", uses: 3 }));
     setAdding(false);
   });
   const remove = useAction(async (counterId: string) =>

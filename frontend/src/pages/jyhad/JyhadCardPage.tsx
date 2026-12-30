@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { useClanName } from "../../components/ClanNames";
 import { useToast } from "../../components/Toast";
+import { kept } from "../../draft";
 import { printPage } from "../../fonts";
 import { usePreferences } from "../../hooks";
 import { useLoaded } from "../../loaded";
@@ -51,9 +52,9 @@ export function JyhadCardPage() {
   const save = useMutation({
     mutationFn: (body: { text: string; flavour: string }) =>
       unwrap(api.PUT("/api/characters/{character_id}/jyhad-card/text", { params: { path: { character_id: characterId } }, body })),
-    onSuccess: (saved) => {
+    onSuccess: (saved, sent) => {
       client.setQueryData(key, saved);
-      setTyped(null);
+      setTyped((now) => kept(now, sent, null));
       toast({ message: `Saved with ${saved.name}. Change it here any time.` });
     },
   });

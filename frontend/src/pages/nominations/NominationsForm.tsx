@@ -123,9 +123,9 @@ function Written({
   const [editing, setEditing] = useState<Draft | null>(null);
   const change = useMutation({
     mutationFn: (d: Draft) => unwrap(api.PUT("/api/characters/{character_id}/downtime/nominations/{nomination_id}", { ...path, body: { text: d.text, ...aboutBody(d.about) } })),
-    onSuccess: (found) => {
+    onSuccess: (found, sent) => {
       onSaved(found);
-      setEditing(null);
+      setEditing((now) => kept(now, sent, null));
     },
   });
   const remove = useMutation({

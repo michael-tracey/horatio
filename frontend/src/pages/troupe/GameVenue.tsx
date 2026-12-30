@@ -110,7 +110,7 @@ function Offer({ night, offer }: { night: GameNight; offer: VenueOfferOut }) {
         }),
       );
       setResult(given);
-      setPicked([]);
+      setPicked((now) => now.filter((id) => !picked.includes(id)));
     },
     [["game-night", night.id]],
   );
