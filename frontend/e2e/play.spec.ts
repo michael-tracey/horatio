@@ -2002,7 +2002,11 @@ test("taps still waiting for a character that has moved to someone else are said
   await p.context().setOffline(true);
   await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
   await expect(p.getByRole("status").filter({ hasText: /Saving|Saved|Offline/ })).toContainText("Offline, 1 tap waiting");
-  await p.goto("/characters");
+  // By the app's own links: as a page is left for another address, Playwright's offline slips for a moment, the
+  // browser says it's online, and the tap can go (#1793).
+  await p.getByRole("link", { name: "← Thistledown" }).click();
+  await (await topBar(p)).getByRole("link", { name: "Characters", exact: true }).click();
+  await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
   await expect(p.getByLabel("Connection")).toContainText("1 tap waiting to send");
 
   // Meanwhile it moves to another player. The server is in trouble as the signal comes back: the tap waits.
