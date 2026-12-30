@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { StatBlockSourceOut } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
 import { RadioList } from "../../components/RadioList";
 import { Badge, Button, ErrorText, Field, Input, Textarea } from "../../components/ui";
-import { useAction } from "../../hooks";
+import { useAction, useLeaveWarning } from "../../hooks";
+import { useSaves } from "../../savesItself";
 import { isBlank, isMember, said, type Block, type BlockPower, type Line } from "./blocks";
 import { LineWords } from "./Words";
 
@@ -18,20 +19,18 @@ type Change = { line: string; label?: string; text: string; explained?: boolean;
 
 function useLineChanges({ troupeId, characterId, sceneId, onSaved }: Place) {
   const path = { troupe_id: troupeId, character_id: characterId };
-  const save = useAction(async ({ forGood, label = "", explained = false, ...rest }: Change) =>
-    onSaved(
-      await unwrap(
-        api.PUT("/api/troupes/{troupe_id}/stat-blocks/{character_id}/lines", {
-          params: { path },
-          body: { ...rest, label, explained, scene_id: sceneId ?? null, for_good: forGood },
-        }),
-      ),
-    ),
-  );
+  const put = ({ forGood, label = "", explained = false, ...rest }: Change) =>
+    unwrap(
+      api.PUT("/api/troupes/{troupe_id}/stat-blocks/{character_id}/lines", {
+        params: { path },
+        body: { ...rest, label, explained, scene_id: sceneId ?? null, for_good: forGood },
+      }),
+    );
+  const save = useAction(async (change: Change | Promise<StatBlockSourceOut>) => onSaved(await (change instanceof Promise ? change : put(change))));
   const putBack = useAction(async (line: string) =>
     onSaved(await unwrap(api.DELETE("/api/troupes/{troupe_id}/stat-blocks/{character_id}/lines", { params: { path, query: { line, scene_id: sceneId } } }))),
   );
-  return { save, putBack };
+  return { put, save, putBack };
 }
 
 /** Whether a change is for good or this scene, asked only where there is a scene. */
@@ -130,13 +129,26 @@ function LineForm({ line, place, who, onDone }: { line: Line; place: Place; who:
 }
 
 function PowerRow({ power, place, forGood }: { power: BlockPower; place: Place; forGood: boolean }) {
-  const { save } = useLineChanges(place);
+  const { put, save } = useLineChanges(place);
   const [note, setNote] = useState(power.note);
-  const keep = (change: { explained?: boolean; text?: string }) =>
-    save.mutate({ line: power.key, text: power.note, explained: power.explained, replaced: power.summary, forGood, ...change });
+  const changed = (change: { explained?: boolean; text?: string }) => ({ line: power.key, text: power.note, explained: power.explained, replaced: power.summary, forGood, ...change });
+  const unsaved = note.trim() !== power.note;
+  const saves = useSaves<string>();
+  // Kept as the box is left, and as the page is, with the cursor still in it (#1748).
+  const keepNote = () => {
+    if (!unsaved || saves.onItsWay(note)) return;
+    const answer = put(changed({ text: note }));
+    saves.sending(note, answer);
+    save.mutate(answer);
+  };
+  const latest = useRef({ note, unsaved, keepNote });
+  useEffect(() => {
+    latest.current = { note, unsaved, keepNote };
+  });
+  useLeaveWarning(unsaved, { inApp: true, saved: () => saves.toLeave(() => (latest.current.unsaved ? latest.current.note : null), () => latest.current.keepNote()) });
   return (
     <li className="flex flex-col gap-1">
-      <Checkbox label={power.name} hint={power.summary} checked={power.explained} disabled={save.isPending} onChange={(explained) => keep({ explained })} />
+      <Checkbox label={power.name} hint={power.summary} checked={power.explained} disabled={save.isPending} onChange={(explained) => save.mutate(changed({ explained }))} />
       {power.since && <p className="text-xs text-gold">Horatio's summary has changed since you ticked it.</p>}
       <Input
         aria-label={`Your note on ${power.name}`}
@@ -145,7 +157,7 @@ function PowerRow({ power, place, forGood }: { power: BlockPower; place: Place; 
         maxLength={2000}
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        onBlur={() => note.trim() !== power.note && keep({ text: note })}
+        onBlur={keepNote}
       />
       <ErrorText error={save.error} />
     </li>

@@ -666,6 +666,27 @@ test("what is typed of a derangement just after it is saved stays, and saves in 
     .toEqual(["Phobia: bells at night"]);
 });
 
+test("leaving a wizard step with no signal asks before the last pick is lost, and with one saves it first (#1748)", async ({ browser }) => {
+  const { page: p } = await person(browser, "leavestep-play");
+  const id = await creatingVampire(p, "Ottoline Farrow", "Brujah", []);
+  await p.goto(`/characters/${id}/create/skills`);
+  // The signal goes without the page having heard.
+  const saves = "**/creation/categories/**";
+  await p.route(saves, (route) => route.abort("internetdisconnected"));
+  await choosePick(p, "Skills", 4, "Brawl");
+  await p.getByRole("link", { name: "Horatio", exact: true }).click();
+  const leaving = p.getByRole("dialog", { name: "Leave this page?" });
+  await expect(leaving).toBeVisible();
+  await leaving.getByRole("button", { name: "Cancel" }).click();
+  await expect(p).toHaveURL(/\/create\/skills$/);
+  await p.unroute(saves);
+  await p.getByRole("link", { name: "Horatio", exact: true }).click();
+  await expect(p).toHaveURL(/\/characters$/);
+  await expect(leaving).toHaveCount(0);
+  const { traits } = await (await p.request.get(`/api/characters/${id}/sheet`)).json();
+  expect(traits.filter((t: { category: string }) => t.category === "skills").map((t: { name: string; rating: number }) => [t.name, t.rating])).toEqual([["Brawl", 4]]);
+});
+
 test("a Cappadocian takes Chosen of Cappadocius in the wizard and chooses its specialisations on Skills", async ({ browser }) => {
   const { page: p } = await person(browser, "wf-cappa");
   const id = await creatingVampire(p, "Grave Scholar", "Cappadocians", [], {

@@ -2244,6 +2244,21 @@ test("a downtime keeps the player's writing: autosave, a failed save, a refetch,
   await p.getByRole("button", { name: "try again" }).click();
   await expect(saved).toBeVisible();
 
+  // Leaving with no signal, before the page has heard, asks and keeps the writing (#1748); with one, it is saved first.
+  await p.route("**/downtime/answers", (route) => route.abort("internetdisconnected"));
+  await answer.fill("Watch the docks.");
+  await p.getByRole("link", { name: "Horatio", exact: true }).click();
+  const leaving = p.getByRole("dialog", { name: "Leave this page?" });
+  await expect(leaving).toBeVisible();
+  await leaving.getByRole("button", { name: "Cancel" }).click();
+  await expect(answer).toHaveValue("Watch the docks.");
+  await p.unroute("**/downtime/answers");
+  await answer.fill(longer);
+  await p.getByRole("link", { name: "Horatio", exact: true }).click();
+  await expect(p).toHaveURL(/\/characters$/);
+  await p.goto(`/characters/${id}/downtime`);
+  await expect(answer).toHaveValue(longer);
+
   // Removing an action can be undone.
   await p.getByRole("button", { name: "Remove this action" }).click();
   await expect(answer).toHaveCount(0);
