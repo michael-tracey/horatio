@@ -10,7 +10,6 @@ import { describe, expect, it } from "vitest";
 const ALLOWED: Record<string, number> = {
   "Home.tsx": 1, // only once there is no `me.data`
   "RequireSignIn.tsx": 1, // only once there is no `me.data`
-  "components/ui.tsx": 1, // `Loaded`: only once there is no `query.data`
   "pages/BoonAuditPrintPage.tsx": 1, // print pages: nothing on them to lose
   "pages/PrintPage.tsx": 3,
   "pages/SettingPrintPage.tsx": 1,

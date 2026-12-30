@@ -243,18 +243,6 @@ export function Loader({ compact = false, label = "Loading…" }: { compact?: bo
   );
 }
 
-/**
- * What a query found, once it has: the loader until then, and its error if it
- * failed. So a screen never says there is nothing before it knows (#568):
- * `<Loaded query={list}>{(items) => (items.length ? … : <Empty>None yet.</Empty>)}</Loaded>`.
- * For a query that runs; one waiting on something (not enabled) would load for ever.
- */
-export function Loaded<T>({ query, compact, children }: { query: { data: T | undefined; error: unknown }; compact?: boolean; children: (data: T) => ReactNode }) {
-  if (query.data !== undefined) return <>{children(query.data)}</>;
-  if (query.error) return <ErrorText error={query.error} />;
-  return <Loading compact={compact} />;
-}
-
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-4 text-sm text-mist">{children}</p>;
 }
