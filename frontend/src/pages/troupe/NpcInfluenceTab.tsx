@@ -57,7 +57,7 @@ function Spends({ cycle, rows, previous, choices }: { cycle: CycleOut; rows: Npc
   const save = useAction(async () => {
     const saved = await unwrap(api.POST("/api/cycles/{cycle_id}/npc-influence", { params: { path: { cycle_id: cycle.id } }, body: { spends: spends.map(spendBody) } }));
     setResult(saved);
-    setSpends([]);
+    setSpends((now) => now.filter((s) => !spends.some((sent) => sent.key === s.key)));
   });
 
   const shown = shownRows(rows, text, type);

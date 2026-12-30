@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../api/client";
 import type { QuestActionOut, WorkItemOut } from "../api/types";
-import { useDraft } from "../draft";
+import { kept, useDraft } from "../draft";
 import { useAction } from "../hooks";
 import { DISCOVERY_BLOCK, LOOKUP_LEVEL } from "../influenceLookups";
 import { COUNTER_NAMES, type Counter } from "../pages/character/aim";
@@ -46,7 +46,7 @@ export function ResponseEditor({
     await unwrap(api.PUT("/api/responses/{response_id}", { params: { path: { response_id: item.id } }, body: { body } }));
     settle(body);
     for (const o of others) await unwrap(api.PUT("/api/responses/{response_id}", { params: { path: { response_id: o.id } }, body: { body: o.text } }));
-    setOthers([]);
+    setOthers((now) => kept(now, others, []));
   });
   const roll = useAction(async (name: string) => {
     const rolled = await unwrap(

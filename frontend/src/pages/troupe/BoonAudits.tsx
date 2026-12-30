@@ -6,6 +6,7 @@ import type { BoonAuditSummaryOut } from "../../api/types";
 import { useToast } from "../../components/Toast";
 import { Button, Card, Empty, ErrorText, Field, Select } from "../../components/ui";
 import { useDates } from "../../dates";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 
@@ -42,8 +43,8 @@ export function AuditsCard({ troupeId, inPlay = false }: { troupeId: string; inP
         }),
       );
       toast({ message: made.given_to ? `Audited ${made.name}'s boons, and gave it to ${made.given_to}.` : `Audited ${made.name}'s boons.` });
-      setSubject("");
-      setGivenTo("");
+      setSubject((now) => kept(now, asked, ""));
+      setGivenTo((now) => kept(now, givenTo, ""));
     },
     [["boon-audits", troupeId]],
   );

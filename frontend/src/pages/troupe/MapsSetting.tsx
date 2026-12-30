@@ -14,6 +14,7 @@ import { useDates } from "../../dates";
 import { lazyPart } from "../../staleBuild";
 import { boxAround, viewBox } from "../maps/mapEdit";
 import { SETTINGS } from "./setupRegistry";
+import { kept } from "../../draft";
 import { useLoaded } from "../../loaded";
 
 // MapLibre loads only for a real-world map's view, as on the map screen.
@@ -145,22 +146,21 @@ function AddMap({ troupeId, keep, worldMaps }: { troupeId: string; keep: Keeping
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const named = name.trim();
-    const made = await keep.keep(
+    await keep.keep(
       async () => {
         const body = kind === "world" ? { name: named, kind, ...(await findPlace(troupeId, place)) } : { name: named, kind };
         const out = await unwrap(api.POST("/api/troupes/{troupe_id}/maps", { ...path, body }));
         if (file) await keep.upload(out.id, file);
+        setName((now) => kept(now, name, ""));
+        setPlace((now) => kept(now, place, ""));
+        // Another picture may have been chosen since.
+        setFile((now) => (now === file ? null : now));
+        if (picture.current?.files?.[0] === (file ?? undefined)) picture.current!.value = "";
         return out;
       },
       `Added the map ${named}.`,
       (m) => keep.remove(m.id),
     );
-    if (made) {
-      setName("");
-      setPlace("");
-      setFile(null);
-      if (picture.current) picture.current.value = "";
-    }
   };
 
   return (

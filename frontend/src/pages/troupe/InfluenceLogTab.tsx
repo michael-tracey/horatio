@@ -11,6 +11,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, P
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useWidePage } from "../../components/widePage";
 import { useDates } from "../../dates";
+import { keepTyped } from "../../draft";
 import { useAction } from "../../hooks";
 import { TYPE_NAMES } from "../../influence";
 import { useLoaded } from "../../loaded";
@@ -85,7 +86,7 @@ function Log({ troupeId }: { troupeId: string }) {
   const merge = useAction(async (ids: string[]) => {
     const [keep, ...others] = ids;
     await unwrap(api.POST("/api/influence-entries/{entry_id}/merge", { params: { path: { entry_id: keep! } }, body: { entry_ids: others } }));
-    setSelected([]);
+    setSelected((now) => now.filter((id) => !ids.includes(id)));
   });
   const remove = useAction((id: string) => unwrap(api.DELETE("/api/influence-entries/{entry_id}", { params: { path: { entry_id: id } } })));
   const [confirmed, confirming] = useConfirm();
@@ -400,8 +401,8 @@ export function EntryForm({
       ? await unwrap(api.PUT("/api/influence-entries/{entry_id}", { params: { path: { entry_id: entry.id } }, body }))
       : await unwrap(api.POST("/api/troupes/{troupe_id}/influence-log", { params: { path: { troupe_id: troupeId } }, body }));
     if (more) {
-      setForm(another(form));
-      setTarget(targetForm(undefined));
+      setForm((now) => keepTyped(now, form, another(form)));
+      setTarget((now) => keepTyped(now, target, targetForm(undefined)));
       setLogged(saved.short_id);
     } else onDone();
   });

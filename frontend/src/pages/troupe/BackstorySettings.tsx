@@ -8,6 +8,7 @@ import { SettingCard, STORYTELLERS_CHANGE, useSaveOnChange } from "../../compone
 import { Toggle } from "../../components/Toggle";
 import { Checkbox } from "../../components/Checkbox";
 import { Badge, Button, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { SETTINGS, settingLink } from "./setupRegistry";
@@ -121,7 +122,7 @@ export function BackstoryQuestions({ troupeId }: { troupeId: string }) {
   const [newSet, setNewSet] = useState("");
   const addSet = useAction(async () => {
     await unwrap(api.POST("/api/troupes/{troupe_id}/backstory-sets", { ...path, body: { name: newSet } }));
-    setNewSet("");
+    setNewSet((now) => kept(now, newSet, ""));
   });
   const loaded = useLoaded(settings);
   if (loaded.instead) return loaded.instead;

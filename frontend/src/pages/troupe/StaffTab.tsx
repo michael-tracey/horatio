@@ -5,6 +5,7 @@ import { api, unwrap } from "../../api/client";
 import type { Role, TroupeOut } from "../../api/types";
 import { AtHandle, PersonPicker } from "../../components/PersonPicker";
 import { Button, Card, ErrorText, Field, Loading, Select } from "../../components/ui";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { ROLE_LINES, roleLabel } from "./roles";
 import { SettingsLink } from "./SettingsLink";
@@ -20,7 +21,7 @@ export function StaffTab({ troupe, canManage }: { troupe: TroupeOut; canManage: 
   const [role, setRole] = useState<Role>("narrator");
   const assign = useAction(async () => {
     await unwrap(api.PUT("/api/troupes/{troupe_id}/staff", { ...path, body: { handle, role } }));
-    setHandle("");
+    setHandle((now) => kept(now, handle, ""));
   });
   const change = useAction((body: { handle: string; role: Role }) => unwrap(api.PUT("/api/troupes/{troupe_id}/staff", { ...path, body })));
   const remove = useAction((user_id: string) =>

@@ -11,6 +11,7 @@ import { Segmented } from "../../components/Segmented";
 import { useToast } from "../../components/Toast";
 import { Button, Card, Empty, ErrorText, Field, Input } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { SectionLabel } from "../../components/Headings";
 import { useLoaded } from "../../loaded";
@@ -126,7 +127,7 @@ function Weights({ troupeId, weights, defaults }: { troupeId: string; weights: B
   const [editing, setEditing] = useState<Record<keyof BoonWeightsIn, string> | null>(null);
   const save = useAction(async (next: BoonWeightsIn) => {
     await unwrap(api.PUT("/api/troupes/{troupe_id}/boon-weights", { params: { path: { troupe_id: troupeId } }, body: next }));
-    setEditing(null);
+    setEditing((now) => kept(now, editing, null));
     toast({ message: "The boon weights are saved." });
   });
   const start = (from: BoonWeightsIn) =>

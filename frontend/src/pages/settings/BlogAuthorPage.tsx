@@ -10,6 +10,7 @@ import { LinksEditor } from "../../components/LinksEditor";
 import { useToast } from "../../components/Toast";
 import { Button, Card, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { Loaded } from "../../loaded";
+import { keepTyped } from "../../draft";
 import { useAction, useLeaveWarning } from "../../hooks";
 import { Cropper } from "../character/Picture";
 import { ACCEPT, MAX_BYTES } from "../news/PostForm";
@@ -46,7 +47,7 @@ function AuthorForm({ author }: { author: MyAuthor }) {
     client.setQueryData(KEY, saved);
     // As the server tidied it: a link gets a label, the @ goes from the handle.
     setKept(formOf(saved));
-    setForm(formOf(saved));
+    setForm((now) => keepTyped(now, form, formOf(saved)));
     toast({ message: "Author profile saved." });
   });
   const unsaved = !author.saved || JSON.stringify(form) !== JSON.stringify(kept);

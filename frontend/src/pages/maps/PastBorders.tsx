@@ -6,6 +6,7 @@ import type { MapAreaOut } from "../../api/types";
 import { useToast } from "../../components/Toast";
 import { Button, ErrorText, Loading } from "../../components/ui";
 import { useDates } from "../../dates";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { PeriodDates } from "../troupe/PastHolders";
 import { periodText } from "../troupe/periods";
@@ -62,7 +63,7 @@ export function PastBorders({ mapId, troupeId, area, onDraw }: { mapId: string; 
   const change = useAction(async (d: NonNullable<typeof dating>) => {
     const was = list.data!.find((p) => p.id === d.id)!;
     await bordersApi.change(mapId, area.id, d.id, { starts_on: d.starts_on || null, ends_on: d.ends_on || null, ...claimantBody(d) });
-    setDating(null);
+    setDating((now) => kept(now, d, null));
     said(`Corrected a border of ${areaName(area)}.`, () => bordersApi.change(mapId, area.id, d.id, borderIn(was)));
   });
   const remove = useAction(async (p: BorderPeriodOut) => {

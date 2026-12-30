@@ -149,6 +149,45 @@ describe("Write for the blog: one article (#1157)", () => {
     expect(post.mock.calls[1]![0]).toBe("/api/blog/articles/{article_id}/submit");
   });
 
+  /** Saves held back until let go. */
+  function heldSaves(done: BlogArticleOut) {
+    let letGo = () => {};
+    const held = new Promise<void>((go) => (letGo = go));
+    const save = async () => (await held, answer(done));
+    const post = vi.spyOn(api, "POST").mockImplementation(save as never);
+    const put = vi.spyOn(api, "PUT").mockImplementation(save as never);
+    return { post, put, letGo: () => letGo() };
+  }
+
+  it("keeps what is written while a draft saves (#1749)", async () => {
+    const { put, letGo } = heldSaves(article({ title: "Running an Elysium" }));
+    show("/blog/write/a1", [article()]);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Running an Elysium" } });
+    fireEvent.click(button("Save draft")!);
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText("Summary"), { target: { value: "Written since." } });
+    letGo();
+    await waitFor(() => expect((button("Save draft") as HTMLButtonElement).disabled).toBe(false));
+    expect((screen.getByLabelText("Summary") as HTMLTextAreaElement).value).toBe("Written since.");
+    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Running an Elysium");
+  });
+
+  it("keeps what is written while a new one saves, and saves it to the same article (#1749)", async () => {
+    const { post, put, letGo } = heldSaves(article({ id: "a9", title: "A new one", summary: "", body: "" }));
+    show("/blog/write/new");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "A new one" } });
+    fireEvent.click(button("Save draft")!);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText("Summary"), { target: { value: "Written since." } });
+    letGo();
+    await waitFor(() => expect((button("Save draft") as HTMLButtonElement).disabled).toBe(false));
+    expect((screen.getByLabelText("Summary") as HTMLTextAreaElement).value).toBe("Written since.");
+    fireEvent.click(button("Save draft")!);
+    await waitFor(() => expect(put).toHaveBeenCalled());
+    expect(put.mock.calls[0]).toMatchObject(["/api/blog/articles/{article_id}", { params: { path: { article_id: "a9" } }, body: { title: "A new one", summary: "Written since." } }]);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a returned draft's note, and lets its author delete it", () => {
     show("/blog/write/a1", [article({ note: "Say which book it's from." })]);
     expect(where().textContent).toContain("The custodian returned it to you, with a note.");
