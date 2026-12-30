@@ -1,5 +1,6 @@
 """Helpers for API tests: people signed in as each role."""
 
+import re
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -151,3 +152,12 @@ STARTING_TRAITS = {"Humanity", "Healthy", "Injured", "Incapacitated", "Willpower
 
 def without_starting_traits(traits: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [t for t in traits if t["name"] not in STARTING_TRAITS]
+
+
+ID = re.compile(r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b")
+
+
+def without_ids(text: str) -> str:
+    """A raw answer with each whole id in it as "<id>", to look in for something that is all
+    digits, or letters a to f: a random id can hold "1911" by chance (#1761)."""
+    return ID.sub("<id>", text)
