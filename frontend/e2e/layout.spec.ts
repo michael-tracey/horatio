@@ -612,7 +612,7 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
 
 /**
  * A troupe's heading on a narrow phone (#1335). Where a word of its name is wider than the
- * screen, as "Featherstonehaugh-" is at 320px with Large text, the heading shows the
+ * screen, as "Featherstonehaughcholmondeley" is at 320px with Large text, the heading shows the
  * abbreviation the troupe goes by; its full name is still the heading's name and in the
  * page's title. Where what it goes by is its full name (a made abbreviation another troupe
  * makes too), the name breaks inside the word rather than widen the page. On a desktop, the
@@ -626,10 +626,11 @@ test("a troupe's heading shows its abbreviation where a word of its name won't f
   makeCustodian(custodian.email);
   const lead = await person(browser, "longtroupe-le", { viewport: small });
   const l = lead.page;
-  const troupeName = `Featherstonehaugh-Cholmondeley ${run}`;
+  // Its first word is too long for the screen in Google's fonts and in the narrower fallback ones (#1777).
+  const troupeName = `Featherstonehaughcholmondeley Court ${run}`;
   const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
   // Both make "FC" and the first digit of `run`, so each goes by its full name.
-  await send(custodian.page, "POST", "/api/troupes", { name: `Fortescue-Cholmondeley ${run}`, lead_handle: custodian.handle });
+  await send(custodian.page, "POST", "/api/troupes", { name: `Fortescue Court ${run}`, lead_handle: custodian.handle });
   expect((await send(l, "GET", `/api/troupes/${troupeId}`)).abbreviation).toBe(troupeName);
   const urls = [`/troupes/${troupeId}`, `/troupes/${troupeId}/setup/rules/checks`, `/t/${troupeId}`];
   await send(l, "PATCH", "/api/preferences", { text_size: "large" });
@@ -683,8 +684,9 @@ test("a troupe's heading shows its abbreviation where a word of its name won't f
 /**
  * The desktop top bar is one line and fits the window at its narrowest, 1024px, with Large
  * text too (#1190), and at 1280px: for the widest bar there is, a custodian with a long name
- * (#746). Large text cuts the name shorter, and at 1024px drops "(custodian)" so the name keeps
- * at least ten letters (#1198); the account link still has both whole.
+ * (#746). Large text cuts the name shorter, and "(custodian)" is dropped where the name would
+ * have less than ten letters beside it (#1198); the account link still has both whole. How much
+ * room there is depends on the font, Google's or the fallback, so it is measured (#1777).
  */
 test("the desktop top bar fits a 1024px window, with Large text too", async ({ browser }) => {
   test.skip(test.info().project.name !== "desktop", "desktop only");
@@ -713,15 +715,29 @@ test("the desktop top bar fits a 1024px window, with Large text too", async ({ b
         const bar = await account.evaluate((a, name) => {
           const spans = [...a.querySelectorAll("span")];
           const label = spans.find((s) => s.textContent === " (custodian)")!;
-          const shown = label.getBoundingClientRect().top < label.parentElement!.getBoundingClientRect().bottom;
+          const box = label.parentElement!;
+          const isShown = () => label.getBoundingClientRect().top < box.getBoundingClientRect().bottom;
+          const shown = isShown();
           const text = spans.find((s) => s.textContent === name && s.childElementCount === 0)!;
           const ruler = document.createElement("canvas").getContext("2d")!;
           ruler.font = getComputedStyle(text).font;
-          return { shown, width: text.clientWidth, tenLetters: ruler.measureText(`${name.slice(0, 10)}…`).width };
+          const width = text.clientWidth;
+          // What the label needs: itself, the gap and 10ch of the name.
+          const needs = ruler.measureText("0".repeat(10)).width + parseFloat(getComputedStyle(box).columnGap) + label.getBoundingClientRect().width;
+          const room = box.getBoundingClientRect().width;
+          // With a little less room than that it goes, and with a little more it shows, in any font.
+          box.style.flex = "none";
+          box.style.width = `${needs - 3}px`;
+          const less = isShown();
+          box.style.width = `${needs + 3}px`;
+          const more = isShown();
+          box.style.flex = box.style.width = "";
+          return { shown, room, needs, less, more, width, tenLetters: ruler.measureText(`${name.slice(0, 10)}…`).width };
         }, name);
-        // Shown at Normal text; hidden at Large text and 1024px. Large at 1280px is up to the room.
-        const wanted = size === "normal" ? true : width === 1024 ? false : bar.shown;
-        if (bar.shown !== wanted) labels.push(`${at}: "(custodian)" is ${bar.shown ? "shown" : "hidden"}`);
+        // Always shown at Normal text; at Large text, where there's room.
+        const wanted = size === "normal" || bar.room >= bar.needs;
+        if (bar.shown !== wanted) labels.push(`${at}: "(custodian)" is ${bar.shown ? "shown" : "hidden"}, with ${Math.round(bar.room)}px for the ${Math.round(bar.needs)}px it needs`);
+        if (bar.less || !bar.more) labels.push(`${at}: "(custodian)" is ${bar.less ? "shown" : "hidden"} with 3px ${bar.less ? "too little" : "to spare"}`);
         if (bar.width < bar.tenLetters) labels.push(`${at}: the name is ${bar.width}px, less than ten letters (${Math.round(bar.tenLetters)}px)`);
       }
     }
