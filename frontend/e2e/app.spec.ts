@@ -400,7 +400,8 @@ test("a bell line naming a player wraps, its name opens their profile and the re
 
   // The rest of the line opens the task.
   await bell.click();
-  await panel.getByRole("button", { name: summary }).click();
+  // Pressed at the line's start: in some fonts the player's name lies over the middle of the row (#1777).
+  await panel.getByRole("button", { name: summary }).click({ position: { x: 40, y: 20 } });
   await expect(page).toHaveURL(/\/account$/);
 });
 
