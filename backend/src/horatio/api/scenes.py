@@ -17,7 +17,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from horatio import audit, fights, motif_tags, npcs, play_tabs, quick_npcs
+from horatio import audit, fights, motif_tags, npcs, play_tabs, quick_npcs, troupe_zones
 from horatio.api.downtimes import staff_troupe
 from horatio.api.motif_tags import MotifTagOut, MotifTagsIn, refused, tags_out
 from horatio.api.play import PlayReference, PlayView, read_play, read_reference
@@ -506,7 +506,7 @@ def clear_scenes(
             "scene.cleared",
             troupe_id=troupe.id,
             count=len(removed),
-            since=unused_since.date().isoformat(),
+            since=troupe_zones.rule_day(troupe, unused_since).isoformat(),
         )
     db.commit()
     return Cleared(removed=len(removed))

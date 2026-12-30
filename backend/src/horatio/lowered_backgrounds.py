@@ -32,7 +32,7 @@ from typing import Literal, get_args
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, influence, request_cache
+from horatio import audit, influence, request_cache, troupe_zones
 from horatio.models import BackgroundChange, Character, Troupe, User
 from horatio.sheets import sheet_rows, unprocessable
 
@@ -113,21 +113,22 @@ def named(trait: str, detail: str) -> str:
     return f"{trait} ({detail})" if detail else trait
 
 
-def recovery_text(change: BackgroundChange) -> str:
-    """How its dots come back, for the response's list and the log."""
+def recovery_text(db: Session, change: BackgroundChange) -> str:
+    """How its dots come back, for the response's list and the log: a date on the troupe's
+    clock (horatio.troupe_zones.rule_day, #1771)."""
     if change.recovery == "book":
         return "a dot back every two games or a month"
     if change.recovery == "date":
         assert change.ends_at is not None
-        return f"all back on {change.ends_at.date().isoformat()}"
+        day = troupe_zones.rule_day(db.get(Troupe, change.troupe_id), change.ends_at)
+        return f"all back on {day.isoformat()}"
     return "until staff give it back"
 
 
-def text(change: BackgroundChange) -> str:
+def text(db: Session, change: BackgroundChange) -> str:
     """ "Herd −1, lowered: a dot back every two games or a month"."""
-    return (
-        f"{named(change.trait, change.detail)} −{-change.delta}, lowered: {recovery_text(change)}"
-    )
+    what = named(change.trait, change.detail)
+    return f"{what} −{-change.delta}, lowered: {recovery_text(db, change)}"
 
 
 def lower(
@@ -197,7 +198,7 @@ def lower(
         troupe_id=troupe.id,
         character_id=character.id,
         # Not why: its player reads the character's log, and staff may keep it back.
-        what=text(change),
+        what=text(db, change),
     )
     return change
 

@@ -343,3 +343,25 @@ def test_keeping_scenes_does_not_count_as_using_them(troupe: Troupe, session: Se
     kept(troupe.lead, troupe)
     session.expire_all()
     assert session.get_one(Scene, scene["id"]).last_used_at == then
+
+
+def test_the_log_names_the_troupe_s_day_old_scenes_were_removed_from(
+    troupe: Troupe, session: Session
+) -> None:
+    old = new_scene(troupe.storyteller, troupe, "Long ago")
+    kept_one = new_scene(troupe.storyteller, troupe, "Just in time")
+    # Midnight as 1 November begins in Berlin: still 31 October in UTC (#1771).
+    since = datetime(2026, 10, 31, 23, tzinfo=UTC)
+    session.get_one(Scene, old["id"]).last_used_at = since - timedelta(minutes=1)
+    session.get_one(Scene, kept_one["id"]).last_used_at = since
+    session.get_one(TroupeRecord, uuid.UUID(troupe.id)).time_zone = "Europe/Berlin"
+    session.flush()
+
+    cleared = troupe.lead.client.delete(
+        f"/troupes/{troupe.id}/scenes", params={"unused_since": since.isoformat()}
+    )
+
+    # What is removed goes by the moment, as it did.
+    assert cleared.json() == {"removed": 1}
+    assert [s["name"] for s in scenes(troupe.lead, troupe)] == ["Just in time"]
+    assert logged(troupe)[0] == "lead removed the scenes not used since 2026-11-01: 1."

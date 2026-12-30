@@ -241,3 +241,29 @@ def test_the_service_lowers_for_other_features(answered: Answered) -> None:
     session.commit()
     assert change.delta == -1
     assert changes(troupe.player, agnes)[0]["now"] == 1
+
+
+def test_the_day_the_dots_are_back_is_named_on_the_troupe_s_clock(answered: Answered) -> None:
+    troupe, agnes = answered.troupe, answered.agnes
+    give(troupe.session, agnes, "backgrounds", "Allies", 2)
+    troupe.session.get_one(TroupeRow, UUID(troupe.id)).time_zone = "Europe/Berlin"
+    troupe.session.flush()
+    # Midnight as 1 November begins in Berlin: still 31 October in UTC (#1771).
+    year = REAL_NOW.year + 1
+    until = datetime(year, 10, 31, 23, tzinfo=UTC)
+
+    lowered = lower(
+        troupe.storyteller,
+        agnes,
+        trait="Allies",
+        dots=1,
+        recovery="date",
+        until=until.isoformat(),
+    )
+
+    assert lowered.status_code == 200, lowered.text
+    # When they come back is the moment staff chose, as it was.
+    assert datetime.fromisoformat(lowered.json()[0]["changes"][0]["ends_at"]) == until
+    log = troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()
+    [message] = [e["message"] for e in log if e["action"] == "background.lowered"]
+    assert f"all back on {year}-11-01" in message
