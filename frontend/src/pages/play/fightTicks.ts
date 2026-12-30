@@ -101,10 +101,13 @@ export function dropTick(sceneId: string, who: string | null, id: string): void 
   set(sceneId, who, ticks);
 }
 
-/** Someone else is signed in: none goes until whoever made them is again, as if the page had been reloaded since. */
-export function holdTicks(sceneId: string, who: string | null): void {
-  const ticks = waiting.get(of(sceneId, who)) ?? NONE;
-  if (ticks.some((t) => !t.again)) set(sceneId, who, ticks.map((t) => ({ ...t, again: true })));
+/** Whoever made them isn't signed in: none goes until they are again, as if the page had been reloaded since.
+ * `unsent` is one the server never counted: it is kept as it was before it was tried. */
+export function holdTicks(sceneId: string, who: string | null, unsent?: Tick): void {
+  if (!waiting.has(of(sceneId, who))) return;
+  const ticks = ticksOf(sceneId, who).map((t) => ({ ...(t.id === unsent?.id ? unsent : t), again: true }));
+  saveTicks(sceneId, who, ticks);
+  set(sceneId, who, ticks);
 }
 
 // --- Showing them --------------------------------------------------------------

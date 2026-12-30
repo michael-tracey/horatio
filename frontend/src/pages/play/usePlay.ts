@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, ApiError, unwrap } from "../../api/client";
+import { api, ApiError, sentFor, unwrap } from "../../api/client";
 import type { Me, PlayView } from "../../api/types";
 import { useLoaded } from "../../loaded";
 import { rememberTaps } from "../../offline/keep";
@@ -91,14 +91,15 @@ export function usePlay(characterId: string) {
   const flush = useCallback(async () => {
     const batch = latest.current;
     if (busy.current || batch.length === 0) return;
-    // Someone else has signed in, in another tab say: they wait for whoever made them.
+    // Someone else has signed in, in another tab say: they wait for whoever made them. Until the page
+    // hears of it, the server refuses them (#1785).
     const now = client.getQueryData<Me | null>(["me"]);
     if (who && now && now.id !== who) return;
     busy.current = true;
     setSending(true);
     try {
       const data = await unwrap(
-        api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: batch } }),
+        api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: batch }, ...sentFor(who) }),
       );
       setQueue((now) => afterSending(now, batch));
       setOnline(true);
@@ -109,7 +110,7 @@ export function usePlay(characterId: string) {
       if (batch.some((t) => t.kind === "undo" || t.tracker.startsWith(ITEM) || t.tracker.startsWith(USE))) void client.invalidateQueries({ queryKey: ["character-equipment"] });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
-        // Signed out (the session ended while offline): the taps wait, and go once signed in again.
+        // Signed out (the session ended while offline), or someone else is signed in: the taps wait, and go once their maker is again.
         setFailed(true);
       } else if (e instanceof ApiError && e.status === 403 && who && !(await surelyRefused(who, e))) {
         // Refused for want of two-step sign-in, say, not for the taps (#1747): they wait as well.

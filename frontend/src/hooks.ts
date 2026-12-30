@@ -30,6 +30,14 @@ export function useMe() {
   });
 }
 
+/** The id of whoever is signed in, or was until their session ended: whose what is made on the page is. */
+export function useWho(): string | null {
+  const id = useMe().data?.id ?? null;
+  const last = useRef(id);
+  if (id) last.current = id;
+  return last.current;
+}
+
 /** The forms on screen with changes that going elsewhere in the app would lose, each with
  * the ?query name that says what it is for, if one does, and how to save it first, if it saves itself. */
 const unsavedForms = new Map<symbol, { query?: string; saved?: () => Promise<boolean> }>();

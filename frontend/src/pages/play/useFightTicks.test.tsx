@@ -126,3 +126,39 @@ it("doesn't send a page's ticks while someone else is signed in, and does once w
   expect(kept()).toEqual([]);
   expect(result.current.ticks).toEqual([]);
 });
+
+it("says whose ticks are, and keeps those the server refuses as someone else's until their maker is signed in again (#1789)", async () => {
+  // Someone else has signed in on the browser, which the page hasn't heard.
+  let refused = true;
+  const patch = vi.spyOn(api, "PATCH").mockImplementation((async () =>
+    refused
+      ? { error: { detail: "Whoever made this isn't signed in here any more." }, response: new Response(null, { status: 401 }) }
+      : { data: { id: "s1", fight }, response: new Response(null, { status: 200 }) }) as never);
+  const { result } = opened(WREN);
+  act(() => {
+    result.current.tick(fight, "c1", { attacked: "physical", by: 1 });
+    result.current.tick(fight, "c1", { holding: true });
+  });
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  // The second isn't tried once the first is refused.
+  expect(patch).toHaveBeenCalledTimes(1);
+  expect((patch.mock.calls[0]![1] as { headers?: object }).headers).toEqual({ "X-Horatio-For": WREN });
+  expect(result.current.error).toBeNull();
+  expect(result.current.ticks).toHaveLength(2);
+  // One made meanwhile waits with them.
+  act(() => result.current.tick(fight, "c1", { acted: true }));
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(patch).toHaveBeenCalledTimes(1);
+  expect(kept()).toHaveLength(3);
+
+  refused = false;
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  // Each for the round it was made in; the attack was never counted, so no count is given for it.
+  const round = { fight_id: "f1", turn: 1, round: 0, was: undefined };
+  expect(patch.mock.calls.slice(1).map(([, init]) => (init as unknown as { body: unknown }).body)).toEqual([
+    { attacked: "physical", by: 1, kept: round },
+    { by: 1, holding: true, kept: round },
+    { by: 1, acted: true, kept: round },
+  ]);
+  expect(kept()).toEqual([]);
+});

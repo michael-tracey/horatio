@@ -355,17 +355,16 @@ test("a tick on a fight and a feeding under way stay whoever's made them: someon
   expect((await p.request.put(`${sceneApi}/characters/${isolde}`, { headers })).status()).toBe(200);
   expect((await p.request.post(`${sceneApi}/fight`, { headers, data: {} })).status()).toBe(201);
 
-  // The lead starts a feeding for the NPC, then ticks Holds, which never reaches the server.
+  // The lead starts a feeding for the NPC, then ticks Holds, which the server has no time for.
   await p.goto(`/play/characters/${isolde}`);
   await p.getByRole("button", { name: "Feed", exact: true }).click();
   await p.getByRole("dialog", { name: "Feed" }).getByRole("button", { name: "Start" }).click();
   const timer = p.getByRole("dialog", { name: "Feeding" });
   await expect(timer).toBeVisible();
-  // Held here rather than unrouted later, which would let the one held go on.
   let reaches = false;
   let sent = 0;
   await p.route(`**${sceneApi}/fight/cards/*`, async (route) => {
-    if (!reaches) return;
+    if (!reaches) return route.fulfill({ status: 429, json: { detail: "Too many requests at once." } });
     sent += 1;
     await route.continue();
   });
@@ -381,9 +380,17 @@ test("a tick on a fight and a feeding under way stay whoever's made them: someon
   };
   const holding = async () => (await (await p.request.get(sceneApi)).json()).fight.cards[0].holding;
 
-  // Another storyteller signs in on the same phone: neither is there, and the tick isn't sent.
+  // Another storyteller signs in on the same phone, the page still open: it tries the tick again, and is refused.
   await signIn(second.email);
+  const refused = p.waitForResponse((r) => r.url().includes("/fight/cards/") && r.status() === 401);
   reaches = true;
+  await refused;
+  expect(await holding()).toBe(false);
+  await expect(inFight.getByRole("button", { name: "✓ Holds" })).toBeVisible();
+
+  // Opened as theirs, neither is there, and the tick isn't sent.
+  await p.goto("/characters");
+  sent = 0;
   const fresh = p.waitForResponse((r) => r.url().endsWith(sceneApi) && r.ok());
   await p.goto(scene);
   await fresh;
