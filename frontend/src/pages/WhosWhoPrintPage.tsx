@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { api, unwrap } from "../api/client";
 import { useClanName } from "../components/ClanNames";
+import { printPage } from "../fonts";
 import { usePreferences } from "../hooks";
 import { PAPERS, pageRule } from "../paper";
 import { clanText, sections, type Section } from "./troupe/whosWho";
@@ -31,7 +32,7 @@ export function WhosWhoPrintPage() {
         <BackLink print label="Who’s Who" to={`/troupes/${troupeId}/whos-who`} />
         <span className="flex items-center gap-3">
           <span className="text-sm text-neutral-600">For {PAPERS[paper].name}</span>
-          <button onClick={() => window.print()} className="rounded bg-black px-4 py-1.5 text-sm text-white">
+          <button onClick={() => void printPage()} className="rounded bg-black px-4 py-1.5 text-sm text-white">
             Print
           </button>
         </span>

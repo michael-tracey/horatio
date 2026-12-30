@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { BadgeOut, StaffBadgeOut } from "../api/types";
 import { clanColour, initials } from "../components/avatar";
 import { useClanName } from "../components/ClanNames";
+import { printPage } from "../fonts";
 import { usePreferences } from "../hooks";
 import { useLoaded } from "../loaded";
 import { PAPERS, pageRule } from "../paper";
@@ -138,7 +139,7 @@ function Sheets({
             <input type="checkbox" checked={look === "plain"} onChange={(e) => setLook(e.target.checked ? "plain" : "horatio")} />
             Black and white
           </label>
-          <button onClick={() => window.print()} className="rounded bg-black px-4 py-1.5 text-sm text-white">
+          <button onClick={() => void printPage()} className="rounded bg-black px-4 py-1.5 text-sm text-white">
             Print
           </button>
         </span>

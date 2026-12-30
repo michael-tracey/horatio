@@ -4,6 +4,7 @@ import { useParams, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { useClanName } from "../../components/ClanNames";
 import { useToast } from "../../components/Toast";
+import { printPage } from "../../fonts";
 import { usePreferences } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { pageRule } from "../../paper";
@@ -75,7 +76,7 @@ export function JyhadCardPage() {
           <CharacterWayBack characterId={characterId} back={{ label: troupeId ? "Characters" : c.name, to: back }} />
           {!c.missing && (
             <span className="flex gap-2">
-              <button type="button" onClick={() => window.print()} className="rounded-md border border-ash bg-dusk px-4 py-1.5 text-sm hover:border-mist">
+              <button type="button" onClick={() => void printPage()} className="rounded-md border border-ash bg-dusk px-4 py-1.5 text-sm hover:border-mist">
                 Print
               </button>
               <button

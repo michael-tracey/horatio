@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router";
 import { Markdown } from "../components/Markdown";
+import { printPage } from "../fonts";
 import { usePreferences } from "../hooks";
 import { PAPERS, pageRule } from "../paper";
 import { useTitle } from "../title";
@@ -25,7 +26,7 @@ export function StoryBiblePrintPage() {
       <style>{pageRule(paper, "0.5in")}</style>
       <div className="mx-auto mb-4 flex items-center justify-between gap-4 px-4 print:hidden" style={width}>
         <BackLink print label="Back" onClick={() => navigate(-1)} />
-        <button onClick={() => window.print()} className="rounded bg-black px-4 py-1.5 text-sm text-white">
+        <button onClick={() => void printPage()} className="rounded bg-black px-4 py-1.5 text-sm text-white">
           Print
         </button>
       </div>

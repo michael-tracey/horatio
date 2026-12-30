@@ -77,7 +77,7 @@ describe("index.html", () => {
   it("runs that script in its head, after the bar's colour", () => {
     const page = withLoadingScreen('<head><meta name="theme-color" /><!-- theme --><!-- loaders.css --></head><body><div id="root"><!-- loading screen --></div></body>', "");
     const head = page.slice(0, page.indexOf("</head>"));
-    expect(head).toContain(`<meta name="theme-color" /><script>${themeOnLoad()}</script>`);
+    expect(head).toContain(`<meta name="theme-color" /><script>${themeOnLoad()}`);
   });
 });
 

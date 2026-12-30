@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { components } from "../../api/schema";
+import { loadFaces } from "../../fonts";
 import { frameSvg, svgUrl, symbolTints, tintedSymbol } from "./frame";
 import {
   ART,
@@ -64,10 +65,7 @@ function useMeasures(): { text: Measure; name: Measure } {
   const [fonts, setFonts] = useState(0);
   useEffect(() => {
     let live = true;
-    Promise.all(FACES.map((f) => document.fonts?.load(f))).then(
-      () => live && setFonts((n) => n + 1),
-      () => {},
-    );
+    void loadFaces(FACES).then(() => live && setFonts((n) => n + 1));
     return () => {
       live = false;
     };
