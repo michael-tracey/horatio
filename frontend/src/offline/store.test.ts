@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { CharacterListOut } from "../api/types";
 import { catalogueKey } from "../catalogue";
+import { keepNotepad, waitingNotepads } from "../pages/play/notepad";
 import { keeping, keptTroupes, recordKey, scenesKey, setKeeping, setKeptFor, tapsWaiting } from "./keep";
 import { memoryShelf, type Shelf } from "./shelf";
 import { BUILD } from "../build";
@@ -478,6 +479,13 @@ describe("removing and signing out", () => {
     expect(tapsWaiting()).toBe(0);
     expect(client.getQueryData(["play", ROSA])).toBeUndefined();
     expect(client.getQueryData(["me"])).toBeNull();
+  });
+
+  it("signing out clears the person's own notepads, and leaves one someone else hasn't saved yet (#1770)", async () => {
+    keepNotepad(ROSA, ME, { text: "Mine", name: "Rosa" });
+    keepNotepad(ROSA, OTHER, { text: "Someone else's", name: "Rosa" });
+    await forget(signedIn(), ME, memoryShelf());
+    expect(waitingNotepads()).toEqual([{ characterId: ROSA, who: OTHER, name: "Rosa", text: "Someone else's" }]);
   });
 
   /** A shelf whose reads wait until `go` is called: a write caught between reading what was kept and

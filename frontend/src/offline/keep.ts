@@ -223,11 +223,19 @@ export function tapsWaiting(storage: Storage | undefined = globalThis.localStora
   return waitingTaps(storage).reduce((n, q) => n + q.taps.length, 0);
 }
 
-/** At sign-out: the taps waiting and anything kept about a character go, and the app
+/** Whose a notepad not yet saved is, by its key (pages/play/notepad.ts). */
+const NOTEPAD_OF = /^horatio\.play\.notepad\.[0-9a-f-]{36}\.([0-9a-f-]{36})$/;
+
+/** At sign-out: the taps waiting and anything kept about a character go, but for a notepad
+ * someone other than `who` hasn't saved yet: it waits for them (#1770). The app
  * loads no one's answers as it opens. The person's choice stays, so signing in again
  * on their own phone keeps their characters again; it holds nothing about them. */
-export function clearDevice(storage: Storage | undefined = globalThis.localStorage): void {
-  for (const key of keysOf(storage)) if (QUEUE.test(key) || CHARACTER_DATA.test(key)) write(storage, key, null);
+export function clearDevice(storage: Storage | undefined = globalThis.localStorage, who: string | null = null): void {
+  for (const key of keysOf(storage)) {
+    const of = NOTEPAD_OF.exec(key)?.[1];
+    if (who && of && of !== who) continue;
+    if (QUEUE.test(key) || CHARACTER_DATA.test(key)) write(storage, key, null);
+  }
   setKeptFor(null, storage);
 }
 

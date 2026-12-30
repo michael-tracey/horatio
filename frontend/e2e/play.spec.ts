@@ -2101,6 +2101,52 @@ test("a notepad not yet saved for a character that has moved to someone else is 
   expect((await read.json()).text).toBe("");
 });
 
+test("signing out asks about a notepad not yet saved, and leaves one someone else wrote on the same phone (#1770)", async ({ browser }) => {
+  const guest = await person(browser, "outnote-guest");
+  const { page: p, email } = await person(browser, "outnote-play");
+  const id = await builtVampire(p, "Tallowmere", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  // The server is in trouble throughout, so the words wait on the phone.
+  await p.route("**/play/notepad", (route) => route.fulfill({ status: 503, json: { detail: "Down for a moment." } }));
+  const failed = p.waitForResponse((r) => r.url().endsWith("/play/notepad") && r.status() === 503);
+  await p.getByRole("textbox", { name: "Notepad" }).fill("The candles are counterfeit");
+  await failed;
+  const headers = { "X-Horatio": "1" };
+  const signIn = async (login: string) => {
+    const signed = await p.request.post("/api/auth/login", { headers, data: { login, password: PASSWORD } });
+    expect(signed.status(), await signed.text()).toBeLessThan(300);
+    await p.goto("/characters");
+    await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
+  };
+  const words = () => p.evaluate(() => JSON.stringify({ ...localStorage }).includes("counterfeit"));
+  const leaving = p.getByRole("dialog", { name: "Sign out?" });
+  const landed = p.getByRole("heading", { name: "Welcome to Horatio", level: 1 });
+
+  // Their session ends, and someone else signs in and out: nothing is asked of them, and the words stay.
+  expect((await p.request.post("/api/auth/logout", { headers })).ok()).toBe(true);
+  await signIn(guest.email);
+  await (await topBar(p)).getByRole("button", { name: "Sign out" }).click();
+  await expect(landed).toBeVisible();
+  expect(await words()).toBe(true);
+
+  // The one who wrote them is asked, and may change their mind.
+  await signIn(email);
+  await (await topBar(p)).getByRole("button", { name: "Sign out" }).click();
+  await expect(leaving).toContainText("What you wrote in Tallowmere's notepad hasn't been saved yet. Sign out anyway? It'll be lost.");
+  await p.screenshot(shots("sign-out-notepad"));
+  await leaving.getByRole("button", { name: "Cancel" }).click();
+  await expect(leaving).toBeHidden();
+  expect(await words()).toBe(true);
+  await (await topBar(p)).getByRole("button", { name: "Sign out" }).click();
+  await leaving.getByRole("button", { name: "Sign out anyway" }).click();
+  await expect(landed).toBeVisible();
+  expect(await words()).toBe(false);
+});
+
 test("online only, nothing is kept: with no signal, the app says it needs a connection (#502)", async ({ browser }) => {
   // A browser that answered "No, online only" (the suite's), with the service worker.
   const { page: p } = await person(browser, "offline-borrow", { serviceWorkers: "allow" });

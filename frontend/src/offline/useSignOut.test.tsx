@@ -8,6 +8,7 @@ import { api } from "../api/client";
 import type { Me } from "../api/types";
 import { LeaveGuard } from "../components/LeaveGuard";
 import { useLeaveWarning, useMe } from "../hooks";
+import { keepNotepad } from "../pages/play/notepad";
 import { RequireSignIn } from "../RequireSignIn";
 import { useSignOut } from "./Offline";
 
@@ -23,13 +24,17 @@ beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
     this.open = true;
   };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
-const agnes = { id: "u1", handle: "agnes", display_name: "Agnes" } as Me;
+const agnes = { id: "11111111-1111-4111-8111-111111111111", handle: "agnes", display_name: "Agnes" } as Me;
 
 /** As the layout does: Sign out above the page, round every page the guard. */
 function Shell() {
@@ -43,6 +48,7 @@ function Shell() {
       <p data-testid="where">{pathname + search}</p>
       <Outlet />
       <LeaveGuard />
+      {signOut.dialog}
     </>
   );
 }
@@ -87,6 +93,25 @@ function setup(at: string) {
 const signOut = () => act(async () => fireEvent.click(screen.getByRole("button", { name: "Sign out" })));
 
 describe("signing out", () => {
+  it("asks first when a notepad of theirs isn't saved, and only then goes (#1770)", async () => {
+    keepNotepad("0193f1c2-7a6b-7c3d-8e9f-0a1b2c3d4e5f", agnes.id, { text: "Owes Mara", name: "Rosa" });
+    const { loggedOut } = setup("/characters");
+    await screen.findByText("Your characters");
+    await signOut();
+    expect(await screen.findByText("What you wrote in Rosa's notepad hasn't been saved yet. Sign out anyway? It'll be lost.")).toBeTruthy();
+    expect(loggedOut).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Sign out anyway" })));
+    expect(await screen.findByText("The landing page")).toBeTruthy();
+  });
+
+  it("doesn't ask about someone else's (#1770)", async () => {
+    keepNotepad("0193f1c2-7a6b-7c3d-8e9f-0a1b2c3d4e5f", "22222222-2222-4222-8222-222222222222", { text: "Owes Mara", name: "Rosa" });
+    setup("/characters");
+    await screen.findByText("Your characters");
+    await signOut();
+    expect(await screen.findByText("The landing page")).toBeTruthy();
+  });
+
   it("goes to the landing page, not to sign in (#1180)", async () => {
     const { router, loggedOut } = setup("/characters");
     await screen.findByText("Your characters");
