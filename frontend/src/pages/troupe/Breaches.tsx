@@ -68,15 +68,17 @@ function RecordBreach({ location, catalogue, onDone }: { location: LocationDetai
   const [isPublic, setPublic] = useState(false);
   const [story, setStory] = useState("");
   const [confirmed, confirming] = useConfirm();
-  const record = useAction(async () => {
-    const saved = await unwrap(
-      api.POST("/api/locations/{location_id}/breaches", {
-        params: { path: { location_id: location.id } },
-        body: { violator_id: who.startsWith("c:") ? who.slice(2) : null, violator_name: who === "name" ? name : "", happened_on: on, public: isPublic, story },
-      }),
-    );
-    onDone(saved.warnings);
-  });
+  const record = useAction(
+    () =>
+      unwrap(
+        api.POST("/api/locations/{location_id}/breaches", {
+          params: { path: { location_id: location.id } },
+          body: { violator_id: who.startsWith("c:") ? who.slice(2) : null, violator_name: who === "name" ? name : "", happened_on: on, public: isPublic, story },
+        }),
+      ),
+    [["location", location.id]],
+    { done: (saved) => onDone(saved.warnings) },
+  );
   return (
     <form
       aria-label="Record a breach"

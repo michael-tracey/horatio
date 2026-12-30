@@ -168,8 +168,7 @@ function AppointLead({ troupe, onDone }: { troupe: TroupeOut; onDone: () => void
   const lead = staff.data?.find((m) => m.role === "lead_storyteller")?.display_name;
   const appoint = useAction(async () => {
     await unwrap(api.PUT("/api/troupes/{troupe_id}/lead", { params: { path: { troupe_id: troupe.id } }, body: { handle } }));
-    onDone();
-  });
+  }, [["troupes", "management"]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-3"

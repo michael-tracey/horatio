@@ -28,8 +28,7 @@ export function MergeAccounts({ person, onDone }: { person: PlayerSummary; onDon
   });
   const merging = useAction(async () => {
     await unwrap(api.POST("/api/accounts/merge", { body: { keep, merge, reason } }));
-    onDone();
-  });
+  }, [["players"]], { done: onDone });
 
   if (review.data) {
     return (

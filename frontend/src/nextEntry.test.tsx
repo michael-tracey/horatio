@@ -444,7 +444,7 @@ describe("a note typed for a letter in the troupe's list", () => {
   };
   const box = () => screen.getByLabelText("A note to its sender") as HTMLTextAreaElement;
 
-  it("closes once the server has it, and offers what was typed since for the next", async () => {
+  it("closes once the list is read again, and offers what was typed since for the next", async () => {
     const server = serve(TROUPE_LETTERS);
     draw(<TroupeLetters troupeId="t1" />);
     await screen.findByRole("list", { name: "Waiting to be delivered" });
@@ -454,8 +454,10 @@ describe("a note typed for a letter in the troupe's list", () => {
     await waitFor(() => expect(server.sent).toHaveLength(1));
     fireEvent.change(box(), { target: { value: NEXT } });
     await server.answer();
-    expect(screen.queryByLabelText("A note to its sender")).toBeNull();
+    // What was sent is gone; the form waits for the list to show what was done.
+    expect(box().value).toBe(NEXT);
     await server.reread();
+    expect(screen.queryByLabelText("A note to its sender")).toBeNull();
     await more("Stop…");
     expect(box().value).toBe(NEXT);
   });
@@ -745,7 +747,7 @@ describe("the correction of an award", () => {
   const why = () => screen.getByLabelText("Why") as HTMLInputElement;
   const open = () => fireEvent.click(screen.getByRole("button", { name: "Correct this award" }));
 
-  it("closes once the server has it, and offers what was typed since for the next", async () => {
+  it("closes once the history is read again, and offers what was typed since for the next", async () => {
     const entry = { id: "e1", kind: "award", amount: 8, reason: "Game", at: "2026-12-01T00:00:00Z", entered_on: "2026-12-01", correctable: true, corrected_to: null };
     const server = serve({ "/api/characters/{character_id}/xp": [entry] });
     draw(<XpTab character={xpOf} />);
@@ -757,8 +759,9 @@ describe("the correction of an award", () => {
     await waitFor(() => expect(server.sent).toHaveLength(1));
     fireEvent.change(why(), { target: { value: NEXT } });
     await server.answer();
-    expect(screen.queryByLabelText("Why")).toBeNull();
+    expect(why().value).toBe(NEXT);
     await server.reread();
+    expect(screen.queryByLabelText("Why")).toBeNull();
     open();
     expect(why().value).toBe(NEXT);
   });
@@ -1035,8 +1038,9 @@ describe.each(CHOICES)("choosing $place", ({ held, draw: what, field, button, se
   });
 });
 
-/** Something being changed, whose form closes once it is saved. */
-const EDITS: { place: string; held: Json; draw: () => ReactNode; start: RegExp; field: string; button: string; sent?: string; next?: string }[] = [
+/** Something being changed, whose form closes once it is saved and what is behind it is read
+ * again (#1776), or at once where the save's own answer is what is behind it (`answered`). */
+const EDITS: { place: string; held: Json; draw: () => ReactNode; start: RegExp; field: string; button: string; sent?: string; next?: string; answered?: true }[] = [
   {
     place: "a quest's details",
     held: { "/api/quests/{quest_id}": { ...quest, can_edit: true, staff_notes: "" } },
@@ -1060,6 +1064,7 @@ const EDITS: { place: string; held: Json; draw: () => ReactNode; start: RegExp; 
     start: /^Edit the nomination/,
     field: "Nomination",
     button: "Save",
+    answered: true,
   },
   {
     place: "why a clan is rare",
@@ -1081,12 +1086,12 @@ const EDITS: { place: string; held: Json; draw: () => ReactNode; start: RegExp; 
   },
 ];
 
-describe.each(EDITS)("changing $place", ({ held, draw: what, start, field, button, sent = SENT, next = NEXT }) => {
+describe.each(EDITS)("changing $place", ({ held, draw: what, start, field, button, sent = SENT, next = NEXT, answered }) => {
   const box = () => screen.queryByLabelText(field, { selector: "input, textarea" }) as HTMLInputElement | null;
   const type = (value: string) => fireEvent.change(box()!, { target: { value } });
   const press = () => fireEvent.click(screen.getByRole("button", { name: button }));
-  async function send() {
-    const server = serve(held, { saved: () => held[Object.keys(held)[0]!] });
+  async function send(refuse = false) {
+    const server = serve(held, { refuse, saved: () => held[Object.keys(held)[0]!] });
     draw(what());
     fireEvent.click(await screen.findByRole("button", { name: start }));
     type(sent);
@@ -1095,10 +1100,27 @@ describe.each(EDITS)("changing $place", ({ held, draw: what, start, field, butto
     return server;
   }
 
-  it("closes once the server has it", async () => {
+  it(answered ? "closes once the server has it" : "closes once it is read again, never onto the old", async () => {
     const server = await send();
     await server.answer();
+    expect(box()?.value).toBe(answered ? undefined : sent);
+    await server.reread();
     expect(box()).toBeNull();
+  });
+
+  it.skipIf(answered)("stays open with what is typed while it is read again", async () => {
+    const server = await send();
+    await server.answer();
+    type(next);
+    await server.reread();
+    expect(box()?.value).toBe(next);
+  });
+
+  it("stays open with what was typed when it is refused", async () => {
+    const server = await send(true);
+    await server.answer();
+    await server.reread();
+    expect(box()?.value).toBe(sent);
   });
 
   it("stays open with what was typed while it was on its way", async () => {

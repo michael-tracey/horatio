@@ -162,8 +162,7 @@ function UseForm({ shared, onDone }: { shared: SharedBackgroundOut; onDone: () =
         body: { kind: "use", character_id: who, happened_at: when === now ? undefined : dates.fromInput(when).toISOString(), purpose, note },
       }),
     );
-    onDone();
-  });
+  }, [["shared", shared.id]], { done: onDone });
   return (
     <form
       aria-label="Log a use"
@@ -226,8 +225,7 @@ function DotsForm({ shared, choices, onDone }: { shared: SharedBackgroundOut; ch
         body: { kind, character_id: who, dots, happened_at: when === now ? undefined : dates.fromInput(when).toISOString(), purpose: "", note },
       }),
     );
-    onDone();
-  });
+  }, [["shared", shared.id]], { done: onDone });
   return (
     <form
       aria-label="Log dots"
@@ -294,8 +292,7 @@ function EditForm({ shared, choices, onDone }: { shared: SharedBackgroundOut; ch
   const [notes, setNotes] = useState(shared.notes);
   const save = useAction(async () => {
     await unwrap(api.PATCH("/api/shared-backgrounds/{shared_id}", { params: { path: { shared_id: shared.id } }, body: { name, background, notes } }));
-    onDone();
-  });
+  }, [["shared", shared.id]], { done: onDone });
   return (
     <form
       aria-label="Edit the shared background"

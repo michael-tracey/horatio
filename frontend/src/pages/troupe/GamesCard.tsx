@@ -239,10 +239,14 @@ function LinkRow({ title, troupeId, personal, link }: { title: string; troupeId:
   const make = useAction(
     async () => {
       await unwrap(api.POST("/api/calendar/links", { body: { troupe_id: personal ? null : troupeId } }));
-      setSaid(link ? "New link made. The old one no longer works." : "");
-      setConfirming(false);
     },
     [["calendar-links", troupeId]],
+    {
+      done: () => {
+        setSaid(link ? "New link made. The old one no longer works." : "");
+        setConfirming(false);
+      },
+    },
   );
   const copy = async () => {
     if (!link) return;

@@ -121,8 +121,7 @@ function TeachingForm({ characterId, choices: { traits, students }, onDone }: { 
         },
       }),
     );
-    onDone();
-  });
+  }, [["teaching", characterId]], { done: onDone });
   const ready = !!trait && (student === SOMEONE_ELSE ? !!other.trim() : !!student);
   return (
     <form

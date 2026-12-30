@@ -290,8 +290,7 @@ function RemindPanel({ cycle, participants, onDone }: { cycle: CycleOut; partici
   const remind = useAction(async () => {
     const sent = await unwrap(api.POST("/api/cycles/{cycle_id}/reminders", { params: { path: { cycle_id: cycle.id } } }));
     toast({ message: `Reminded ${plural(sent.players, "player", "players")}.` });
-    onDone();
-  });
+  }, [["reminders", cycle.id]], { done: onDone });
   const waiting = notSubmitted(participants);
   const reach = plural(playersToRemind(participants), "player", "players");
 
@@ -330,8 +329,7 @@ function AddPanel({ cycle, onDone }: { cycle: CycleOut; onDone: () => void }) {
     await unwrap(api.POST("/api/cycles/{cycle_id}/participants", { params: { path: { cycle_id: cycle.id } }, body: { character_id: picked } }));
     const name = loaded.data?.find((c) => c.character_id === picked)?.name ?? "The character";
     toast({ message: `Added ${name} to ${cycle.name}.` });
-    onDone();
-  });
+  }, [["participants", cycle.id]], { done: onDone });
 
   return (
     <section aria-label="Add a character" className="mt-4 rounded-md border border-ash p-3">

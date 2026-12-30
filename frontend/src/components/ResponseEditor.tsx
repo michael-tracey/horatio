@@ -183,8 +183,7 @@ function LogAnswer({ item }: { item: WorkItemOut }) {
   const path = { params: { path: { response_id: item.id } } };
   const log = useAction(async (text: string) => {
     await unwrap(api.POST("/api/responses/{response_id}/influence-entry", { ...path, body: { purpose: text } }));
-    setPurpose(null);
-  });
+  }, [["responses"], ["mine"]], { done: () => setPurpose(null) });
   const unlog = useAction(() => unwrap(api.DELETE("/api/responses/{response_id}/influence-entry", path)));
   const logged = item.influence_entry;
 

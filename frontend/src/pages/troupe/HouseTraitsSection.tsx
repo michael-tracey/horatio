@@ -159,12 +159,11 @@ function HouseTraitRow({ trait: h, troupeId, canEdit, onChange }: { trait: House
   const toast = useToast();
   const path = { params: { path: { troupe_id: troupeId, house_trait_id: h.id } } };
   const archive = useRulesAction(() => unwrap(api.PUT("/api/troupes/{troupe_id}/house-traits/{house_trait_id}/archived", { ...path, body: { archived: !h.archived } })));
-  // Said and closed before the list is asked again, which takes the row away.
+  // Said at once, and closed once the list is asked again, which takes the row away.
   const remove = useRulesAction(async () => {
     await unwrap(api.DELETE("/api/troupes/{troupe_id}/house-traits/{house_trait_id}", path));
     toast({ message: `${h.name} deleted.` });
-    setDeleting(false);
-  });
+  }, [["house-traits", troupeId]], { done: () => setDeleting(false) });
   const staffOnly = h.availability === "staff";
   const held = h.holders === 1 ? "held by 1" : `held by ${h.holders}`;
   return (
@@ -274,8 +273,7 @@ function HouseTraitEditor({
         }),
       );
     }
-    onClose();
-  });
+  }, [["house-traits", troupeId]], { done: onClose });
   // Before a change, who it changes: a house trait is the troupe's rule, for all who hold it.
   const ask = useAction(async () => {
     if (editing === "new") return save.mutate(undefined);

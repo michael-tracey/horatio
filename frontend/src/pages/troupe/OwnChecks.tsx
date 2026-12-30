@@ -218,8 +218,7 @@ function OwnCheckEditor({ troupeId, editing, onClose }: { troupeId: string; edit
           body,
         }),
       );
-    onClose();
-  });
+  }, [["own-checks", troupeId]], { done: onClose });
   const splats = ["vampire", ...(troupe.data?.allowed_splats ?? []).filter((s) => s !== "vampire")];
   const cat = catalogue.data;
   const problem = "problem" in built ? built.problem : preview.data?.problem;

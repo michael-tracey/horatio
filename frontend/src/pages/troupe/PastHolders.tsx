@@ -73,16 +73,23 @@ function PastHolders({ name, its, holders, characters, clansOf }: { name: string
     toast({ message: "Undone." });
   });
   const said = (message: string, back: () => Promise<unknown>) => toast({ message, action: { label: "Undo", onClick: () => undo.mutate(back) } });
-  const save = useAction(async (d: HolderDraft) => {
-    const before = list.data!;
-    const was = before.find((p) => p.id === d.id);
-    const after = was ? await holders.change(was.id, bodyOf(d)) : await holders.add(bodyOf(d));
-    const added = after.find((p) => !before.some((b) => b.id === p.id));
-    // Changed since: it stays open, on the one just saved.
-    setDraft((now) => now && kept(now, d, null) && { ...now, id: was?.id ?? added?.id ?? now.id });
-    if (was) return said(`Changed when ${was.words} held ${name}.`, () => holders.change(was.id, bodyOf(draftOf(was))));
-    if (added) said(`Added ${added.words} to who has held ${name}.`, () => holders.remove(added.id));
-  });
+  const save = useAction(
+    async (d: HolderDraft) => {
+      const before = list.data!;
+      const was = before.find((p) => p.id === d.id);
+      const after = was ? await holders.change(was.id, bodyOf(d)) : await holders.add(bodyOf(d));
+      const added = after.find((p) => !before.some((b) => b.id === p.id));
+      if (was) said(`Changed when ${was.words} held ${name}.`, () => holders.change(was.id, bodyOf(draftOf(was))));
+      else if (added) said(`Added ${added.words} to who has held ${name}.`, () => holders.remove(added.id));
+      return was?.id ?? added?.id;
+    },
+    [holders.key],
+    {
+      done: (id, d) =>
+        // Changed since: it stays open, on the one just saved.
+        setDraft((now) => now && kept(now, d, null) && { ...now, id: id ?? now.id }),
+    },
+  );
   const remove = useAction(async (p: HolderPeriodOut) => {
     await holders.remove(p.id);
     said(`Took ${p.words} out of who has held ${name}.`, () => holders.add(bodyOf(draftOf(p))));

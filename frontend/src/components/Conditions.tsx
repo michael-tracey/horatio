@@ -241,8 +241,7 @@ function ConditionForm({ data, characterId, onDone, responseId, sceneId }: { dat
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const save = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/conditions", { params: { path: { character_id: characterId } }, body: toBody(draft, { responseId, sceneId }) }));
-    onDone();
-  });
+  }, [conditionsKey(characterId)], { done: onDone });
   const ready = !!draft.name.trim() && (draft.ends !== "clock" || !!(draft.games.trim() || draft.months.trim())) && (draft.ends !== "date" || !!draft.ends_on);
   return (
     <form

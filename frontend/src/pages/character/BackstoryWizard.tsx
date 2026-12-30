@@ -39,17 +39,24 @@ export function BackstoryWizard({
   const [confirming, setConfirming] = useState(false);
   const leaving = useSavedFirst();
 
-  const build = useAction(async (replace: boolean) => {
-    if (!(await answers.saveAll())) throw new Error("Not every answer could be saved, so nothing was built.");
-    await unwrap(
-      api.POST("/api/characters/{character_id}/backstory/sets/{set_id}/build", {
-        params: { path: { character_id: characterId, set_id: current.id } },
-        body: { replace_edits: replace },
-      }),
-    );
-    setConfirming(false);
-    onBuilt();
-  });
+  const build = useAction(
+    async (replace: boolean) => {
+      if (!(await answers.saveAll())) throw new Error("Not every answer could be saved, so nothing was built.");
+      await unwrap(
+        api.POST("/api/characters/{character_id}/backstory/sets/{set_id}/build", {
+          params: { path: { character_id: characterId, set_id: current.id } },
+          body: { replace_edits: replace },
+        }),
+      );
+    },
+    [["backstory", characterId]],
+    {
+      done: () => {
+        setConfirming(false);
+        onBuilt();
+      },
+    },
+  );
   const editedHere = edited.includes(current.id);
 
   return (

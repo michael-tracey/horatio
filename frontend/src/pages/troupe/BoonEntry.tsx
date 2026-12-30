@@ -142,8 +142,7 @@ function QuickEntry({
       message: made.length === 1 ? "Registered a boon." : `Registered ${made.length} boons.`,
       action: show ? { label: made.length === 1 ? "Show it" : "Show them", onClick: show } : undefined,
     });
-    onDone();
-  });
+  }, [["troupe-boons", troupeId]], { done: onDone });
   return (
     <form
       aria-label="Register boons"

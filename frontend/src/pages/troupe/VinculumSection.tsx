@@ -195,8 +195,7 @@ function VaulderieForm({
       }),
     );
     toast({ message: "Vaulderie recorded." });
-    onDone();
-  });
+  }, [["troupe-bonds", troupeId, "vinculum"]], { done: onDone });
   return (
     <form
       aria-label="Record a Vaulderie"
@@ -257,8 +256,7 @@ function TieForm({ troupeId, characters, onDone }: { troupeId: string; character
         body: { one: a, other: b, rating, night, reason },
       }),
     );
-    onDone();
-  });
+  }, [["troupe-bonds", troupeId, "vinculum"]], { done: onDone });
   return (
     <form
       aria-label="Enter a background tie"
@@ -370,8 +368,7 @@ function LoggedVaulderie({ troupeId, vaulderie }: { troupeId: string; vaulderie:
         body: { reason },
       }),
     );
-    setRemoving(false);
-  });
+  }, [["troupe-bonds", troupeId, "vinculum"]], { done: () => setRemoving(false) });
   return (
     <li>
       <VaulderieLine vaulderie={vaulderie} />

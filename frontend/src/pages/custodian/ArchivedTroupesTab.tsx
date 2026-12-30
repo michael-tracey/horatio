@@ -167,8 +167,7 @@ function Act({ troupe, what, onDone }: { troupe: ArchivedTroupe; what: "reopen" 
     const options = { params: { path: { troupe_id: troupe.id } }, body: { reason: reason.trim() } };
     if (what === "reopen") await unwrap(api.POST("/api/troupes/{troupe_id}/reopen", options));
     else await unwrap(api.POST("/api/troupes/{troupe_id}/settle", options));
-    onDone();
-  });
+  }, [["archived-troupes"]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-3 text-sm"

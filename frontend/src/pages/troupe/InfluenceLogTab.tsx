@@ -404,8 +404,8 @@ export function EntryForm({
       setForm((now) => keepTyped(now, form, another(form)));
       setTarget((now) => keepTyped(now, target, targetForm(undefined)));
       setLogged(saved.short_id);
-    } else onDone();
-  });
+    }
+  }, [["influence-log", troupeId], ["influence-history"], ["npc-influence"]], { done: (_, more) => !more && onDone() });
   // A character who has left can stay on an entry that already names them, but not be newly logged.
   const characters = choices.characters.filter((c) => c.in_troupe || `c:${c.id}` === form.who);
   const dateFrom = (value: string) => {

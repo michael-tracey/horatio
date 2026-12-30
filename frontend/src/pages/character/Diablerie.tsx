@@ -215,8 +215,7 @@ function RecordForm({ character, onClose }: { character: CharacterOut; onClose: 
         },
       }),
     );
-    onClose();
-  });
+  }, [["diablerie", character.id]], { done: onClose });
   const p = plan.data;
   return (
     <form
@@ -275,8 +274,7 @@ function AskForm({ character, onClose }: { character: CharacterOut; onClose: () 
     await unwrap(
       api.POST("/api/characters/{character_id}/diablerie/ask", { params: { path: { character_id: character.id } }, body: { committed_on: when, note } }),
     );
-    onClose();
-  });
+  }, [["diablerie", character.id]], { done: onClose });
   return (
     <form
       aria-label="Ask staff about diablerie"

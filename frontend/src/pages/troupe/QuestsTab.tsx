@@ -115,8 +115,7 @@ function RequestCard({ request: r, troupeId, staff }: { request: QuestRequestOut
   const read = useAction(() => unwrap(api.POST("/api/quest-requests/{request_id}/read", path)));
   const answer = useAction(async ({ outcome, words }: { outcome: "not_needed" | "refused" | "done"; words: string }) => {
     await unwrap(api.POST("/api/quest-requests/{request_id}/answer", { ...path, body: { outcome, note: words } }));
-    setAnswering(null);
-  });
+  }, [["quest-requests", troupeId]], { done: () => setAnswering(null) });
   const open = r.status === "new" || r.status === "working";
   const assigned = r.assigned_to_any_narrator ? "any" : (r.assigned_to_user_id ?? "");
 

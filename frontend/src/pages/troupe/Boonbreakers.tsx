@@ -88,8 +88,7 @@ function DeclareForm({ troupeId, characters, onDone }: { troupeId: string; chara
         body: { character_id: characterId, note, refused_boon_id: refused || null },
       }),
     );
-    onDone();
-  });
+  }, [["boonbreakers", troupeId]], { done: onDone });
   return (
     <form
       aria-label="Declare a Boonbreaker"
@@ -239,8 +238,7 @@ function AppealForm({ troupeId, mark, onDone }: { troupeId: string; mark: Boonbr
         body: { to, outcome, note, against: to === "court" ? votes : null, restore: outcome === "granted" ? restore : [] },
       }),
     );
-    onDone();
-  });
+  }, [["boonbreakers", troupeId]], { done: onDone });
   const votesOk = to !== "court" || votes === null || (Number.isInteger(votes) && votes >= 0 && votes <= 13);
   return (
     <form

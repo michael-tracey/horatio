@@ -169,8 +169,7 @@ function AllowanceEditor({ troupeId, splat, data, editing, onClose }: { troupeId
         }),
       );
     }
-    onClose();
-  });
+  }, [["allowances", troupeId]], { done: onClose });
   const ready = amount.trim() !== "" && !Number.isNaN(Number(amount)) && (everyone || !!trait) && detailRatings !== null;
   const kindName = data.action_kinds.find((k) => k.key === actionKind)?.name ?? actionKind;
   const title = start ? `Actions for ${start.who}` : "Add a trait that changes the allowance";

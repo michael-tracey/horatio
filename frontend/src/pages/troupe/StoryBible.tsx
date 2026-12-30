@@ -254,8 +254,7 @@ function Notes({ troupeId, notes }: { troupeId: string; notes: StoryBibleNoteOut
         params: { path: { ...path, note_id: note.id } },
       }),
     );
-    setRemoving(null);
-  });
+  }, [["story-bible", troupeId]], { done: () => setRemoving(null) });
   const ids = notes.map((n) => n.id);
   return (
     <Card
@@ -346,8 +345,7 @@ function NoteEditor({ troupeId, note, onDone }: { troupeId: string; note: StoryB
         }),
       );
     }
-    onDone();
-  });
+  }, [["story-bible", troupeId]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-3"

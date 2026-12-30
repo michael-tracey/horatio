@@ -106,6 +106,17 @@ describe("the shared toast", () => {
     }
   });
 
+  it("goes back to the page when its dialog goes with the row it is in, without closing (#1776)", async () => {
+    const show = setup();
+    const row = document.body.appendChild(document.createElement("div"));
+    const dialog = row.appendChild(document.createElement("dialog"));
+    dialog.setAttribute("open", "");
+    show({ message: "The old bridge removed." });
+    expect(dialog.textContent).toContain("The old bridge removed.");
+    await act(async () => row.remove());
+    expect(screen.getByText("The old bridge removed.").closest("[aria-live]")).not.toBeNull();
+  });
+
   it("does nothing outside a provider", () => {
     function Lone() {
       const toast = useToast();

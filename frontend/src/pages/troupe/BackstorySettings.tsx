@@ -187,8 +187,7 @@ function QuestionSet({ set, canEdit, sects, first, last }: { set: BackstoryQuest
   );
   const add = useAction(async (body: BackstoryQuestionIn) => {
     await unwrap(api.POST("/api/backstory-sets/{set_id}/questions", { params: { path: { set_id: set.id } }, body }));
-    setAdding(false);
-  });
+  }, [["backstory-settings"]], { done: () => setAdding(false) });
   const live = set.questions.filter((q) => !q.archived);
   const gone = set.questions.length - live.length;
   const listed = archived ? set.questions : live;
@@ -267,8 +266,7 @@ function QuestionRow({ question: q, canEdit, sects, first, last }: { question: B
   const [editing, setEditing] = useState(false);
   const change = useAction(async (body: { question?: BackstoryQuestionIn; archived?: boolean; move?: "up" | "down" }) => {
     await unwrap(api.PATCH("/api/backstory-questions/{question_id}", { params: { path: { question_id: q.id } }, body }));
-    setEditing(false);
-  });
+  }, [["backstory-settings"]], { done: () => setEditing(false) });
   const name = q.title || q.text;
 
   if (editing)

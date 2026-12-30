@@ -548,8 +548,7 @@ function TakeBack({ troupeId, item, onDone }: { troupeId: string; item: Equipmen
         body: { reason },
       }),
     );
-    onDone();
-  });
+  }, [["troupe-equipment", troupeId]], { done: onDone });
   return (
     <form
       aria-label={`Take back ${item.name}`}

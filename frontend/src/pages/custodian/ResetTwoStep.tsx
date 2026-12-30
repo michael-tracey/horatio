@@ -13,8 +13,7 @@ export function ResetTwoStep({ person, onDone }: { person: { id: string; display
   const [reason, setReason] = useState("");
   const reset = useAction(async () => {
     await unwrap(api.POST("/api/two-step/reset/{user_id}", { params: { path: { user_id: person.id } }, body: { reason } }));
-    onDone();
-  }, [["players"]]);
+  }, [["players"]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-3 text-sm"

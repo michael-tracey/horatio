@@ -22,11 +22,16 @@ export function PlayTab({ troupeId }: { troupeId: string }) {
   });
   const [asking, setAsking] = useState(false);
   const [done, setDone] = useState<number | null>(null);
-  const reset = useAction(async () => {
-    const result = await unwrap(api.POST("/api/troupes/{troupe_id}/play/reset", path));
-    setDone(result.reset);
-    setAsking(false);
-  });
+  const reset = useAction(
+    () => unwrap(api.POST("/api/troupes/{troupe_id}/play/reset", path)),
+    [["troupe-play", troupeId]],
+    {
+      done: (result) => {
+        setDone(result.reset);
+        setAsking(false);
+      },
+    },
+  );
 
   const loaded = useLoaded(list);
   if (loaded.instead) return loaded.instead;
