@@ -1,4 +1,4 @@
-import { hashKey, partialMatchKey, useIsMutating, useMutation, useQueries, useQuery, useQueryClient, type Query, type QueryKey } from "@tanstack/react-query";
+import { hashKey, partialMatchKey, useIsMutating, useMutation, useQueries, useQuery, useQueryClient, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, sentFor, unwrap } from "./api/client";
 import type { Me, Preferences } from "./api/types";
@@ -38,12 +38,21 @@ export function useWho(): string | null {
   return last.current;
 }
 
+const signedIn = (client: QueryClient) => client.getQueryData<Me | null>(["me"])?.id ?? null;
+
 /** The id of whoever opened the page, though someone else signs in while it is open: whose what a
- * page saves by itself is, to send with it (`sentFor`), so that it is never saved as theirs (#1791). */
+ * page saves by itself is, to send with it (`sentFor`), so that it is never saved as theirs (#1791),
+ * and whose what it keeps on the device is (#1789). */
 export function useOpener(): string | null {
   const client = useQueryClient();
-  const [who] = useState(() => client.getQueryData<Me | null>(["me"])?.id ?? null);
+  const [who] = useState(() => signedIn(client));
   return who;
+}
+
+/** Whether someone other than `who` is known to be signed in now, in another tab say. */
+export function someoneElse(client: QueryClient, who: string | null): boolean {
+  const now = signedIn(client);
+  return !!who && !!now && now !== who;
 }
 
 /** The forms on screen with changes that going elsewhere in the app would lose, each with
