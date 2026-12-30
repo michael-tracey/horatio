@@ -949,6 +949,7 @@ MESSAGES: dict[str, str] = {
     "house.teacher_added": "{actor} added a teacher rule: {text}",
     "house.teacher_changed": "{actor} changed a teacher rule: {text}",
     "house.teacher_removed": "{actor} removed a teacher rule: {text}",
+    "house.discipline_teachers": "{actor} set teachers for out-of-clan disciplines: {setting}.",
     "house.keyword_added": "{actor} added the downtime keyword {keyword}.",
     "house.keyword_changed": "{actor} changed the downtime keyword {keyword}.",
     "house.keyword_retired": "{actor} retired the downtime keyword {keyword}.",
@@ -958,6 +959,10 @@ MESSAGES: dict[str, str] = {
     "sheet.teacher": "{actor} named {teacher} to teach {character} {name} {rating}.",
     "sheet.teacher_confirmed": "{actor} agreed for {character} to spend Willpower: {what}.",
     "sheet.teacher_refused": "{actor} said no for {character}: {what}.",
+    "sheet.teaching_recorded": (
+        "{actor} recorded {character} {what}, spending {willpower} Willpower."
+    ),
+    "sheet.teaching_ended": "{actor} gave {character} {willpower} Willpower back early: {what}.",
     "house.cost_added": "{actor} priced {what} at {price}.",
     "house.cost_changed": "{actor} changed the price of {what} to {price}.",
     "house.creation_set": "{actor} set the troupe's starting {category}: {text}.",

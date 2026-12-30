@@ -31,7 +31,7 @@ export function TeachingAsks({ characterId }: { characterId: string }) {
             <span className="text-gold">
               <PlayerInLine text={a.what} playerId={a.student_player_id} playerName={a.student_player} />?
             </span>{" "}
-            It costs {willpowerText(a.willpower, a.games)}: rest does not bring it back until then.
+            It costs {willpowerText(a.willpower, a.games, a.months, a.one_by_one)}: rest does not bring it back until then.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button disabled={answer.isPending} onClick={() => answer.mutate({ id: a.id, teach: true })}>

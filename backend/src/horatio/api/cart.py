@@ -100,16 +100,21 @@ class TeacherNeedOut(BaseModel):
     rule: str
     # The rating the teacher must hold.
     rating: int
-    # Willpower the teacher spends, and the games before it returns.
+    # Willpower the teacher spends, and the games and months before it returns.
     willpower: int
     games: int
+    months: int = 0
 
 
 def teacher_need_out(need: teaching.Need | None) -> TeacherNeedOut | None:
     if need is None:
         return None
     return TeacherNeedOut(
-        rule=need.text, rating=need.rating, willpower=need.rule.willpower, games=need.rule.games
+        rule=need.text,
+        rating=need.rating,
+        willpower=need.willpower,
+        games=need.rule.games,
+        months=need.rule.months,
     )
 
 

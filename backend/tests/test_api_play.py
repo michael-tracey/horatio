@@ -511,7 +511,9 @@ def test_only_the_derangement_flaw_shows_of_itself(troupe: Troupe, session: Sess
         assert (found["flaws"], found["temporary"], found["least"]) == ([], [], least), clan
         if clan == "Brujah":
             make_home_troupe_member(session, troupe, character_id)
-            bought = buy(troupe.player, character_id, "disciplines", "Dementation", 1)
+            bought = buy(
+                troupe.player, character_id, "disciplines", "Dementation", 1, teacher="Marcus"
+            )
             assert bought.status_code == 200, bought.text
             assert view(troupe.player, character_id)["derangements"]["flaws"] == []
 

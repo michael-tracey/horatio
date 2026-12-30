@@ -22,8 +22,8 @@ export function useTeacherOptions(characterId: string, bought: Bought | null) {
 }
 
 /**
- * Choosing the teacher for a trait a troupe's teacher rule is about: one of the
- * troupe's characters who hold it at the rating the rule asks, or an NPC named in
+ * Choosing the teacher for an out-of-clan discipline (MET: VtM core p. 112), or a trait
+ * a troupe's teacher rule is about: one of the troupe's characters who can teach it, or an NPC named in
  * words, whom staff approve. Shows nothing when the trait needs no teacher.
  */
 export function TeacherPicker({
@@ -46,7 +46,7 @@ export function TeacherPicker({
   const picked = teacherValue(value);
   return (
     <div className="flex flex-col gap-1.5 rounded border border-gold/40 bg-gold/5 p-2 text-xs">
-      <span className="text-gold">Needs a teacher who holds it at {need.rating} or more.</span>
+      <span className="text-gold">Needs a teacher who holds it {need.in_clan ? "in-clan " : ""}at {need.rating} or more.</span>
       <Select
         aria-label={`Teacher for ${label}`}
         value={picked}
@@ -67,7 +67,7 @@ export function TeacherPicker({
         ))}
         <option value={NPC_TEACHER}>An NPC: name them</option>
       </Select>
-      {need.candidates.length === 0 && <span className="text-mist">No one in the troupe holds it at {need.rating} yet.</span>}
+      {need.candidates.length === 0 && <span className="text-mist">No one in the troupe is known to hold it {need.in_clan ? "in-clan " : ""}at {need.rating} yet.</span>}
       {picked === NPC_TEACHER && (
         <Input
           aria-label={`NPC teaching ${label}`}
@@ -80,7 +80,7 @@ export function TeacherPicker({
       )}
       {picked === NPC_TEACHER && <span className="text-mist">The storytellers approve an NPC teacher.</span>}
       {need.willpower > 0 && picked !== NPC_TEACHER && (
-        <span className="text-mist">Their player confirms spending {willpowerText(need.willpower, need.games)}.</span>
+        <span className="text-mist">Their player confirms spending {willpowerText(need.willpower, need.games, need.months, need.one_by_one)}.</span>
       )}
     </div>
   );

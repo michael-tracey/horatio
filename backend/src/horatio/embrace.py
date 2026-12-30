@@ -1297,18 +1297,28 @@ def buys_back_into_debt(
     """Whether raising a discipline is buying back dots the character's Embrace took,
     which the Storyteller let be bought into XP debt (p. 298): no higher than it was,
     and with the purchases of lost disciplines since, no more than 2 dots in all."""
+    return buys_back(db, character, category, name, from_rating, to_rating, into_debt=True)
+
+
+def buys_back(
+    db: Session,
+    character: Character,
+    category: str,
+    name: str,
+    from_rating: int,
+    to_rating: int,
+    *,
+    into_debt: bool = False,
+) -> bool:
+    """Whether raising a discipline is buying back dots the character's Embrace took, no
+    higher than it was and no more than 2 dots in all, which needs no teacher (p. 298);
+    `into_debt`, only where the Storyteller let them be bought into XP debt."""
     if category != "disciplines" or to_rating <= from_rating:
         return False
-    found = db.scalar(
-        select(Embrace)
-        .where(
-            Embrace.character_id == character.id,
-            Embrace.result == "vampire",
-            Embrace.buy_back_into_debt.is_(True),
-        )
-        .order_by(Embrace.id.desc())
-        .limit(1)
-    )
+    query = select(Embrace).where(Embrace.character_id == character.id, Embrace.result == "vampire")
+    if into_debt:
+        query = query.where(Embrace.buy_back_into_debt.is_(True))
+    found = db.scalar(query.order_by(Embrace.id.desc()).limit(1))
     if found is None:
         return False
     lost = {d["name"]: d["rating"] for d in found.outcome.get("lost", [])}

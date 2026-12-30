@@ -43,21 +43,27 @@ class TeacherRule(Record):
     # Willpower the teacher spends, and the games they attend before it returns.
     willpower: Mapped[int] = mapped_column(default=0, server_default="0")
     games: Mapped[int] = mapped_column(default=0, server_default="0")
+    # The calendar months that must pass as well as the games.
+    months: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class Teaching(Record):
-    """One purchase a teacher rule asked a teacher for: who teaches it, and the
-    teacher's Willpower, from asked to spent (or refused, or given back)."""
+    """One purchase a teacher was asked for, by a teacher rule or the book's own for
+    out-of-clan disciplines: who teaches it, and the teacher's Willpower, from asked to
+    spent (or refused, or given back). Or teaching staff recorded by hand (#1713)."""
 
     __tablename__ = "teachings"
     __table_args__ = (
         CheckConstraint(
-            "status in ('not_needed', 'asked', 'spent', 'refused', 'given_back')", name="status"
+            "status in ('not_needed', 'asked', 'spent', 'refused', 'given_back', 'ended')",
+            name="status",
         ),
     )
 
-    # The student, and the troupe whose rule it was.
-    character_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("characters.id"), index=True)
+    # The student, and the troupe whose rule it was. Null for a student staff know only
+    # by `student_name`, in teaching they recorded by hand.
+    character_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("characters.id"), index=True)
+    student_name: Mapped[str] = mapped_column(default="", server_default="")
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"))
     # The purchase waiting on the home troupe; null when there was none to wait on.
     approval_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("approvals.id"), unique=True)
@@ -71,15 +77,20 @@ class Teaching(Record):
     teacher_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("characters.id"), index=True)
     teacher_name: Mapped[str]
     # What the rule asked when it was bought: downtime actions, and the teacher's
-    # Willpower and the games before it returns.
+    # Willpower and the games and months before it returns, all together or
+    # (`one_by_one`, as the book has it) each after the one before.
     actions: Mapped[int] = mapped_column(default=0, server_default="0")
     willpower: Mapped[int] = mapped_column(default=0, server_default="0")
     games: Mapped[int] = mapped_column(default=0, server_default="0")
+    months: Mapped[int] = mapped_column(default=0, server_default="0")
+    one_by_one: Mapped[bool] = mapped_column(default=False, server_default="false")
     # not_needed (no Willpower, or an NPC known only by name), asked (waiting on the
-    # teacher's player), spent, refused, or given_back (the purchase was not made).
+    # teacher's player), spent, refused, given_back (the purchase was not made), or
+    # ended (staff gave the Willpower back early, at `ended_at`).
     status: Mapped[str] = mapped_column(default="not_needed", server_default="not_needed")
     answered_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     # When the Willpower was spent, and the Play View game and tap it was spent in.
     spent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     spent_game_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("play_games.id"))
     tap_id: Mapped[uuid.UUID | None]
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

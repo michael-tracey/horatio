@@ -19,6 +19,7 @@ import { later, sayable, summary, toSend, type FreePick } from "./freeChoices";
 import { rulesLink } from "../rules/rulesBrowser";
 import { ruleLink } from "../troupe/writtenRules";
 import { rulesTroupe } from "./rules";
+import { useTeacherOptions } from "./TeacherPicker";
 import { applyFilter, byKind, countOf, filterChoices, quickPicks } from "./traitFilter";
 import { CategoryMark, HouseWording } from "../../components/TroupeChange";
 import { bookSummary } from "../../houseWording";
@@ -153,7 +154,9 @@ export function AddTraitPanel({
   const offers = loaded.data ?? [];
   // Not added until they are known, or it would go in with none chosen (#576).
   const choicesKnown = loaded.data !== undefined;
-  const body = { category, name, detail, rating: cat?.rated ? (fixed ?? rating) : null, teacher: asksTeacher ? teacher : "" };
+  // One the rules ask for is chosen in the cart, where every way of buying dots meets.
+  const learned = useTeacherOptions(character.id, asksTeacher && trait && !asking && rating >= 1 ? { category, name, detail: "", rating, current: 0 } : null);
+  const body = { category, name, detail, rating: cat?.rated ? (fixed ?? rating) : null, teacher: asksTeacher && learned.data === null ? teacher : "" };
   const priced = !!trait && !!cat?.rated && !asking && (body.rating ?? 0) >= 1;
   const quote = useQuote(character.id, priced, body);
   // The chosen trait's form, under the box, is brought into view: on a phone it can be below the screen.
@@ -379,7 +382,8 @@ export function AddTraitPanel({
               />
             </Field>
           )}
-          {asksTeacher && (
+          {asksTeacher && learned.data && <p className="text-xs text-mist">It is out of clan, so it needs a teacher: choose one in the cart.</p>}
+          {asksTeacher && learned.data === null && (
             <Field label="Teacher" hint="Out-of-clan powers need a teacher who has them in-clan.">
               <Input value={teacher} onChange={(e) => setTeacher(e.target.value)} />
             </Field>

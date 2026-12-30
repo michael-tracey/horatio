@@ -465,12 +465,17 @@ const SETTING_DEFS = {
   teacherRules: {
     title: "Teachers",
     about:
-      "Discipline dots need a teacher by the book. Rules here ask one for other traits too. A player buying a matching trait picks a teacher from the troupe's characters who qualify, or names an NPC for you to approve, and the purchase waits on the Approvals tab.",
+      "Out-of-clan discipline dots need a teacher by the book, who spends Willpower. Rules here ask one for other traits too. A player buying a matching trait picks a teacher from the troupe's characters who qualify, or names an NPC for you to approve, and the purchase waits on the Approvals tab.",
     section: "advancement",
+    columns: ["discipline_teachers", "discipline_teacher_games", "discipline_teacher_months"],
     rows: ["teacher_rule"],
     basis: "book",
-    was: "disciplines only",
-    value: houseRules(["teacher_rule"], "rule"),
+    was: "out-of-clan disciplines only, each Willpower back after 2 games or a month",
+    value: (d) => {
+      const rules = rowCount(d, ["teacher_rule"]);
+      const more = rules ? `, and ${plural(rules, "rule")}` : "";
+      return `${d.troupe.discipline_teachers ? "Out-of-clan disciplines" : "Off for disciplines"}${more}`;
+    },
     // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
     shown: running,
   },

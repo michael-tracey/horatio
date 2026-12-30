@@ -108,6 +108,8 @@ OTHER_VALUES: dict[str, Any] = {
     "allowed_sects": ["Camarilla"],
     "session_xp": 9,
     "downtime_xp": 9,
+    "discipline_teacher_games": 5,
+    "discipline_teacher_months": 7,
     "starting_xp": 45,
     "catch_up_gap": 77,
     "catch_up_extra": "double",

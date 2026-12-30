@@ -27,6 +27,8 @@ export type Draft = {
   actions: number;
   willpower: number;
   games: number;
+  /** Calendar months that must pass as well, whichever is longer. */
+  months: number;
 };
 
 export const EMPTY: Draft = {
@@ -43,6 +45,7 @@ export const EMPTY: Draft = {
   actions: 0,
   willpower: 0,
   games: 2,
+  months: 0,
 };
 
 /** Rules troupes asked for (issue #440), to start one from. */
@@ -96,6 +99,7 @@ export function toBody(draft: Draft): { body: TeacherRuleIn } | { problem: strin
       actions: draft.actions,
       willpower: draft.willpower,
       games: draft.willpower > 0 ? draft.games : 0,
+      months: draft.willpower > 0 ? draft.months : 0,
     },
   };
 }
@@ -126,6 +130,7 @@ export function draftOf(rule: TeacherRuleOut): Draft | null {
     actions: rule.actions ?? 0,
     willpower: rule.willpower ?? 0,
     games: rule.games || 2,
+    months: rule.months ?? 0,
   };
 }
 
@@ -149,7 +154,17 @@ export function ruleAbout(rule: Pick<TeacherRuleBriefOut, "category" | "names" |
   return !rule.name_prefix || name.startsWith(rule.name_prefix);
 }
 
-/** What the teacher's Willpower costs, in words: "1 Willpower, back after 2 games". */
-export function willpowerText(willpower: number, games: number): string {
-  return `${willpower} Willpower, back after ${games} ${games === 1 ? "game" : "games"}`;
+/** How long the teacher's Willpower is out: "after 2 games", "after 2 games or a month, whichever is longer". */
+export function waitText(games: number, months = 0): string {
+  const g = `${games} ${games === 1 ? "game" : "games"}`;
+  const m = months === 1 ? "a month" : `${months} months`;
+  if (!months) return `after ${g}`;
+  return games ? `after ${g} or ${m}, whichever is longer` : `after ${m}`;
+}
+
+/** What teaching costs the teacher, in words: "1 Willpower, back after 2 games", or "3 Willpower,
+ * back one at a time, each after 2 games or a month, whichever is longer". */
+export function willpowerText(willpower: number, games: number, months = 0, oneByOne = false): string {
+  const each = oneByOne && willpower > 1 ? "one at a time, each " : "";
+  return `${willpower} Willpower, back ${each}${waitText(games, months)}`;
 }

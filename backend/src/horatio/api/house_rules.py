@@ -1031,6 +1031,32 @@ def set_rare_disciplines(
     return troupe_out(db, user, troupe)
 
 
+class DisciplineTeachersIn(BaseModel):
+    # Out-of-clan discipline dots need a teacher, who spends 1 Willpower for each power
+    # (MET: VtM core p. 112).
+    on: bool
+    # The games the teacher attends, and the calendar months that pass, before each
+    # returns: whichever is longer.
+    games: int = Field(ge=0, le=12)
+    months: int = Field(ge=0, le=12)
+
+
+@router.put("/discipline-teachers")
+def set_discipline_teachers(
+    troupe_id: uuid.UUID, body: DisciplineTeachersIn, db: DbSession, user: CurrentUser
+) -> TroupeOut:
+    """Switch the teachers of out-of-clan disciplines on or off, and set how long their
+    Willpower stays out. What is asked or out already keeps the wait it had."""
+    from horatio import teaching  # imports this module
+
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_HOUSE_RULES)
+    teaching.set_discipline_teachers(
+        db, user, troupe, on=body.on, games=body.games, months=body.months
+    )
+    db.commit()
+    return troupe_out(db, user, troupe)
+
+
 class NpcSpecializationsIn(BaseModel):
     # The troupe's NPCs choose specialisations from its lists, as its player characters
     # do; off, staff may also name their own (#1360).
@@ -1805,10 +1831,12 @@ def own_checks(db: DbSession, troupe: Troupe) -> list[HouseCheckOut]:
 
 
 def teacher_rules(db: DbSession, troupe: Troupe) -> list[str]:
-    """The troupe's teacher rules its rules can use, in plain words."""
+    """The troupe's teacher rules its rules can use, in plain words, after how it plays
+    the book's for disciplines where that differs."""
     from horatio import teaching  # imports this module
 
-    found: list[str] = []
+    book = teaching.discipline_text(troupe)
+    found: list[str] = [book] if book else []
     for row in teaching.rule_rows(db, troupe.id):
         data = teaching.rule_data(row)
         if teaching.problem_of(db, troupe, data) is None:

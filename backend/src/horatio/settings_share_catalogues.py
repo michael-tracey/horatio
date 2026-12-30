@@ -371,6 +371,7 @@ def teacher_item(row: TeacherRule) -> TeacherRuleItem:
         actions=data.actions,
         willpower=data.willpower,
         games=data.games,
+        months=data.months,
     )
 
 
@@ -417,6 +418,7 @@ class TeacherRuleKind(Kind[TeacherRuleItem]):
                 actions=item.actions,
                 willpower=item.willpower,
                 games=item.games if item.willpower else 0,
+                months=item.months if item.willpower else 0,
             ),
         )
 

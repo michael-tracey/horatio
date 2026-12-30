@@ -12,6 +12,7 @@ import { PrintAndBadge } from "./Badge";
 import { NpcPicks } from "./NpcPicks";
 import { NpcNumbersCard } from "../troupe/NpcNumbers";
 import { ConditionsCard } from "../../components/Conditions";
+import { TeachingCard } from "../../components/TeachingCard";
 import { DomitorCard } from "./Domitor";
 import { FreeChoicesRow } from "./FreeChoices";
 import { ChoiceSelect } from "./ChoiceSelect";
@@ -161,6 +162,7 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
         {/* Only the troupe's staff see an NPC, and they all print its badge. */}
         <PrintAndBadge character={character} />
         <ConditionsCard characterId={character.id} name={character.name} />
+        <TeachingCard characterId={character.id} name={character.name} />
         <Card title="Worth">
           <p className="font-display text-3xl text-gold">{tally.data?.total ?? "…"} XP</p>
           <p className="mt-1 text-xs text-mist">What this build would cost a player character here. Starting traits and creation picks are free.</p>
