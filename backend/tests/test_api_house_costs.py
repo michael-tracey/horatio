@@ -139,8 +139,9 @@ def test_conditions_on_in_clan_and_clan_for_one_trait(troupe: Troupe, session: S
         rate=1,
     )
     assert clan_price.status_code == 201, clan_price.text
+    # In the order the database keeps them, as every later read has them.
     assert clan_price.json()["condition_text"] == (
-        "Brujah clan, Generation background 2 or more and 3 or less"
+        "Generation background 2 or more and 3 or less, Brujah clan"
     )
     # As specific as the book's out-of-clan prices, so the troupe's wins.
     out_of_clan = add(

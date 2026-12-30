@@ -829,7 +829,10 @@ def kept_rules(session: Session, splat: str, troupe_id: uuid.UUID | None) -> Tro
         if found is not None and found[0] == version:
             kept.move_to_end(key)
             return found[1]
-    rules = load_troupe_rules(session, splat, troupe_id)
+    # Read afresh, in the same transaction: a row this session loaded before someone
+    # else's change keeps the old, which would be kept here as the new version's (#1775).
+    with Session(bind=session.connection(), join_transaction_mode="rollback_only") as fresh:
+        rules = load_troupe_rules(fresh, splat, troupe_id)
     with kept_lock:
         kept[key] = (version, rules)
         kept.move_to_end(key)

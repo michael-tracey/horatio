@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from sqlalchemy import event, text, update
+from sqlalchemy import Connection, event, text, update
 from sqlalchemy.orm import Session
 
 from horatio.api import (
@@ -37,6 +37,7 @@ from horatio.rules.store import (
     add_house_rule,
     change_house_action_kind,
     forget_rules,
+    kept,
     load_troupe_rules,
     read_troupe_rules,
     rules_version,
@@ -124,6 +125,32 @@ def test_a_change_rolled_back_is_never_read(troupe: Troupe, session: Session) ->
     after = read(session, ids(troupe))
     assert after.house_rules == []
     assert after == before
+
+
+def test_rules_read_with_a_row_from_before_a_change_are_not_kept_as_after_it(
+    troupe: Troupe, session: Session, connection: Connection
+) -> None:
+    """A request that had its troupe before someone else's change, and reads the rules
+    after it, reads them as they are now: they are kept under the new version, for
+    everyone (#1775)."""
+    with Session(bind=connection, join_transaction_mode="rollback_only") as asked_before:
+        held = asked_before.get_one(TroupeRow, ids(troupe))
+        assert held.status_ban_clans == {}
+        saved = troupe.storyteller.client.put(
+            f"/troupes/{troupe.id}/status-ban-clans",
+            json={"key": "pillar_clans", "clans": ["Gangrel", "Ventrue"]},
+        )
+        assert saved.status_code == 200, saved.text
+        # As when it asks before the one who saved has read the rules again.
+        kept.clear()
+        read_troupe_rules(asked_before, "vampire", ids(troupe))
+
+    # The tests' requests share a session: the next one reads the rules as a new one would.
+    forget_rules(session)
+    shown = troupe.storyteller.client.get(f"/troupes/{troupe.id}/status-ban-clans").json()
+    ban = next(b for b in shown["bans"] if b["key"] == "pillar_clans")
+    assert ban["clans"] == ["Gangrel", "Ventrue"]
+    assert ban["applies_to"] == "Not Embraced into a pillar clan: Gangrel or Ventrue."
 
 
 def test_the_books_rules_are_read_again_when_they_are_loaded_again(
