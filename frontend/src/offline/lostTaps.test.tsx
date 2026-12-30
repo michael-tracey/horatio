@@ -66,6 +66,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  // Here, so that a test that fails doesn't leave its clipboard to the next.
+  delete (navigator as { clipboard?: unknown }).clipboard;
 });
 
 function Shell(): ReactNode {
@@ -219,7 +221,8 @@ describe("a notepad waiting for a character no longer theirs (#1762)", () => {
     writes();
     open();
     expect(await screen.findByText(/You can no longer open Rosa's Play View, so what you last wrote in its notepad couldn't be saved/)).toBeTruthy();
-    expect(shown()?.value).toBe(WORDS);
+    // The words are in the page a moment before their dialog opens, and only then can they be reached.
+    await waitFor(() => expect(shown()?.value).toBe(WORDS));
     expect(shown()?.readOnly).toBe(true);
     expect(screen.getByText("Copy anything you want to keep, then delete the words. If you only close this, they're shown again the next time you open Horatio.")).toBeTruthy();
     await press("Copy the words");
@@ -229,7 +232,6 @@ describe("a notepad waiting for a character no longer theirs (#1762)", () => {
     await press("Delete the words from this device");
     expect(shown()).toBeNull();
     expect(JSON.stringify({ ...localStorage })).not.toContain("Rosa");
-    delete (navigator as { clipboard?: unknown }).clipboard;
   });
 
   it("says to copy by hand where the browser won't", async () => {
