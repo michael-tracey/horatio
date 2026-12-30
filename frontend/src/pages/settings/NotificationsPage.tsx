@@ -543,6 +543,14 @@ function TimeField({ label, value, onSave }: { label: string; value: string; onS
     timer.current = setTimeout(() => save.current(text), 1500);
     return () => clearTimeout(timer.current);
   }, [text, value]);
+  // Leaving with the cursor still in it saves it too (#1748).
+  const leave = useRef(done);
+  useEffect(() => {
+    leave.current = () => {
+      if (/^\d\d:\d\d$/.test(text) && text !== value) onSave(text);
+    };
+  });
+  useEffect(() => () => leave.current(), []);
   return (
     <Input
       type="time"

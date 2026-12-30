@@ -8,7 +8,8 @@ import { ClanWeakness } from "../../../components/ClanWeakness";
 import { toName, WeaknessDetailField } from "../WeaknessDetail";
 import { Dialog } from "../../../components/Dialog";
 import { Button, Card, ErrorText, Field, Input, Loading, Notice, Textarea } from "../../../components/ui";
-import { useAction, useRatingRefusals, useRefusals, useUnavailable } from "../../../hooks";
+import { useSaves } from "../../../savesItself";
+import { useAction, useLeaveWarning, useRatingRefusals, useRefusals, useUnavailable } from "../../../hooks";
 import { BuildFor } from "../BuildFor";
 import { useCart } from "../cart";
 import { editsForPlayer } from "../sheetAccess";
@@ -564,9 +565,13 @@ function StepView({
     client.setQueryData(["creation", character.id], theirs);
     await client.invalidateQueries({ queryKey: ["sheet", character.id] });
   };
-  const save = useAction(async () => {
+  const saves = useSaves<string>();
+  /** What is tapped here, as one edit: to know whether it is on its way. */
+  const tapped = JSON.stringify(step.categories.map((c) => [picks[c] ?? {}, trimmed(c)]));
+  /** Send what has changed, if anything has. */
+  const begin = () => {
     const sent = changed.map((c) => [c, picks[c] ?? {}, trimmed(c)] as const);
-    if (!sent.length) return needs;
+    if (!sent.length) return null;
     setAnswered(false);
     const saveAll = async () => {
       let now: CreationOut | undefined;
@@ -585,6 +590,12 @@ function StepView({
     };
     const saving = queue.current.then(saveAll);
     queue.current = saving.catch(() => undefined);
+    saves.sending(tapped, saving);
+    return { sent, saving };
+  };
+  const save = useAction(async (begun: ReturnType<typeof begin>) => {
+    if (!begun) return needs;
+    const { sent, saving } = begun;
     const now = await saving;
     synced.current = {
       picks: { ...synced.current.picks, ...Object.fromEntries(sent.map(([c, p]) => [c, p])) },
@@ -606,7 +617,7 @@ function StepView({
     if (twice) return;
     // Nothing to save: what the step needs is shown already, so there is nothing to wait for.
     if (!changed.length) return forward && needs.length ? undefined : to?.();
-    save.mutate(undefined, { onSuccess: (left) => (forward && left.length ? undefined : to?.()) });
+    save.mutate(begin(), { onSuccess: (left) => (forward && left.length ? undefined : to?.()) });
   };
 
   // Each step saves itself a moment after the last tap, as Concept does, and on being
@@ -619,7 +630,7 @@ function StepView({
       return seen.has(one) || !seen.add(one);
     });
   });
-  const draft = JSON.stringify(step.categories.map((c) => [picks[c] ?? {}, trimmed(c)])) + savedKey;
+  const draft = tapped + savedKey;
   // A draft already tried against these saved picks (refused, or saved as something
   // else) is not sent again until it or they change.
   const tried = useRef("");
@@ -629,18 +640,30 @@ function StepView({
     if (!ready || saving || tried.current === draft) return;
     const timer = setTimeout(() => {
       tried.current = draft;
-      send(undefined);
+      send(latest.current.begin());
     }, AUTOSAVE_AFTER);
     return () => clearTimeout(timer);
   }, [ready, saving, draft, send]);
+  const unsent = () => step.categories.filter((c) => differs(picks[c] ?? {}, details[c] ?? {}, synced.current.picks[c] ?? {}, synced.current.details[c] ?? {}));
   const leaving = useRef<(how: "hidden" | "gone" | "closing") => void>(undefined);
   leaving.current = (how) => {
-    const dirty = step.categories.filter((c) => differs(picks[c] ?? {}, details[c] ?? {}, synced.current.picks[c] ?? {}, synced.current.details[c] ?? {}));
+    const dirty = unsent();
     if (!dirty.length || clash) return;
     // A page being closed has no time for one save after another.
     if (how === "closing") for (const c of dirty) put(c, saving ? null : asSent(base.current.picks[c], base.current.details[c])).catch(() => undefined);
-    else if (how === "gone" || !saving) send(undefined);
+    else if ((how === "gone" && !saves.onItsWay(tapped)) || !saving) send(begin());
   };
+  const latest = useRef({ begin, clash, tapped, unsent });
+  latest.current = { begin, clash, tapped, unsent };
+  // Leaving in the app saves first, and asks when that can't be done (#1748). Closing the tab
+  // sends what is left (above), so it doesn't ask.
+  const beforeLeaving = async () =>
+    !latest.current.clash &&
+    (await saves.toLeave(
+      () => (latest.current.unsent().length ? latest.current.tapped : null),
+      () => !saves.onItsWay(latest.current.tapped) && send(latest.current.begin()),
+    ));
+  useLeaveWarning(changed.length > 0, { inApp: true, closing: false, saved: beforeLeaving });
   useEffect(() => {
     const hidden = () => document.visibilityState === "hidden" && leaving.current?.("hidden");
     const closing = () => leaving.current?.("closing");
@@ -666,7 +689,7 @@ function StepView({
   useEffect(() => {
     if (!inClanTaken || inClanTaken === triedSaving.current || save.isPending || twice) return;
     triedSaving.current = inClanTaken;
-    save.mutate(undefined);
+    save.mutate(begin());
   }, [inClanTaken, save, twice]);
   const heldMerit = (name: string) => sheet.traits.some((t) => t.category === "merits" && t.name === name && (t.rating ?? 0) > 0);
   const inClanUnder =

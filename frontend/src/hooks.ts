@@ -63,7 +63,7 @@ export function asksBeforeLeaving({
 }
 
 /** Ask before leaving the page while `active`: there are changes not yet saved.
- * Closing the tab or reloading asks with the browser's own question. Going to
+ * Closing the tab or reloading asks with the browser's own question, unless `closing` is off. Going to
  * another page in the app asks too, with LeaveGuard's dialog, when `inApp`: a form
  * saved with its button loses its changes when it goes. One that saves itself
  * saves as it goes, so it asks in the app only while its last save failed; or with `saved`,
@@ -71,14 +71,17 @@ export function asksBeforeLeaving({
  * asks only if it can't be (#1740). A page whose
  * address says in its ?query what the form is for (a reply, which letter: #1670) names it
  * in `query`: a change to it starts the form again, so it asks as another page does. */
-export function useLeaveWarning(active: boolean, { inApp = false, query, saved }: { inApp?: boolean; query?: string; saved?: () => Promise<boolean> } = {}) {
+export function useLeaveWarning(
+  active: boolean,
+  { inApp = false, closing = true, query, saved }: { inApp?: boolean; closing?: boolean; query?: string; saved?: () => Promise<boolean> } = {},
+) {
   const save = useRef(saved);
   useEffect(() => {
     save.current = saved;
   });
   const savesItself = !!saved;
   useEffect(() => {
-    if (!active) return;
+    if (!active || !closing) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";

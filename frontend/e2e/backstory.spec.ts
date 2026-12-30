@@ -198,6 +198,22 @@ test("a player writes a backstory in the formatted editor: it saves as a draft, 
   await expect.poll(async () => (await stored(p, id)).draft?.text).toBe(`${markdown} in the docks`);
   await expect(p.getByText(/^Saved \d/)).toBeVisible();
 
+  // A signal that is lost before the page has heard: the draft is tried as she leaves, so it asks (#1748).
+  const drafts = "**/backstory/draft";
+  await p.route(drafts, (route) => route.abort("internetdisconnected"));
+  await p.keyboard.type("!");
+  await p.getByRole("link", { name: "Horatio", exact: true }).click();
+  const leaving = p.getByRole("dialog", { name: "Leave this page?" });
+  await expect(leaving).toBeVisible();
+  await leaving.getByRole("button", { name: "Cancel" }).click();
+  await expect(editor).toContainText("I hid in the docks!");
+  await p.unroute(drafts);
+  await editor.getByText("I hid").click();
+  await p.keyboard.press("End");
+  await p.keyboard.press("Backspace");
+  await expect.poll(async () => (await stored(p, id)).draft?.text).toBe(`${markdown} in the docks`);
+  await expect(p.getByText(/^Saved \d/)).toBeVisible();
+
   // The Markdown view shows the same writing, for those who prefer it.
   await p.getByRole("radio", { name: "Markdown", exact: true }).click();
   await expect(p.getByLabel("Your backstory, in Markdown")).toHaveValue(`${markdown} in the docks`);

@@ -23,6 +23,8 @@ from horatio.models import (
 )
 from horatio.models import Troupe as TroupeRow
 from tests.api_helpers import PASSWORD, Person, Troupe, new_character, sign_up, switch_on
+from tests.test_api_character_moves import moved, named, sent
+from tests.test_api_downtimes import new_cycle, open_cycle
 from tests.test_api_email_changes import token_of
 from tests.test_api_play import send, tap
 from tests.test_api_renames import at_home, other_troupe, summaries, troupe_log, visit
@@ -669,3 +671,25 @@ def test_the_preview_lists_what_moves(troupe: Troupe, twin: Person) -> None:
     ]
     assert body["handles"] == [twin.handle]
     assert body["refusals"] == []
+
+
+def test_past_downtimes_read_as_the_staying_accounts(
+    troupe: Troupe, twin: Person, client_for: Callable[[], TestClient]
+) -> None:
+    """The same person played them: none is put down to the account merged away (#1731)."""
+    agnes = at_home(troupe)
+    first = open_cycle(troupe, new_cycle(troupe))
+    sent(troupe.player, agnes)
+    assert named(troupe, first) == [troupe.player.handle]
+
+    merged(troupe, twin, troupe.player)
+    assert named(troupe, first) == [twin.handle]
+
+    # Still theirs once the character passes to someone else, and that one's accounts
+    # are merged, or theirs again.
+    heir = sign_up(client_for, "heir")
+    moved(troupe, agnes, heir)
+    assert named(troupe, first) == [twin.handle]
+    again = sign_up(client_for, "again")
+    merged(troupe, again, twin)
+    assert named(troupe, first) == [again.handle]

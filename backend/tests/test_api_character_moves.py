@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -9,8 +10,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio.models import AuditEvent, Character
+from horatio.models import AuditEvent, Character, CycleParticipant
 from tests.api_helpers import Person, Troupe, new_character, sign_up
+from tests.test_api_downtimes import my_downtime, new_cycle, open_cycle, question_id, save
+from tests.test_api_game_xp import submit
+from tests.test_api_npc_downtimes import participants
 from tests.test_api_play import send, tap
 from tests.test_api_renames import (
     at_home,
@@ -291,3 +295,103 @@ def test_open_requests_stay_open_and_the_new_player_can_withdraw_them(
     assert troupe.player.client.delete(f"/characters/{agnes}/home-troupe").status_code == 404
     withdrawn = heir.client.delete(f"/characters/{agnes}/home-troupe")
     assert withdrawn.status_code == 204, withdrawn.text
+
+
+# --- its past downtimes (#1731) ---------------------------------------------------------------
+
+
+def write(person: Person, character_id: str, body: str) -> None:
+    form = my_downtime(person, character_id).json()
+    action = question_id(form, "Downtime action")
+    saved = save(person, character_id, [{"question_id": action, "body": body}])
+    assert saved.is_success, saved.text
+
+
+def sent(person: Person, character_id: str, body: str = "Watch the docks") -> None:
+    write(person, character_id, body)
+    assert submit(person, character_id).status_code == 200
+
+
+def close(troupe: Troupe, cycle: dict[str, Any]) -> None:
+    closed = troupe.storyteller.client.post(f"/cycles/{cycle['id']}/close", json={})
+    assert closed.status_code == 200, closed.text
+
+
+def named(troupe: Troupe, cycle: dict[str, Any]) -> list[str]:
+    """Whom staff see Agnes's downtime of the cycle as played by."""
+    return [p["handle"] for p in participants(troupe, cycle)["Agnes Moreau"]["players"]]
+
+
+def test_past_downtimes_still_name_who_played_them(
+    troupe: Troupe, heir: Person, client_for: Callable[[], TestClient]
+) -> None:
+    agnes = at_home(troupe)
+    third = sign_up(client_for, "third")
+    first = open_cycle(troupe, new_cycle(troupe))
+    sent(troupe.player, agnes)
+    close(troupe, first)
+    # Under way, and not sent, as it passes to its new player, who sends it.
+    second = open_cycle(troupe, new_cycle(troupe))
+    write(troupe.player, agnes, "Half an idea")
+
+    moved(troupe, agnes, heir)
+
+    assert named(troupe, first) == [troupe.player.handle]
+    assert named(troupe, second) == [heir.handle]
+    assert my_downtime(troupe.player, agnes).status_code == 404
+    assert my_downtime(heir, agnes).status_code == 200
+    sent(heir, agnes)
+    close(troupe, second)
+    third_cycle = open_cycle(troupe, new_cycle(troupe))
+
+    # Passed on again, each keeps their own.
+    moved(troupe, agnes, third)
+    assert named(troupe, first) == [troupe.player.handle]
+    assert named(troupe, second) == [heir.handle]
+    assert named(troupe, third_cycle) == [third.handle]
+
+
+def test_a_cycle_over_that_was_never_sent_names_who_had_the_character_then(
+    troupe: Troupe, heir: Person
+) -> None:
+    agnes = at_home(troupe)
+    cycle = open_cycle(troupe, new_cycle(troupe))
+    close(troupe, cycle)
+    moved(troupe, agnes, heir)
+    assert named(troupe, cycle) == [troupe.player.handle]
+
+
+def test_a_downtime_sent_again_by_the_new_player_is_theirs(troupe: Troupe, heir: Person) -> None:
+    agnes = at_home(troupe)
+    cycle = open_cycle(troupe, new_cycle(troupe))
+    sent(troupe.player, agnes)
+    moved(troupe, agnes, heir)
+    assert named(troupe, cycle) == [troupe.player.handle]
+
+    sent(heir, agnes, "Leave the docks alone")
+    assert named(troupe, cycle) == [heir.handle]
+
+
+def test_downtimes_of_an_npc_given_to_a_player_are_not_put_down_to_them(
+    troupe: Troupe, heir: Person
+) -> None:
+    """Sent before the character was theirs: nobody is named as playing it then."""
+    agnes = at_home(troupe)
+    cycle = open_cycle(troupe, new_cycle(troupe))
+    sent(troupe.player, agnes)
+    troupe.session.add(
+        AuditEvent(
+            action="npc.given",
+            level="notice",
+            character_id=uuid.UUID(agnes),
+            troupe_id=uuid.UUID(troupe.id),
+            created_at=datetime.now(UTC),
+        )
+    )
+    troupe.session.flush()
+    moved(troupe, agnes, heir)
+    row = troupe.session.scalars(
+        select(CycleParticipant).where(CycleParticipant.cycle_id == uuid.UUID(cycle["id"]))
+    ).one()
+    troupe.session.refresh(row)
+    assert row.played_by_id is None

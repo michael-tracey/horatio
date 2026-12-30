@@ -18,6 +18,8 @@ accounts. The custodian picks which one stays, and merges the other into it:
 - its bell messages, the scenes it made, the responses assigned to it and not yet
   written, its troupe requests still waiting, and the blog articles it wrote, with
   any changes waiting on them (horatio.blog);
+- the past downtimes it is named on as who played them
+  (horatio.downtime_players), of characters that have passed to someone else;
 - its handle, and the former handles it still holds, become the staying
   account's former handles, its own held for good, so links and searches still
   find the person.
@@ -67,6 +69,7 @@ from horatio.models import (
     BlogAuthor,
     BlogPost,
     Character,
+    CycleParticipant,
     DiscordNotice,
     EmailChange,
     EmailNotice,
@@ -471,7 +474,8 @@ def merge(db: Session, actor: User, keep: User, other: User, reason: str) -> Pre
     npc_assignments.end_for_person(db, actor, other, "merged", tell=keep.id)
 
     for character, _ in found.characters:
-        character_moves.move(db, actor, character, keep, f"accounts merged ({reason})", tell=False)
+        why = f"accounts merged ({reason})"
+        character_moves.move(db, actor, character, keep, why, tell=False, merging=True)
 
     for staff in found.staff:
         troupe = staff.troupe
@@ -573,6 +577,12 @@ def merge(db: Session, actor: User, keep: User, other: User, reason: str) -> Pre
     # Its Discord messages waiting go with its Discord account, linked to the staying
     # account now (horatio.discord_dms).
     db.execute(delete(DiscordNotice).where(DiscordNotice.user_id == other.id))
+    # Past downtimes marked as played by it read as the staying account's.
+    db.execute(
+        update(CycleParticipant)
+        .where(CycleParticipant.played_by_id == other.id)
+        .values(played_by_id=keep.id)
+    )
     db.execute(update(Scene).where(Scene.created_by_id == other.id).values(created_by_id=keep.id))
     db.execute(
         update(Response)
