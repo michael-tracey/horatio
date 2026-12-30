@@ -158,8 +158,8 @@ export function lostWith(key: QueryKey): "character" | "itself" | null {
 const QUEUE = /^horatio\.play\.[0-9a-f-]{36}$/;
 /** What else the Play View has kept about a character on the device: its reference and
  * equipment (before #502), the modifiers set on it, its notepad not yet saved (#1410),
- * and a feeding under way; and the ticks on a scene's fight a reload left to send (#1597). */
-const CHARACTER_DATA = /^horatio\.(play\.(reference|equipment|modifiers|notepad)\.|(feed|fight)\.[0-9a-f-]{36}$)/;
+ * and a feeding under way; and the ticks on a scene's fight a reload left to send (#1597), and whose waiting taps are (#1747). */
+const CHARACTER_DATA = /^horatio\.(play\.(reference|equipment|modifiers|notepad|taps)\.|(feed|fight)\.[0-9a-f-]{36}$)/;
 
 function keysOf(storage: Storage | undefined): string[] {
   try {
@@ -184,13 +184,35 @@ export function waitingTaps(storage: Storage | undefined = globalThis.localStora
     });
 }
 
-/** Taps the server has, gone from what waits on the device; any made since stay. */
+/** Who made the taps waiting for a character, and its name as they knew it (#1747). */
+export type TapsOf = { who: string; name: string };
+const TAPS_OF = "horatio.play.taps.";
+
+/** Whose the taps waiting for a character are, or null if that wasn't kept. */
+export function tapsOf(characterId: string, storage: Storage | undefined = globalThis.localStorage): TapsOf | null {
+  try {
+    const { who, name } = (JSON.parse(read(storage, TAPS_OF + characterId) ?? "{}") ?? {}) as Partial<TapsOf>;
+    return typeof who === "string" && typeof name === "string" ? { who, name } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kept beside a character's taps while any wait, and gone with the last of them: `null` is none.
+ * What is there stands, as the taps may be from before someone else signed in here. */
+export function rememberTaps(characterId: string, of: TapsOf | null, storage: Storage | undefined = globalThis.localStorage): void {
+  if (!of) write(storage, TAPS_OF + characterId, null);
+  else if (!tapsOf(characterId, storage)) write(storage, TAPS_OF + characterId, JSON.stringify(of));
+}
+
+/** Taps the server has, or never will, gone from what waits on the device; any made since stay. */
 export function dropSent(characterId: string, sent: string[], storage: Storage | undefined = globalThis.localStorage): void {
   const key = `horatio.play.${characterId}`;
   try {
     const parsed: unknown = JSON.parse(storage?.getItem(key) ?? "[]");
     const left = Array.isArray(parsed) ? parsed.filter((t: { id?: string }) => !sent.includes(t?.id ?? "")) : [];
     write(storage, key, left.length ? JSON.stringify(left) : null);
+    if (!left.length) rememberTaps(characterId, null, storage);
   } catch {
     // Nothing readable there.
   }

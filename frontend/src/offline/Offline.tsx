@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { api, ApiError, unwrap } from "../api/client";
 import type { CharacterListOut, Me, TapIn as Tap } from "../api/types";
@@ -8,10 +8,10 @@ import { Button, ErrorText } from "../components/ui";
 import { useDates } from "../dates";
 import { SIGNED_OUT, useMe } from "../hooks";
 import { isNoAnswer, useOnline } from "./connection";
-import { dropSent, keeping, keepsQuery, markAsked, mineOf, setKeeping, setKeptFor, tapsWaiting, waitingTaps, wasAsked, type Keeping } from "./keep";
+import { dropSent, keeping, keepsQuery, markAsked, mineOf, setKeeping, setKeptFor, tapsOf, tapsWaiting, waitingTaps, wasAsked, type Keeping } from "./keep";
 import { notepadSaved, waitingNotepads } from "../pages/play/notepad";
 import { stopPushHere } from "./push";
-import { checkScenes, choicesChanged, dropRestored, forget, heardAnswer, heardRefusal, keptIndex, keptOld, keptSummary, keptVersion, refresh, removeKept, save, saveScenes, scenesTouched, screenLeft, subscribe, type KeptIndex, type KeptSummary } from "./store";
+import { checkScenes, choicesChanged, dropRestored, forget, heardAnswer, heardRefusal, keptIndex, keptOld, keptSummary, keptVersion, refresh, removeKept, save, saveScenes, scenesTouched, screenLeft, subscribe, surelyRefused, type KeptIndex, type KeptSummary } from "./store";
 
 /** This person's choice on this device, kept up to date as it changes. */
 export function useKeepChoice(userId: string | undefined): Keeping | null {
@@ -184,33 +184,68 @@ export function OfflineStrip() {
   );
 }
 
+/** Taps that can never be saved: how many, on which character, by the name the person knew it by. */
+type Lost = { characterId: string; name: string; taps: string[] };
+
 /**
  * Taps left waiting when the Play View closed (the session ended offline, say) go
  * once the person is signed in with a connection, from whatever screen they are on.
  * The server skips a tap it already has, so one sent twice counts once. So does a
  * notepad left unsaved (#1410).
+ *
+ * Gives the dialog that says some couldn't be saved, as their character has left the person's
+ * list (#1747). They go once it is closed, and not before, so closing the app loses nothing unsaid.
  */
-export function useSendWaiting() {
+export function useSendWaiting(): ReactNode {
   const client = useQueryClient();
   const me = useMe();
   const online = useOnline();
-  const signedIn = !!me.data;
+  const id = me.data?.id;
+  const [lost, setLost] = useState<{ who: string; taps: Lost[] } | null>(null);
+  const told = lost && lost.who === id ? lost.taps : [];
   useEffect(() => {
-    if (!signedIn || !online) return;
+    if (!id || !online) return;
     let stopped = false;
-    void (async () => {
+    let busy = false;
+
+    /** The name of a character that has certainly left the person's list, or null: refused both for itself and its Play View. */
+    const leftThem = async (characterId: string): Promise<string | null> => {
+      // As they knew it, before what is kept of it goes (useKeptOnDevice).
+      const known = [...(keptSummary()?.characters ?? []), ...(client.getQueryData<CharacterListOut[]>(["characters"]) ?? [])];
+      const name = tapsOf(characterId)?.name ?? known.find((c) => c.id === characterId)?.name;
+      // Asked of the server itself, not through the app's answers: what is kept of the character can go
+      // from those at any moment, as the list comes without it, and the question with it.
+      const play = () => unwrap(api.GET("/api/characters/{character_id}/play", { params: { path: { character_id: characterId } } }));
+      try {
+        await play();
+        return null;
+      } catch (error) {
+        // Then what is kept of it goes, if anything is (useKeptOnDevice).
+        void client.prefetchQuery({ queryKey: ["play", characterId], queryFn: play });
+        // With no name, there is no knowing that they were this person's taps.
+        if (!name || !(await surelyRefused(id, error))) return null;
+      }
+      const list = await unwrap(api.GET("/api/characters")).catch(() => null);
+      return list && !list.some((c) => c.id === characterId) ? name : null;
+    };
+
+    const send = async () => {
       for (const { characterId, taps } of waitingTaps()) {
         if (stopped) return;
+        // Made by someone else signed in here before: they wait for them.
+        const of = tapsOf(characterId);
+        if (of && of.who !== id) continue;
+        const ids = taps.map((t) => t.id);
+        const say = (now: Lost[]) => setLost((was) => ({ who: id, taps: [...(was?.who === id ? was.taps : []).filter((l) => l.characterId !== characterId), ...now] }));
         try {
           await unwrap(api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: taps as Tap[] } }));
-          dropSent(characterId, taps.map((t) => t.id));
+          dropSent(characterId, ids);
+          say([]);
         } catch (error) {
-          // Left for the Play View, which says what went wrong. Refused, is the character still
-          // theirs? If not, what is kept of it goes (useKeptOnDevice).
-          if (error instanceof ApiError && [403, 404, 410].includes(error.status)) {
-            const path = { params: { path: { character_id: characterId } } };
-            await client.fetchQuery({ queryKey: ["play", characterId], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/play", path)) }).catch(() => undefined);
-          }
+          // Left for the Play View, which says what went wrong, unless there is none for them any more.
+          if (!(error instanceof ApiError && [403, 404, 410].includes(error.status))) continue;
+          const name = await leftThem(characterId);
+          if (name && !stopped) say([{ characterId, name, taps: ids }]);
         }
       }
       for (const { characterId, text } of waitingNotepads()) {
@@ -222,11 +257,45 @@ export function useSendWaiting() {
           // Left for the Pools tab, which says what went wrong.
         }
       }
-    })();
+    };
+    const run = () => {
+      if (busy) return;
+      busy = true;
+      void send().finally(() => {
+        busy = false;
+      });
+    };
+    run();
+    // The list came without a character that has taps waiting: what becomes of them is asked now.
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "success" || event.query.queryKey[0] !== "characters") return;
+      const list = client.getQueryData<CharacterListOut[]>(["characters"]);
+      if (list && waitingTaps().some((w) => tapsOf(w.characterId)?.who === id && !list.some((c) => c.id === w.characterId))) run();
+    });
     return () => {
       stopped = true;
+      unsubscribe();
     };
-  }, [client, signedIn, online]);
+  }, [client, id, online]);
+
+  const read = () => {
+    for (const l of told) dropSent(l.characterId, l.taps);
+    setLost(null);
+  };
+  return (
+    <Dialog title="Taps that couldn't be saved" open={told.length > 0} onClose={read}>
+      <div className="flex flex-col gap-2 text-sm">
+        {told.map((l) => (
+          <p key={l.characterId}>
+            You can no longer open {l.name}&apos;s Play View, so {l.taps.length === 1 ? "1 tap" : `${l.taps.length} taps`} waiting on this device couldn&apos;t be saved.
+          </p>
+        ))}
+      </div>
+      <div className="mt-4">
+        <Button onClick={read}>OK</Button>
+      </div>
+    </Dialog>
+  );
 }
 
 /** Signing out clears what is kept here for the person, asking first if taps haven't been

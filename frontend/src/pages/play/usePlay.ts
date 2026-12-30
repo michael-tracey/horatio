@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
-import type { PlayView } from "../../api/types";
+import type { Me, PlayView } from "../../api/types";
 import { useLoaded } from "../../loaded";
+import { rememberTaps } from "../../offline/keep";
+import { surelyRefused } from "../../offline/store";
 import { afterSending, ITEM, loadQueue, saveQueue, withPending, type makeTap, type Shown, type Tap } from "./tracker";
 import { tapsFor } from "./flaws";
 import { USE } from "../../production";
@@ -54,6 +56,14 @@ export function usePlay(characterId: string) {
   latest.current = queue;
 
   useEffect(() => saveQueue(characterId, queue), [characterId, queue]);
+  // Whose the taps are, and on whom, for as long as any wait: said if they can never be sent (#1747).
+  const who = client.getQueryData<Me | null>(["me"])?.id;
+  const name = loaded.data?.character_name;
+  const none = queue.length === 0;
+  useEffect(() => {
+    if (none) rememberTaps(characterId, null);
+    else if (who && name) rememberTaps(characterId, { who, name });
+  }, [characterId, none, who, name]);
 
   useEffect(() => {
     const up = () => {
@@ -98,6 +108,9 @@ export function usePlay(characterId: string) {
       if (e instanceof ApiError && e.status === 401) {
         // Signed out (the session ended while offline): the taps wait, and go once signed in again.
         setFailed(true);
+      } else if (e instanceof ApiError && e.status === 403 && who && !(await surelyRefused(who, e))) {
+        // Refused for want of two-step sign-in, say, not for the taps (#1747): they wait as well.
+        setFailed(true);
       } else if (e instanceof ApiError && e.status < 500 && e.status !== 408 && e.status !== 429) {
         // The server will never take these; keeping them would block every later tap.
         setQueue((now) => afterSending(now, batch));
@@ -110,7 +123,7 @@ export function usePlay(characterId: string) {
       busy.current = false;
       setSending(false);
     }
-  }, [accept, characterId, client]);
+  }, [accept, characterId, client, who]);
 
   // Send whenever there is something to send, and keep trying while it waits.
   useEffect(() => {
