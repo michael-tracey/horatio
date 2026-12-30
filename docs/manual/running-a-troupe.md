@@ -401,12 +401,29 @@ Every assignment and every removal, whatever caused it, is in the NPC's log and 
 
 ### Making an NPC of a retired character
 
-When a player's character turns villain, or its player can no longer run it, staff can take a copy of it to play as an NPC. Only a retired character can be copied, however it left: Final Death too, as a character believed dead may not be. Its home troupe's storytellers and assistant storytellers can do it, from **⋯ › Make an NPC…** on its row of the Roster (take off the **Is active** filter to see retired characters) or on its own page.
+When a player's character turns villain, or its player can no longer run it, staff can take a copy of it to play as an NPC. Its home troupe's storytellers and assistant storytellers can do it:
+
+- **If it is retired already**, however it left (Final Death too, as a character believed dead may not be): **⋯ › Make an NPC…** on its row of the Roster (take off the **Is active** filter to see retired characters) or on its own page.
+- **If it is still in play**, retire it and make the NPC in one step: **⋯ › Retire and make an NPC…** on its own page. Say why it left, add a note, and choose whether the Who's Who lists it, as its player would. If either part can't be done, neither is. Retiring a character without making an NPC of it stays its player's to do.
+
+What happens:
 
 - The troupe gets a new sheeted NPC named **[NPC] *name***, so it doesn't collide with the original. It has the original's sheet as it stands (clan, sect, disciplines, merits and flaws, backgrounds, Humanity or Path), its sire, backstory and picture.
-- The original stays as it is, retired, in its player's characters. Changing one never changes the other.
-- Its boons, blood bonds, titles, status, equipment, Retainers' records and Who's Who listing stay with the original: give the NPC what it needs by hand. The NPC starts off the Who's Who, with no XP history.
-- Its player isn't told, so a turn to villainy can stay a surprise in play. The NPC's log, the original's log and the troupe log say who made the copy and when; the player's own view of the original's log leaves it out.
+- The original stays retired, in its player's characters. Changing one never changes the other.
+- Its Retainers' records and Who's Who listing stay with the original. The NPC has no XP history, and starts off the Who's Who unless it takes a title.
+
+**What the NPC takes.** Tick what should move from the original to the NPC. All of it is off to start, and what you leave stays with the original. The dialog says what players could notice:
+
+- **Titles**: those it holds in your troupe. A retired character gives up its titles, so this is for one still in play. Everyone sees the name go on holding them, on the Who's Who and in the court history, now with no player named.
+- **Status** and **Equipment**: its player can see that they're gone from their character. A Boonbreaker's mark, and the Disgraced it gave, stay with the original.
+- **Standing boons**: those in your ledger, on either side. The other side and the Harpy see them stand as before.
+- **Blood bonds**: those your troupe keeps, on either side. They neither fade nor end if the original met Final Death, and one already fading is felt again. The other side sees no change.
+
+Players see the name of whoever holds a title, a boon or a bond. So an NPC that takes any of those is named as the original is, without **[NPC]**: go by its **NPC** badge.
+
+**What its player is told.** If you retire it, they're told that you did, and why. They're never told of the NPC, so a turn to villainy can stay a surprise in play. The NPC's log, the original's log and the troupe log say who made the copy, when, and what it took; the player's own view of the original's log leaves it out.
+
+To make the character itself an NPC, leaving its player nothing, ask the custodian to [move it to your troupe](custodian.md#moving-a-character-to-its-troupe-as-an-npc).
 
 ### Archiving or deleting an NPC
 

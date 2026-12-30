@@ -50997,6 +50997,43 @@
         "title": "NpcCopyOut",
         "type": "object"
       },
+      "NpcCopyPreview": {
+        "description": "What the character has that an NPC of it could take: its titles in its home\ntroupe, and how many of the rest.",
+        "properties": {
+          "bonds": {
+            "title": "Bonds",
+            "type": "integer"
+          },
+          "boons": {
+            "title": "Boons",
+            "type": "integer"
+          },
+          "equipment": {
+            "title": "Equipment",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Titles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "titles",
+          "status",
+          "equipment",
+          "boons",
+          "bonds"
+        ],
+        "title": "NpcCopyPreview",
+        "type": "object"
+      },
       "NpcInfluenceOut": {
         "properties": {
           "previous_cycle": {
@@ -66700,6 +66737,60 @@
         "title": "RetainersOut",
         "type": "object"
       },
+      "RetireAsNpcIn": {
+        "properties": {
+          "bonds": {
+            "default": false,
+            "title": "Bonds",
+            "type": "boolean"
+          },
+          "boons": {
+            "default": false,
+            "title": "Boons",
+            "type": "boolean"
+          },
+          "equipment": {
+            "default": false,
+            "title": "Equipment",
+            "type": "boolean"
+          },
+          "listed": {
+            "default": false,
+            "title": "Listed",
+            "type": "boolean"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "final_death",
+              "off_field",
+              "inactive"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "default": false,
+            "title": "Status",
+            "type": "boolean"
+          },
+          "titles": {
+            "default": false,
+            "title": "Titles",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RetireAsNpcIn",
+        "type": "object"
+      },
       "RetiredIn": {
         "properties": {
           "retired": {
@@ -76418,6 +76509,38 @@
           "ids"
         ],
         "title": "TakeBackIn",
+        "type": "object"
+      },
+      "TakenIn": {
+        "description": "What an NPC made of a character takes with it (horatio.npc_carrying): what is\nticked moves to the NPC, and the rest stays.",
+        "properties": {
+          "bonds": {
+            "default": false,
+            "title": "Bonds",
+            "type": "boolean"
+          },
+          "boons": {
+            "default": false,
+            "title": "Boons",
+            "type": "boolean"
+          },
+          "equipment": {
+            "default": false,
+            "title": "Equipment",
+            "type": "boolean"
+          },
+          "status": {
+            "default": false,
+            "title": "Status",
+            "type": "boolean"
+          },
+          "titles": {
+            "default": false,
+            "title": "Titles",
+            "type": "boolean"
+          }
+        },
+        "title": "TakenIn",
         "type": "object"
       },
       "TaleIn": {
@@ -98546,8 +98669,50 @@
       }
     },
     "/api/characters/{character_id}/npc-copy": {
+      "get": {
+        "description": "What an NPC made of the character could take with it, for the running staff of\nits home troupe (horatio.npc_carrying).",
+        "operationId": "npc_copy_preview_api_characters__character_id__npc_copy_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NpcCopyPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Npc Copy Preview",
+        "tags": [
+          "npcs"
+        ]
+      },
       "post": {
-        "description": "Copy a retired player character as a sheeted NPC of its home troupe, named\n\"[NPC] <name>\" (horatio.npc_copies, #764), for the troupe's running staff. The\noriginal stays as it is with its player, who isn't told.",
+        "description": "Copy a retired player character as a sheeted NPC of its home troupe\n(horatio.npc_copies, #764), for the troupe's running staff. What is ticked moves to\nthe NPC; the rest stays with the original and its player, who isn't told.",
         "operationId": "copy_as_npc_api_characters__character_id__npc_copy_post",
         "parameters": [
           {
@@ -98561,6 +98726,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/TakenIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -102735,6 +102917,60 @@
         "summary": "Retire Character",
         "tags": [
           "characters"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/retire-as-npc": {
+      "post": {
+        "description": "Retire an active player character and make an NPC of it, in one step, for the\nrunning staff of its home troupe (horatio.npc_copies, #1712). Its player is told it\nwas retired, by whom and why, and not of the NPC.",
+        "operationId": "retire_as_npc_api_characters__character_id__retire_as_npc_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetireAsNpcIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NpcCopyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire As Npc",
+        "tags": [
+          "npcs"
         ]
       }
     },
