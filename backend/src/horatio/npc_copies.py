@@ -27,6 +27,7 @@ log has the copy for staff, kept out of the player's own view of it
 (horatio.api.character_log), and so do the chronicle's public events.
 """
 
+import uuid
 from collections.abc import Callable
 
 from sqlalchemy import select
@@ -34,7 +35,7 @@ from sqlalchemy.orm import Session
 
 from horatio import audit, leaving, notifications, npc_carrying, pictures, troupe_import
 from horatio import character_backup as backup
-from horatio.models import Character, Troupe, User
+from horatio.models import AuditEvent, Character, Troupe, User
 from horatio.npc_carrying import Ticked
 from horatio.sheets import conflict
 
@@ -42,6 +43,8 @@ PREFIX = "[NPC] "
 
 # The log entry on the original, which its player doesn't see.
 COPIED_AS_NPC = "character.copied_as_npc"
+# And the one on the copy.
+COPIED_FROM = "npc.copied_from_character"
 
 
 # With nothing ticked, the NPC takes only what is copied.
@@ -52,6 +55,16 @@ def copy_name(character: Character, ticked: Ticked = NOTHING) -> str:
     """The copy's name, "[NPC] <name>"; or the name as it is, where what the NPC takes shows it to
     players, who would read there that it is an NPC."""
     return character.name if ticked.shows else PREFIX + character.name
+
+
+def original_id(db: Session, npc: Character) -> uuid.UUID | None:
+    """The character the NPC was copied from, if it was."""
+    found = db.scalar(
+        select(AuditEvent.data["original_id"].astext)
+        .where(AuditEvent.character_id == npc.id, AuditEvent.action == COPIED_FROM)
+        .limit(1)
+    )
+    return uuid.UUID(found) if found else None
 
 
 def refusal(
@@ -182,7 +195,7 @@ def make(
     audit.record(
         db,
         staff,
-        "npc.copied_from_character",
+        COPIED_FROM,
         troupe_id=troupe.id,
         character_id=npc.id,
         original=character.name,

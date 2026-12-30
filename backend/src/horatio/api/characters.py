@@ -19,6 +19,7 @@ from horatio import (
     leaving,
     next_steps,
     npc_archive,
+    npc_copies,
     pictures,
     play_tabs,
     pronouns,
@@ -622,8 +623,17 @@ def domitor_out(db: DbSession, ghoul: Character, user: User) -> DomitorOut | Non
     found = domitors.domitor_info(db, ghoul)
     if found is None:
         return None
+    linked = found.character.id if found.character is not None else None
+    if (
+        found.character is not None
+        and found.character.kind == "npc"
+        and not can_view_character(db, user, found.character)
+    ):
+        # An NPC made of the domitor took its place (horatio.domitors.pass_to): the
+        # ghoul's player isn't told, so their link goes on leading where it did.
+        linked = npc_copies.original_id(db, found.character) or linked
     return DomitorOut(
-        character_id=found.character.id if found.character is not None else None,
+        character_id=linked,
         name=found.name,
         clan=found.clan,
         in_clan=found.in_clan,

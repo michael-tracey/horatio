@@ -417,7 +417,7 @@ What happens:
 - **Titles**: those it holds in your troupe. A retired character gives up its titles, so this is for one still in play. Everyone sees the name go on holding them, on the Who's Who and in the court history, now with no player named.
 - **Status** and **Equipment**: its player can see that they're gone from their character. A Boonbreaker's mark, and the Disgraced it gave, stay with the original.
 - **Standing boons**: those in your ledger, on either side. The other side and the Harpy see them stand as before.
-- **Blood bonds**: those your troupe keeps, on either side. They neither fade nor end if the original met Final Death, and one already fading is felt again. The other side sees no change.
+- **Blood bonds**: those your troupe keeps, on either side. They neither fade nor end if the original met Final Death, and one already fading is felt again. The other side sees no change. A ghoul of your troupe bound to it as its domitor has the NPC as its domitor from then on: its clan and disciplines stay the same, and its player isn't told.
 
 Players see the name of whoever holds a title, a boon or a bond. So an NPC that takes any of those is named as the original is, without **[NPC]**: go by its **NPC** badge.
 
