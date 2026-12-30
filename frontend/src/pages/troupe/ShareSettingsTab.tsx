@@ -323,6 +323,9 @@ function Review({
         },
       }),
     ),
+    // What this page shows of the troupe's settings, under Export.
+    [["settings-share", troupe.id]],
+    { done: onDone },
   );
 
   // Reviewed once loaded, and again after each edit, so each item says where it stands.
@@ -431,7 +434,7 @@ function Review({
           <BackupLink troupe={troupe} /> as a backup, before you import.
         </p>
         <div>
-          <Button disabled={(!total.adds && !total.changes) || apply.isPending || check.isPending} onClick={() => apply.mutate(undefined, { onSuccess: onDone })}>
+          <Button disabled={(!total.adds && !total.changes) || apply.isPending || check.isPending} onClick={() => apply.mutate(undefined)}>
             {apply.isPending ? "Importing…" : "Import"}
           </Button>
         </div>

@@ -47,8 +47,8 @@ function DriveCard({ troupeId, drive }: { troupeId: string; drive: DriveOut }) {
     const { url } = await unwrap(api.POST("/api/troupes/{troupe_id}/google-drive/connect", path));
     page.load(url);
   });
-  const disconnect = useAction(() => unwrap(api.DELETE("/api/troupes/{troupe_id}/google-drive", path)), [["google-drive", troupeId]]);
-  const newFolder = useAction((name: string) => unwrap(api.PUT("/api/troupes/{troupe_id}/google-drive/folder", { ...path, body: { name } })), [["google-drive", troupeId]]);
+  const disconnect = useAction(() => unwrap(api.DELETE("/api/troupes/{troupe_id}/google-drive", path)), [["google-drive", troupeId]], { done: () => setDisconnecting(false) });
+  const newFolder = useAction((name: string) => unwrap(api.PUT("/api/troupes/{troupe_id}/google-drive/folder", { ...path, body: { name } })), [["google-drive", troupeId]], { done: () => setFolder(null) });
   const state = drive.connected ? "Connected" : drive.unavailable ? "Not set up" : "Not connected";
   return (
     <Card title="Google Drive" actions={<Badge tone={drive.connected ? "gold" : "mist"}>{state}</Badge>}>
@@ -110,7 +110,7 @@ function DriveCard({ troupeId, drive }: { troupeId: string; drive: DriveOut }) {
                   className="flex flex-col gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    newFolder.mutate(folder.trim(), { onSuccess: () => setFolder(null) });
+                    newFolder.mutate(folder.trim());
                   }}
                 >
                   <Field label="New folder's name" hint="Horatio makes it in the connected Drive. Each cycle exported from now on gets a new doc there; the old folder stays as it is.">
@@ -131,7 +131,7 @@ function DriveCard({ troupeId, drive }: { troupeId: string; drive: DriveOut }) {
                   <p className="font-medium">Disconnect Google Drive?</p>
                   <p className="mt-1">Horatio stops saving archives there and gives up its access. The folder and its docs stay in Drive.</p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button disabled={disconnect.isPending} onClick={() => disconnect.mutate(undefined, { onSuccess: () => setDisconnecting(false) })}>
+                    <Button disabled={disconnect.isPending} onClick={() => disconnect.mutate(undefined)}>
                       Yes, disconnect
                     </Button>
                     <Button variant="ghost" onClick={() => setDisconnecting(false)}>

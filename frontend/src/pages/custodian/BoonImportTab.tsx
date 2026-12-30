@@ -88,12 +88,20 @@ function ImportPanel({ troupeId }: { troupeId: string }) {
     );
   };
   const dry = useAction(send(true));
-  const done = useAction(send(false));
-  const report = done.data ?? dry.data;
+  // The import's own answer: its report shows as soon as the question closes.
+  const [imported, setImported] = useState<BoonImport | null>(null);
+  const done = useAction(send(false), [], {
+    done: (report) => {
+      setImported(report);
+      setConfirming(false);
+    },
+  });
+  const report = imported ?? dry.data;
   const busy = dry.isPending || done.isPending;
 
   const choose = (chosen: File) => {
     setFile(chosen);
+    setImported(null);
     done.reset();
     dry.mutate(chosen);
   };
@@ -154,9 +162,7 @@ function ImportPanel({ troupeId }: { troupeId: string }) {
                     type="button"
                     disabled={done.isPending}
                     onClick={() =>
-                      done.mutate(file, {
-                        onSuccess: () => setConfirming(false),
-                      })
+                      done.mutate(file)
                     }
                   >
                     Import

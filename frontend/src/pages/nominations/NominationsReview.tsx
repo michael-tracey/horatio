@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CycleNominationsOut, CycleOut, RememberedReviewOut, ReviewedOut } from "../../api/types";
@@ -151,14 +151,11 @@ function PublishCard({ cycle, found: n }: { cycle: CycleOut; found: CycleNominat
 }
 
 function Row({ cycleId, row: r, starrable }: { cycleId: string; row: ReviewedOut; starrable: boolean }) {
-  const client = useQueryClient();
   const [open, setOpen] = useState<"edit" | "remove" | null>(null);
   const close = () => setOpen(null);
-  // Each change answers with the whole tab, so the counts move with it.
-  const done = (found: CycleNominationsOut) => client.setQueryData(["cycle-nominations", cycleId], found);
   const path = { params: { path: { nomination_id: r.id } } };
-  const star = useAction((starred: boolean) => unwrap(api.PUT("/api/nominations/{nomination_id}/star", { ...path, body: { starred } })));
-  const restore = useAction(() => unwrap(api.POST("/api/nominations/{nomination_id}/restore", path)));
+  const star = useAction((starred: boolean) => unwrap(api.PUT("/api/nominations/{nomination_id}/star", { ...path, body: { starred } })), [["cycle-nominations", cycleId]]);
+  const restore = useAction(() => unwrap(api.POST("/api/nominations/{nomination_id}/restore", path)), [["cycle-nominations", cycleId]]);
   const author = `${r.character_name} (${r.player_name})`;
   const badges = (
     <>
@@ -189,37 +186,37 @@ function Row({ cycleId, row: r, starrable }: { cycleId: string; row: ReviewedOut
       <td className="w-px py-1 text-right align-top">
         <ActionMenu label={`Actions for “${excerpt(r.text)}”`} variant="ghost">
           <MenuGroup label="Review">
-            {starrable && <MenuItem onSelect={() => star.mutate(!r.starred, { onSuccess: done })}>{r.starred ? "Unstar" : "Star"}</MenuItem>}
+            {starrable && <MenuItem onSelect={() => star.mutate(!r.starred)}>{r.starred ? "Unstar" : "Star"}</MenuItem>}
             <MenuItem onSelect={() => setOpen("edit")}>Edit…</MenuItem>
           </MenuGroup>
           <MenuGroup label="Remove">
             {r.removed ? (
-              <MenuItem onSelect={() => restore.mutate(undefined, { onSuccess: done })}>Put back</MenuItem>
+              <MenuItem onSelect={() => restore.mutate(undefined)}>Put back</MenuItem>
             ) : (
               <MenuItem onSelect={() => setOpen("remove")}>Remove…</MenuItem>
             )}
           </MenuGroup>
         </ActionMenu>
         <Dialog title={`Edit the ${starrable ? "nomination" : "memory"}`} open={open === "edit"} onClose={close}>
-          <EditForm row={r} label={starrable ? "Nomination" : "Memory"} onDone={(found) => (done(found), close())} />
+          <EditForm cycleId={cycleId} row={r} label={starrable ? "Nomination" : "Memory"} onDone={close} />
         </Dialog>
         <Dialog title={`Remove the ${starrable ? "nomination" : "memory"}`} open={open === "remove"} onClose={close}>
-          <RemoveForm row={r} onDone={(found) => (done(found), close())} />
+          <RemoveForm cycleId={cycleId} row={r} onDone={close} />
         </Dialog>
       </td>
     </tr>
   );
 }
 
-function EditForm({ row: r, label, onDone }: { row: ReviewedOut; label: string; onDone: (found: CycleNominationsOut) => void }) {
+function EditForm({ cycleId, row: r, label, onDone }: { cycleId: string; row: ReviewedOut; label: string; onDone: () => void }) {
   const [text, setText] = useState(r.text);
-  const save = useAction(() => unwrap(api.PUT("/api/nominations/{nomination_id}/text", { params: { path: { nomination_id: r.id } }, body: { text } })));
+  const save = useAction(() => unwrap(api.PUT("/api/nominations/{nomination_id}/text", { params: { path: { nomination_id: r.id } }, body: { text } })), [["cycle-nominations", cycleId]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: onDone });
+        save.mutate(undefined);
       }}
     >
       <Field label={label} hint="A light edit, such as a typo, or a real name the player asked to keep private. It's marked as edited by staff.">
@@ -235,15 +232,15 @@ function EditForm({ row: r, label, onDone }: { row: ReviewedOut; label: string; 
   );
 }
 
-function RemoveForm({ row: r, onDone }: { row: ReviewedOut; onDone: (found: CycleNominationsOut) => void }) {
+function RemoveForm({ cycleId, row: r, onDone }: { cycleId: string; row: ReviewedOut; onDone: () => void }) {
   const [reason, setReason] = useState("");
-  const remove = useAction(() => unwrap(api.POST("/api/nominations/{nomination_id}/remove", { params: { path: { nomination_id: r.id } }, body: { reason } })));
+  const remove = useAction(() => unwrap(api.POST("/api/nominations/{nomination_id}/remove", { params: { path: { nomination_id: r.id } }, body: { reason } })), [["cycle-nominations", cycleId]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        remove.mutate(undefined, { onSuccess: onDone });
+        remove.mutate(undefined);
       }}
     >
       <p className="text-sm whitespace-pre-line wrap-anywhere">{r.text}</p>

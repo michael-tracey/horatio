@@ -139,8 +139,10 @@ export function LeavingForm({
 
 /** Retiring, from the character's ⋯ menu: hidden from everyday lists and out of all downtimes, kept with its history. */
 export function RetireCharacter({ character, onDone }: { character: CharacterOut; onDone: () => void }) {
-  const retire = useAction((body: LeavingBody & { remembrances: boolean }) =>
-    unwrap(api.POST("/api/characters/{character_id}/retire", { params: { path: { character_id: character.id } }, body })),
+  const retire = useAction(
+    (body: LeavingBody & { remembrances: boolean }) => unwrap(api.POST("/api/characters/{character_id}/retire", { params: { path: { character_id: character.id } }, body })),
+    [["character", character.id]],
+    { done: onDone },
   );
   // Its home troupe's Remembrances (#471): its running staff open them; its player asks.
   const homeId = character.kind === "pc" ? character.home_troupe_id : null;
@@ -176,7 +178,7 @@ export function RetireCharacter({ character, onDone }: { character: CharacterOut
         submit={`Retire ${character.name}`}
         pending={retire.isPending}
         error={retire.error}
-        onSubmit={(body) => retire.mutate({ ...body, remembrances: offered && remember }, { onSuccess: onDone })}
+        onSubmit={(body) => retire.mutate({ ...body, remembrances: offered && remember })}
         onCancel={onDone}
         remembering={offered && remember}
       >
@@ -199,8 +201,10 @@ export function RetireCharacter({ character, onDone }: { character: CharacterOut
 /** On a retired character's page: why it left, and whether the Who's Who lists it; its player or its home troupe's staff can change them. */
 export function LeavingCard({ character, canChange }: { character: CharacterOut; canChange: boolean }) {
   const [changing, setChanging] = useState(false);
-  const change = useAction((body: LeavingBody) =>
-    unwrap(api.PUT("/api/characters/{character_id}/leaving", { params: { path: { character_id: character.id } }, body })),
+  const change = useAction(
+    (body: LeavingBody) => unwrap(api.PUT("/api/characters/{character_id}/leaving", { params: { path: { character_id: character.id } }, body })),
+    [["character", character.id]],
+    { done: () => setChanging(false) },
   );
   const reason = REASONS.find((r) => r.key === character.left_reason);
   return (
@@ -223,7 +227,7 @@ export function LeavingCard({ character, canChange }: { character: CharacterOut;
           submit="Save"
           pending={change.isPending}
           error={change.error}
-          onSubmit={(body) => change.mutate(body, { onSuccess: () => setChanging(false) })}
+          onSubmit={(body) => change.mutate(body)}
           onCancel={() => setChanging(false)}
         />
       </Dialog>

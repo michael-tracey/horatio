@@ -155,7 +155,7 @@ function StartProject({
   onDone: () => void;
 }) {
   const [draft, setDraft] = useState<ProjectIn>({ kind: "path_change", name: "", path: "", with_teacher: false, target: null, monthly_minimum: null });
-  const start = useAction(() => unwrap(api.POST("/api/characters/{character_id}/projects", { params: { path: { character_id: characterId } }, body: draft })));
+  const start = useAction(() => unwrap(api.POST("/api/characters/{character_id}/projects", { params: { path: { character_id: characterId } }, body: draft })), [["projects", characterId]], { done: onDone });
   const set = (next: Partial<ProjectIn>) => setDraft({ ...draft, ...next });
   const path = draft.kind === "path_change";
   return (
@@ -164,7 +164,7 @@ function StartProject({
       className="flex flex-col gap-3 rounded-md border border-ash p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        start.mutate(undefined, { onSuccess: onDone });
+        start.mutate(undefined);
       }}
     >
       {questsAt && (

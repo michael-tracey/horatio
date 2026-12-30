@@ -176,20 +176,24 @@ function AgencyForm({ troupeId, agency, onDone }: { troupeId: string; agency?: A
   const [name, setName] = useState(agency?.name ?? "");
   const [description, setDescription] = useState(agency?.description ?? "");
   const [colour, setColour] = useState(agency?.colour ?? "#8b1e1e");
-  const save = useAction(() => {
-    const body = { name, description, colour: colour.toLowerCase() };
-    return unwrap(
-      agency
-        ? api.PUT("/api/agencies/{agency_id}", { params: { path: { agency_id: agency.id } }, body })
-        : api.POST("/api/troupes/{troupe_id}/agencies", { params: { path: { troupe_id: troupeId } }, body }),
-    );
-  });
+  const save = useAction(
+    () => {
+      const body = { name, description, colour: colour.toLowerCase() };
+      return unwrap(
+        agency
+          ? api.PUT("/api/agencies/{agency_id}", { params: { path: { agency_id: agency.id } }, body })
+          : api.POST("/api/troupes/{troupe_id}/agencies", { params: { path: { troupe_id: troupeId } }, body }),
+      );
+    },
+    [["agencies"]],
+    { done: onDone },
+  );
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: onDone });
+        save.mutate(undefined);
       }}
     >
       <Field label="Name">

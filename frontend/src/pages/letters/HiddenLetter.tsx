@@ -26,13 +26,17 @@ export function ChangeHidden({ letter: l, onDone }: { letter: Pick<LetterSummary
   const dates = useDates();
   const [trigger, setTrigger] = useState<"date" | "staff">(l.hidden ?? "staff");
   const [until, setUntil] = useState(l.hidden_until ? dates.toInput(l.hidden_until) : "");
-  const change = useAction(() =>
-    unwrap(
-      api.PUT("/api/letters/{letter_id}/hidden", {
-        params: { path: { letter_id: l.id } },
-        body: { trigger, until: trigger === "date" && until ? dates.fromInput(until).toISOString() : null },
-      }),
-    ),
+  const change = useAction(
+    () =>
+      unwrap(
+        api.PUT("/api/letters/{letter_id}/hidden", {
+          params: { path: { letter_id: l.id } },
+          body: { trigger, until: trigger === "date" && until ? dates.fromInput(until).toISOString() : null },
+        }),
+      ),
+    // The letter's own page, or the troupe's letters.
+    [["letters", "letter", l.id], ["letters", "troupe"]],
+    { done: () => onDone?.() },
   );
   return (
     <form
@@ -40,7 +44,7 @@ export function ChangeHidden({ letter: l, onDone }: { letter: Pick<LetterSummary
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        change.mutate(undefined, { onSuccess: () => onDone?.() });
+        change.mutate(undefined);
       }}
     >
       <RadioList

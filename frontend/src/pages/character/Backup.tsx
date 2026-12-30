@@ -203,7 +203,12 @@ function Review({ document, fileName, troupeId }: { document: Record<string, unk
   const toast = useToast();
   const body = { document: document as Record<string, never>, troupe_id: troupeId, file_name: fileName };
   const check = useMutation({ mutationFn: () => unwrap(api.POST("/api/characters/import/review", { body })) });
-  const apply = useAction(() => unwrap(api.POST("/api/characters/import", { body })), [["characters"]]);
+  const apply = useAction(() => unwrap(api.POST("/api/characters/import", { body })), [["characters"]], {
+    done: (made) => {
+      toast({ message: `Imported ${made.name}` });
+      navigate(`/characters/${made.character_id}`);
+    },
+  });
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
@@ -238,12 +243,7 @@ function Review({ document, fileName, troupeId }: { document: Record<string, unk
             <Button
               disabled={apply.isPending}
               onClick={() =>
-                apply.mutate(undefined, {
-                  onSuccess: (done) => {
-                    toast({ message: `Imported ${done.name}` });
-                    navigate(`/characters/${done.character_id}`);
-                  },
-                })
+                apply.mutate(undefined)
               }
             >
               {apply.isPending ? "Importing…" : `Import ${review.name}`}
@@ -309,7 +309,13 @@ function BundleReview({ zip, troupeId }: { zip: File; troupeId: string | null })
     staleTime: Infinity,
   });
   const [left, setLeft] = useState<Set<string>>(new Set());
-  const apply = useAction((only: string[]) => unwrap(api.POST("/api/characters/import/bundle", { body: form(only) as never, ...asForm })), [["characters"]]);
+  const apply = useAction((only: string[]) => unwrap(api.POST("/api/characters/import/bundle", { body: form(only) as never, ...asForm })), [["characters"]], {
+    done: ({ entries }) => {
+      const made = entries.filter((e) => e.character_id).length;
+      toast({ message: `Imported ${made} ${made === 1 ? "character" : "characters"}` });
+      navigate("/characters");
+    },
+  });
 
   const loaded = useLoaded(check);
   if (check.isPending) return <Loading label="Reading the .zip…" />;
@@ -341,13 +347,7 @@ function BundleReview({ zip, troupeId }: { zip: File; troupeId: string | null })
             <Button
               disabled={apply.isPending || chosen.length === 0}
               onClick={() =>
-                apply.mutate(chosen, {
-                  onSuccess: (done) => {
-                    const made = done.entries.filter((e) => e.character_id).length;
-                    toast({ message: `Imported ${made} ${made === 1 ? "character" : "characters"}` });
-                    navigate("/characters");
-                  },
-                })
+                apply.mutate(chosen)
               }
             >
               {apply.isPending ? "Importing…" : `Import ${chosen.length} ${chosen.length === 1 ? "character" : "characters"}`}

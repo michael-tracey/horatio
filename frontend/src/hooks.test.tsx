@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RULES_QUERY, useAction, useRulesAction } from "./hooks";
 
 afterEach(cleanup);
 
 /** Two queries on screen, each saying when it is asked and answering only when let. */
-function page(first?: string[][]) {
+function page(first?: string[][], { done, save = async () => "done" }: { done?: (result: string, args: void) => void; save?: () => Promise<string> } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const asked: string[] = [];
   const answer: Record<string, () => void> = {};
@@ -20,7 +20,7 @@ function page(first?: string[][]) {
     () => ({
       sheet: useQuery({ queryKey: ["sheet", "agnes"], queryFn: ask("sheet") }),
       log: useQuery({ queryKey: ["character-log", "agnes"], queryFn: ask("log") }),
-      action: useAction(async () => "done", first),
+      action: useAction(save, first, { done }),
     }),
     { wrapper },
   );
@@ -57,6 +57,54 @@ describe("useAction", () => {
     await waitFor(() => expect(shown.asked).toEqual(["sheet", "log"]));
     act(() => shown.answer.log!());
     await waitFor(() => expect(shown.hook.result.current.action.isSuccess).toBe(true));
+  });
+
+  it("is done once the queries named first have answered, not the rest (#1757)", async () => {
+    const done = vi.fn();
+    const shown = page([["sheet"]], { done });
+    await loaded(shown);
+    act(() => shown.hook.result.current.action.mutate(undefined));
+    await waitFor(() => expect(shown.asked).toEqual(["sheet"]));
+    expect(done).not.toHaveBeenCalled();
+    act(() => shown.answer.sheet!());
+    await waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith("done", undefined));
+    // The rest is still being asked for.
+    await waitFor(() => expect(shown.asked).toEqual(["sheet", "log"]));
+    expect(shown.hook.result.current.action.isPending).toBe(true);
+    act(() => shown.answer.log!());
+    await waitFor(() => expect(shown.hook.result.current.action.isSuccess).toBe(true));
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("is done as soon as the save is answered with nothing named first", async () => {
+    const done = vi.fn();
+    const shown = page([], { done });
+    await loaded(shown);
+    act(() => shown.hook.result.current.action.mutate(undefined));
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+    expect(shown.hook.result.current.action.isPending).toBe(true);
+  });
+
+  it("isn't done when the save is refused", async () => {
+    const done = vi.fn();
+    const shown = page([["sheet"]], { done, save: () => Promise.reject(new Error("Refused")) });
+    await loaded(shown);
+    act(() => shown.hook.result.current.action.mutate(undefined));
+    await waitFor(() => expect(shown.hook.result.current.action.isError).toBe(true));
+    expect(done).not.toHaveBeenCalled();
+    expect(shown.asked).toEqual([]);
+  });
+
+  it("isn't done once its form has gone", async () => {
+    const done = vi.fn();
+    let answer = () => {};
+    const shown = page([], { done, save: () => new Promise((resolve) => (answer = () => resolve("done"))) });
+    await loaded(shown);
+    act(() => shown.hook.result.current.action.mutate(undefined));
+    shown.hook.unmount();
+    answer();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(done).not.toHaveBeenCalled();
   });
 });
 

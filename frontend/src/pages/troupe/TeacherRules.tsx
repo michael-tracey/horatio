@@ -37,8 +37,10 @@ export function TeacherRules({ troupeId, canEdit }: { troupeId: string; canEdit:
     queryKey: ["teacher-rules", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/teacher-rules", { params: { path: { troupe_id: troupeId } } })),
   });
-  const remove = useAction((id: string) =>
-    unwrap(api.DELETE("/api/troupes/{troupe_id}/teacher-rules/{rule_id}", { params: { path: { troupe_id: troupeId, rule_id: id } } })),
+  const remove = useAction(
+    (id: string) => unwrap(api.DELETE("/api/troupes/{troupe_id}/teacher-rules/{rule_id}", { params: { path: { troupe_id: troupeId, rule_id: id } } })),
+    [["teacher-rules", troupeId]],
+    { done: () => setRemoving(null) },
   );
 
   return (
@@ -104,7 +106,7 @@ export function TeacherRules({ troupeId, canEdit }: { troupeId: string; canEdit:
         <div className="mt-4 flex flex-wrap gap-2">
           <Button
             onClick={() => {
-              if (removing) remove.mutate(removing.id, { onSuccess: () => setRemoving(null) });
+              if (removing) remove.mutate(removing.id);
             }}
           >
             Remove it

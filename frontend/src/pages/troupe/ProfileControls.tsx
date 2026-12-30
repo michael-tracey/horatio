@@ -77,8 +77,10 @@ export function NameAndDescription({ troupe }: { troupe: TroupeOut }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(troupe.name);
   const [description, setDescription] = useState(troupe.description);
-  const save = useRulesAction(() =>
-    unwrap(api.PATCH("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupe.id } }, body: { name, description } })),
+  const save = useRulesAction(
+    () => unwrap(api.PATCH("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupe.id } }, body: { name, description } })),
+    [["troupe", troupe.id], ["troupe-profile", troupe.id]],
+    { done: () => setOpen(false) },
   );
   const close = () => {
     setName(troupe.name);
@@ -102,7 +104,7 @@ export function NameAndDescription({ troupe }: { troupe: TroupeOut }) {
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate(undefined, { onSuccess: () => setOpen(false) });
+            save.mutate(undefined);
           }}
         >
           <Field label="Name">

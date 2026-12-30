@@ -27,7 +27,7 @@ export function DarkPackResources() {
   });
   const loaded = useLoaded(state);
   const fetch = useAction((address: string) => unwrap(api.POST("/api/tools/dark-pack/fetch", { body: { address, accept_licence: true } })));
-  const remove = useAction(() => unwrap(api.DELETE("/api/tools/dark-pack")));
+  const remove = useAction(() => unwrap(api.DELETE("/api/tools/dark-pack")), [["tools", "dark-pack"]], { done: () => setRemoving(false) });
   const [removing, setRemoving] = useState(false);
   const s = loaded.data;
   useRefreshWhenDone(!!s?.job);
@@ -92,7 +92,7 @@ export function DarkPackResources() {
         open={removing}
         pending={remove.isPending}
         onClose={() => setRemoving(false)}
-        onRemove={() => remove.mutate(undefined, { onSuccess: () => setRemoving(false) })}
+        onRemove={() => remove.mutate(undefined)}
       >
         The Dark Pack logo and the clans' symbols come off the server now. Badges show only the clan logos uploaded in Clan logos until they're fetched again.
       </RemoveDialog>

@@ -126,7 +126,7 @@ export function DomitorForm({ character, sheet, catalogue, onDone }: { character
     await client.cancelQueries({ queryKey: key });
     client.setQueryData(key, saved);
     return saved;
-  });
+  }, [], { done: () => onDone?.() });
   const named = draft.kind === "named" ? draft : { kind: "named" as const, name: "", clan: "", three: ["", "", ""] };
 
   return (
@@ -135,7 +135,7 @@ export function DomitorForm({ character, sheet, catalogue, onDone }: { character
       className="flex flex-col gap-3 rounded-md border border-ash p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(undefined, { onSuccess: () => onDone?.() });
+        save.mutate(undefined);
       }}
     >
       <RadioList

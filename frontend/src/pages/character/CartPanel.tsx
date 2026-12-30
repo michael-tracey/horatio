@@ -350,8 +350,8 @@ export function FinishCreation({
     await unwrap(api.POST("/api/characters/{character_id}/creation/complete", { params: { path: { character_id: character.id } } }));
     if (withCart === "drop") cart.clear();
     setAsking(false);
-  });
-  const done = (withCart: "apply" | "drop" | null) => finish.mutate(withCart, { onSuccess: () => onFinished?.() });
+  }, [["character", character.id]], { done: () => onFinished?.() });
+  const done = (withCart: "apply" | "drop" | null) => finish.mutate(withCart);
   const pending = cart.lines.length > 0;
   return (
     <div className={className}>

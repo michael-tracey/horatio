@@ -18,8 +18,8 @@ import { npcsLink } from "../troupe/roster";
 
 const path = (character: CharacterOut) => ({ params: { path: { character_id: character.id } } });
 
-function useArchive(character: CharacterOut) {
-  return useAction(() => unwrap(api.POST("/api/characters/{character_id}/archive", path(character))));
+function useArchive(character: CharacterOut, done: () => void) {
+  return useAction(() => unwrap(api.POST("/api/characters/{character_id}/archive", path(character))), [["character", character.id]], { done });
 }
 
 /** What archiving does, in a line, for the dialogs that offer it. */
@@ -29,7 +29,7 @@ export function archiveLine(name: string): string {
 
 /** Archive…, from the NPC's ⋯: what it does, and the button. */
 export function ArchiveNpc({ character, onDone }: { character: CharacterOut; onDone: () => void }) {
-  const archive = useArchive(character);
+  const archive = useArchive(character, onDone);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm">{archiveLine(character.name)}</p>
@@ -38,7 +38,7 @@ export function ArchiveNpc({ character, onDone }: { character: CharacterOut; onD
         <Button variant="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button disabled={archive.isPending} onClick={() => archive.mutate(undefined, { onSuccess: onDone })}>
+        <Button disabled={archive.isPending} onClick={() => archive.mutate(undefined)}>
           Archive {character.name}
         </Button>
       </div>
@@ -152,7 +152,7 @@ export function DeleteNpc({ character, onCancel }: { character: CharacterOut; on
     queryKey: ["deletion-preview", character.id],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/deletion/preview", path(character))),
   });
-  const archive = useArchive(character);
+  const archive = useArchive(character, onCancel);
   const remove = useAction(async () => {
     await unwrap(api.DELETE("/api/characters/{character_id}", path(character)));
     navigate(character.owner_troupe_id ? npcsLink(character.owner_troupe_id) : "/characters");
@@ -165,7 +165,7 @@ export function DeleteNpc({ character, onCancel }: { character: CharacterOut; on
       preview={loaded.data}
       pending={archive.isPending || remove.isPending}
       error={archive.error ?? remove.error}
-      onArchive={() => archive.mutate(undefined, { onSuccess: onCancel })}
+      onArchive={() => archive.mutate(undefined)}
       onDelete={() => remove.mutate(undefined)}
       onCancel={onCancel}
     />

@@ -82,6 +82,8 @@ export function SpecializationRow({
             }),
           ),
     [["specializations", character.id]],
+    // The one asked its teacher for, unless another is by now.
+    { done: (_, body) => setTeaching((now) => (now?.name === body.name && now.detail === body.detail ? null : now)) },
   );
   const client = useQueryClient();
   /** Add one, first asking for its teacher where a rule is about it. */
@@ -195,10 +197,7 @@ export function SpecializationRow({
               className="min-h-7 px-2 py-0.5 text-xs"
               disabled={!(needless || hasTeacher(teacher)) || change.isPending}
               onClick={() =>
-                change.mutate(
-                  { name: teaching.name, detail: teaching.detail, rating: 1, ...teacherFields(teacher) },
-                  { onSuccess: () => setTeaching(null) },
-                )
+                change.mutate({ name: teaching.name, detail: teaching.detail, rating: 1, ...teacherFields(teacher) })
               }
             >
               {needless ? "Add" : "Add with this teacher"}

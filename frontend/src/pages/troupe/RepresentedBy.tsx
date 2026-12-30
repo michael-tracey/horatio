@@ -19,13 +19,16 @@ export function RepresentedBy({ troupeId, entry, seated, canSet }: { troupeId: s
   const [choice, setChoice] = useState("");
   const [words, setWords] = useState("");
   const named = useClanName();
-  const save = useAction((represented_by: string | null) =>
-    unwrap(
-      api.PUT("/api/troupes/{troupe_id}/characters/{character_id}/represented-by", {
-        params: { path: { troupe_id: troupeId, character_id: entry.character_id } },
-        body: { represented_by },
-      }),
-    ),
+  const save = useAction(
+    (represented_by: string | null) =>
+      unwrap(
+        api.PUT("/api/troupes/{troupe_id}/characters/{character_id}/represented-by", {
+          params: { path: { troupe_id: troupeId, character_id: entry.character_id } },
+          body: { represented_by },
+        }),
+      ),
+    [["whos-who", troupeId]],
+    { done: () => setEditing(false) },
   );
   const start = () => {
     const isClan = current !== null && seated.includes(current);
@@ -50,7 +53,7 @@ export function RepresentedBy({ troupeId, entry, seated, canSet }: { troupeId: s
       className="flex flex-col gap-2 rounded-md border border-ash p-2"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(choice === OWN_WORDS ? words : choice || null, { onSuccess: () => setEditing(false) });
+        save.mutate(choice === OWN_WORDS ? words : choice || null);
       }}
     >
       <Select aria-label={`Who represents ${entry.name}`} value={choice} onChange={(e) => setChoice(e.target.value)}>
