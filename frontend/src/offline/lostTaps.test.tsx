@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { api } from "../api/client";
 import type { CharacterListOut, Me } from "../api/types";
 import { clearDevice, rememberTaps, tapsWaiting } from "./keep";
+import { keepNotepad, waitingNotepads } from "../pages/play/notepad";
 import { usePlay } from "../pages/play/usePlay";
 import { useSendWaiting } from "./Offline";
 
@@ -20,6 +21,7 @@ const BRAM = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const LIST = "/api/characters";
 const PLAY = "/api/characters/{character_id}/play";
 const TAPS = "/api/characters/{character_id}/play/taps";
+const NOTEPAD = "/api/characters/{character_id}/play/notepad";
 
 type Fault = number | "no answer";
 /** What the server says instead of its answer, by path. */
@@ -51,6 +53,10 @@ beforeEach(() => {
     return { data: path === "/api/auth/me" ? person : path === LIST ? list : { of: path }, response: new Response(null, { status: 200 }) };
   };
   vi.spyOn(api, "GET").mockImplementation(answer as never);
+  vi.spyOn(api, "PUT").mockImplementation((async (path: string, init: { params: { path: { character_id: string } } }) => {
+    sent(init.params.path.character_id);
+    return answer(path);
+  }) as never);
   vi.spyOn(api, "POST").mockImplementation((async (path: string, init: { params: { path: { character_id: string } } }) => {
     sent(init.params.path.character_id);
     return answer(path);
@@ -82,7 +88,7 @@ const waits = (id: string, taps: string[], name: string, who = ME) => {
   rememberTaps(id, { who, name });
 };
 /** It has moved: the server knows nothing of it for this person any more. */
-const gone = (status: number) => Object.assign(failing, { [PLAY]: status, [TAPS]: status });
+const gone = (status: number) => Object.assign(failing, { [PLAY]: status, [TAPS]: status, [NOTEPAD]: status });
 const settled = () => act(() => new Promise((done) => setTimeout(done, 100)));
 const said = () => screen.queryByText(/couldn't be saved\.$/)?.textContent ?? null;
 
@@ -195,6 +201,128 @@ describe("taps waiting for a character no longer theirs (#1747)", () => {
 
   it("go with the name at sign-out", () => {
     waits(ROSA, ["a"], "Rosa");
+    clearDevice();
+    expect(localStorage.length).toBe(0);
+  });
+});
+
+describe("a notepad waiting for a character no longer theirs (#1762)", () => {
+  const WORDS = "Owes Mara a minor boon\nAsk the Sheriff";
+  const writes = (who = ME, text = WORDS) => keepNotepad(ROSA, who, { text, name: "Rosa" });
+  const shown = () => screen.queryByRole("textbox", { name: "Rosa's notepad" }) as HTMLTextAreaElement | null;
+  const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+
+  it.each([403, 404, 410])("is shown to copy, and goes once they let it go: %s", async (status) => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    gone(status);
+    writes();
+    open();
+    expect(await screen.findByText(/You can no longer open Rosa's Play View, so what you last wrote in its notepad couldn't be saved/)).toBeTruthy();
+    expect(shown()?.value).toBe(WORDS);
+    expect(shown()?.readOnly).toBe(true);
+    expect(screen.getByText("Copy anything you want to keep, then delete the words. If you only close this, they're shown again the next time you open Horatio.")).toBeTruthy();
+    await press("Copy the words");
+    expect(writeText).toHaveBeenCalledWith(WORDS);
+    expect(await screen.findByText("Copied.")).toBeTruthy();
+    expect(waitingNotepads()).toHaveLength(1);
+    await press("Delete the words from this device");
+    expect(shown()).toBeNull();
+    expect(JSON.stringify({ ...localStorage })).not.toContain("Rosa");
+    delete (navigator as { clipboard?: unknown }).clipboard;
+  });
+
+  it("says to copy by hand where the browser won't", async () => {
+    gone(404);
+    writes();
+    open();
+    await press("Copy the words");
+    expect(await screen.findByText("Couldn't copy it here: select the words and copy them.")).toBeTruthy();
+  });
+
+  it("stays, closed any other way, and is shown again the next time the app opens", async () => {
+    gone(404);
+    writes();
+    waits(ROSA, ["a"], "Rosa");
+    const client = open();
+    await waitFor(() => expect(shown()).toBeTruthy());
+    // One dialog says both; the taps have been told of.
+    expect(said()).toContain("1 tap waiting");
+    await press("Close");
+    expect(tapsWaiting()).toBe(0);
+    expect(waitingNotepads()).toHaveLength(1);
+    // Not over and over meanwhile.
+    act(() => client.setQueryData(["characters"], []));
+    await settled();
+    expect(shown()).toBeNull();
+    cleanup();
+    open();
+    await waitFor(() => expect(shown()?.value).toBe(WORDS));
+  });
+
+  it("is looked at as the list comes without it, while the app is open", async () => {
+    failing[NOTEPAD] = 503;
+    list = [rosa];
+    writes();
+    const client = open();
+    await settled();
+    expect(shown()).toBeNull();
+    gone(404);
+    list = [];
+    act(() => client.setQueryData(["characters"], []));
+    await waitFor(() => expect(shown()).toBeTruthy());
+  });
+
+  it.each<[string, Record<string, Fault>]>([
+    ["the server is down", { [NOTEPAD]: 503 }],
+    ["there is no answer", { [NOTEPAD]: "no answer" }],
+    ["the session has ended", { [NOTEPAD]: 401 }],
+    ["the signal goes once it is refused", { [NOTEPAD]: 404, [PLAY]: "no answer" }],
+    ["the list can't be had", { [NOTEPAD]: 404, [PLAY]: 404, [LIST]: 502 }],
+    ["the character still opens", { [NOTEPAD]: 403 }],
+  ])("waits, and nothing is said, when %s", async (_, faults) => {
+    Object.assign(failing, faults);
+    writes();
+    open();
+    await settled();
+    expect(sent).toHaveBeenCalled();
+    expect(shown()).toBeNull();
+    expect(waitingNotepads()).toHaveLength(1);
+  });
+
+  it("is neither sent nor shown to someone else who signs in on the device", async () => {
+    gone(404);
+    writes("22222222-2222-4222-8222-222222222222");
+    open();
+    await settled();
+    expect(sent).not.toHaveBeenCalled();
+    expect(shown()).toBeNull();
+    expect(waitingNotepads()).toHaveLength(1);
+  });
+
+  it("goes with nothing said if it was emptied: there are no words to lose", async () => {
+    gone(404);
+    writes(ME, " ");
+    open();
+    await waitFor(() => expect(waitingNotepads()).toHaveLength(0));
+    expect(shown()).toBeNull();
+  });
+
+  it("kept before it was known whose it was, is shown only if the character was on their list", async () => {
+    gone(404);
+    localStorage.setItem(`horatio.play.notepad.${ROSA}`, WORDS);
+    open();
+    await settled();
+    expect(shown()).toBeNull();
+    expect(waitingNotepads()).toHaveLength(1);
+  });
+
+  it("is sent if it is theirs again, and goes at sign-out", async () => {
+    writes();
+    open();
+    await waitFor(() => expect(waitingNotepads()).toHaveLength(0));
+    expect(shown()).toBeNull();
+    writes();
     clearDevice();
     expect(localStorage.length).toBe(0);
   });

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, closeContextsAfterEach, creatingVampire, makeCustodian, openNewTroupe, openScene, person, run, shots, topBar, undoInHeader, tabSettings, setupSection } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, closeContextsAfterEach, creatingVampire, makeCustodian, openNewTroupe, openScene, PASSWORD, person, run, shots, topBar, undoInHeader, tabSettings, setupSection } from "./support";
 
 /** The Play View at a game: blood, feeding, the Beast and derangements. */
 
@@ -2039,6 +2039,66 @@ test("taps still waiting for a character that has moved to someone else are said
   await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
   await expect(p.getByText("Thistledown")).toHaveCount(0);
   await expect(lost).toBeHidden();
+});
+
+test("a notepad not yet saved for a character that has moved to someone else is shown to copy, never to whoever else signs in on the phone, and goes once let go (#1762)", async ({ browser }) => {
+  const custodian = await person(browser, "lostnote-cust");
+  makeCustodian(custodian.email);
+  const heir = await person(browser, "lostnote-heir");
+  const { page: p, email } = await person(browser, "lostnote-play");
+  const id = await builtVampire(p, "Candlewick", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  const headers = { "X-Horatio": "1" };
+
+  // The server is in trouble as they write, so the words wait on the phone.
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  const writing = p.getByRole("textbox", { name: "Notepad" });
+  await expect(writing).toBeVisible();
+  const saves = `**/api/characters/${id}/play/notepad`;
+  await p.route(saves, (route) => route.fulfill({ status: 503, json: { detail: "Down for a moment." } }));
+  const words = "Owes Mara a minor boon\nThe key is under the third stair";
+  const failed = p.waitForResponse((r) => r.url().endsWith("/play/notepad") && r.status() === 503);
+  await writing.fill(words);
+  await failed;
+
+  // It moves to the other player, who signs in on the same phone: they see and send nothing of it.
+  await custodian.page.reload();
+  const moved = await custodian.page.request.post(`/api/characters/${id}/move`, { headers, data: { handle: heir.handle, reason: "The player asked" } });
+  expect(moved.status(), await moved.text()).toBe(204);
+  await p.unroute(saves);
+  const signIn = async (as: string) => {
+    expect((await p.request.post("/api/auth/logout", { headers })).ok()).toBe(true);
+    const signed = await p.request.post("/api/auth/login", { headers, data: { login: as, password: PASSWORD } });
+    expect(signed.status(), await signed.text()).toBeLessThan(300);
+  };
+  await signIn(heir.email);
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  await expect(writing).toHaveValue("");
+  await p.goto("/characters");
+  await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
+  const lost = p.getByRole("dialog", { name: "What couldn't be saved" });
+  await expect(lost).toBeHidden();
+
+  // The first player back on it is shown their words, and nothing of where the character went.
+  await signIn(email);
+  await p.goto("/characters");
+  await expect(lost).toContainText("You can no longer open Candlewick's Play View, so what you last wrote in its notepad couldn't be saved");
+  await expect(lost.getByRole("textbox", { name: "Candlewick's notepad" })).toHaveValue(words);
+  await expect(lost).not.toContainText("lostnote");
+  await p.screenshot(shots("notepad-lost"));
+
+  // Only closed, it is there the next time; let go, it isn't.
+  await lost.getByRole("button", { name: "Close" }).click();
+  await expect(lost).toBeHidden();
+  await p.reload();
+  await lost.getByRole("button", { name: "Delete the words from this device" }).click();
+  await expect(lost).toBeHidden();
+  expect(await p.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain("third stair");
+  const read = await heir.page.request.get(`/api/characters/${id}/play/notepad`);
+  expect((await read.json()).text).toBe("");
 });
 
 test("online only, nothing is kept: with no signal, the app says it needs a connection (#502)", async ({ browser }) => {

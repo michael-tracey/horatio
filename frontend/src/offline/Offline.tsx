@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { api, ApiError, unwrap } from "../api/client";
 import type { CharacterListOut, Me, TapIn as Tap } from "../api/types";
 import { Dialog } from "../components/Dialog";
-import { Button, ErrorText } from "../components/ui";
+import { Button, ErrorText, Textarea } from "../components/ui";
 import { useDates } from "../dates";
 import { SIGNED_OUT, useMe } from "../hooks";
 import { isNoAnswer, useOnline } from "./connection";
@@ -184,8 +184,8 @@ export function OfflineStrip() {
   );
 }
 
-/** Taps that can never be saved: how many, on which character, by the name the person knew it by. */
-type Lost = { characterId: string; name: string; taps: string[] };
+/** What can never be saved for a character, by the name the person knew it by: taps, and the words of its notepad with whose they were kept as. */
+type Lost = { characterId: string; name: string; taps: string[]; notepad: { who: string | null; text: string } | null };
 
 /**
  * Taps left waiting when the Play View closed (the session ended offline, say) go
@@ -195,24 +195,28 @@ type Lost = { characterId: string; name: string; taps: string[] };
  *
  * Gives the dialog that says some couldn't be saved, as their character has left the person's
  * list (#1747). They go once it is closed, and not before, so closing the app loses nothing unsaid.
+ * A notepad's words are the person's own (#1762): it shows them to copy, and they go only when
+ * they say so. Closed any other way, it shows them again the next time the app opens.
  */
 export function useSendWaiting(): ReactNode {
   const client = useQueryClient();
   const me = useMe();
   const online = useOnline();
   const id = me.data?.id;
-  const [lost, setLost] = useState<{ who: string; taps: Lost[] } | null>(null);
-  const told = lost && lost.who === id ? lost.taps : [];
+  const [lost, setLost] = useState<{ who: string; all: Lost[] } | null>(null);
+  const told = lost && lost.who === id ? lost.all : [];
+  /** Whose words were shown and left waiting, by person and character: not shown again until the app next opens. */
+  const leftWaiting = useRef(new Set<string>());
   useEffect(() => {
     if (!id || !online) return;
     let stopped = false;
     let busy = false;
 
     /** The name of a character that has certainly left the person's list, or null: refused both for itself and its Play View. */
-    const leftThem = async (characterId: string): Promise<string | null> => {
+    const leftThem = async (characterId: string, kept: string | null | undefined): Promise<string | null> => {
       // As they knew it, before what is kept of it goes (useKeptOnDevice).
       const known = [...(keptSummary()?.characters ?? []), ...(client.getQueryData<CharacterListOut[]>(["characters"]) ?? [])];
-      const name = tapsOf(characterId)?.name ?? known.find((c) => c.id === characterId)?.name;
+      const name = kept ?? known.find((c) => c.id === characterId)?.name;
       // Asked of the server itself, not through the app's answers: what is kept of the character can go
       // from those at any moment, as the list comes without it, and the question with it.
       const play = () => unwrap(api.GET("/api/characters/{character_id}/play", { params: { path: { character_id: characterId } } }));
@@ -222,12 +226,21 @@ export function useSendWaiting(): ReactNode {
       } catch (error) {
         // Then what is kept of it goes, if anything is (useKeptOnDevice).
         void client.prefetchQuery({ queryKey: ["play", characterId], queryFn: play });
-        // With no name, there is no knowing that they were this person's taps.
+        // With no name, there is no knowing that it was this person who made what waits.
         if (!name || !(await surelyRefused(id, error))) return null;
       }
       const list = await unwrap(api.GET("/api/characters")).catch(() => null);
       return list && !list.some((c) => c.id === characterId) ? name : null;
     };
+
+    /** What is lost for a character, beside what else is said to be; null is nothing of that kind. */
+    const say = (characterId: string, name: string, now: Partial<Pick<Lost, "taps" | "notepad">>) =>
+      setLost((was) => {
+        const all = was?.who === id ? was.all : [];
+        const one = { characterId, name, taps: [], notepad: null, ...all.find((l) => l.characterId === characterId), ...now };
+        return { who: id, all: [...all.filter((l) => l.characterId !== characterId), ...(one.taps.length || one.notepad ? [one] : [])] };
+      });
+    const refused = (error: unknown) => error instanceof ApiError && [403, 404, 410].includes(error.status);
 
     const send = async () => {
       for (const { characterId, taps } of waitingTaps()) {
@@ -236,25 +249,32 @@ export function useSendWaiting(): ReactNode {
         const of = tapsOf(characterId);
         if (of && of.who !== id) continue;
         const ids = taps.map((t) => t.id);
-        const say = (now: Lost[]) => setLost((was) => ({ who: id, taps: [...(was?.who === id ? was.taps : []).filter((l) => l.characterId !== characterId), ...now] }));
         try {
           await unwrap(api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: taps as Tap[] } }));
           dropSent(characterId, ids);
-          say([]);
+          say(characterId, "", { taps: [] });
         } catch (error) {
           // Left for the Play View, which says what went wrong, unless there is none for them any more.
-          if (!(error instanceof ApiError && [403, 404, 410].includes(error.status))) continue;
-          const name = await leftThem(characterId);
-          if (name && !stopped) say([{ characterId, name, taps: ids }]);
+          if (!refused(error)) continue;
+          const name = await leftThem(characterId, of?.name);
+          if (name && !stopped) say(characterId, name, { taps: ids });
         }
       }
-      for (const { characterId, text } of waitingNotepads()) {
+      for (const { characterId, who, name: kept, text } of waitingNotepads()) {
         if (stopped) return;
+        if ((who && who !== id) || leftWaiting.current.has(`${id}.${characterId}`)) continue;
         try {
           await unwrap(api.PUT("/api/characters/{character_id}/play/notepad", { params: { path: { character_id: characterId } }, body: { text } }));
-          notepadSaved(characterId, text);
-        } catch {
-          // Left for the Pools tab, which says what went wrong.
+          notepadSaved(characterId, who, text);
+          say(characterId, "", { notepad: null });
+        } catch (error) {
+          // Left for the Pools tab, which says what went wrong, unless there is none for them any more.
+          if (!refused(error)) continue;
+          const name = await leftThem(characterId, kept);
+          if (!name || stopped) continue;
+          // Emptied, there are no words to lose.
+          if (text.trim()) say(characterId, name, { notepad: { who, text } });
+          else notepadSaved(characterId, who, text);
         }
       }
     };
@@ -266,11 +286,12 @@ export function useSendWaiting(): ReactNode {
       });
     };
     run();
-    // The list came without a character that has taps waiting: what becomes of them is asked now.
+    // The list came without a character that has something waiting: what becomes of it is asked now.
     const unsubscribe = client.getQueryCache().subscribe((event) => {
       if (event.type !== "updated" || event.action.type !== "success" || event.query.queryKey[0] !== "characters") return;
       const list = client.getQueryData<CharacterListOut[]>(["characters"]);
-      if (list && waitingTaps().some((w) => tapsOf(w.characterId)?.who === id && !list.some((c) => c.id === w.characterId))) run();
+      const mine = [...waitingTaps().filter((w) => tapsOf(w.characterId)?.who === id), ...waitingNotepads().filter((w) => w.who === id && !leftWaiting.current.has(`${id}.${w.characterId}`))];
+      if (list && mine.some((w) => !list.some((c) => c.id === w.characterId))) run();
     });
     return () => {
       stopped = true;
@@ -278,23 +299,62 @@ export function useSendWaiting(): ReactNode {
     };
   }, [client, id, online]);
 
-  const read = () => {
-    for (const l of told) dropSent(l.characterId, l.taps);
+  const words = told.some((l) => l.notepad);
+  const read = (letGo: boolean) => {
+    for (const l of told) {
+      dropSent(l.characterId, l.taps);
+      if (l.notepad && letGo) notepadSaved(l.characterId, l.notepad.who, l.notepad.text);
+      else if (l.notepad) leftWaiting.current.add(`${id}.${l.characterId}`);
+    }
     setLost(null);
   };
   return (
-    <Dialog title="Taps that couldn't be saved" open={told.length > 0} onClose={read}>
-      <div className="flex flex-col gap-2 text-sm">
+    <Dialog title={words ? "What couldn't be saved" : "Taps that couldn't be saved"} open={told.length > 0} onClose={() => read(false)}>
+      <div className="flex flex-col gap-3 text-sm">
         {told.map((l) => (
-          <p key={l.characterId}>
-            You can no longer open {l.name}&apos;s Play View, so {l.taps.length === 1 ? "1 tap" : `${l.taps.length} taps`} waiting on this device couldn&apos;t be saved.
-          </p>
+          <Fragment key={l.characterId}>
+            {l.taps.length > 0 && (
+              <p>
+                You can no longer open {l.name}&apos;s Play View, so {l.taps.length === 1 ? "1 tap" : `${l.taps.length} taps`} waiting on this device couldn&apos;t be saved.
+              </p>
+            )}
+            {l.notepad && <LostWords name={l.name} text={l.notepad.text} />}
+          </Fragment>
         ))}
+        {words && <p className="text-mist">Copy anything you want to keep, then delete the words. If you only close this, they&apos;re shown again the next time you open Horatio.</p>}
       </div>
       <div className="mt-4">
-        <Button onClick={read}>OK</Button>
+        <Button onClick={() => read(true)}>{words ? "Delete the words from this device" : "OK"}</Button>
       </div>
     </Dialog>
+  );
+}
+
+/** What someone wrote in a notepad that can't be saved any more, to copy (#1762). */
+function LostWords({ name, text }: { name: string; text: string }) {
+  const [said, setSaid] = useState("");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setSaid("Copied.");
+    } catch {
+      // No clipboard here (an insecure page, or refused).
+      setSaid("Couldn't copy it here: select the words and copy them.");
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <p>You can no longer open {name}&apos;s Play View, so what you last wrote in its notepad couldn&apos;t be saved:</p>
+      <Textarea readOnly rows={6} aria-label={`${name}'s notepad`} value={text} />
+      <span className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="secondary" onClick={() => void copy()}>
+          Copy the words
+        </Button>
+        <span role="status" className="text-mist">
+          {said}
+        </span>
+      </span>
+    </div>
   );
 }
 
