@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterListOut } from "../api/types";
-import { clearDevice, dropSent, keeping, keepsQuery, keepsSceneQuery, keptTroupes, scenesKey, setKeptTroupes, keptCharacters, keptFor, markAsked, mineOf, recordKey, setKeeping, setKeptFor, tapsWaiting, waitingTaps, wasAsked } from "./keep";
+import { clearDevice, dropSent, keeping, keepsQuery, keepsSceneQuery, keptTroupes, scenesKey, setKeptTroupes, keptCharacters, keptFor, markAsked, mineOf, readOwn, recordKey, setKeeping, setKeptFor, tapsWaiting, waitingTaps, wasAsked, writeOwn } from "./keep";
 
 class MemoryStorage implements Storage {
   private items = new Map<string, string>();
@@ -179,6 +179,33 @@ describe("taps waiting and signing out", () => {
     expect(keptFor(storage)).toBeNull();
     expect(storage.getItem("horatio.text-size")).toBe("large");
     expect(wasAsked(storage)).toBe(true);
+  });
+
+  it("clears a person's own modifiers, feeding and fight ticks at sign-out, and leaves someone else's (#1789)", () => {
+    const storage = new MemoryStorage();
+    const things = [`horatio.play.modifiers.${ROSA}`, `horatio.feed.${ROSA}`, `horatio.fight.${NEW}`];
+    for (const key of things) for (const who of [ME, OTHER]) writeOwn(key, who, who, storage);
+    clearDevice(storage, ME);
+    for (const key of things) {
+      expect(readOwn(key, ME, storage)).toBeNull();
+      expect(readOwn(key, OTHER, storage)).toBe(OTHER);
+    }
+    // With nobody known, everything goes.
+    clearDevice(storage);
+    expect(storage.length).toBe(0);
+  });
+
+  it("reads what was kept before it said whose it is, until it is kept again (#1789)", () => {
+    const storage = new MemoryStorage();
+    const key = `horatio.feed.${ROSA}`;
+    storage.setItem(key, "before");
+    expect(readOwn(key, ME, storage)).toBe("before");
+    writeOwn(key, ME, "mine", storage);
+    expect(readOwn(key, ME, storage)).toBe("mine");
+    expect(readOwn(key, OTHER, storage)).toBeNull();
+    storage.setItem(key, "before");
+    writeOwn(key, ME, null, storage);
+    expect(storage.length).toBe(0);
   });
 });
 

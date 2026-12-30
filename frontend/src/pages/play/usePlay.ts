@@ -153,7 +153,7 @@ export function usePlay(characterId: string) {
   const tap = useCallback((what: Parameters<typeof makeTap>[0]): Tap => taps(what)[0]!, [taps]);
 
   const sync: Sync = { online, waiting: queue.length, sending, error, asOf: asked.dataUpdatedAt || null };
-  return { view, instead: loaded.instead, refused, shown, tap, taps, sync, accept };
+  return { who, view, instead: loaded.instead, refused, shown, tap, taps, sync, accept };
 }
 
 /** What `usePlay` gives: a Play View, its taps and how they are syncing. */

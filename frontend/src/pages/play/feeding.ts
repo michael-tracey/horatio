@@ -5,6 +5,7 @@
  * through a locked phone, another tab or a reload, and the tap that adds the
  * Blood has its id chosen at the start, so it is never made twice.
  */
+import { readOwn, writeOwn } from "../../offline/keep";
 
 /** `herd` is the rating when it is the Herd feed, and 0 for the hunt (so plans saved before the choice read the same). */
 export type Plan = { minutes: number; blood: number; herd: number };
@@ -96,6 +97,7 @@ export function beastText(result: NonNullable<Feeding["result"]>, named: (name: 
 
 // --- Kept on the device --------------------------------------------------------
 
+/** With whose it is after it (#1789): no one else on the device finds it. */
 const key = (characterId: string) => `horatio.feed.${characterId}`;
 const SOUND = "horatio.feed.sound";
 
@@ -104,9 +106,9 @@ function isFeeding(value: unknown): value is Feeding {
   return !!f && typeof f.tapId === "string" && typeof f.endsAt === "number" && !!f.plan && typeof f.plan.blood === "number";
 }
 
-export function loadFeeding(characterId: string, storage: Storage | undefined = globalThis.localStorage): Feeding | null {
+export function loadFeeding(characterId: string, who: string | null, storage: Storage | undefined = globalThis.localStorage): Feeding | null {
   try {
-    const raw = storage?.getItem(key(characterId));
+    const raw = readOwn(key(characterId), who, storage);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     return isFeeding(parsed) ? parsed : null;
   } catch {
@@ -114,13 +116,9 @@ export function loadFeeding(characterId: string, storage: Storage | undefined = 
   }
 }
 
-export function saveFeeding(characterId: string, feeding: Feeding | null, storage: Storage | undefined = globalThis.localStorage): void {
-  try {
-    if (feeding) storage?.setItem(key(characterId), JSON.stringify(feeding));
-    else storage?.removeItem(key(characterId));
-  } catch {
-    // Private windows and full storage keep nothing; the timer lasts while the page is open.
-  }
+export function saveFeeding(characterId: string, who: string | null, feeding: Feeding | null, storage: Storage | undefined = globalThis.localStorage): void {
+  // Private windows and full storage keep nothing; the timer lasts while the page is open.
+  writeOwn(key(characterId), who, feeding && JSON.stringify(feeding), storage);
 }
 
 /** Whether the finish plays a sound: on unless turned off on this device. */

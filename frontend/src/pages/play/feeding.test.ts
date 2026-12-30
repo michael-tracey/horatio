@@ -72,16 +72,16 @@ describe("feeding at a game", () => {
   it("keeps the timer on the device, per character", () => {
     const storage = memory();
     const feeding: Feeding = { tapId: "t1", endsAt: 1_000, plan: herdFeed(2) };
-    saveFeeding("c1", feeding, storage);
-    expect(loadFeeding("c1", storage)).toEqual(feeding);
-    expect(loadFeeding("c2", storage)).toBeNull();
-    saveFeeding("c1", null, storage);
+    saveFeeding("c1", null, feeding, storage);
+    expect(loadFeeding("c1", null, storage)).toEqual(feeding);
+    expect(loadFeeding("c2", null, storage)).toBeNull();
+    saveFeeding("c1", null, null, storage);
     expect(storage.length).toBe(0);
 
     storage.setItem("horatio.feed.c1", "{not json");
-    expect(loadFeeding("c1", storage)).toBeNull();
+    expect(loadFeeding("c1", null, storage)).toBeNull();
     storage.setItem("horatio.feed.c1", JSON.stringify({ endsAt: 5 }));
-    expect(loadFeeding("c1", storage)).toBeNull();
+    expect(loadFeeding("c1", null, storage)).toBeNull();
     const broken = {
       getItem: () => {
         throw new Error("blocked");
@@ -90,19 +90,19 @@ describe("feeding at a game", () => {
         throw new Error("blocked");
       },
     } as unknown as Storage;
-    expect(loadFeeding("c1", broken)).toBeNull();
-    expect(() => saveFeeding("c1", feeding, broken)).not.toThrow();
+    expect(loadFeeding("c1", null, broken)).toBeNull();
+    expect(() => saveFeeding("c1", null, feeding, broken)).not.toThrow();
   });
 
   it("reads a plan saved before the choice: with Herd it is the Herd feed, without it the hunt", () => {
     const storage = memory();
     const old = (plan: object) => storage.setItem("horatio.feed.c1", JSON.stringify({ tapId: "t", endsAt: 5, plan }));
     old({ minutes: 5, blood: 3, herd: 3 });
-    expect(loadFeeding("c1", storage)?.plan).toEqual(herdFeed(3));
-    expect(feedNote(loadFeeding("c1", storage)!.plan)).toBe("Fed (Herd 3)");
+    expect(loadFeeding("c1", null, storage)?.plan).toEqual(herdFeed(3));
+    expect(feedNote(loadFeeding("c1", null, storage)!.plan)).toBe("Fed (Herd 3)");
     old({ minutes: 15, blood: 2, herd: 0 });
-    expect(loadFeeding("c1", storage)?.plan).toEqual(hunt);
-    expect(feedNote(loadFeeding("c1", storage)!.plan)).toBe("Fed (hunted)");
+    expect(loadFeeding("c1", null, storage)?.plan).toEqual(hunt);
+    expect(feedNote(loadFeeding("c1", null, storage)!.plan)).toBe("Fed (hunted)");
   });
 
   it("plays its sound unless it was turned off on this device", () => {

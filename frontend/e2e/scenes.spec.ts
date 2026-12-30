@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, closeContextsAfterEach, isPhone, makeCustodian, openNewTroupe, openScene, person, run, shots, topBar, troupeTab } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, closeContextsAfterEach, isPhone, makeCustodian, openNewTroupe, openScene, PASSWORD, person, run, shots, topBar, troupeTab } from "./support";
 
 /** Scenes: storytellers pinning NPCs and tapping for them. */
 
@@ -323,6 +323,91 @@ test("taps on a scene's cards outlast a reload made before they are saved: the f
   await expect(inFight.getByLabel("Physical attacks: 2 of 2")).toBeVisible();
   expect(await attacked()).toBe(2);
   expect(await blood()).toBe(9);
+});
+
+test("a tick on a fight and a feeding under way stay whoever's made them: someone else signing in on the same phone never finds or sends them (#1789)", async ({ browser }) => {
+  const custodian = await person(browser, "sharedphone-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "ticksowner-lead");
+  const second = await person(browser, "ticksother-storyteller");
+  const troupeName = `Court of Borrowed Hours ${run}`;
+  await custodian.page.reload();
+  await openNewTroupe(custodian.page);
+  await custodian.page.getByLabel("Name").fill(troupeName);
+  await custodian.page.getByLabel("Lead storyteller").fill(lead.handle);
+  await custodian.page.getByRole("button", { name: "Create troupe" }).click();
+  await expect(custodian.page.getByRole("link", { name: troupeName })).toBeVisible();
+
+  const p = lead.page;
+  await (await topBar(p)).getByRole("link", { name: "Troupes" }).click();
+  await p.getByRole("link", { name: troupeName }).click();
+  await expect(p.getByRole("heading", { name: troupeName })).toBeVisible();
+  const troupeId = new URL(p.url()).pathname.split("/")[2]!;
+  const headers = { "X-Horatio": "1" };
+  const staffed = await p.request.put(`/api/troupes/${troupeId}/staff`, { headers, data: { handle: second.handle, role: "storyteller" } });
+  expect(staffed.status(), await staffed.text()).toBe(200);
+  const made = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Isolde", wizard: false } });
+  expect(made.status(), await made.text()).toBe(201);
+  const isolde = (await made.json()).id;
+  const sceneId = await openScene(p, troupeId, "Ambush at the ferry");
+  const scene = new URL(p.url()).pathname;
+  const sceneApi = `/api/troupes/${troupeId}/scenes/${sceneId}`;
+  expect((await p.request.put(`${sceneApi}/characters/${isolde}`, { headers })).status()).toBe(200);
+  expect((await p.request.post(`${sceneApi}/fight`, { headers, data: {} })).status()).toBe(201);
+
+  // The lead starts a feeding for the NPC, then ticks Holds, which the server has no time for.
+  await p.goto(`/play/characters/${isolde}`);
+  await p.getByRole("button", { name: "Feed", exact: true }).click();
+  await p.getByRole("dialog", { name: "Feed" }).getByRole("button", { name: "Start" }).click();
+  const timer = p.getByRole("dialog", { name: "Feeding" });
+  await expect(timer).toBeVisible();
+  let reaches = false;
+  let sent = 0;
+  await p.route(`**${sceneApi}/fight/cards/*`, async (route) => {
+    if (!reaches) return route.fulfill({ status: 429, json: { detail: "Too many requests at once." } });
+    sent += 1;
+    await route.continue();
+  });
+  await p.goto(scene);
+  const inFight = p.getByRole("article", { name: "Isolde" }).getByRole("region", { name: "Isolde in the fight" });
+  await inFight.getByRole("button", { name: "Holds" }).click();
+  await expect(inFight.getByRole("button", { name: "✓ Holds" })).toBeVisible();
+
+  const signIn = async (login: string) => {
+    expect((await p.request.post("/api/auth/logout", { headers })).ok()).toBe(true);
+    const signed = await p.request.post("/api/auth/login", { headers, data: { login, password: PASSWORD } });
+    expect(signed.status(), await signed.text()).toBeLessThan(300);
+  };
+  const holding = async () => (await (await p.request.get(sceneApi)).json()).fight.cards[0].holding;
+
+  // Another storyteller signs in on the same phone, the page still open: it tries the tick again, and is refused.
+  await signIn(second.email);
+  const refused = p.waitForResponse((r) => r.url().includes("/fight/cards/") && r.status() === 401);
+  reaches = true;
+  await refused;
+  expect(await holding()).toBe(false);
+  await expect(inFight.getByRole("button", { name: "✓ Holds" })).toBeVisible();
+
+  // Opened as theirs, neither is there, and the tick isn't sent.
+  await p.goto("/characters");
+  sent = 0;
+  const fresh = p.waitForResponse((r) => r.url().endsWith(sceneApi) && r.ok());
+  await p.goto(scene);
+  await fresh;
+  await expect(inFight.getByRole("button", { name: "Holds", exact: true })).toBeVisible();
+  await p.goto(`/play/characters/${isolde}`);
+  await expect(p.getByRole("button", { name: "Feed", exact: true })).toBeVisible();
+  await expect(timer).toHaveCount(0);
+  expect(sent).toBe(0);
+  expect(await holding()).toBe(false);
+
+  // The lead again: the feeding goes on, and the tick is sent.
+  await signIn(lead.email);
+  await p.goto(`/play/characters/${isolde}`);
+  await expect(timer).toBeVisible();
+  await p.goto(scene);
+  await expect(inFight.getByRole("button", { name: "✓ Holds" })).toBeVisible();
+  await expect.poll(holding).toBe(true);
 });
 
 test("taps on a scene's cards turned away as too many requests wait, and each is saved once, in order (#1601)", async ({ browser }) => {
