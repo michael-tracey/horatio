@@ -58,6 +58,19 @@ describe("ChoiceBox", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
+  it("highlights the one the mouse moves on, though the one it was on went as one typed (#1772)", () => {
+    const input = box();
+    fireEvent.focus(input);
+    fireEvent.mouseMove(screen.getByRole("option", { name: "Auspex" }));
+    fireEvent.change(input, { target: { value: "demen" } });
+    const option = screen.getByRole("option", { name: "Dementation" });
+    expect(input.getAttribute("aria-activedescendant")).toBeNull();
+    // The browser says it came from the list, never that it left it, so React has it enter nothing.
+    fireEvent.mouseOver(option, { relatedTarget: option.closest("ul") });
+    fireEvent.mouseMove(option);
+    expect(input.getAttribute("aria-activedescendant")).toBe(option.id);
+  });
+
   it("greys one the character can't usually take, saying why, and lets staff choose it", () => {
     const onChoose = vi.fn();
     const input = box(onChoose);
