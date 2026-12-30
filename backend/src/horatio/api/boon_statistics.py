@@ -5,13 +5,13 @@ page's charts; and the troupe's games a boon can be registered at.
 Those who may read the standings read these (`boon_standings.reader`)."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import boon_statistics as statistics
-from horatio import boons
+from horatio import boons, troupe_zones
 from horatio.api.boon_records import Kind
 from horatio.api.boon_standings import (
     BoonStandingPartyOut,
@@ -136,7 +136,7 @@ def boon_statistics(
     someone dead or off-field. A Harpy (#749) reads who has left only as the court
     knows it."""
     troupe, reader = standings_reader(db, user, troupe_id)
-    found = statistics.statistics_of(db, troupe, datetime.now(UTC), scope, reader.court)
+    found = statistics.statistics_of(db, troupe, troupe_zones.now(), scope, reader.court)
     return BoonStatisticsOut(
         scope=scope,
         weights=weights_out(troupe),
@@ -187,4 +187,4 @@ def boon_games(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[B
     troupe = standings_troupe(db, user, troupe_id)
     if not boons.can_manage(db, user, troupe):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the troupe's staff see this.")
-    return [game_out(g) for g in statistics.games_of(db, troupe, datetime.now(UTC))]
+    return [game_out(g) for g in statistics.games_of(db, troupe, troupe_zones.now())]

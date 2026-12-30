@@ -33,7 +33,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from horatio import character_backup as backup
-from horatio import npc_gifts, pictures, quick_npcs, troupe_import
+from horatio import npc_gifts, pictures, quick_npcs, troupe_import, troupe_zones
 from horatio.api.character_moves import someone
 from horatio.api.characters import running_troupe_id
 from horatio.api.downtimes import staff_troupe
@@ -93,6 +93,7 @@ def export_character(
         sections or [],
         root=pictures.upload_dir(),
         letter_troupes=letter_troupes(db, user, character),
+        by=user,
     )
 
 
@@ -136,8 +137,9 @@ def export_sheet(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> R
         path = pictures.picture_file(root, character.id, character.picture_id, "128.webp")
         if path is not None:
             picture = "data:image/webp;base64," + base64.b64encode(path.read_bytes()).decode()
-    page = sheet_html(print_sheet(db, character, None), picture, date.today().isoformat())
-    name = backup.file_stem(character.name, date.today()) + ".html"
+    today = backup.day_of(db, character, user)
+    page = sheet_html(print_sheet(db, character, None), picture, today.isoformat())
+    name = backup.file_stem(character.name, today) + ".html"
     return attachment(page, "text/html; charset=utf-8", name)
 
 
@@ -187,16 +189,20 @@ def zipped(
     sections: list[backup.Section],
     troupe: Troupe | None,
     *,
+    by: User,
+    today: date,
     emails: bool = False,
 ) -> bytes:
+    """The .zip, made `today`; each character in it is dated as it is alone
+    (horatio.character_backup.day_of)."""
     root = pictures.upload_dir()
-    today = date.today()
     used: set[str] = set()
     entries: list[ManifestEntry] = []
     buffer = BytesIO()
     with ZipFile(buffer, "w", ZIP_DEFLATED) as archive:
         for character, player in characters:
-            name = unique(backup.file_stem(character.name, today), used)
+            on = backup.day_of(db, character, by)
+            name = unique(backup.file_stem(character.name, on), used)
             folder = "npcs" if character.kind == "npc" else "characters"
             document = backup.export(
                 db,
@@ -207,6 +213,7 @@ def zipped(
                 player=player,
                 # A troupe's export holds that troupe's letters only (#1473).
                 letter_troupes=[troupe.id] if troupe else None,
+                by=by,
             )
             picture = document.picture.file if document.picture else None
             if picture is not None and root is not None and character.picture_id is not None:
@@ -218,7 +225,7 @@ def zipped(
             sheet = f"sheets/{name}.html"
             printed = print_sheet(db, character, troupe.id if troupe else None)
             archive.writestr(
-                sheet, sheet_html(printed, f"../{picture}" if picture else None, today.isoformat())
+                sheet, sheet_html(printed, f"../{picture}" if picture else None, on.isoformat())
             )
             entries.append(
                 ManifestEntry(
@@ -259,8 +266,9 @@ def export_mine(db: DbSession, user: CurrentUser, sections: Sections = None) -> 
         .where(Character.player_id == user.id, Character.kind == "pc")
         .order_by(Character.name, Character.id)
     )
-    content = zipped(db, [(c, None) for c in found], sections or [], None)
-    return attachment(content, "application/zip", f"horatio-characters-{date.today()}.zip")
+    today = troupe_zones.own_day(user)
+    content = zipped(db, [(c, None) for c in found], sections or [], None, by=user, today=today)
+    return attachment(content, "application/zip", f"horatio-characters-{today}.zip")
 
 
 Which = Literal["all", "pcs", "npcs"]
@@ -320,9 +328,10 @@ def export_troupe(
         )
         for c, u in rows
     ]
-    content = zipped(db, found, sections or [], troupe, emails=emails)
+    today = troupe_zones.rule_day(troupe)
+    content = zipped(db, found, sections or [], troupe, by=user, today=today, emails=emails)
     return attachment(
-        content, "application/zip", f"{backup.slug(troupe.name)}-characters-{date.today()}.zip"
+        content, "application/zip", f"{backup.slug(troupe.name)}-characters-{today}.zip"
     )
 
 

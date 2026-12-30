@@ -16,8 +16,8 @@ export function itemOf(document: SettingsDocument, section: string, index: numbe
   return sectionsOf(document)[section]?.[index] ?? {};
 }
 
-/** The file Export downloads: "court-of-ashes-settings-2026-11-07.json", dated today where you are. */
-export function fileName(troupe: string, on: Date): string {
+/** The file Export downloads: "court-of-ashes-settings-2026-11-07.json", dated the troupe's day, as the file is. */
+export function fileName(troupe: string, on: string): string {
   const slug =
     troupe
       .normalize("NFKD")
@@ -25,8 +25,7 @@ export function fileName(troupe: string, on: Date): string {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "troupe";
-  const day = [on.getFullYear(), on.getMonth() + 1, on.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-  return `${slug}-settings-${day}.json`;
+  return `${slug}-settings-${on}.json`;
 }
 
 /** The document with only the chosen sections in it; the rest are left empty. */

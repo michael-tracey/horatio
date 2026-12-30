@@ -3,6 +3,7 @@ open debt over time, who owes whom, the flow between clans, and each game's boon
 
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from horatio.boon_standings import DEFAULT_WEIGHTS, Ledger, Row, Who
 from horatio.boon_statistics import Game, compute, months_from
@@ -301,3 +302,23 @@ def test_a_kind_without_a_weight_is_left_out() -> None:
     assert [(m.kind, m.registered) for m in found.by_night] == [("minor", 1)]
     assert [(link.count, link.weight) for link in found.links] == [(1, 1.0)]
     assert found.games[0].registered == 1
+
+
+def test_months_are_counted_on_the_clock_given_and_a_boon_settled_today_counts_today() -> None:
+    # 11:30 pm on 31 October in New York, when it is already November in UTC (#1764).
+    late = datetime(2026, 11, 1, 3, 30, tzinfo=UTC)
+    halloween = date(2026, 10, 31)
+    settled = Row(
+        "agnes", "bram", "minor", "settled", halloween, "called_in", halloween, late, late
+    )
+
+    found = compute(
+        ledger(settled),
+        DEFAULT_WEIGHTS,
+        today=halloween,
+        zone=ZoneInfo("America/New_York"),
+    ).by_entered
+
+    assert {m.month for m in found} == {"2026-10"}
+    october = line(found, "2026-10")
+    assert (october.registered, october.settled, october.open) == (1, 1, 0)

@@ -20,7 +20,8 @@ on its lead's clock, so the rules don't change under it.
 
 **Record days** (#1226) are dated on the same clock: an XP line's day, and a change to
 a troupe's XP floor and ceiling (`date_xp_lines`), a quest's ending, a Boonbreaker's
-appeal.
+appeal; and the day the age of a boon's debt is counted to and from, and the day an
+export is made (#1764).
 """
 
 import uuid
@@ -119,6 +120,12 @@ def now() -> datetime:
 def rule_day(troupe: Troupe | None, at: datetime | None = None) -> date:
     """The day `at` (now) falls on, on the troupe's rule clock."""
     return (at or now()).astimezone(rule_zone(troupe)).date()
+
+
+def own_day(user: User | None, at: datetime | None = None) -> date:
+    """The day `at` (now) falls on for a person, for what is theirs and no troupe's: in
+    their own zone, or UTC while they have chosen none."""
+    return (at or now()).astimezone(ZoneInfo(lead_zone(user))).date()
 
 
 def month_began(troupe: Troupe | None, at: datetime | None = None) -> datetime:

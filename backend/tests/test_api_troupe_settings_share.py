@@ -2,13 +2,16 @@
 importing a file, or another troupe's settings, into a troupe, merging."""
 
 import copy
+import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio import troupe_zones
 from horatio.game_xp import GameXpSettings
 from horatio.models import Base
 from horatio.models import Troupe as TroupeRecord
@@ -718,3 +721,15 @@ def test_every_troupe_setting_and_table_is_exported_or_said_not_to_be() -> None:
     assert owned - set(EXPORTED_TABLES) - set(NOT_EXPORTED_TABLES) == set()
     assert set(EXPORTED_TABLES) | set(NOT_EXPORTED_TABLES) <= owned
     assert all(NOT_EXPORTED_COLUMNS.values()) and all(NOT_EXPORTED_TABLES.values())
+
+
+def test_the_file_is_dated_on_the_troupe_s_day(
+    troupe: Troupe, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 11:30 pm on 31 October in New York; 1 November in UTC (#1764).
+    monkeypatch.setattr(troupe_zones, "now", lambda: datetime(2026, 11, 1, 3, 30, tzinfo=UTC))
+    assert exported(troupe.storyteller, troupe.id)["exported_on"] == "2026-11-01"
+
+    session.get_one(TroupeRecord, uuid.UUID(troupe.id)).time_zone = "America/New_York"
+    session.flush()
+    assert exported(troupe.storyteller, troupe.id)["exported_on"] == "2026-10-31"

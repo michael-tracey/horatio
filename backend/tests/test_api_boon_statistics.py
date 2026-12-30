@@ -10,7 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio import troupe_zones
 from horatio.models import Boon, ScheduledGame
+from horatio.models import Troupe as TroupeRow
 from tests.api_helpers import Troupe
 from tests.test_api_boon_harpy import Court, ok
 from tests.test_api_boons import Ledger, row
@@ -159,3 +161,23 @@ def test_a_boon_can_be_registered_only_at_one_of_the_troupe_s_past_games(
             ledger.path, json={"boons": [row(ledger.agnes, ledger.bram)], "game_id": game_id}
         )
         assert refused.status_code == 422, refused.text
+
+
+def test_the_months_go_by_the_troupe_s_day(
+    ledger: Ledger, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 11:30 pm on 31 October in New York; 1 November in UTC (#1764).
+    late = datetime(2026, 11, 1, 3, 30, tzinfo=UTC)
+    boon = ledger.one(ledger.agnes, ledger.bram)
+    ok(ledger.act(boon, "settle", how="called_in"))
+    kept = session.get_one(Boon, uuid.UUID(boon["id"]))
+    kept.created_at = kept.closed_at = late
+    session.get_one(TroupeRow, uuid.UUID(ledger.troupe.id)).time_zone = "America/New_York"
+    session.flush()
+    monkeypatch.setattr(troupe_zones, "now", lambda: late)
+
+    found = statistics(ledger)["by_entered"]
+
+    assert {m["month"] for m in found} == {"2026-10"}
+    minor = next(m for m in found if m["kind"] == "minor")
+    assert (minor["registered"], minor["settled"], minor["open"]) == (1, 1, 0)

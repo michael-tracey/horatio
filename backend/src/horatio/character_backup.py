@@ -71,6 +71,7 @@ from horatio import (
     reconciliation,
     retainers,
     signets,
+    troupe_zones,
 )
 from horatio.models import (
     AlternateIdentity,
@@ -763,6 +764,13 @@ def letters_of(
     return [one(lt) for lt in found]
 
 
+def day_of(db: Session, character: Character, user: User | None) -> date:
+    """The day a backup of the character is made, now: its troupe's, or in no troupe, that
+    of `user`, who makes it (#1764)."""
+    troupe = troupe_zones.home_of(db, character)
+    return troupe_zones.rule_day(troupe) if troupe else troupe_zones.own_day(user)
+
+
 def export(
     db: Session,
     character: Character,
@@ -772,10 +780,12 @@ def export(
     picture_file: str | None = None,
     player: BackupPlayer | None = None,
     letter_troupes: Iterable[uuid.UUID] | None = None,
+    by: User | None = None,
 ) -> CharacterDocument:
     """The character as a document, with the optional `sections` chosen. Its picture is
     in it, or with `picture_file`, named as that file beside it. Its letters are in it,
-    those of `letter_troupes` only where given."""
+    those of `letter_troupes` only where given. `by` makes it, whose day dates a character
+    in no troupe."""
     chosen: list[Section] = [s for s in SECTIONS if s in set(sections)]
     troupe_id = character.owner_troupe_id or character.home_troupe_id
     troupe = db.get(Troupe, troupe_id) if troupe_id else None
@@ -784,7 +794,7 @@ def export(
         horatio=horatio_version(),
         rule_set=db.scalar(select(RuleSet.version).where(RuleSet.splat == character.splat)),
         troupe=troupe.name if troupe else "",
-        exported_on=date.today(),
+        exported_on=day_of(db, character, by),
         sections=chosen,
         player=player,
         character=BackupIdentity(

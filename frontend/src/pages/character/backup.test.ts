@@ -3,8 +3,8 @@ import { backupFileName, countsText, fileStem, importSummary, isZip, namePart, o
 
 describe("a character's backup file", () => {
   it("is named for the character and the day it was exported, as the server names it", () => {
-    expect(backupFileName("Agnes de Vries", new Date(2026, 10, 9))).toBe("AgnesdeVries-2026-11-09.horatio-character.json");
-    expect(fileStem("Agnes de Vries", new Date(2026, 0, 5))).toBe("AgnesdeVries-2026-01-05");
+    expect(backupFileName("Agnes de Vries", "2026-11-09")).toBe("AgnesdeVries-2026-11-09.horatio-character.json");
+    expect(fileStem("Agnes de Vries", "2026-01-05")).toBe("AgnesdeVries-2026-01-05");
   });
   it("folds accents, and drops spaces, other letters and what a file name can't hold", () => {
     expect(namePart("Zoë Brontë-Ågren")).toBe("ZoeBronte-Agren");

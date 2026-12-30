@@ -12,7 +12,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from horatio import lasting_conditions
-from horatio.models import CharacterCondition
+from horatio.models import Character, CharacterCondition
+from horatio.models import Troupe as TroupeRow
 from horatio.renames import add_months
 from tests.api_helpers import Person, Troupe
 from tests.test_api_checkin import check_in, game, night, past_game
@@ -321,3 +322,18 @@ def test_presets_are_the_books() -> None:
     assert found["mesmerism_intelligence"].months == 3
     assert found["stained_sight"].flaw == "Death Sight"
     assert all(p.ends in lasting_conditions.KINDS for p in found.values())
+
+
+def test_an_ended_one_names_the_troupe_s_day(troupe: Troupe, agnes: str, session: Session) -> None:
+    added(troupe.storyteller, agnes, name="Hunted", ends="staff")
+    found = row(session, agnes, "Hunted")
+    # 11:30 pm on 31 October in New York; 1 November in UTC (#1764).
+    found.ended_at = datetime(2026, 11, 1, 3, 30, tzinfo=UTC)
+    session.get_one(TroupeRow, uuid.UUID(troupe.id)).time_zone = "America/New_York"
+    session.flush()
+
+    standing = lasting_conditions.standing(
+        session, found, session.get_one(Character, found.character_id)
+    )
+
+    assert standing.text == "Ended 31 October 2026"

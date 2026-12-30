@@ -2,15 +2,23 @@
 only while it keeps a ledger; its staff set what each kind weighs; and a troupe's own
 characters bring their clan and titles into the sums."""
 
+import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio import troupe_zones
+from horatio.models import Boon
+from horatio.models import Troupe as TroupeRow
 from tests.api_helpers import Person, Troupe, new_character
 from tests.test_api_boons import Ledger
+
+# 11:30 pm on 31 October in New York; 1 November in UTC.
+LATE_ON_THE_31ST = datetime(2026, 11, 1, 3, 30, tzinfo=UTC)
 
 
 def at_home(troupe: Troupe, player: Person, name: str, clan: str) -> str:
@@ -164,3 +172,35 @@ def test_the_weights_travel_with_the_troupe_s_settings(ledger: Ledger) -> None:
     assert settings == [
         {"type": "setting", "key": "boon_weights", "value": {"trivial": 1.0, "minor": 2.0}}
     ]
+
+
+@pytest.mark.parametrize(("zone", "band"), [("America/New_York", "0–3"), (None, "4–6")])
+def test_a_debt_s_age_goes_by_the_troupe_s_day(
+    ledger: Ledger,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    zone: str | None,
+    band: str,
+) -> None:
+    ledger.one(ledger.agnes, ledger.bram, made_on="2026-07-01")
+    session.get_one(TroupeRow, uuid.UUID(ledger.troupe.id)).time_zone = zone
+    session.flush()
+    monkeypatch.setattr(troupe_zones, "now", lambda: LATE_ON_THE_31ST)
+
+    found = standings(ledger)
+
+    assert [b["label"] for b in found["debt_age"] if b["count"]] == [band]
+
+
+def test_how_long_a_debt_stood_ends_on_the_troupe_s_day(ledger: Ledger, session: Session) -> None:
+    boon = ledger.one(ledger.agnes, ledger.bram, made_on="2026-07-01")
+    assert ledger.act(boon, "settle", how="called_in").status_code == 200
+    session.get_one(Boon, uuid.UUID(boon["id"])).closed_at = LATE_ON_THE_31ST
+    troupe = session.get_one(TroupeRow, uuid.UUID(ledger.troupe.id))
+
+    troupe.time_zone = "America/New_York"
+    session.flush()
+    assert standings(ledger)["settling"]["median_months"] == 3
+    troupe.time_zone = None
+    session.flush()
+    assert standings(ledger)["settling"]["median_months"] == 4
