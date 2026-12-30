@@ -729,7 +729,7 @@ def games_ended(
             AuditEvent.action.in_(CHANGED_KIND),
             AuditEvent.created_at > since,
         )
-        .order_by(AuditEvent.created_at)
+        .order_by(AuditEvent.created_at, AuditEvent.id)
     ).all()
 
     def kind_at(at: datetime) -> str:
