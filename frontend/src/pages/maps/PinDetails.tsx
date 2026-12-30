@@ -88,7 +88,7 @@ export function PinDetailsForm({ map, pin, changes }: { map: MapOut; pin: MapPin
         remove: () => pinPicture.remove(map.id, pin.id),
       };
   const saver: Saver<MapOut> = { run: (change) => void changes.run(change), saving: changes.saving };
-  const place = { ...pin, name: pin.name || "Unnamed" };
+  const place = { ...pin, troupe_id: map.troupe_id, name: pin.name || "Unnamed" };
   return (
     <div className="flex flex-col gap-3">
       <TypeField place={place} source={source} changes={saver} />
@@ -117,7 +117,7 @@ export function LocationPinDetails({ location, changes }: { location: { id: stri
 }
 
 /** On a location's page: the days it is there (#1637), and its fade on the maps. */
-export function LocationDates({ location, changes }: { location: Pick<LocationOut, "id" | "name" | "starts_on" | "ends_on" | "fade_days">; changes: Saver<unknown> }) {
+export function LocationDates({ location, changes }: { location: Pick<LocationOut, "id" | "troupe_id" | "name" | "starts_on" | "ends_on" | "fade_days">; changes: Saver<unknown> }) {
   return (
     <DatesForm
       place={location}

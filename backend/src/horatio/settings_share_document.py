@@ -214,6 +214,7 @@ class TeacherRuleItem(Strict):
     actions: int = Field(default=0, ge=0, le=5)
     willpower: int = Field(default=0, ge=0, le=5)
     games: int = Field(default=0, ge=0, le=12)
+    months: int = Field(default=0, ge=0, le=12)
 
 
 class SpecialisationItem(Strict):

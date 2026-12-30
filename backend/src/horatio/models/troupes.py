@@ -108,6 +108,12 @@ class Troupe(Imported, Record):
     rare_disciplines_two_actions: Mapped[bool] = mapped_column(
         default=False, server_default="false"
     )
+    # Out-of-clan discipline dots need a teacher who holds the discipline in-clan and
+    # spends 1 Willpower for each power, as the book has it (MET: VtM core p. 112;
+    # horatio.teaching); and the games and calendar months before each one returns.
+    discipline_teachers: Mapped[bool] = mapped_column(default=True, server_default="true")
+    discipline_teacher_games: Mapped[int] = mapped_column(default=2, server_default="2")
+    discipline_teacher_months: Mapped[int] = mapped_column(default=1, server_default="1")
     # House rule: how many languages Linguistics gives (horatio.rules.languages):
     # "book", one per dot; "accelerated", the accelerated chart; or "custom", its own
     # figure for each rating in languages_table (kept while another is chosen). And

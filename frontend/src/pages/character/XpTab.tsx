@@ -5,6 +5,7 @@ import type { CharacterOut, XpEntryOut } from "../../api/types";
 import { DataTable } from "../../components/DataTable";
 import { Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
+import { sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { XpPlan } from "./XpPlan";
@@ -130,7 +131,7 @@ function DebtCard({ characterId }: { characterId: string }) {
   const [reason, setReason] = useState("");
   const save = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/xp/debt", { params: path, body: { change, amount, reason } }));
-    setReason("");
+    setReason((now) => sinceSent(now, reason));
   });
   if (!debt.data || (!debt.data.debt && !debt.data.can_change)) return null;
   return (
@@ -179,7 +180,7 @@ function SelfEntered({ characterId }: { characterId: string }) {
     await unwrap(
       api.POST("/api/characters/{character_id}/xp/self-entered", { params: { path: { character_id: characterId } }, body: { amount, reason } }),
     );
-    setReason("");
+    setReason((now) => sinceSent(now, reason));
   });
   return (
     <Card title="Add XP yourself">
@@ -226,7 +227,7 @@ function Correct({ characterId, entry }: { characterId: string; entry: XpEntryOu
       }),
     );
     setOpen(false);
-    setReason("");
+    setReason((now) => sinceSent(now, reason));
   });
   if (!open) {
     return (

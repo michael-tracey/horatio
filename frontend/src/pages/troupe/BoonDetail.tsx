@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState, type ReactNode } from "react";
-import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BoonEventOut, BoonOut, CharacterChoice } from "../../api/types";
 import { partyIn } from "../../bonds";
@@ -24,6 +23,7 @@ import {
 import { ActionMenu, MenuGroup, MenuItem } from "../../components/ActionMenu";
 import { DateInput } from "../../components/DateInput";
 import { SectionLabel } from "../../components/Headings";
+import { LinkNow, type LinkTo } from "../../components/LinkNow";
 import { RadioList } from "../../components/RadioList";
 import { Badge, Button, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
@@ -104,7 +104,7 @@ export function BoonDetail({
   characters: CharacterChoice[];
   frame?: DetailFrame;
   /** In the ledger, where each side's name goes: their own page of it (#980). */
-  partyTo?: (party: BoonOut["debtor"]) => string;
+  partyTo?: (party: BoonOut["debtor"]) => LinkTo;
 }) {
   const harpy = useContext(HarpyMode);
   const dates = useDates();
@@ -178,9 +178,9 @@ export function BoonDetail({
               <dt className="text-mist">{side === "debtor" ? "Debtor" : "Creditor"}</dt>
               <dd className={`wrap-anywhere ${long ? "whitespace-pre-line" : ""} ${party.character_id ? "" : "italic"}`}>
                 {partyTo ? (
-                  <Link to={partyTo(party)} className="underline hover:text-gold">
+                  <LinkNow {...partyTo(party)} className="underline hover:text-gold">
                     {party.name}
-                  </Link>
+                  </LinkNow>
                 ) : (
                   party.name
                 )}

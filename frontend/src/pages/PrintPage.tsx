@@ -301,7 +301,7 @@ function PrintedRetainer({ retainer: r }: { retainer: PrintedSheet["retainers"][
         {r.lost && ` · ${r.lost}`}
       </p>
       {r.description && <p className="text-neutral-600">{r.description}</p>}
-      {backText(r, dates.date) && <p>{backText(r, dates.date)}</p>}
+      {backText(r, dates.day) && <p>{backText(r, dates.day)}</p>}
       <p>{poolLine(r)}</p>
       {r.animal && benefitsOf(r) && <p>Benefits: {benefitsOf(r)}</p>}
       {(r.bonuses ?? []).length > 0 && <p>{(r.bonuses ?? []).map((b) => `${b.label} ${b.pool}`).join(" · ")}</p>}

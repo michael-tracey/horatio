@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { Button, Card, Empty, ErrorText, Field, Input } from "../../components/ui";
+import { kept, sinceSent } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { catchUpExtra, caughtUpLine, extraText } from "./catchUp";
@@ -54,8 +55,8 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
         (toRange && set > 0 ? ` The floor and ceiling went up by ${set}.` : ""),
     );
     setConfirming(false);
-    setReason("");
-    setAmounts(everyone(ids, set));
+    setReason((now) => sinceSent(now, reason));
+    setAmounts((now) => kept(now, amounts, everyone(ids, set)));
   });
 
   const loaded = useLoaded(list);

@@ -7,9 +7,10 @@ import { DateInput } from "../../components/DateInput";
 import { RadioList } from "../../components/RadioList";
 import { Button, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
 import { useLoaded } from "../../loaded";
+import { useTroupeDay } from "../../troupeDay";
 import { lazyPart } from "../../staleBuild";
 import { ImageMap } from "../maps/ImageMap";
-import { today, withPast } from "../maps/mapEdit";
+import { withPast } from "../maps/mapEdit";
 import { drawable, opening, shown, type LayerKey, type Target } from "../maps/mapLayers";
 import { setupLink } from "../troupe/setupRegistry";
 import { daysProblem, goneBy, MOST_DAYS } from "./storyFade";
@@ -46,6 +47,7 @@ export function StoryPlace({
   const path = { params: { path: { troupe_id: troupeId } } };
   const maps = useQuery({ queryKey: ["maps", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/maps", path)) });
   const troupe = useQuery({ queryKey: ["troupe", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", path)) });
+  const today = useTroupeDay(troupeId);
   const [open, setOpen] = useState(!!value);
   const [mapId, setMapId] = useState(value?.map_id ?? null);
   // How it fades and the day it counts from: kept while its point is taken off or moved to another map.

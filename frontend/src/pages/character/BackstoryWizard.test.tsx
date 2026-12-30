@@ -180,12 +180,41 @@ describe("leaving with the cursor still in the box", () => {
     type(LIFE, "A weaver in Cork.");
     fireEvent.blur(box(LIFE));
     await go(-1);
+    // Until the server has it, the page stays.
+    await heading("Mara");
+    await letGo();
     await heading("Nils");
+    expect(asking()).toBeUndefined();
     await pass(10_000);
     expect(sent).toEqual([["mara", "life", "A weaver in Cork."]]);
+  });
+
+  it("asks when saving is slow, and goes by itself once it is saved (#1740)", async () => {
+    waiting = [];
+    const { go } = await answering();
+    type(LIFE, "A weaver in Cork.");
+    await go(-1);
+    await pass(2_000);
+    expect(asking()).toBeUndefined();
+    await pass(1_100);
+    expect(asking()?.open).toBe(true);
     await letGo();
-    await pass(10_000);
-    expect(sent).toHaveLength(1);
+    await heading("Nils");
+    expect(asking()).toBeUndefined();
+    expect(sent).toEqual([["mara", "life", "A weaver in Cork."]]);
+  });
+
+  it("stays when Cancel is pressed while it is still being saved (#1740)", async () => {
+    waiting = [];
+    const { go } = await answering();
+    type(LIFE, "A weaver in Cork.");
+    await go(-1);
+    await pass(3_100);
+    await act(async () => void fireEvent.click(within(asking()!).getByRole("button", { name: "Cancel" })));
+    await letGo();
+    await pass(100);
+    await heading("Mara");
+    expect(answers.mara).toEqual({ life: "A weaver in Cork." });
   });
 
   it("asks before the tab closes until it is saved, and saves when the tab is put away or typing stops", async () => {
@@ -262,6 +291,34 @@ describe("an answer that can't be saved", () => {
     expect(answers.mara).toEqual({ life: "A weaver in Cork." });
     await go(-1);
     await heading("Nils");
+  });
+
+  it("asks before leaving when the signal is gone and nothing has said so yet, and keeps the words (#1740)", async () => {
+    const { go } = await answering();
+    failing = "offline";
+    type(LIFE, "A weaver in Cork.");
+    await go(-1);
+    await pass(0);
+    expect(asking()?.open).toBe(true);
+    await act(async () => void fireEvent.click(within(asking()!).getByRole("button", { name: "Cancel" })));
+    await heading("Mara");
+    expect(box(LIFE).value).toBe("A weaver in Cork.");
+    failing = null;
+    await click("try again");
+    await pass(0);
+    expect(answers.mara).toEqual({ life: "A weaver in Cork." });
+    await go(-1);
+    await heading("Nils");
+  });
+
+  it("asks before going back to the backstory when it turns out it can't be saved (#1740)", async () => {
+    await answering();
+    failing = "offline";
+    type(LIFE, "A weaver in Cork.");
+    await click("Back to the backstory");
+    await pass(0);
+    expect(asking()?.open).toBe(true);
+    expect(box(LIFE).value).toBe("A weaver in Cork.");
   });
 
   it("says so, keeps it, and asks before leaving, though the box is left again first", async () => {

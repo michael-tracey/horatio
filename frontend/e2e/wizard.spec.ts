@@ -262,7 +262,40 @@ test("Versatile asks for its extra focus on Attributes & focuses, and a pick on 
 
   // Back on Attributes & focuses, the fold is open by itself, as something in it is taken (#545).
   await p.goto(`/characters/${id}/create/attributes`);
+  await expect(p.getByRole("heading", { name: "Attributes & focuses", exact: true })).toBeVisible();
   await expect(versatile).toBeVisible();
+  await expect(versatile).toBeChecked();
+});
+
+test("a merit already taken shows on the step it changes before the rules' answer comes, and if none does (#1744)", async ({ browser }) => {
+  const { page: p } = await person(browser, "wf-unanswered");
+  const id = await creatingVampire(p, "Ansel Quillfeather", "Brujah", [], ATTRIBUTES_AND_FOCUSES);
+  const taken = await p.request.put(`/api/characters/${id}/creation/picks`, {
+    headers: { "X-Horatio": "1" },
+    data: { category: "merits", name: "Versatile", detail: "Perception", rating: 3 },
+  });
+  expect(taken.status(), await taken.text()).toBe(200);
+  // What the merits budget could take is kept waiting, then fails.
+  let fail = () => {};
+  const held = new Promise<void>((go) => (fail = go));
+  const asked = "**/refusals?category=merits&as_if=empty";
+  await p.route(asked, async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: { detail: "It broke." } });
+  });
+  await p.goto(`/characters/${id}/create/attributes`);
+  const fromMerits = p.getByRole("region", { name: "From merits" });
+  const versatile = fromMerits.getByRole("switch", { name: /^Versatile/ });
+  await expect(versatile).toBeChecked();
+  await expect(fromMerits.getByRole("status", { name: "Checking which merits can be taken…" })).toBeVisible();
+  fail();
+  await expect(fromMerits.getByRole("alert")).toBeVisible();
+  await expect(fromMerits.getByRole("status", { name: "Checking which merits can be taken…" })).toHaveCount(0);
+  await expect(versatile).toBeChecked();
+  // Asked again, it answers.
+  await p.unroute(asked);
+  await fromMerits.getByRole("button", { name: "Try again" }).click();
+  await expect(fromMerits.getByRole("alert")).toHaveCount(0);
   await expect(versatile).toBeChecked();
 });
 

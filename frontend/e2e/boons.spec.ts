@@ -852,6 +852,17 @@ test("a name on a boon goes to their own page: what they owe and are owed, total
   await head.getByRole("link", { name: "The whole ledger" }).click();
   await expect(boons.rows).toHaveCount(4);
   await expect(l).not.toHaveURL(/name=/);
+  // A grouping chosen just before the way back is followed goes with it (#1726).
+  await l.goto(`/troupes/${troupe.id}/boons?name=gaspard+lindqvist`);
+  await expect(head.getByRole("heading", { name: "Gaspard Lindqvist" })).toBeVisible();
+  await l.evaluate(() => {
+    const group = [...document.querySelectorAll("select")].find((s) => s.querySelector('option[value="night"]'))!;
+    group.value = "night";
+    group.dispatchEvent(new Event("change", { bubbles: true }));
+    [...document.querySelectorAll("a")].find((a) => a.textContent === "← The whole ledger")!.click();
+  });
+  await expect(l).toHaveURL(/\/boons\?group=night$/);
+  await expect(l.getByRole("combobox", { name: "Group by" })).toHaveValue("night");
 });
 
 test("staff write a passage of story on a side of a boon, cut to a line, and its other side's player reads it as written (#990)", async ({ browser }) => {

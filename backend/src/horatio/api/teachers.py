@@ -3,6 +3,7 @@ the top of Characters › Approvals; a player buying a trait one is about choose
 teacher's player confirms spending Willpower on it."""
 
 import uuid
+from datetime import date, datetime
 from typing import Any, Literal
 
 from fastapi import HTTPException, Response, status
@@ -14,7 +15,7 @@ from horatio.api.downtimes import staff_troupe
 from horatio.api.house_rules import house_splat
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.models import Character, TeacherRule, Teaching, Troupe
+from horatio.models import Character, TeacherRule, Teaching, Troupe, User
 from horatio.permissions import TroupeAction, playable_character, sheet_character
 from horatio.rules.model import SheetTrait
 from horatio.rules.teachers import TeacherRuleData, TeacherRuleProblem, check_rule, describe
@@ -41,6 +42,8 @@ class TeacherRuleIn(BaseModel):
     # Willpower the teacher spends, and the games they attend before it returns.
     willpower: int = Field(default=0, ge=0, le=5)
     games: int = Field(default=0, ge=0, le=12)
+    # Calendar months that must pass as well, whichever is longer.
+    months: int = Field(default=0, ge=0, le=12)
 
     def to_data(self, rule_id: object = "draft") -> TeacherRuleData:
         return TeacherRuleData(
@@ -56,6 +59,7 @@ class TeacherRuleIn(BaseModel):
             actions=self.actions,
             willpower=self.willpower,
             games=self.games if self.willpower else 0,
+            months=self.months if self.willpower else 0,
         )
 
 
@@ -89,6 +93,7 @@ def rule_out(db: DbSession, troupe: Troupe, row: TeacherRule) -> TeacherRuleOut:
         actions=row.actions,
         willpower=row.willpower,
         games=row.games,
+        months=row.months,
         text=teaching.text_of(db, troupe, data) if problem is None else row.category,
         problem=problem,
     )
@@ -187,8 +192,14 @@ class TeacherOptionsOut(BaseModel):
     rule: str
     # The rating the teacher must hold.
     rating: int
+    # Willpower the teacher spends, and the games and months before it returns: all
+    # together, or each after the one before.
     willpower: int
     games: int
+    months: int = 0
+    one_by_one: bool = False
+    # The teacher must have it in-clan: the book's rule for out-of-clan disciplines.
+    in_clan: bool = False
     candidates: list[TeacherChoiceOut]
 
 
@@ -250,11 +261,22 @@ def teacher_options(
     return TeacherOptionsOut(
         rule=need.text,
         rating=need.rating,
-        willpower=need.rule.willpower,
+        willpower=need.willpower,
         games=need.rule.games,
+        months=need.rule.months,
+        one_by_one=need.rule.book,
+        in_clan=need.rule.book,
         candidates=[
             TeacherChoiceOut(id=c.id, name=c.name, kind=c.kind)
-            for c in teaching.holders(db, character, category, definition.name, detail, need.rating)
+            for c in teaching.holders(
+                db,
+                character,
+                category,
+                definition.name,
+                detail,
+                need.rating,
+                in_clan=need.rule.book,
+            )
         ],
     )
 
@@ -274,6 +296,24 @@ class TeachingAskOut(BaseModel):
     student_player: str | None
     willpower: int
     games: int
+    months: int = 0
+    one_by_one: bool = False
+
+
+class TeachingLentOut(BaseModel):
+    """Willpower out for one teaching."""
+
+    id: uuid.UUID
+    # "Potence 3 to Elmer".
+    what: str
+    # How much is still out, of how much was spent, and when.
+    out: int
+    spent: int
+    spent_at: datetime
+    # When the next is back: "back after 2 more games, and not before 28 January 2027".
+    back: str
+    games_left: int
+    not_before: date | None
 
 
 class TeachingOut(BaseModel):
@@ -281,6 +321,11 @@ class TeachingOut(BaseModel):
     asked: list[TeachingAskOut]
     # Willpower out teaching, which rest does not bring back yet, in words; None for none.
     lent: str | None
+    # The same, a line for each teaching, the first spent first.
+    out: list[TeachingLentOut] = []
+    # The viewer is its home troupe's running staff (for an NPC, the troupe's that keeps
+    # it), who record teaching by hand and end it early.
+    can_manage: bool = False
 
 
 def ask_out(db: DbSession, t: Teaching) -> TeachingAskOut:
@@ -288,11 +333,38 @@ def ask_out(db: DbSession, t: Teaching) -> TeachingAskOut:
     return TeachingAskOut(
         id=t.id,
         what=what,
-        student=db.get_one(Character, t.character_id).name,
+        student=teaching.student_of(db, t),
         student_player_id=player.id if player else None,
         student_player=player.display_name if player else None,
         willpower=t.willpower,
         games=t.games,
+        months=t.months,
+        one_by_one=t.one_by_one,
+    )
+
+
+def lent_out(db: DbSession, o: teaching.Out) -> TeachingLentOut:
+    t = o.teaching
+    assert t.spent_at is not None  # `teaching.lending`
+    return TeachingLentOut(
+        id=t.id,
+        what=f"{teaching.trait_name(db, t)} {t.rating} to {teaching.student_of(db, t)}",
+        out=o.willpower,
+        spent=t.willpower,
+        spent_at=t.spent_at,
+        back=teaching.next_text(o),
+        games_left=o.next.games_left,
+        not_before=o.next.not_before,
+    )
+
+
+def teaching_out(db: DbSession, user: User, character: Character) -> TeachingOut:
+    asked = [t for t in teaching.asked_of(db, character) if teaching.can_answer(db, user, t)]
+    return TeachingOut(
+        asked=[ask_out(db, t) for t in asked],
+        lent=teaching.lent_text(db, character),
+        out=[lent_out(db, o) for o in teaching.out_now(db, character)],
+        can_manage=teaching.staff_troupe(db, user, character) is not None,
     )
 
 
@@ -300,11 +372,104 @@ def ask_out(db: DbSession, t: Teaching) -> TeachingAskOut:
 def character_teaching(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> TeachingOut:
     """What the character is asked to teach, and its Willpower out teaching. On the Play
     View, so for the person an NPC is assigned to as well (#1341)."""
+    return teaching_out(db, user, playable_character(db, user, character_id))
+
+
+class TaughtOut(BaseModel):
+    """A discipline or elder power the character holds, and could have taught."""
+
+    category: str
+    name: str
+    detail: str
+    rating: int
+
+
+class TeachingChoicesOut(BaseModel):
+    """What staff choose from to record teaching by hand."""
+
+    traits: list[TaughtOut]
+    students: list[TeacherChoiceOut]
+
+
+class TeachingIn(BaseModel):
+    """Teaching done another way, such as at a game."""
+
+    category: str = Field(min_length=1, max_length=100)
+    name: str = Field(min_length=1, max_length=200)
+    detail: str = Field(default="", max_length=200)
+    rating: int = Field(ge=1, le=10)
+    willpower: int = Field(ge=1, le=10)
+    # One of the troupe's characters, or anyone else by name.
+    student_id: uuid.UUID | None = None
+    student_name: str = Field(default="", max_length=200)
+
+
+def managed(db: DbSession, user: User, character_id: uuid.UUID) -> tuple[Character, Troupe]:
+    """The teacher and its troupe, for the running staff who keep its teaching."""
     character = playable_character(db, user, character_id)
-    asked = [t for t in teaching.asked_of(db, character) if teaching.can_answer(db, user, t)]
-    return TeachingOut(
-        asked=[ask_out(db, t) for t in asked], lent=teaching.lent_text(db, character)
+    troupe = teaching.staff_troupe(db, user, character)
+    if troupe is None:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the running staff of its own troupe record a character's teaching.",
+        )
+    return character, troupe
+
+
+@router.get("/characters/{character_id}/teaching/choices")
+def teaching_choices(
+    character_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> TeachingChoicesOut:
+    character, troupe = managed(db, user, character_id)
+    return TeachingChoicesOut(
+        traits=[
+            TaughtOut(
+                category=r.category.key,
+                name=r.definition.name,
+                detail=r.trait.detail,
+                rating=r.trait.rating or 1,
+            )
+            for r in teaching.taught_by_hand(db, character)
+        ],
+        students=[
+            TeacherChoiceOut(id=c.id, name=c.name, kind=c.kind)
+            for c in teaching.students_of(db, troupe, character)
+        ],
     )
+
+
+@router.post("/characters/{character_id}/teaching")
+def record_teaching(
+    character_id: uuid.UUID, body: TeachingIn, db: DbSession, user: CurrentUser
+) -> TeachingOut:
+    """Record teaching done another way: the teacher's Willpower is spent at once."""
+    character, troupe = managed(db, user, character_id)
+    teaching.record_by_hand(
+        db,
+        user,
+        troupe,
+        character,
+        category=body.category,
+        name=body.name,
+        detail=body.detail,
+        rating=body.rating,
+        willpower=body.willpower,
+        student_id=body.student_id,
+        student_name=body.student_name,
+    )
+    db.commit()
+    return teaching_out(db, user, character)
+
+
+@router.post("/characters/{character_id}/teaching/{teaching_id}/end")
+def end_teaching(
+    character_id: uuid.UUID, teaching_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> TeachingOut:
+    """Give back what is still out of one teaching now."""
+    character, troupe = managed(db, user, character_id)
+    teaching.end_early(db, user, troupe, character, teaching_id)
+    db.commit()
+    return teaching_out(db, user, character)
 
 
 def answerable(db: DbSession, teaching_id: uuid.UUID) -> Teaching:

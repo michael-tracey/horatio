@@ -20,6 +20,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -352,6 +353,18 @@ describe("the staff's map tools (#1522)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Layers" }));
     fireEvent.click(screen.getByRole("switch", { name: "Show past claims" }));
     expect(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs, not current" })).toBeTruthy();
+  });
+
+  it("end a claim on the troupe's day, not this device's (#1746)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-29T23:30:00Z") });
+    const claim = area({ id: "c1", kind: "claim", name: "The Docks", claimant: { kind: "named", character_id: null, name: "The Anarchs", title: "" }, current: true });
+    const calls = answering(map({ areas: [claim] }), { "/api/troupes/{troupe_id}": { id: "t1", time_zone_set: "Pacific/Auckland" } });
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs" }));
+    await act(() => new Promise((go) => setTimeout(go, 20)));
+    fireEvent.click(screen.getByRole("button", { name: "End the claim" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toEqual({ ends_on: "2026-12-30" });
   });
 
   it("draw an older border of a claim, and say when it was one (#1638)", async () => {

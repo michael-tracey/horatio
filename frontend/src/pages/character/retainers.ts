@@ -75,20 +75,20 @@ export const LOST_NOTE =
 /** When a lost Retainer's dots come back, in words; null for one not lost, or lost on no day. */
 export function backText(
   r: Pick<RetainerOut, "lost" | "back_from" | "back_games" | "back_on" | "away">,
-  date: (iso: string) => string,
+  day: (iso: string) => string,
 ): string | null {
   if (!r.lost) return null;
-  if (r.back_on) return r.away ? `Its dots come back on ${date(r.back_on)}.` : `Its dots came back on ${date(r.back_on)}.`;
+  if (r.back_on) return r.away ? `Its dots come back on ${day(r.back_on)}.` : `Its dots came back on ${day(r.back_on)}.`;
   if (!r.back_from) return null;
   const games = r.back_games === 1 ? "1 game has" : `${r.back_games} games have`;
-  return `Its dots come back once ${games} gone by since, and not before ${date(r.back_from)}.`;
+  return `Its dots come back once ${games} gone by since, and not before ${day(r.back_from)}.`;
 }
 
 export const LOST_WORDS: Record<string, string> = { released: "Released", killed: "Killed" };
 
 /** A Retainer's neglect, under the house rule of upkeep (#442): null while it is not neglected. */
-export function neglectText(r: Pick<RetainerOut, "neglected_on">, date: (iso: string) => string): string | null {
-  return r.neglected_on ? `Neglected since ${date(r.neglected_on)}: its upkeep went unpaid.` : null;
+export function neglectText(r: Pick<RetainerOut, "neglected_on">, day: (iso: string) => string): string | null {
+  return r.neglected_on ? `Neglected since ${day(r.neglected_on)}: its upkeep went unpaid.` : null;
 }
 
 /** The XP its growth gave (#442): banked here, and what its NPC has to spend; null for none. */
@@ -136,9 +136,9 @@ export function benefitsOverText(r: Pick<RetainerOut, "benefits" | "benefit_poin
 }
 
 /** Species Alpha's followers (p. 115), in words; null for none. */
-export function followersText(r: Pick<RetainerOut, "followers">, date: (iso: string) => string): string | null {
+export function followersText(r: Pick<RetainerOut, "followers">, day: (iso: string) => string): string | null {
   const f = r.followers;
   if (!f) return null;
-  const next = f.next_on ? ` Another arrives on ${date(f.next_on)}, one a month.` : "";
+  const next = f.next_on ? ` Another arrives on ${day(f.next_on)}, one a month.` : "";
   return `Followers: ${f.here} of ${f.most}.${next}`;
 }

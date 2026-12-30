@@ -18,10 +18,12 @@ def troupe(client_for: Callable[[], TestClient], session: Session) -> Troupe:
     return Troupe(client_for, session)
 
 
-def take(person: Person, character_id: str, category: str, name: str, rating: int) -> Any:
+def take(
+    person: Person, character_id: str, category: str, name: str, rating: int, **more: Any
+) -> Any:
     return person.client.put(
         f"/characters/{character_id}/traits",
-        json={"category": category, "name": name, "rating": rating},
+        json={"category": category, "name": name, "rating": rating, **more},
     )
 
 
@@ -133,7 +135,7 @@ def test_a_discipline_illiterate_caitiff_takes_two_actions_for_an_out_of_clan_do
     troupe: Troupe,
 ) -> None:
     agnes = member_with(troupe, "Agnes", "Caitiff", ("flaws", "Caitiff: Discipline Illiterate", 1))
-    take(troupe.player, agnes, "disciplines", "Celerity", 1)
+    take(troupe.player, agnes, "disciplines", "Celerity", 1, teacher="Marcus")
     approve_all(troupe)
 
     open_cycle(troupe, new_cycle(troupe))
@@ -153,7 +155,7 @@ def test_discipline_illiterate_takes_away_efficient_learners_help(troupe: Troupe
         ("flaws", "Caitiff: Discipline Illiterate", 1),
         ("merits", "Efficient Learner", 2),
     )
-    take(troupe.player, agnes, "disciplines", "Celerity", 1)
+    take(troupe.player, agnes, "disciplines", "Celerity", 1, teacher="Marcus")
     approve_all(troupe)
 
     open_cycle(troupe, new_cycle(troupe))

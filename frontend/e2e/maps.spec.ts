@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { backstoryOptional, closeContextsAfterEach, expectTabOpen, isNarrow, isPhone, makeCustodian, openSections, person, run, setupSection, shots, shutSections, troupeTab } from "./support";
+import { backstoryOptional, closeContextsAfterEach, daysFromNow, expectTabOpen, isNarrow, isPhone, makeCustodian, openSections, person, run, setupSection, shots, shutSections, troupeTab } from "./support";
 
 /** The domain's maps (#1518): the map screen, phone first (#1521), and the way to it (#1524). */
 
@@ -1196,7 +1196,8 @@ test("maps: staff see who controls each location on a picture map, by its flag, 
   });
   expect(picture.status(), await picture.text()).toBe(200);
   // A theatre Isolde shares, which was Corwin's; a mill of Corwin's; and a yard nobody controls.
-  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const day = daysFromNow();
+  const daysAgo = (n: number) => day(-n);
   const place = async (x: number, y: number, body: object) => {
     const made = await send(l, "POST", `/api/troupes/${troupe.id}/locations`, body);
     await send(l, "POST", `/api/maps/${id}/pins`, { x, y, location_id: made.id });
@@ -1323,7 +1324,7 @@ test("maps: a location fades up to its end date, then leaves the players' maps, 
 
   for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
   const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
-  const daysOn = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const daysOn = daysFromNow();
 
   // From its pin's panel: it ends in ten days, fading over sixty. Undo takes both off, and it is as it was.
   await l.goto(`/troupes/${troupe.id}/map?map=${pictured.id}`);
@@ -1696,7 +1697,8 @@ test("maps: staff look back through a picture map by keyboard and Play, all from
   });
   expect(picture.status(), await picture.text()).toBe(200);
   // A claim that was a regent's, smaller; a secret one; and a kiln since gone.
-  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const day = daysFromNow();
+  const daysAgo = (n: number) => day(-n);
   const drawnOn = async (area: object, older: object) => {
     const { areas } = await send(l, "POST", `/api/maps/${id}/areas`, { kind: "claim", claimant: "sect", ...area });
     const made = areas.find((a: { name: string }) => a.name === (area as { name: string }).name);

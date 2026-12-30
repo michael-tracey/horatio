@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { BackToTop } from "../../components/BackToTop";
 import { SectionLabel } from "../../components/Headings";
@@ -10,6 +10,7 @@ import { helpPath } from "../../manualLink";
 import { MANUAL } from "../../manual/content";
 import { CONTENTS, inOrder, search, type Heading, type Page } from "../../manual/manual";
 import { ManualMarkdown } from "../../manual/ManualMarkdown";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 
 /** The manual's part for the reader: the custodian's, troupe staff's, or the players'. */
 function useYourPart(): string {
@@ -75,8 +76,24 @@ function useAnchor(): string | null {
 
 function Contents({ page }: { page: Page }) {
   const yours = useYourPart();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams, read] = useSearchParamsUpdate();
   const query = params.get("q") ?? "";
+  // Kept here as well as in the address, which the page is drawn from a moment later: read
+  // back from there, letters typed fast were lost (#1726). A link or Back changes it too.
+  const [typed, setTyped] = useState(query);
+  const location = useLocation();
+  useEffect(() => setTyped(read().get("q") ?? ""), [location, read]);
+  const find = (words: string) => {
+    setTyped(words);
+    setParams(
+      (now) => {
+        if (words) now.set("q", words);
+        else now.delete("q");
+        return now;
+      },
+      { replace: true },
+    );
+  };
   const anchor = useAnchor();
   useScrollToAnchor(page.name, anchor);
   const hits = useMemo(() => search(MANUAL, query), [query]);
@@ -92,8 +109,8 @@ function Contents({ page }: { page: Page }) {
             type="search"
             aria-label="Search the manual"
             placeholder="Search the manual…"
-            value={query}
-            onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
+            value={typed}
+            onChange={(e) => find(e.target.value)}
             className="w-full"
           />
         </div>

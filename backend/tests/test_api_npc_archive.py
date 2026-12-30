@@ -330,6 +330,9 @@ PICKERS: dict[str, Ask] = {
     "/characters/{character_id}/sire/choices": lambda w: w.get(
         f"/characters/{w.agnes}/sire/choices"
     ),
+    "/characters/{character_id}/teaching/choices": lambda w: w.get(
+        f"/characters/{w.agnes}/teaching/choices"
+    ),
     "/characters/{character_id}/status/patrons": lambda w: w.get(
         f"/characters/{w.beatrice}/status/patrons"
     ),

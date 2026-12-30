@@ -70,7 +70,7 @@ function Read<T>({ url, children }: { url: string; children: (data: T) => ReactN
 const character = { id: "c1", name: "Isaura Quill", mine: true, creation_complete: false } as unknown as CharacterOut;
 const AT = "/api/test";
 
-function Dated({ location }: { location: { id: string; name: string; starts_on: string | null; ends_on: string | null; fade_days: number | null } }) {
+function Dated({ location }: { location: { id: string; troupe_id: string; name: string; starts_on: string | null; ends_on: string | null; fade_days: number | null } }) {
   return <LocationDates location={location} changes={useSaving()} />;
 }
 
@@ -114,7 +114,7 @@ const FORMS: Form[] = [
   },
   {
     form: "a place's dates",
-    held: () => ({ [AT]: { id: "l1", name: "The Gilt Lantern", starts_on: "2020-01-01", ends_on: null, fade_days: null } }),
+    held: () => ({ [AT]: { id: "l1", troupe_id: "t1", name: "The Gilt Lantern", starts_on: "2020-01-01", ends_on: null, fade_days: null } }),
     save: (held, body) => Object.assign(held[AT]!, body),
     draw: () => <Read<Parameters<typeof Dated>[0]["location"]> url={AT}>{(location) => <Dated location={location} />}</Read>,
     field: "Begins on",

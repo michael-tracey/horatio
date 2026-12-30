@@ -32,7 +32,7 @@ function RetainerBlock({ retainer: r, track, tap }: { retainer: RetainerOut; tra
   const source = retainerSource(r);
   const dates = useDates();
   // A lost Retainer is greyed out until its dots come back (p. 104).
-  const back = backText(r, dates.date);
+  const back = backText(r, dates.day);
   return (
     <article aria-label={`Retainer: ${name}`} aria-disabled={r.away || undefined} className={`rounded-lg border border-ash bg-dusk p-3 ${r.away ? "opacity-50" : ""}`}>
       <header className="mb-2 flex items-baseline justify-between gap-2">
@@ -56,7 +56,7 @@ function RetainerBlock({ retainer: r, track, tap }: { retainer: RetainerOut; tra
       {r.lost && (
         <p className="mb-1 text-xs text-blood-bright" role="status">
           {LOST_WORDS[r.lost]}
-          {r.lost_on ? ` ${dates.date(r.lost_on)}` : ""}. {back}
+          {r.lost_on ? ` ${dates.day(r.lost_on)}` : ""}. {back}
         </p>
       )}
       {r.npc_id && (
@@ -101,7 +101,7 @@ function RetainerBlock({ retainer: r, track, tap }: { retainer: RetainerOut; tra
         </ul>
       )}
       {benefitsOverText(r) && <p className="mb-1 text-xs text-blood-bright">{benefitsOverText(r)}</p>}
-      {followersText(r, dates.date) && <p className="mb-1 text-xs text-mist">{followersText(r, dates.date)}</p>}
+      {followersText(r, dates.day) && <p className="mb-1 text-xs text-mist">{followersText(r, dates.day)}</p>}
       {r.discipline && (
         <div className="mb-1 text-sm">
           <p>
