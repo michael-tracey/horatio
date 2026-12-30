@@ -956,7 +956,7 @@ test("at 700 px a player's troupe tab row that scrolls shows a chevron at the ed
   await expect(pills.getByTestId(/^row-chevron/)).toHaveCount(0);
 });
 
-test("a troupe's tabs: a player's one group is the only row, the phone's list starts with the tabs opened last on any device, and every old address lands on its new one (#1048)", async ({ browser }) => {
+test("a troupe's tabs: a player's one group is the only row, and the phone's list starts with the tabs opened last on any device (#1048)", async ({ browser }) => {
   const custodian = await person(browser, "recent-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "recent-lead");
@@ -1021,8 +1021,21 @@ test("a troupe's tabs: a player's one group is the only row, the phone's list st
   await phone.screenshot(shots("troupe-tabs-recent"));
   await shutSections(phone);
   await phone.close();
+});
 
-  // Every old address lands on its new one, with what followed it and its query.
+// A test of its own: with the one above, it took a slow runner over a minute (#1756).
+test("every old address of a troupe's tabs lands on its new one (#1048)", async ({ browser }) => {
+  const custodian = await person(browser, "moved-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "moved-lead");
+  await custodian.page.reload();
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Forwarding Rooms ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const base = `/troupes/${(await made.json()).id}`;
+  const l = lead.page;
+
+  // With what followed it.
   const moved: [string, string][] = [
     ["characters", "roster"],
     ["lines-veils", "lines-and-veils"],
