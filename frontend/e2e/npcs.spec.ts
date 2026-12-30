@@ -35,6 +35,9 @@ test("storytellers build an NPC quickly and give it a title", async ({ browser }
 
   // Each choice is a drop-down that searches as one types and says what each option is (#1039):
   // a clan, its in-clan disciplines, under its name and in the detail of the one highlighted.
+  // The mouse is where Ventrue comes to be as the list narrows, on a clan that goes from it (#1772).
+  await p.getByRole("combobox", { name: "Clan", exact: true }).click();
+  await p.getByRole("listbox", { name: "Clan" }).getByRole("option").first().hover();
   await p.getByRole("combobox", { name: "Clan", exact: true }).fill("ventr");
   const ventrue = p.getByRole("option", { name: "Ventrue", exact: true });
   await expect(ventrue).toHaveAccessibleDescription(/In-clan: Dominate, Fortitude, Presence/);

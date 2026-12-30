@@ -298,7 +298,8 @@ export function ChoiceBox({
                             aria-disabled={c.disabled || undefined}
                             aria-describedby={said}
                             onClick={() => choose(c)}
-                            onMouseEnter={() => setActive(index)}
+                            // Not on entering: React misses that when the row the mouse was on has just gone from the list (#1772).
+                            onMouseMove={() => setActive(index)}
                             className={`min-w-0 flex-1 px-3 py-1.5 pointer-coarse:min-h-10 pointer-coarse:py-2 ${c.disabled ? "cursor-not-allowed" : "cursor-pointer"} ${index === active ? "bg-gold/15" : "hover:bg-night"}`}
                           >
                             <span className="flex items-baseline gap-2">
