@@ -458,7 +458,7 @@ def applied(db: Session, item: WorkItem) -> list[Applied]:
         .order_by(BackgroundChange.created_at, BackgroundChange.id)
     ):
         if change.source == LOWERED:
-            text = f"{name}'s {lowered_backgrounds.text(change)}"
+            text = f"{name}'s {lowered_backgrounds.text(db, change)}"
             found.append(Applied(change.id, LOWERED, name, text))
         elif change.response_id != response_id:
             text = "Recovering from overtaxing: the wait halved"
@@ -511,7 +511,7 @@ def remove(db: Session, actor: User, troupe: Troupe, item: WorkItem, effect_id: 
         elif change.response_id == response_id:
             what = f"{NAMES[change.source]}: {change.trait} {change.delta:+d}"
             if change.source == LOWERED:
-                what = lowered_backgrounds.text(change)
+                what = lowered_backgrounds.text(db, change)
             db.delete(change)
         else:
             raise unprocessable("No such effect on this response.")
