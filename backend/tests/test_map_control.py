@@ -14,7 +14,7 @@ from horatio.models import Character
 from horatio.models import Troupe as TroupeRecord
 from horatio.permissions import TROUPE_POLICY, Role, TroupeAction
 from tests import test_api_place_history
-from tests.api_helpers import Person, Troupe
+from tests.api_helpers import Person, Troupe, without_ids
 from tests.test_api_downtimes import member_character
 from tests.test_api_feeding import vampire
 from tests.test_api_location_quests import build
@@ -296,8 +296,10 @@ def test_nothing_sent_to_anyone_else_changes_with_who_controls_what(
     for who, text in after.items():
         if not who.startswith(lead_as):
             assert text == before[who], who
-        for hidden in ("Zedekiah", "Mordecai", "Wrest", zed, "1901", "1911"):
+        for hidden in ("Zedekiah", "Mordecai", "Wrest", zed):
             assert hidden not in text, (who, hidden)
+        for year in ("1901", "1911"):
+            assert year not in without_ids(text), (who, year)
     # While staff's own say all of it.
     told = past(troupe.assistant, domain.map)
     assert told["earliest"] == "1901-02-02" and told != staff

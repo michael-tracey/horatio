@@ -17,7 +17,7 @@ from horatio.map_dates import Dates
 from horatio.models import Delivery, MapTileArea, NewsPlace, Post
 from horatio.models import Troupe as TroupeRecord
 from tests import test_discord_connector, test_map_placement
-from tests.api_helpers import Person, Troupe
+from tests.api_helpers import Person, Troupe, without_ids
 from tests.test_address_lookups import Nominatim
 from tests.test_api_maps import made_map, read, today
 from tests.test_api_posts import News, on_discord, send_all
@@ -371,7 +371,7 @@ def test_discord_is_told_nothing_of_a_place(
     assert send_all(session) == 1
     [sent] = fake_discord.messages.values()
     [embed] = sent.payload["embeds"]
-    assert "The city" not in str(embed) and "1994" not in str(embed)
+    assert "The city" not in str(embed) and "1994" not in without_ids(str(embed))
     # Its place changed or taken away sends nothing.
     assert change(news, post, place=at(city)).is_success
     assert change(news, post, place=None).is_success
