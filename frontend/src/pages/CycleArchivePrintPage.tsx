@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { ArchiveActionOut, CycleArchiveOut } from "../api/types";
 import { BackLink } from "../components/BackLink";
 import { useDates } from "../dates";
+import { printPage } from "../fonts";
 import { usePreferences } from "../hooks";
 import { PAPERS, pageRule } from "../paper";
 import { useTitle } from "../title";
@@ -60,7 +61,7 @@ export function CycleArchivePrintPage() {
             Each character on a new page
           </label>
           {/* The browser's own print dialog saves a PDF: nothing is made on the server. */}
-          <button onClick={() => window.print()} disabled={!archive.data} className="rounded bg-black px-4 py-1.5 text-sm text-white disabled:opacity-40">
+          <button onClick={() => void printPage()} disabled={!archive.data} className="rounded bg-black px-4 py-1.5 text-sm text-white disabled:opacity-40">
             Print or save as PDF
           </button>
         </div>

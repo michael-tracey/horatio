@@ -1,3 +1,4 @@
+import { loadFaces, notTooLong } from "../../fonts";
 import { frameSvg, svgUrl, symbolTints, tintedSymbol } from "./frame";
 import type { JyhadCardOut } from "./JyhadCard";
 import {
@@ -130,7 +131,7 @@ function letters(ctx: CanvasRenderingContext2D, text: string, b: Box, size: numb
  * taken in a browser.
  */
 export async function drawCard(card: JyhadCardOut, clanName: string | null, text: string, flavour: string): Promise<Blob> {
-  await Promise.all(FACES.map((f) => document.fonts?.load(f).catch(() => undefined)));
+  await notTooLong(loadFaces(FACES));
   if (card.template) return drawTemplateCard(card, card.template, text, flavour);
   const look = lookOf(card.sect);
   const palette = LOOKS[look];

@@ -9,6 +9,7 @@ import { BackLink } from "../components/BackLink";
 import { CharacterWayBack } from "./character/CharacterWayBack";
 import { useDates } from "../dates";
 import { HEALTH_RULE, healthRows } from "../health";
+import { printPage } from "../fonts";
 import { DEFAULT_PREFERENCES, useMe, usePreferences } from "../hooks";
 import { PAPERS, pageRule } from "../paper";
 import { choiceName } from "./character/creation/logic";
@@ -156,7 +157,7 @@ export function PrintShell({ back, characterId, count, children }: { back: { lab
           <Link to="/account/preferences" className="text-sm text-neutral-600 underline">
             For {PAPERS[paper].name} · change
           </Link>
-          <button onClick={() => window.print()} className="rounded bg-black px-4 py-1.5 text-sm text-white">
+          <button onClick={() => void printPage()} className="rounded bg-black px-4 py-1.5 text-sm text-white">
             Print
           </button>
         </span>

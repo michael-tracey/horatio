@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { BackLink } from "../../components/BackLink";
 import { useDates } from "../../dates";
+import { printPage } from "../../fonts";
 import { usePreferences } from "../../hooks";
 import { PAPERS, pageRule } from "../../paper";
 import { useTitle } from "../../title";
@@ -54,7 +55,7 @@ export function ConversationPrintPage() {
       <style>{pageRule(paper, "0.6in")}</style>
       <div className="mx-auto mb-4 flex flex-wrap items-center justify-between gap-4 px-4 print:hidden" style={width}>
         <BackLink print label="Back" onClick={() => navigate(-1)} />
-        <button onClick={() => window.print()} disabled={!ready} className="rounded bg-black px-4 py-1.5 text-sm text-white disabled:opacity-40">
+        <button onClick={() => void printPage()} disabled={!ready} className="rounded bg-black px-4 py-1.5 text-sm text-white disabled:opacity-40">
           Print or save as PDF
         </button>
       </div>

@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import type { EquipmentItemOut } from "../api/types";
 import { BackLink } from "../components/BackLink";
 import { useDates } from "../dates";
+import { printPage } from "../fonts";
 import { usePreferences } from "../hooks";
 import { useLoaded } from "../loaded";
 import { PAPERS, pageRule } from "../paper";
@@ -127,7 +128,7 @@ function Cards({
                 ))}
               </select>
             </label>
-            <button onClick={() => window.print()} disabled={cards.length === 0} className="rounded bg-black px-4 py-1.5 text-sm text-white disabled:opacity-40">
+            <button onClick={() => void printPage()} disabled={cards.length === 0} className="rounded bg-black px-4 py-1.5 text-sm text-white disabled:opacity-40">
               Print
             </button>
           </span>

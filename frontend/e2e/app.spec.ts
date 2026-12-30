@@ -641,6 +641,48 @@ test("first scripts that are slow aren't said to have failed (#1679)", async ({ 
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
+test("a page shows without waiting for Google's fonts, and changes over when they come, offline too (#1760)", async ({ browser }) => {
+  const sheet = /^https:\/\/fonts\.googleapis\.com\/css2/;
+  // A face of our own in Inter's name, so nothing depends on reaching Google.
+  const face = "https://fonts.gstatic.com/s/inter/test.woff2";
+  const css = { contentType: "text/css", body: `@font-face { font-family: Inter; src: url(${face}) format("woff2"); font-display: swap; }` };
+  const known = (p: Page) => p.evaluate(() => [...document.fonts].map((f) => f.family.replace(/"/g, "")));
+
+  const page = await (await browser.newContext()).newPage();
+  let arrive = () => {};
+  const arrived = new Promise<void>((done) => (arrive = done));
+  await page.route("https://fonts.gstatic.com/**", (route) => route.abort());
+  await page.route(sheet, async (route) => {
+    await arrived;
+    await route.fulfill(css);
+  });
+  await page.goto("/sign-in", { waitUntil: "commit" });
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  expect(await known(page)).not.toContain("Inter");
+  await page.screenshot(shots("fonts-not-here"));
+  arrive();
+  await expect.poll(() => known(page)).toContain("Inter");
+
+  // Never coming at all, the page is as good.
+  await page.unroute(sheet);
+  await page.route(sheet, (route) => route.abort());
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // The service worker keeps the stylesheet, and gives it with no signal.
+  const { page: kept } = await person(browser, "Fontkeeper", { serviceWorkers: "allow" });
+  await kept.context().route("https://fonts.gstatic.com/**", (route) => route.abort());
+  await kept.context().route(sheet, (route) => route.fulfill(css));
+  await kept.evaluate(async () => void (await navigator.serviceWorker.ready));
+  await kept.reload();
+  await expect.poll(() => kept.evaluate(async () => (await (await caches.open("fonts")).keys()).map((r) => new URL(r.url).pathname))).toContain("/css2");
+  await kept.context().unroute(sheet);
+  await kept.context().setOffline(true);
+  await kept.reload();
+  await expect.poll(() => known(kept)).toContain("Inter");
+});
+
 test("a page that fails to load on a bad connection says so, never that Horatio was updated, and Try again opens it (#1679)", async ({ browser }) => {
   const { page } = await person(browser, "Badlineo");
   await page.goto("/characters");

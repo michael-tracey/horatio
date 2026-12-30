@@ -92,7 +92,7 @@ export const COLOURS = {
   footer: "#a99fae",
 };
 
-/** The card's text: Crimson Pro (index.html loads it with Cinzel), else a serif. */
+/** The card's text: Crimson Pro (fonts.ts loads it with Cinzel), else a serif. */
 export const SERIF = '"Crimson Pro", Georgia, "Times New Roman", serif';
 export const DISPLAY = 'Cinzel, Georgia, serif';
 /** Every face the card uses, to load before measuring or drawing. */
