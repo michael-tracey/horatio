@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { TableOut } from "../../api/types";
 import { Button, Card, Empty, ErrorText, Field, Input, Textarea } from "../../components/ui";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 
@@ -38,8 +39,8 @@ function TableCard({ troupeId, table, canEdit }: { troupeId: string; table?: Tab
       }),
     );
     if (!table) {
-      setName("");
-      setEntries("");
+      setName((now) => kept(now, name, ""));
+      setEntries((now) => kept(now, entries, ""));
     }
   });
   const roll = useAction(async () => {

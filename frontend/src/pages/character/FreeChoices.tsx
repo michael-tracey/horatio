@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
-import type { CharacterOut, FreeChoicesOut, SheetTraitOut } from "../../api/types";
+import type { CharacterOut, FreeChoicesOut, SheetOut, SheetTraitOut } from "../../api/types";
 import { Button, ErrorText, Field, Input, Select } from "../../components/ui";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import {
   describePick,
@@ -206,14 +208,18 @@ export function FreeChoicesRow({ character, trait, editable, folded = false }: {
   const offers = trait.free_choices ?? [];
   const saved = offers.flatMap((o) => o.picks.map((p) => ({ grant: o.grant, name: p.name, detail: p.detail, amount: p.amount })));
   const [draft, setDraft] = useState<FreePick[] | null>(null);
-  const save = useAction((picks: FreePick[]) =>
-    unwrap(
+  const client = useQueryClient();
+  const save = useAction(async (picks: FreePick[]) => {
+    const { sheet } = await unwrap(
       api.PUT("/api/characters/{character_id}/traits/choices", {
         params: { path: { character_id: character.id } },
         body: { category: trait.category, name: trait.name, detail: trait.detail, picks: toSend(picks) },
       }),
-    ),
-  );
+    );
+    // The sheet, here or in the NPC builder, shows them at once, and the form closes, unless more was chosen meanwhile (#1739).
+    for (const key of [["sheet", character.id], ["sheet", character.id, null]]) client.setQueryData<SheetOut>(key, (shown) => shown && sheet);
+    setDraft((now) => kept(now, picks, null));
+  });
   if (offers.length === 0) return null;
   const locked = offers.find((o) => o.locked)?.locked ?? null;
   const open = editable && !locked;
@@ -291,7 +297,7 @@ export function FreeChoicesRow({ character, trait, editable, folded = false }: {
           className="mt-1.5 flex flex-col gap-2 rounded border border-ash bg-night/50 p-2"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate(draft, { onSuccess: () => setDraft(null) });
+            save.mutate(draft);
           }}
         >
           <FreeChoicesFields offers={offers} picks={draft} onChange={setDraft} />

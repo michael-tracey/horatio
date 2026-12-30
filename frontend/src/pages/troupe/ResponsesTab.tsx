@@ -7,6 +7,7 @@ import { ResponseEditor } from "../../components/ResponseEditor";
 import { useToast } from "../../components/Toast";
 import { Button, Empty, ErrorText, Select } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { roleLabel } from "./roles";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
@@ -74,14 +75,15 @@ export function ResponsesTab({ cycle }: { cycle: CycleOut }) {
   const kinds = kindsOf(all);
   const kindNames = kindLabels(kinds.includes(filter.kind) || !filter.kind ? kinds : [...kinds, filter.kind], cycle.action_kinds ?? {});
   const members = staff.data ?? [];
-  const tick = (ids: string[], on: boolean) => {
-    const next = new Set(selected);
-    for (const id of ids) {
-      if (on) next.add(id);
-      else next.delete(id);
-    }
-    setSelected(next);
-  };
+  const tick = (ids: string[], on: boolean) =>
+    setSelected((now) => {
+      const next = new Set(now);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   const shownIds = shown.map((i) => i.id);
 
   return (
@@ -223,7 +225,7 @@ export function ResponsesTab({ cycle }: { cycle: CycleOut }) {
           })}
         </>
       )}
-      {selected.size > 0 && <AssignSelected cycle={cycle} ids={[...selected]} staff={members} onDone={() => setSelected(new Set())} />}
+      {selected.size > 0 && <AssignSelected cycle={cycle} ids={[...selected]} staff={members} onUntick={(ids) => tick(ids, false)} />}
     </div>
   );
 }
@@ -285,17 +287,21 @@ function assigneeName(value: string, staff: StaffMember[]): string {
 }
 
 /** The ticked responses, assigned to one person in one go, from a bar at the foot of the screen. */
-function AssignSelected({ cycle, ids, staff, onDone }: { cycle: CycleOut; ids: string[]; staff: StaffMember[]; onDone: () => void }) {
+function AssignSelected({ cycle, ids, staff, onUntick }: { cycle: CycleOut; ids: string[]; staff: StaffMember[]; onUntick: (ids: string[]) => void }) {
   const [to, setTo] = useState("");
   const toast = useToast();
-  const assign = useAction((value: string) =>
-    unwrap(
+  const assign = useAction(async (value: string) => {
+    const done = await unwrap(
       api.PUT("/api/cycles/{cycle_id}/responses/assignment", {
         params: { path: { cycle_id: cycle.id } },
         body: { response_ids: ids, ...assignment(value) },
       }),
-    ),
-  );
+    );
+    // Only those sent are unticked, and at once: any ticked meanwhile stay for the next (#1739).
+    toast({ message: `${done.assigned === 1 ? "1 response" : `${done.assigned} responses`} now with ${assigneeName(value, staff)}.` });
+    setTo((now) => kept(now, value, ""));
+    onUntick(ids);
+  });
   return (
     <div data-toast-clear className="sticky bottom-(--troupe-bar-h) z-10 -mx-4 flex flex-col gap-2 border-t border-ash bg-night px-4 py-3 sm:mx-0 sm:rounded-md sm:border md:pb-safe-3">
       <form
@@ -303,13 +309,7 @@ function AssignSelected({ cycle, ids, staff, onDone }: { cycle: CycleOut; ids: s
         className="flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          assign.mutate(to, {
-            onSuccess: (done) => {
-              toast({ message: `${done.assigned === 1 ? "1 response" : `${done.assigned} responses`} now with ${assigneeName(to, staff)}.` });
-              setTo("");
-              onDone();
-            },
-          });
+          assign.mutate(to);
         }}
       >
         <span className="text-sm text-parchment">{ids.length} selected</span>
@@ -322,7 +322,7 @@ function AssignSelected({ cycle, ids, staff, onDone }: { cycle: CycleOut; ids: s
         <Button type="submit" disabled={!to || assign.isPending}>
           Assign {ids.length}
         </Button>
-        <Button type="button" variant="ghost" onClick={onDone}>
+        <Button type="button" variant="ghost" onClick={() => onUntick(ids)}>
           Clear
         </Button>
       </form>

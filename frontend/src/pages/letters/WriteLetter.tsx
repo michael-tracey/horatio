@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { ConversationChoiceOut, LetterOut, LetterTroupeOut } from "../../api/types";
@@ -61,7 +61,7 @@ export function WriteLetter({
   start,
   replyTo,
   aliasTo,
-  draft,
+  draft: given,
   onDone,
   computer = 0,
 }: {
@@ -81,11 +81,14 @@ export function WriteLetter({
   const toast = useToast();
   const bodyHint = useId();
   const { unsent, keep } = useUnsent();
+  // The draft it was saved as from here, with more typed before the server had it: saved to again, not made twice (#1739).
+  const [made, setMade] = useState(unsent?.made ?? null);
+  const draft = given ?? made ?? undefined;
   const [opened] = useState<LetterFields>(() => ({
-    troupeId: draft?.troupe_id ?? start?.troupeId ?? troupes[0]?.troupe_id ?? "",
-    to: draft ? draft.recipients.filter((r) => r.character_id).map((r) => ({ id: r.character_id!, name: r.name, kind: "pc", title: "" })) : (start?.to ?? []),
-    subject: draft?.subject ?? start?.subject ?? "",
-    body: draft?.body ?? start?.body ?? "",
+    troupeId: given?.troupe_id ?? start?.troupeId ?? troupes[0]?.troupe_id ?? "",
+    to: given ? given.recipients.filter((r) => r.character_id).map((r) => ({ id: r.character_id!, name: r.name, kind: "pc", title: "" })) : (start?.to ?? []),
+    subject: given?.subject ?? start?.subject ?? "",
+    body: given?.body ?? start?.body ?? "",
   }));
   const [fields, setFields] = useState(unsent?.fields ?? opened);
   const dates = useDates();
@@ -115,8 +118,17 @@ export function WriteLetter({
   });
   const toIds = fields.to.map((c) => c.id);
   const body = (send: boolean) => ({ to: toIds, subject: fields.subject, body: fields.body, send, ...touchesBody(touches), ...awardsBody(awards, dates, toIds), enclose: enclose || null });
-  const save = useAction((send: boolean) =>
-    draft
+  const written = { fields, touches, awards, enclose };
+  // What the form holds now, for a save to compare with what it sent; nothing once the form is gone.
+  const latest = useRef<typeof written | null>(null);
+  useEffect(() => {
+    latest.current = written;
+    return () => {
+      latest.current = null;
+    };
+  });
+  const save = useAction(async (send: boolean) => {
+    const letter = await (draft
       ? unwrap(api.PUT("/api/letters/{letter_id}", { params: { path: { letter_id: draft.id } }, body: body(send) })).then((saved) =>
           send ? unwrap(api.POST("/api/letters/{letter_id}/send", { params: { path: { letter_id: saved.id } } })) : saved,
         )
@@ -125,8 +137,17 @@ export function WriteLetter({
             params: { path: { character_id: characterId } },
             body: { troupe_id: fields.troupeId, reply_to_id: replyTo ?? null, ...body(send) },
           }),
-        ),
-  );
+        ));
+    // A draft leaves the page as soon as the server has it, unless more was typed meanwhile.
+    if (!send && latest.current) {
+      if (JSON.stringify(latest.current) === JSON.stringify(written)) finish(letter, false);
+      else {
+        setMade(letter);
+        toast({ message: "Saved as a draft, but for what you wrote since." });
+      }
+    }
+    return letter;
+  });
   // Where to go once saved: after the warning about leaving is gone.
   const [goTo, setGoTo] = useState<string | null>(null);
   // The letter going out, while its animation plays.
@@ -134,7 +155,7 @@ export function WriteLetter({
   // Not once it has gone, as it's seen going out. Which letter it answers is in the address.
   const unsaved = touched && !goTo && !going;
   useLeaveWarning(unsaved, { inApp: true, query: "reply" });
-  useEffect(() => keep(unsaved ? { fields, touches, awards, enclose, opened } : null));
+  useEffect(() => keep(unsaved ? { ...written, opened, made } : null));
   useEffect(() => {
     if (goTo) navigate(goTo);
   }, [goTo, navigate]);
@@ -169,11 +190,11 @@ export function WriteLetter({
               : "Sent: it goes out as the troupe delivers letters.",
     });
     onDone?.();
-    setGoTo(sent || !draft ? `/letters/${letter.id}` : `/characters/${characterId}/letters`);
+    setGoTo(sent || !given ? `/letters/${letter.id}` : `/characters/${characterId}/letters`);
   };
-  const done = (letter: LetterOut, sent: boolean) => {
+  const done = (letter: LetterOut) => {
     const sending = sendingFor(computer, reducedMotion());
-    if (!sent || sending.kind === "none") return finish(letter, sent);
+    if (sending.kind === "none") return finish(letter, true);
     setGoing({
       sending,
       letter: {
@@ -201,7 +222,7 @@ export function WriteLetter({
       onSubmit={(e) => {
         e.preventDefault();
         if (stopped) return;
-        save.mutate(true, { onSuccess: (letter) => done(letter, true) });
+        save.mutate(true, { onSuccess: done });
       }}
     >
       {going && <SendAnimation sending={going.sending} letter={going.letter} onDone={going.then} />}
@@ -327,7 +348,7 @@ export function WriteLetter({
             {toNames.length ? `Send to ${listed(toNames)}` : "Send"}
           </Button>
         )}
-        <Button type="button" variant="secondary" disabled={save.isPending || !canKeep} onClick={() => save.mutate(false, { onSuccess: (letter) => done(letter, false) })}>
+        <Button type="button" variant="secondary" disabled={save.isPending || !canKeep} onClick={() => save.mutate(false)}>
           Save as a draft
         </Button>
         {draft && (

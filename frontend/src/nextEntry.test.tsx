@@ -4,22 +4,33 @@ import { useState, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { api } from "./api/client";
-import type { ConversationOut } from "./api/types";
+import type { BackstoryOut, CharacterOut, ConversationOut, CycleOut, SheetTraitOut } from "./api/types";
 import { CharacterPicker } from "./components/CharacterPicker";
 import { SettingForm, useSettingForm } from "./components/SettingCard";
 import { ToastProvider } from "./components/Toast";
+import { BackstoryReview } from "./pages/character/BackstoryTab";
+import { FreeChoicesRow } from "./pages/character/FreeChoices";
+import { XpTab } from "./pages/character/XpTab";
 import { ConversationMessages } from "./pages/conversations/ConversationMessages";
 import { ConversationPage } from "./pages/conversations/ConversationPage";
+import { BlogTab } from "./pages/custodian/BlogTab";
+import { SuspendPerson } from "./pages/custodian/Suspension";
 import { LetterPage } from "./pages/letters/LetterPage";
 import { TroupeLetters } from "./pages/letters/TroupeLetters";
 import { ClaimantFields, type ClaimantDraft } from "./pages/maps/ClaimantFields";
 import { NominationsForm } from "./pages/nominations/NominationsForm";
+import { RemembrancesForm } from "./pages/nominations/RemembrancesForm";
 import { BoonsTab } from "./pages/play/Boons";
 import { BetweenCharacters } from "./pages/troupe/BetweenCharacters";
+import { QuestPage } from "./pages/troupe/QuestPage";
+import { ResponsesTab } from "./pages/troupe/ResponsesTab";
+import { TablesTab } from "./pages/troupe/TablesTab";
+import { XpAwardsTab } from "./pages/troupe/XpAwardsTab";
+import { XpRangeCard } from "./pages/troupe/XpRange";
 
 /*
  * The next entry, begun while the last is on its way or the page is read again after it,
- * stays (#1718): a box is emptied of what was sent, once, as soon as the server has it.
+ * stays (#1718, #1739): a box is emptied of what was sent, once, as soon as the server has it.
  */
 
 beforeAll(() => {
@@ -72,6 +83,7 @@ function serve(held: Json, { refuse = false } = {}) {
   };
   vi.spyOn(api, "POST").mockImplementation(save as never);
   vi.spyOn(api, "PUT").mockImplementation(save as never);
+  vi.spyOn(api, "DELETE").mockImplementation(save as never);
   return { sent, kept, asked, answer: () => act(async () => (answer.open(), settle())), reread: () => act(async () => (reread.open(), settle())) };
 }
 
@@ -148,11 +160,37 @@ const TROUPE_LETTERS = {
     next_delivery: { words: "By hand.", at: null },
   },
 };
-const at = (element: ReactNode) => (
+const at = (element: ReactNode, path = ":letterId") => (
   <Routes>
-    <Route path=":letterId" element={element} />
+    <Route path={path} element={element} />
   </Routes>
 );
+
+const quest = {
+  id: "x1",
+  troupe_id: "t1",
+  name: "The drowned bell",
+  objective: "",
+  category: "simple",
+  difficulty: 1,
+  status: "active",
+  offer: "character",
+  guidance: { epic_requirements: [], scenarios: [], text: "" },
+  answers: [],
+  consequences: [],
+  deliveries: [],
+  finished_by: [],
+  log: [],
+  members: [],
+  read_by: [],
+  requirements: [],
+  run_party: [],
+  scenarios: [],
+  tags: [],
+  warnings: [],
+  tale: "",
+};
+const xpOf = { id: "c1", name: "Tobias Wren" } as CharacterOut;
 
 type Place = {
   place: string;
@@ -241,6 +279,39 @@ const PLACES: Place[] = [
     first: () => choose("Who", "c2"),
     field: "Reason",
     button: "Report the boon",
+  },
+  {
+    place: "feedback on a backstory",
+    held: {},
+    draw: () => <BackstoryReview characterId="c1" backstory={{ text: "", thread: [], written: true, approved: false } as unknown as BackstoryOut} />,
+    field: "Feedback for the player",
+    button: "Send back with feedback",
+  },
+  { place: "a note in a quest's log", held: { "/api/quests/{quest_id}": quest }, draw: () => at(<QuestPage troupeId="t1" />, ":questId"), field: "Add a note to the log", button: "Add" },
+  {
+    place: "why XP debt is added",
+    held: { "/api/characters/{character_id}/xp": [], "/api/characters/{character_id}/xp/debt": { debt: 3, can_change: true } },
+    draw: () => <XpTab character={xpOf} />,
+    field: "Why",
+    button: "Add debt",
+  },
+  { place: "why a player adds XP", held: { "/api/characters/{character_id}/xp": [] }, draw: () => <XpTab character={xpOf} selfEntering />, field: "Why", button: "Add" },
+  { place: "a new fill table's name", held: { "/api/troupes/{troupe_id}/random-tables": [] }, draw: () => <TablesTab troupeId="t1" canEdit />, field: "Name", button: "Save", whole: true },
+  {
+    place: "a new fill table's entries",
+    held: { "/api/troupes/{troupe_id}/random-tables": [] },
+    draw: () => <TablesTab troupeId="t1" canEdit />,
+    first: () => choose("Name", "Weather"),
+    field: "Entries, one per line",
+    button: "Save",
+    whole: true,
+  },
+  {
+    place: "why someone who couldn't be emailed is suspended",
+    held: { "/api/players/{user_id}/suspension": { email_error: "No address." } },
+    draw: () => <SuspendPerson person={{ id: "u1", display_name: "Wren" }} />,
+    field: "Reason",
+    button: "Suspend Wren",
   },
 ];
 
@@ -552,5 +623,267 @@ describe("a message in a conversation", () => {
     await server.answer();
     expect(box().editor.getText()).toBe("Meet me at the pier. Bring a lantern.");
     await waitFor(() => expect(server.kept).toEqual(["Meet me at the pier. Bring a lantern."]), { timeout: 4000 });
+  });
+});
+
+describe("an award to the whole troupe", () => {
+  async function awarded() {
+    const server = serve({
+      "/api/troupes/{troupe_id}/xp-awards": {
+        ceiling: null,
+        catch_up: null,
+        session_xp: 8,
+        characters: [
+          { character_id: "c1", character_name: "Tobias Wren", player_name: "Wren", given: 0 },
+          { character_id: "c2", character_name: "Mirela Voss", player_name: "Quill", given: 0 },
+        ],
+        total: 16,
+        held_back: 0,
+        held: [],
+        catch_up_total: 0,
+        caught_up: [],
+      },
+    });
+    draw(<XpAwardsTab troupeId="t1" />);
+    fireEvent.change(await screen.findByLabelText("Note everyone gets"), { target: { value: SENT } });
+    fireEvent.click(screen.getByRole("button", { name: "Award…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, award 16 XP" }));
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    return server;
+  }
+  const note = () => screen.getByLabelText("Note everyone gets") as HTMLInputElement;
+  const less = () => fireEvent.click(screen.getByRole("button", { name: "Less XP for Mirela Voss" }));
+
+  it("empties its note as soon as the server has it", async () => {
+    const server = await awarded();
+    await server.answer();
+    expect(note().value).toBe("");
+    await server.reread();
+  });
+
+  it("keeps the next note and amounts, begun while it is on its way", async () => {
+    const server = await awarded();
+    fireEvent.change(note(), { target: { value: NEXT } });
+    less();
+    await server.answer();
+    await server.reread();
+    expect(note().value).toBe(NEXT);
+    screen.getByText(/^15 XP to 2 of 2 characters/);
+  });
+});
+
+describe("why the XP floor changes", () => {
+  it("is emptied of what was sent, and keeps what was typed since", async () => {
+    const server = serve({ "/api/troupes/{troupe_id}/xp-range": { floor: 0, ceiling: 100, entries: [], games: 0, downtimes: 0 } });
+    draw(<XpRangeCard troupeId="t1" canEdit />);
+    const floor = (value: string) => fireEvent.change(screen.getByLabelText("Floor"), { target: { value } });
+    const why = () => screen.getByLabelText("Why") as HTMLInputElement;
+    await screen.findByLabelText("Floor");
+    floor("10");
+    fireEvent.change(why(), { target: { value: SENT } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    floor("20");
+    fireEvent.change(why(), { target: { value: NEXT } });
+    await server.answer();
+    await server.reread();
+    expect(why().value).toBe(NEXT);
+  });
+});
+
+describe("the correction of an award", () => {
+  const why = () => screen.getByLabelText("Why") as HTMLInputElement;
+  const open = () => fireEvent.click(screen.getByRole("button", { name: "Correct this award" }));
+
+  it("closes once the server has it, and offers what was typed since for the next", async () => {
+    const entry = { id: "e1", kind: "award", amount: 8, reason: "Game", at: "2026-12-01T00:00:00Z", entered_on: "2026-12-01", correctable: true, corrected_to: null };
+    const server = serve({ "/api/characters/{character_id}/xp": [entry] });
+    draw(<XpTab character={xpOf} />);
+    await screen.findByRole("button", { name: "Correct this award" });
+    open();
+    fireEvent.change(screen.getByLabelText(/Should give/), { target: { value: "6" } });
+    fireEvent.change(why(), { target: { value: SENT } });
+    fireEvent.click(screen.getByRole("button", { name: "Correct" }));
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    fireEvent.change(why(), { target: { value: NEXT } });
+    await server.answer();
+    expect(screen.queryByLabelText("Why")).toBeNull();
+    await server.reread();
+    open();
+    expect(why().value).toBe(NEXT);
+  });
+});
+
+describe("a remembrance taken out", () => {
+  const box = () => screen.getByLabelText("Your memory of Isaura Quill") as HTMLTextAreaElement;
+  async function takenOut() {
+    const kept = { remembrance_id: "r1", name: "Isaura Quill", text: SENT, published: false, reason: "", picture: null, clan: null };
+    const server = serve({
+      "/api/characters/{character_id}/downtime/remembrances": { remembered: [kept], most: 500, submitted: false },
+      "/api/characters/{character_id}/downtime/remembrances/{remembrance_id}": { remembered: [{ ...kept, text: null }], most: 500, submitted: false },
+    });
+    draw(<RemembrancesForm characterId="c1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Take out" }));
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    return server;
+  }
+
+  it("empties its box", async () => {
+    const server = await takenOut();
+    await server.answer();
+    expect(box().value).toBe("");
+  });
+
+  it("keeps the next one, typed while it is on its way", async () => {
+    const server = await takenOut();
+    fireEvent.change(box(), { target: { value: NEXT } });
+    await server.answer();
+    expect(box().value).toBe(NEXT);
+  });
+});
+
+describe("a blog article's address", () => {
+  const article = { id: "a1", status: "submitted", slug: "first-night", slug_fixed: false, title: "The first night", summary: "", body: "", author_id: "u1", author_name: "Wren", note: "", tags: [], picture: null, picture_sizes: [], body_pictures: [], troupe: null, revision: null, waiting: "article" };
+  const box = () => screen.queryByRole("textbox", { name: "Address" }) as HTMLInputElement | null;
+  async function saved() {
+    const server = serve({
+      "/api/blog/queue": { waiting: [article], published: [], unpublished: [] },
+      "/api/blog/tags": [],
+      "/api/blog/articles/{article_id}/slug": { ...article, slug: "second-night" },
+    });
+    draw(<BlogTab />);
+    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.change(box()!, { target: { value: "second-night" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save address" }));
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    return server;
+  }
+
+  it("closes as soon as the server has it, showing the new one", async () => {
+    const server = await saved();
+    await server.answer();
+    expect(box()).toBeNull();
+    screen.getByText(/\/blog\/second-night/);
+  });
+
+  it("stays open with what was typed since", async () => {
+    const server = await saved();
+    fireEvent.change(box()!, { target: { value: "third-night" } });
+    await server.answer();
+    await server.reread();
+    expect(box()?.value).toBe("third-night");
+    fireEvent.click(screen.getByRole("button", { name: "Save address" }));
+    await waitFor(() => expect(server.sent.map((s) => s.body)).toEqual([{ slug: "second-night" }, { slug: "third-night" }]));
+  });
+});
+
+describe("a merit's free choices", () => {
+  const trait = {
+    category: "merits",
+    name: "Well Taught",
+    detail: "",
+    free_choices: [
+      {
+        grant: "skills",
+        category: "skills",
+        category_name: "skill",
+        count: 2,
+        points: null,
+        places: null,
+        dots: null,
+        most: null,
+        complete: false,
+        locked: null,
+        picks: [],
+        options: ["Brawl", "Drive", "Stealth"].map((name) => ({ name, needs_detail: false, rating: null })),
+      },
+    ],
+  } as unknown as SheetTraitOut;
+  const open = () => screen.queryByRole("button", { name: "Save" });
+  async function saved() {
+    const server = serve({});
+    draw(<FreeChoicesRow character={xpOf} trait={trait} editable />);
+    fireEvent.click(screen.getByRole("button", { name: "Choose the free traits for Well Taught" }));
+    choose("skill, choice 1", "Brawl");
+    fireEvent.click(open()!);
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    return server;
+  }
+
+  it("close as soon as the server has them", async () => {
+    const server = await saved();
+    await server.answer();
+    expect(open()).toBeNull();
+  });
+
+  it("stay open with what was ticked since", async () => {
+    const server = await saved();
+    choose("skill, choice 2", "Drive");
+    await server.answer();
+    await server.reread();
+    expect((screen.getByLabelText("skill, choice 2") as HTMLSelectElement).value).toBe("Drive");
+  });
+});
+
+describe("assigning ticked responses", () => {
+  const item = (id: string, name: string) => ({
+    id,
+    character_id: `c-${id}`,
+    character_name: name,
+    question: "What do you do?",
+    answer: "",
+    body: "",
+    status: "unassigned",
+    step: 1,
+    step_name: "Actions",
+    keyword: "",
+    keyword_details: [],
+    action_kind: null,
+    progress_kind: "",
+    assigned_to_any_narrator: false,
+    assigned_to_user_id: null,
+    countered_by: [],
+    influence: null,
+    influence_blocks: [],
+    items: [],
+    structured: {},
+  });
+  const box = (name: string) => screen.getByRole("checkbox", { name: `Select ${name}: What do you do?` }) as HTMLInputElement;
+  async function assigned() {
+    const server = serve({
+      "/api/cycles/{cycle_id}/responses": [item("r1", "Tobias Wren"), item("r2", "Mirela Voss")],
+      "/api/troupes/{troupe_id}/staff": [],
+      "/api/cycles/{cycle_id}/responses/assignment": { assigned: 1 },
+    });
+    draw(<ResponsesTab cycle={{ id: "y1", troupe_id: "t1", action_kinds: {} } as unknown as CycleOut} />);
+    await screen.findByRole("checkbox", { name: /Select Tobias Wren: / });
+    fireEvent.click(box("Tobias Wren"));
+    choose("Assign selected to", "any");
+    fireEvent.click(screen.getByRole("button", { name: "Assign 1" }));
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    return server;
+  }
+
+  it("unticks them as soon as the server has it, and says so", async () => {
+    const server = await assigned();
+    await server.answer();
+    expect(box("Tobias Wren").checked).toBe(false);
+    screen.getByText("1 response now with any narrator.");
+  });
+
+  it("keeps those ticked while it is on its way", async () => {
+    const server = await assigned();
+    fireEvent.click(box("Mirela Voss"));
+    await server.answer();
+    await server.reread();
+    expect([box("Tobias Wren").checked, box("Mirela Voss").checked]).toEqual([false, true]);
+  });
+
+  it("keeps those ticked while the page is read again", async () => {
+    const server = await assigned();
+    await server.answer();
+    fireEvent.click(box("Mirela Voss"));
+    await server.reread();
+    expect(box("Mirela Voss").checked).toBe(true);
   });
 });
