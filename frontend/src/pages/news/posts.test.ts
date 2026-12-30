@@ -51,6 +51,9 @@ describe("scheduling", () => {
     const utc = datesFor({ time_zone: "UTC", date_format: "day_month", clock: "24" });
     expect(suggestedTime(new Date("2026-11-07T18:10:00Z"), utc.toInput)).toBe("2026-11-07T19:00");
     expect(suggestedTime(new Date("2026-11-07T18:40:00Z"), utc.toInput)).toBe("2026-11-07T20:00");
+    // Half an hour from UTC's hours: 11:40 pm there, so 1 am, not 12:30 or 1:30.
+    const kolkata = datesFor({ time_zone: "Asia/Kolkata", date_format: "day_month", clock: "24" });
+    expect(suggestedTime(new Date("2026-11-07T18:10:00Z"), kolkata.toInput)).toBe("2026-11-08T01:00");
   });
 });
 

@@ -74,7 +74,9 @@ const address = () => screen.getByRole("status", { name: "Address" }).textConten
 
 describe("the troupe directory, /find-a-troupe (#1192)", () => {
   it("lists public troupes in compact rows, each with when it plays, its next game, new players, age and content notes", async () => {
-    answering(() => page([troupe({ next_game: "2026-11-28T12:00:00Z" }), troupe({ id: "york", name: "Court of York", abbreviation: "Court of York", schedule: "", new_players: "closed", min_age: null, content_notes: "" })]));
+    // It has no time zone, so its next game is on the viewer's clock: noon there, wherever the test runs (#1763).
+    const next_game = new Date("2026-11-28T12:00").toISOString();
+    answering(() => page([troupe({ next_game }), troupe({ id: "york", name: "Court of York", abbreviation: "Court of York", schedule: "", new_players: "closed", min_age: null, content_notes: "" })]));
     show();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Find a troupe" })).toBeTruthy();

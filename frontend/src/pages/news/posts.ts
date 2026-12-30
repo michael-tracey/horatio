@@ -37,10 +37,10 @@ export function scheduleProblem(value: string, at: Date | null, now: Date = new 
 
 /** A suggestion for when to schedule: the next whole hour at least half an hour away, as a datetime-local value on the writer's clock. */
 export function suggestedTime(now: Date, toInput: (at: Date) => string): string {
-  const at = new Date(now.getTime() + 30 * 60_000);
-  at.setMinutes(0, 0, 0);
-  at.setTime(at.getTime() + 60 * 60_000);
-  return toInput(at);
+  const at = now.getTime() + 30 * 60_000;
+  // The hour turns by the writer's clock, not the device's: they can be half an hour apart (#1763).
+  const past = Number(toInput(new Date(at)).slice(-2));
+  return toInput(new Date(at + (60 - past) * 60_000));
 }
 
 /** A story's opening, for the list: its first paragraph as plain words, cut at a word near `max`. */

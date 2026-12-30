@@ -29,6 +29,9 @@ beforeAll(() => {
   };
 });
 
+/** Noon that day on this device's clock, which the page writes dates on: the same day in any time zone (#1763). */
+const noon = (day: string) => new Date(`${day}T12:00`).toISOString();
+
 const LORDS = { id: "lords", name: "Lords of the Night", archived: false, public: true, card: { id: "lords", name: "Lords of the Night", abbreviation: "LotN", portrait: "/api/troupes/lords/portraits/p9", description: "A Camarilla game in Leeds." } };
 const ASH = { id: "ash", name: "Court of Ash", archived: false, public: false, card: null };
 const TAGS: BlogTagOut[] = [
@@ -54,8 +57,8 @@ function article(over: Partial<BlogArticleOut> = {}): BlogArticleOut {
     featured: false,
     note: "",
     tags: [],
-    created_at: "2026-11-18T12:00:00Z",
-    updated_at: "2026-11-19T12:00:00Z",
+    created_at: noon("2026-11-18"),
+    updated_at: noon("2026-11-19"),
     submitted_at: null,
     published_at: null,
     revised_at: null,
@@ -97,8 +100,8 @@ describe("Write for the blog: your articles (#1157)", () => {
   it("lists each article with where it stands, its dates and the custodian's note", () => {
     show("/blog/write", [
       article({ note: "Say which book it's from." }),
-      article({ id: "a2", title: "Boons 101", status: "published", published_at: "2026-11-01T12:00:00Z", troupe: null }),
-      article({ id: "a3", title: "Old news", status: "unpublished", published_at: "2026-10-01T12:00:00Z", unpublished_at: "2026-11-10T12:00:00Z", note: "Out of date." }),
+      article({ id: "a2", title: "Boons 101", status: "published", published_at: noon("2026-11-01"), troupe: null }),
+      article({ id: "a3", title: "Old news", status: "unpublished", published_at: noon("2026-10-01"), unpublished_at: noon("2026-11-10"), note: "Out of date." }),
     ]);
     expect(screen.getByRole("link", { name: "Write an article" }).getAttribute("href")).toBe("/blog/write/new");
     expect(screen.getByRole("link", { name: "the writing guide" }).getAttribute("href")).toBe("/help/blog");
@@ -201,7 +204,7 @@ describe("Write for the blog: one article (#1157)", () => {
   });
 
   it("holds one waiting for the custodian still, with Withdraw", () => {
-    show("/blog/write/a1", [article({ status: "submitted", submitted_at: "2026-11-20T09:00:00Z", waiting: "article" })]);
+    show("/blog/write/a1", [article({ status: "submitted", submitted_at: noon("2026-11-20"), waiting: "article" })]);
     expect(where().textContent).toContain("Waiting for the custodian since 20 Nov 2026.");
     expect(button("Withdraw")).toBeTruthy();
     expect(button("Submit to the custodian")).toBeNull();
@@ -211,7 +214,7 @@ describe("Write for the blog: one article (#1157)", () => {
   });
 
   it("proposes a published article's changes, and throws them away", async () => {
-    const live = article({ status: "published", published_at: "2026-11-01T12:00:00Z", slug_fixed: true });
+    const live = article({ status: "published", published_at: noon("2026-11-01"), slug_fixed: true });
     show("/blog/write/a1", [live]);
     expect(where().textContent).toContain("Published on 1 Nov 2026.");
     // Nothing to propose until something changes.
@@ -234,7 +237,7 @@ describe("Write for the blog: one article (#1157)", () => {
 
   it("withdraws a published article's changes waiting", () => {
     show("/blog/write/a1", [
-      article({ status: "published", published_at: "2026-11-01T12:00:00Z", waiting: "changes", revision: { title: "Again", summary: "", body: "x", troupe: null, picture: null, picture_sizes: [], submitted_at: "2026-11-06T12:00:00Z" } }),
+      article({ status: "published", published_at: noon("2026-11-01"), waiting: "changes", revision: { title: "Again", summary: "", body: "x", troupe: null, picture: null, picture_sizes: [], submitted_at: noon("2026-11-06") } }),
     ]);
     expect(where().textContent).toContain("Your changes have waited for the custodian since 6 Nov 2026.");
     expect(button("Withdraw the changes")).toBeTruthy();
@@ -289,8 +292,8 @@ describe("BlogArticleView", () => {
       author_name: "Mara Quinn",
       troupe: ASH,
       tags: [],
-      published_at: "2026-11-01T12:00:00Z",
-      revised_at: "2026-11-05T12:00:00Z",
+      published_at: noon("2026-11-01"),
+      revised_at: noon("2026-11-05"),
     };
     const { container } = render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}>
