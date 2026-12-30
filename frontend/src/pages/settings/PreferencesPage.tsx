@@ -9,9 +9,9 @@ import { startSunrise } from "../../components/Sunrise";
 import { useToast } from "../../components/Toast";
 import { ZonePicker, zoneWords } from "../../components/ZonePicker";
 import { deviceZone, useDates } from "../../dates";
-import { usePreferences } from "../../hooks";
+import { useMe, usePreferences } from "../../hooks";
 import { useOnline } from "../../offline/connection";
-import { tapsWaiting } from "../../offline/keep";
+import { unsentHere } from "../../offline/unsent";
 import type { Theme } from "../../theme";
 import { openingChoices, TABS } from "../play/tabs";
 import { loadFlipping, saveFlipping } from "../play/flip";
@@ -55,12 +55,13 @@ function OpeningTab() {
 function Theme() {
   // A person's settings kept on this device before there were themes have none.
   const theme = usePreferences().theme ?? "dark";
+  const me = useMe();
   const choose = useChooseTheme();
   const toast = useToast();
   const online = useOnline();
   const dawn = () => {
-    const waiting = tapsWaiting();
-    if (waiting) toast({ message: `Not yet: ${waiting === 1 ? "1 tap hasn't" : `${waiting} taps haven't`} been sent.` });
+    const unsent = unsentHere(me.data?.id ?? null);
+    if (unsent) toast({ message: `Not yet: ${unsent}.` });
     else if (!online) toast({ message: "Light mode needs a connection." });
     else startSunrise();
   };

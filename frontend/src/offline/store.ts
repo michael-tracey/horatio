@@ -541,7 +541,7 @@ export async function removeKept(userId: string, shelf: Shelf = indexedShelf, st
 
 /** Signing out: everything kept for the person on this device goes, unsent taps too, and the app forgets every answer it has. */
 export async function forget(client: QueryClient, userId: string, shelf: Shelf = indexedShelf, storage: Storage | undefined = globalThis.localStorage): Promise<void> {
-  clearDevice(storage);
+  clearDevice(storage, userId);
   await stopWriting();
   await shelf.remove(recordKey(userId));
   await shelf.remove(indexKey(userId));

@@ -9,6 +9,7 @@ import { useDates } from "../dates";
 import { SIGNED_OUT, useMe } from "../hooks";
 import { isNoAnswer, useOnline } from "./connection";
 import { dropSent, keeping, keepsQuery, markAsked, mineOf, setKeeping, setKeptFor, tapsOf, tapsWaiting, waitingTaps, wasAsked, type Keeping } from "./keep";
+import { unsentHere } from "./unsent";
 import { notepadSaved, waitingNotepads } from "../pages/play/notepad";
 import { stopPushHere } from "./push";
 import { checkScenes, choicesChanged, dropRestored, forget, heardAnswer, heardRefusal, keptIndex, keptOld, keptSummary, keptVersion, refresh, removeKept, save, saveScenes, scenesTouched, screenLeft, subscribe, surelyRefused, type KeptIndex, type KeptSummary } from "./store";
@@ -359,11 +360,12 @@ function LostWords({ name, text }: { name: string; text: string }) {
 }
 
 /** Signing out clears what is kept here for the person, asking first if taps haven't been
- * sent, and goes to the landing page. */
+ * sent or a notepad saved, and goes to the landing page. */
 export function useSignOut() {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const [asking, setAsking] = useState(0);
+  // What would be lost (unsentHere), while asking about it.
+  const [asking, setAsking] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   /** Sign out at once, with no asking: the error if it failed, or null. */
@@ -376,7 +378,7 @@ export function useSignOut() {
       await stopPushHere();
       await unwrap(api.POST("/api/auth/logout"));
       if (id) await forget(client, id);
-      setAsking(0);
+      setAsking(null);
       // To the landing page (#1180), at once: in the usual transition, the page they
       // were on would see them signed out first and send them to sign in instead.
       navigate("/", { state: SIGNED_OUT, flushSync: true });
@@ -390,20 +392,20 @@ export function useSignOut() {
     }
   };
   const signOut = () => {
-    const waiting = tapsWaiting();
-    if (waiting) setAsking(waiting);
+    const unsent = unsentHere(client.getQueryData<Me | null>(["me"])?.id ?? null);
+    if (unsent) setAsking(unsent);
     else void go();
   };
   const dialog = (
-    <Dialog title="Sign out?" open={asking > 0} onClose={() => setAsking(0)}>
-      <p className="text-sm">{asking === 1 ? "1 tap hasn't been sent yet." : `${asking} taps haven't been sent yet.`} Sign out anyway? They'll be lost.</p>
+    <Dialog title="Sign out?" open={asking !== null} onClose={() => setAsking(null)}>
+      <p className="text-sm">{asking && `${asking[0]!.toUpperCase()}${asking.slice(1)} yet. Sign out anyway? ${asking.startsWith("what") ? "It'll" : "They'll"} be lost.`}</p>
       <div className="mt-4 flex flex-col gap-3">
         <ErrorText error={error} />
         <div className="flex flex-wrap gap-2">
           <Button variant="danger" disabled={busy} onClick={() => void go()}>
             Sign out anyway
           </Button>
-          <Button variant="secondary" onClick={() => setAsking(0)}>
+          <Button variant="secondary" onClick={() => setAsking(null)}>
             Cancel
           </Button>
         </div>
