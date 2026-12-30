@@ -9,6 +9,7 @@ import { PutConditionButton } from "../../components/Conditions";
 import { useClanName } from "../../components/ClanNames";
 import { SectionLabel } from "../../components/Headings";
 import { Button, Empty, ErrorText, Input, Loading } from "../../components/ui";
+import { kept } from "../../draft";
 import { usePreferences } from "../../hooks";
 import { NotUsed } from "./NotUsed";
 import { FlawNotes } from "./FlawNotes";
@@ -530,7 +531,7 @@ function AddToScene({
           onAdd={async (body) => {
             await onMake(body);
             setMaking(null);
-            setText("");
+            setText((now) => kept(now, text, ""));
           }}
         />
       )}

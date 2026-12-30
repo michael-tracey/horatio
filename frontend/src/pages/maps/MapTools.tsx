@@ -47,6 +47,7 @@ import {
   withPast,
 } from "./mapEdit";
 import { domainName, isDomain, placeDates, placeWhat, recordLink, shown, type Chosen, type LayerKey } from "./mapLayers";
+import { since } from "../../draft";
 import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type HolderDraft } from "./TerritoryHolder";
 
 /*
@@ -733,7 +734,7 @@ function AreaPanel({
         message: (m) => `Saved ${areaName({ kind: area.kind, name: draft.name.trim() || area.name })}.${draft.ends_on === saved.ends_on ? "" : endedNote(draft.ends_on, today())}${overlapNote(m, area.id)}`,
         undo: () => drawing.changeArea(map.id, area.id, before),
       })
-      .then((after) => after && setEdits({}));
+      .then((after) => after && setEdits((now) => since(now, edits)));
   };
   const end = () => {
     const ends_on = endsOn(area, today());

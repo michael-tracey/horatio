@@ -10,6 +10,7 @@ import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, ErrorText, Field, Input, Notice } from "../../components/ui";
 import { Loaded } from "../../loaded";
 import { useDates } from "../../dates";
+import { kept } from "../../draft";
 import { useAction, useMe } from "../../hooks";
 import { replaceProblem } from "../../passkeys";
 import { page } from "../../navigate";
@@ -208,7 +209,7 @@ export function TwoStepCard({ onDone, title = "Two-step sign-in", children }: { 
     // The browser asks the person to make it, with their face, finger or PIN.
     const credential = await startRegistration({ optionsJSON: optionsJSON as never });
     const made = await unwrap(api.POST("/api/two-step/passkeys", { body: { credential: credential as never, name: name.trim() || "Passkey" } }));
-    setName("");
+    setName((now) => kept(now, name, ""));
     turnedOn(made.recovery_codes, "Passkey added.");
   }, [TWO_STEP, ["me"]]);
   const replacePasskey = useAction(

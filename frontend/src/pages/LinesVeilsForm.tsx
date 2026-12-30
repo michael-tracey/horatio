@@ -3,6 +3,7 @@ import { api, unwrap } from "../api/client";
 import type { LinesVeils } from "../api/types";
 import { useToast } from "../components/Toast";
 import { Button, Card, ErrorText, Input } from "../components/ui";
+import { keepTyped } from "../draft";
 import { useAction, useLeaveWarning } from "../hooks";
 
 const MAX_ITEMS = 20;
@@ -25,9 +26,9 @@ export function LinesVeilsForm({ value }: { value: LinesVeils }) {
   const save = useAction(async () => {
     const now = await unwrap(api.PUT("/api/profile/lines-veils", { body: { lines, veils, shared } }));
     setKept(now);
-    setLines(now.lines);
-    setVeils(now.veils);
-    setShared(now.shared);
+    setLines((typed) => keepTyped(typed, lines, now.lines));
+    setVeils((typed) => keepTyped(typed, veils, now.veils));
+    setShared((typed) => keepTyped(typed, shared, now.shared));
     toast({ message: "Lines and veils saved." });
   });
   const unsaved = shared !== kept.shared || JSON.stringify([filled(lines), filled(veils)]) !== JSON.stringify([filled(kept.lines), filled(kept.veils)]);

@@ -6,6 +6,7 @@ import { DateInput } from "../../components/DateInput";
 import { useToast } from "../../components/Toast";
 import { Button, ErrorText, Field, Select } from "../../components/ui";
 import { useDates } from "../../dates";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { ClanChoice, useHome } from "../maps/TerritoryHolder";
@@ -76,10 +77,11 @@ function PastHolders({ name, its, holders, characters, clansOf }: { name: string
     const before = list.data!;
     const was = before.find((p) => p.id === d.id);
     const after = was ? await holders.change(was.id, bodyOf(d)) : await holders.add(bodyOf(d));
-    setDraft(null);
+    const added = after.find((p) => !before.some((b) => b.id === p.id));
+    // Changed since: it stays open, on the one just saved.
+    setDraft((now) => now && kept(now, d, null) && { ...now, id: was?.id ?? added?.id ?? now.id });
     if (was) return said(`Changed when ${was.words} held ${name}.`, () => holders.change(was.id, bodyOf(draftOf(was))));
-    const added = after.find((p) => !before.some((b) => b.id === p.id))!;
-    said(`Added ${added.words} to who has held ${name}.`, () => holders.remove(added.id));
+    if (added) said(`Added ${added.words} to who has held ${name}.`, () => holders.remove(added.id));
   });
   const remove = useAction(async (p: HolderPeriodOut) => {
     await holders.remove(p.id);

@@ -4,6 +4,7 @@ import { api, unwrap } from "../../api/client";
 import type { DefaultBloodlinesOut } from "../../api/types";
 import { Button, ErrorText, Select } from "../../components/ui";
 import { SettingCard } from "../../components/SettingCard";
+import { kept } from "../../draft";
 import { useRulesAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
 import { SETTINGS } from "./setupRegistry";
@@ -63,7 +64,7 @@ export function DefaultBloodlinesCard({
     setError(null);
     try {
       await save(chosen);
-      setEditing(null);
+      setEditing((now) => kept(now, chosen, null));
     } catch (e) {
       setError(e);
     } finally {

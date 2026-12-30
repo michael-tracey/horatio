@@ -5,6 +5,7 @@ import type { CharacterFeedingOut, CycleFeedingOut, CycleOut, FeedingCardOut, Hu
 import { api, unwrap } from "../../api/client";
 import { Checkbox } from "../../components/Checkbox";
 import { Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
+import { kept } from "../../draft";
 import { useAction } from "../../hooks";
 import { cycleFeedingOnMap } from "../maps/territoryLinks";
 import { MASQUERADE, MOOD, suggestedCards, throwChallenges, type Masquerade, type Mood } from "./feedingRules";
@@ -40,7 +41,7 @@ export function RackCard({ cycle, rack, humors }: { cycle: CycleOut; rack: Rack;
   const laying = count ?? suggested;
   const deal = useAction(async () => {
     await unwrap(api.POST("/api/cycles/{cycle_id}/rack", { params: { path: { cycle_id: cycle.id } }, body: { count: laying, share } }));
-    setCount(null);
+    setCount((now) => kept(now, count, null));
   });
   const editable = cycle.status !== "complete";
   const onRack = rack.cards.filter((c) => c.source === "rack");

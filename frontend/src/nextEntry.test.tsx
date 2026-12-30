@@ -4,25 +4,37 @@ import { useState, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { api } from "./api/client";
-import type { BackstoryOut, CharacterOut, ConversationOut, CycleOut, SheetTraitOut } from "./api/types";
+import type { BackstoryOut, CharacterOut, ConversationOut, CycleOut, SheetTraitOut, TroupeOut } from "./api/types";
 import { CharacterPicker } from "./components/CharacterPicker";
 import { SettingForm, useSettingForm } from "./components/SettingCard";
 import { ToastProvider } from "./components/Toast";
+import { LinesVeilsForm } from "./pages/LinesVeilsForm";
+import { AuthorPage } from "./pages/blog/AuthorPage";
 import { BackstoryReview } from "./pages/character/BackstoryTab";
 import { FreeChoicesRow } from "./pages/character/FreeChoices";
+import { QuestsTab } from "./pages/character/QuestsTab";
 import { XpTab } from "./pages/character/XpTab";
 import { ConversationMessages } from "./pages/conversations/ConversationMessages";
 import { ConversationPage } from "./pages/conversations/ConversationPage";
 import { BlogTab } from "./pages/custodian/BlogTab";
 import { SuspendPerson } from "./pages/custodian/Suspension";
+import { JyhadCardPage } from "./pages/jyhad/JyhadCardPage";
 import { LetterPage } from "./pages/letters/LetterPage";
 import { TroupeLetters } from "./pages/letters/TroupeLetters";
 import { ClaimantFields, type ClaimantDraft } from "./pages/maps/ClaimantFields";
 import { NominationsForm } from "./pages/nominations/NominationsForm";
 import { RemembrancesForm } from "./pages/nominations/RemembrancesForm";
 import { BoonsTab } from "./pages/play/Boons";
+import { BlogAuthorPage } from "./pages/settings/BlogAuthorPage";
+import { BackstoryQuestions } from "./pages/troupe/BackstorySettings";
 import { BetweenCharacters } from "./pages/troupe/BetweenCharacters";
+import { AuditsCard } from "./pages/troupe/BoonAudits";
+import { ClanRarity } from "./pages/troupe/ClanRarity";
+import { FeedingTerritories } from "./pages/troupe/FeedingTerritories";
+import { InfluenceLookback } from "./pages/troupe/InfluenceLookback";
+import { MapsSetting } from "./pages/troupe/MapsSetting";
 import { QuestPage } from "./pages/troupe/QuestPage";
+import { RequestsTab } from "./pages/troupe/RequestsTab";
 import { ResponsesTab } from "./pages/troupe/ResponsesTab";
 import { TablesTab } from "./pages/troupe/TablesTab";
 import { XpAwardsTab } from "./pages/troupe/XpAwardsTab";
@@ -30,7 +42,7 @@ import { XpRangeCard } from "./pages/troupe/XpRange";
 
 /*
  * The next entry, begun while the last is on its way or the page is read again after it,
- * stays (#1718, #1739): a box is emptied of what was sent, once, as soon as the server has it.
+ * stays (#1718, #1739, #1749): a box is emptied of what was sent, once, as soon as the server has it.
  */
 
 beforeAll(() => {
@@ -55,7 +67,7 @@ function gate() {
 }
 
 /** The server: what it holds by address, with its answer to a save, and the page read again after one, each held back until let go. */
-function serve(held: Json, { refuse = false } = {}) {
+function serve(held: Json, { refuse = false, saved: made }: { refuse?: boolean; saved?: (body: Json) => unknown } = {}) {
   const answer = gate();
   const reread = gate();
   let saved = false;
@@ -79,7 +91,7 @@ function serve(held: Json, { refuse = false } = {}) {
     await answer.shut;
     if (refuse) return { error: { detail: "Not now." }, response: new Response(null, { status: 409 }) };
     saved = true;
-    return ok(held[url] ?? {});
+    return ok(made ? made(init?.body ?? {}) : (held[url] ?? {}));
   };
   vi.spyOn(api, "POST").mockImplementation(save as never);
   vi.spyOn(api, "PUT").mockImplementation(save as never);
@@ -190,6 +202,20 @@ const quest = {
   warnings: [],
   tale: "",
 };
+const author = { handle: "wren", display_name: "Wren", bio: "Runs a court.", links: [], picture: null, picture_crop: null, public: true, yours: false, saved: true, pictures_available: false };
+const jyhad = {
+  character_id: "x1",
+  name: "Tobias Wren",
+  clan: "Toreador",
+  disciplines: [],
+  text: "",
+  flavour: "",
+  missing: null,
+  can_write: true,
+  ...Object.fromEntries(["capacity", "capacity_symbol", "clan_symbol", "picture", "sect", "sect_line", "template"].map((k) => [k, null])),
+};
+const NO_QUESTS = { quests: [], requests: [], limit: 0, used: 0, refusal: null };
+const told = { ...quest, status: "completed", tale: "They rang it." };
 const xpOf = { id: "c1", name: "Tobias Wren" } as CharacterOut;
 
 type Place = {
@@ -312,6 +338,30 @@ const PLACES: Place[] = [
     draw: () => <SuspendPerson person={{ id: "u1", display_name: "Wren" }} />,
     field: "Reason",
     button: "Suspend Wren",
+  },
+  {
+    place: "why an author's bio is cleared",
+    held: { "/api/blog/authors/{handle}": { ...author, can_clear: true } },
+    draw: () => at(<AuthorPage />, ":handle"),
+    first: () => fireEvent.click(screen.getByLabelText("Bio")),
+    field: "Reason",
+    button: "Clear",
+  },
+  {
+    place: "a new map's name",
+    held: { "/api/troupes/{troupe_id}/maps": [], "/api/world-maps": { available: false } },
+    draw: () => <MapsSetting troupe={{ id: "t1", name: "Court of Lanterns" } as TroupeOut} canEdit />,
+    field: "Name",
+    button: "Add the map",
+    whole: true,
+  },
+  {
+    place: "a new question set's name",
+    held: { "/api/troupes/{troupe_id}/backstory-settings": { can_edit: true, sects: [], sets: [], mode: "questions" } },
+    draw: () => <BackstoryQuestions troupeId="t1" />,
+    field: "New question set",
+    button: "Add the set",
+    whole: true,
   },
 ];
 
@@ -885,5 +935,302 @@ describe("assigning ticked responses", () => {
     fireEvent.click(box("Mirela Voss"));
     await server.reread();
     expect(box("Mirela Voss").checked).toBe(true);
+  });
+});
+
+/** Something chosen, and sent with a button beside it. */
+const CHOICES: { place: string; held: Json; draw: () => ReactNode; field: string; button: string; sent: string; next: string }[] = [
+  {
+    place: "a character for a quest's party",
+    held: {
+      "/api/quests/{quest_id}": { ...quest, can_send: true },
+      "/api/troupes/{troupe_id}/quest-characters": [
+        { id: "c1", name: "Tobias Wren" },
+        { id: "c2", name: "Mirela Voss" },
+      ],
+    },
+    draw: () => at(<QuestPage troupeId="t1" />, ":questId"),
+    field: "Character",
+    button: "Add to the party",
+    sent: "c1",
+    next: "c2",
+  },
+  {
+    place: "whom a quest is shared with",
+    held: {
+      "/api/characters/{character_id}/quests": NO_QUESTS,
+      "/api/characters/{character_id}/quests/{quest_id}": { ...quest, party: [], results: [], can_share: true },
+      "/api/characters/{character_id}/quests/{quest_id}/share-choices": [
+        { id: "c1", name: "Tobias Wren" },
+        { id: "c2", name: "Mirela Voss" },
+      ],
+    },
+    draw: () => <QuestsTab characterId="c3" />,
+    field: "Share with",
+    button: "Share",
+    sent: "c1",
+    next: "c2",
+  },
+  {
+    place: "whom a request at a game is handed to",
+    held: {
+      "/api/troupes/{troupe_id}/requests": {
+        can_hand_on: true,
+        running: true,
+        me: "u1",
+        staff: [{ person: { id: "u2", display_name: "Wren" } }, { person: { id: "u3", display_name: "Voss" } }],
+        games: [
+          {
+            game: { id: "g1", starts_at: "2026-12-01T18:00:00Z", ends_at: "2026-12-01T23:00:00Z" },
+            over: false,
+            requests: [{ id: "r1", kind: "question", status: "waiting", character_name: "Tobias Wren", asked_by: { id: "u9", display_name: "Quill" }, asked_at: "2026-12-01T19:00:00Z", text: "May I?" }],
+          },
+        ],
+      },
+    },
+    draw: () => <RequestsTab troupeId="t1" />,
+    field: "Hand it to",
+    button: "Hand on",
+    sent: "u2",
+    next: "u3",
+  },
+  {
+    place: "whose boons to audit",
+    held: { "/api/troupes/{troupe_id}/boon-audits": { can_audit: true, subjects: [{ id: "c1", name: "Tobias Wren" }, { id: "c2", name: "Mirela Voss" }], recipients: [], audits: [] } },
+    draw: () => <AuditsCard troupeId="t1" />,
+    field: "Audit",
+    button: "Make the audit",
+    sent: "c1",
+    next: "c2",
+  },
+];
+
+describe.each(CHOICES)("choosing $place", ({ held, draw: what, field, button, sent, next }) => {
+  const box = () => screen.getByLabelText(field, { selector: "select" }) as HTMLSelectElement;
+  const press = () => fireEvent.click(screen.getByRole("button", { name: button }));
+  async function send() {
+    const server = serve(held);
+    draw(what());
+    await waitFor(() => expect([...box().options].map((o) => o.value)).toContain(next));
+    choose(field, sent);
+    press();
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    return server;
+  }
+
+  it("is emptied as soon as the server has it", async () => {
+    const server = await send();
+    await server.answer();
+    expect(box().value).toBe("");
+  });
+
+  it("keeps the next one chosen while it is on its way, and sends neither twice", async () => {
+    const server = await send();
+    choose(field, next);
+    press();
+    await server.answer();
+    await server.reread();
+    expect(box().value).toBe(next);
+    expect(server.sent).toHaveLength(1);
+  });
+});
+
+/** Something being changed, whose form closes once it is saved. */
+const EDITS: { place: string; held: Json; draw: () => ReactNode; start: RegExp; field: string; button: string; sent?: string; next?: string }[] = [
+  {
+    place: "a quest's details",
+    held: { "/api/quests/{quest_id}": { ...quest, can_edit: true, staff_notes: "" } },
+    draw: () => at(<QuestPage troupeId="t1" />, ":questId"),
+    start: /^Edit$/,
+    field: "Quest name",
+    button: "Save",
+  },
+  {
+    place: "a quest's scenarios",
+    held: { "/api/quests/{quest_id}": { ...quest, can_edit: true, scenarios: [{ number: 1, success_text: "", fail_text: "", result: null, throws: [], resources: [] }] } },
+    draw: () => at(<QuestPage troupeId="t1" />, ":questId"),
+    start: /^Edit scenarios$/,
+    field: "Success text",
+    button: "Save scenarios",
+  },
+  {
+    place: "a nomination already written",
+    held: { "/api/characters/{character_id}/downtime/nominations": { nominations: [{ id: "n1", text: "A fine speech.", about: null, published: false }], choices: [], most: 500, submitted: false } },
+    draw: () => <NominationsForm characterId="c1" />,
+    start: /^Edit the nomination/,
+    field: "Nomination",
+    button: "Save",
+  },
+  {
+    place: "why a clan is rare",
+    held: { "/api/troupes/{troupe_id}/clan-rarity": { clans: [{ clan: "Toreador", house: "rare", note: "", book: { Camarilla: "common" } }], setting: null, sects: ["Camarilla"] } },
+    draw: () => <ClanRarity troupeId="t1" canEdit />,
+    start: /^Edit clan rarity$/,
+    field: "Why the Toreador are rare",
+    button: "Save",
+  },
+  {
+    place: "how far back lookups go",
+    held: { "/api/troupes/{troupe_id}": { id: "t1", influence_lookback_days: 30 } },
+    draw: () => <InfluenceLookback troupeId="t1" canEdit />,
+    start: /^Edit how far/,
+    field: "Days to look back",
+    button: "Save",
+    sent: "40",
+    next: "50",
+  },
+];
+
+describe.each(EDITS)("changing $place", ({ held, draw: what, start, field, button, sent = SENT, next = NEXT }) => {
+  const box = () => screen.queryByLabelText(field, { selector: "input, textarea" }) as HTMLInputElement | null;
+  const type = (value: string) => fireEvent.change(box()!, { target: { value } });
+  const press = () => fireEvent.click(screen.getByRole("button", { name: button }));
+  async function send() {
+    const server = serve(held, { saved: () => held[Object.keys(held)[0]!] });
+    draw(what());
+    fireEvent.click(await screen.findByRole("button", { name: start }));
+    type(sent);
+    press();
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    return server;
+  }
+
+  it("closes once the server has it", async () => {
+    const server = await send();
+    await server.answer();
+    expect(box()).toBeNull();
+  });
+
+  it("stays open with what was typed while it was on its way", async () => {
+    const server = await send();
+    type(next);
+    await server.answer();
+    await server.reread();
+    expect(box()?.value).toBe(next);
+    press();
+    await waitFor(() => expect(server.sent).toHaveLength(2));
+    expect(JSON.stringify(server.sent[1])).toContain(next);
+  });
+});
+
+/** Something with a form always there, which shows it as it is saved. */
+const SHOWN: { place: string; held: Json; draw: () => ReactNode; field: string | RegExp; button: string; saved: (body: Json) => unknown }[] = [
+  {
+    place: "a quest's tale, by staff",
+    held: { "/api/quests/{quest_id}": { ...told, can_check: true } },
+    draw: () => at(<QuestPage troupeId="t1" />, ":questId"),
+    field: "The tale",
+    button: "Save without approving",
+    saved: () => ({}),
+  },
+  {
+    place: "a quest's tale, by its player",
+    held: {
+      "/api/characters/{character_id}/quests": NO_QUESTS,
+      "/api/characters/{character_id}/quests/{quest_id}": { ...told, party: [], results: [], can_write_tale: true },
+    },
+    draw: () => <QuestsTab characterId="c3" />,
+    field: "The tale",
+    button: "Save",
+    saved: () => ({}),
+  },
+  {
+    place: "a card's text",
+    held: { "/api/characters/{character_id}/jyhad-card": jyhad },
+    draw: () => at(<JyhadCardPage />, ":characterId"),
+    field: /^Card text/,
+    button: "Save",
+    saved: (body) => ({ ...jyhad, ...body }),
+  },
+  {
+    place: "a line",
+    held: {},
+    draw: () => <LinesVeilsForm value={{ lines: ["Spiders"], veils: [], shared: false }} />,
+    field: "Line 1",
+    button: "Save",
+    saved: (body) => body,
+  },
+  {
+    place: "a blog author's bio",
+    held: { "/api/blog/author": author },
+    draw: () => <BlogAuthorPage />,
+    field: "Bio",
+    button: "Save",
+    saved: (body) => ({ ...author, ...body }),
+  },
+];
+
+describe.each(SHOWN)("$place", ({ held, draw: what, field, button, saved }) => {
+  const box = () => screen.getByLabelText(field, { selector: "input, textarea" }) as HTMLInputElement;
+  const type = (value: string) => fireEvent.change(box(), { target: { value } });
+  async function send() {
+    const server = serve(held, { saved });
+    draw(what());
+    await waitFor(() => box());
+    type(SENT);
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    return server;
+  }
+
+  it("never shows the old words once saved", async () => {
+    const server = await send();
+    await server.answer();
+    expect(box().value).toBe(SENT);
+  });
+
+  it("keeps what is typed while it is on its way", async () => {
+    const server = await send();
+    type(NEXT);
+    await server.answer();
+    await server.reread();
+    expect(box().value).toBe(NEXT);
+  });
+});
+
+describe("a new feeding territory", () => {
+  it("changed while it is added stays open, on the one just added", async () => {
+    const server = serve({ "/api/troupes/{troupe_id}/feeding-territories": [] }, { saved: (body) => ({ ...body, id: "f1" }) });
+    draw(<FeedingTerritories troupeId="t1" canManage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add a territory" }));
+    const name = () => screen.getByLabelText("Name") as HTMLInputElement;
+    fireEvent.change(name(), { target: { value: SENT } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    fireEvent.change(name(), { target: { value: NEXT } });
+    await server.answer();
+    await server.reread();
+    expect(name().value).toBe(NEXT);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(server.sent).toHaveLength(2));
+    expect(server.sent[1]!.url).toBe("/api/troupes/{troupe_id}/feeding-territories/{territory_id}");
+  });
+});
+
+describe("a new real-world map", () => {
+  // Its form has no picture to clear.
+  it("is added, and its form emptied", async () => {
+    const server = serve(
+      {
+        "/api/troupes/{troupe_id}/maps": [],
+        "/api/world-maps": { available: true },
+      },
+      { saved: () => ({ id: "m1", result: "found", latitude: 53.8, longitude: -1.5 }) },
+    );
+    draw(<MapsSetting troupe={{ id: "t1", name: "Court of Lanterns" } as TroupeOut} canEdit />);
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: SENT } });
+    fireEvent.click(screen.getByRole("radio", { name: "A real-world map" }));
+    fireEvent.change(screen.getByLabelText("Where"), { target: { value: "Leeds" } });
+    const add = screen.getByRole("button", { name: "Add the map" }) as HTMLButtonElement;
+    await waitFor(() => expect(add.disabled).toBe(false));
+    fireEvent.click(add);
+    await waitFor(() => expect(server.sent).toHaveLength(1));
+    await server.answer();
+    await server.reread();
+    // The place looked up, its streets asked for, then the map.
+    expect(server.sent).toHaveLength(3);
+    expect(await screen.findByText(`Added the map ${SENT}.`)).toBeTruthy();
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Where") as HTMLInputElement).value).toBe("");
   });
 });

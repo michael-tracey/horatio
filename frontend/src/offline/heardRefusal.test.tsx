@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, unwrap } from "../api/client";
 import type { CharacterListOut, Me } from "../api/types";
 import { keptTroupes, recordKey, scenesKey, setKeeping, setKeptFor, tapsWaiting } from "./keep";
@@ -67,6 +67,12 @@ beforeEach(() => {
   }) as never);
 });
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -80,6 +86,10 @@ function Shown({ what, path, params }: { what: string[]; path: string; params: R
 function Device({ children }: { children: React.ReactNode }) {
   useKeptOnDevice();
   return children;
+}
+
+function Waiting(): React.ReactNode {
+  return useSendWaiting();
 }
 
 /** Rosa and Bram kept, and the troupe's two scenes with an NPC and Bram on their cards. */
@@ -211,6 +221,40 @@ describe("a kept character", () => {
       </QueryClientProvider>,
     );
     await waitFor(() => expect(record().characters.map((c) => c.name)).toEqual(["Bram"]));
+    expect(tapsWaiting()).toBe(1);
+  });
+
+  it("is said to have its taps lost though its copy goes from the device while that is asked (#1747)", async () => {
+    await kept();
+    localStorage.setItem(`horatio.play.${ROSA}`, JSON.stringify([{ id: "a tap" }]));
+    const no = { error: { detail: "No such character." }, response: new Response(null, { status: 404 }) };
+    vi.spyOn(api, "POST").mockImplementation((async () => no) as never);
+    let refuse = () => {};
+    const asked = new Promise<void>((go) => (refuse = go));
+    const answer = vi.mocked(api.GET).getMockImplementation()!;
+    let asking = false;
+    vi.mocked(api.GET).mockImplementation((async (path: string, init: never) => {
+      if (path !== PLAY) return answer(path as never, init);
+      asking = true;
+      await asked;
+      return no;
+    }) as never);
+    characters = [ofMine(BRAM, "Bram")];
+    const client = new QueryClient();
+    await restore(client);
+    client.setQueryData(["me"], me);
+    render(
+      <QueryClientProvider client={client}>
+        <Device>
+          <Waiting />
+        </Device>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(asking).toBe(true));
+    act(() => client.setQueryData(["characters"], characters));
+    await waitFor(() => expect(record().characters.map((c) => c.name)).toEqual(["Bram"]));
+    refuse();
+    expect(await screen.findByText(/You can no longer open Rosa's Play View/)).toBeTruthy();
     expect(tapsWaiting()).toBe(1);
   });
 

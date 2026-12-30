@@ -12,6 +12,9 @@ export const kept = <T>(mine: T, was: T, now: T): T => (same(mine, was) ? now : 
  */
 export const sinceSent = (now: string, sent: string): string => (now.startsWith(sent) ? now.slice(sent.length).trimStart() : now);
 
+/** What was typed over a record after `sent` was sent of it: only the fields changed since. */
+export const since = <T extends object>(now: T, sent: T): T => Object.fromEntries(Object.entries(now).filter(([k, v]) => !same(v, sent[k as keyof T]))) as T;
+
 /** `kept`, for each field of a form on its own; a list, or a form of one field, is kept or not as a whole. */
 export function keepTyped<T>(draft: T, was: T, now: T): T {
   if (typeof now !== "object" || now === null || Array.isArray(now)) return kept(draft, was, now);

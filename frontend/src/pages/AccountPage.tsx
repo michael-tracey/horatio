@@ -8,6 +8,7 @@ import { PronounsInput } from "../components/PronounsInput";
 import { useToast } from "../components/Toast";
 import { LinksEditor } from "../components/LinksEditor";
 import { Button, Card, ErrorText, Field, Input, PageTitle, Tabs, Textarea } from "../components/ui";
+import { keepTyped } from "../draft";
 import { useAction, useLeaveWarning, useMe } from "../hooks";
 import { DevicePanel } from "../offline/DevicePanel";
 import { useLoaded } from "../loaded";
@@ -132,7 +133,7 @@ function ProfileForm({ player }: { player: PlayerOut }) {
     // Show what was kept, as the server tidied it: "@Name" becomes "name", a link gets a label.
     const saved = profileOf(await unwrap(api.PUT("/api/profile", { body: form })));
     setKept(saved);
-    setForm(saved);
+    setForm((now) => keepTyped(now, form, saved));
     toast({ message: "Profile saved." });
   });
   const unsaved = JSON.stringify(form) !== JSON.stringify(kept);
