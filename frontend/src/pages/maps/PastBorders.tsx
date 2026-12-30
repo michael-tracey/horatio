@@ -63,9 +63,8 @@ export function PastBorders({ mapId, troupeId, area, onDraw }: { mapId: string; 
   const change = useAction(async (d: NonNullable<typeof dating>) => {
     const was = list.data!.find((p) => p.id === d.id)!;
     await bordersApi.change(mapId, area.id, d.id, { starts_on: d.starts_on || null, ends_on: d.ends_on || null, ...claimantBody(d) });
-    setDating((now) => kept(now, d, null));
     said(`Corrected a border of ${areaName(area)}.`, () => bordersApi.change(mapId, area.id, d.id, borderIn(was)));
-  });
+  }, [["claim-borders", area.id]], { done: (_, d) => setDating((now) => kept(now, d, null)) });
   const remove = useAction(async (p: BorderPeriodOut) => {
     await bordersApi.remove(mapId, area.id, p.id);
     said(`Took out an older border of ${areaName(area)}.`, () => bordersApi.add(mapId, area.id, borderIn(p)));
@@ -152,8 +151,7 @@ export function NewOldBorder({ mapId, troupeId, area, points, onCancel, onDone }
     const after = await bordersApi.add(mapId, area.id, { starts_on: dates.starts_on || null, ends_on: dates.ends_on || null, points, ...claimantBody(claimed) });
     const added = after.find((p) => !before.some((b) => b.id === p.id))!;
     said(`Added an older border of ${areaName(area)}.`, () => bordersApi.remove(mapId, area.id, added.id));
-    onDone();
-  });
+  }, [["claim-borders", area.id]], { done: onDone });
   return (
     <form
       aria-label="The older border"

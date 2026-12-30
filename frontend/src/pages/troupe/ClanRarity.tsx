@@ -48,8 +48,7 @@ export function ClanRarity({ troupeId, canEdit }: { troupeId: string; canEdit: b
     await unwrap(
       api.PUT("/api/troupes/{troupe_id}/clan-rarity", { ...path, body: { rarities: rarities as Record<string, (typeof RARITIES)[number]>, notes } }),
     );
-    setEditing((now) => kept(now, sent, null));
-  });
+  }, [["clan-rarity", troupeId]], { done: (_, sent) => setEditing((now) => kept(now, sent, null)) });
   const loaded = useLoaded(rarity);
   if (loaded.instead) return loaded.instead;
   const { clans, setting, sects } = loaded.data;

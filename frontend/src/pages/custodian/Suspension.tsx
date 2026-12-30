@@ -45,14 +45,14 @@ export function SuspendPerson({ person, onDone }: { person: Person; onDone?: () 
     setEmailError(done.email_error ?? null);
     setReason((now) => sinceSent(now, reason));
     setUntil((now) => kept(now, until, ""));
-    if (!done.email_error) onDone?.();
-  });
+    return done.email_error;
+  }, [["players"], ["suspensions"]], { done: (emailError) => !emailError && onDone?.() });
   const lift = useAction(async () => {
     const done = await unwrap(api.POST("/api/players/{user_id}/suspension/lift", { params: { path: { user_id: person.id } }, body: { reason } }));
     setEmailError(done.email_error ?? null);
     setReason((now) => sinceSent(now, reason));
-    if (!done.email_error) onDone?.();
-  });
+    return done.email_error;
+  }, [["players"], ["suspensions"]], { done: (emailError) => !emailError && onDone?.() });
   const action = person.suspended ? lift : suspend;
 
   return (

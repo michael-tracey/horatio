@@ -135,8 +135,7 @@ export function ReportVaulderieForm({
       }),
     );
     toast({ message: "Vaulderie reported: it waits for the storytellers." });
-    onDone();
-  });
+  }, [["bonds", characterId]], { done: onDone });
   if (!troupe) return null;
   return (
     <form

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { PowerChoices as Choices } from "../../api/types";
@@ -16,20 +16,16 @@ const shown = (c: Choices["choices"][number]) => c.value || c.default || "none";
 
 /** One power's choices: what was chosen (or each default), and a form to choose while that is allowed. */
 function PowerRow({ characterId, power }: { characterId: string; power: Choices }) {
-  const client = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(power.choices.map((c) => [c.key, c.value])));
   const save = useAction(async () => {
-    const data = await unwrap(
+    await unwrap(
       api.PUT("/api/characters/{character_id}/power-choices", {
         params: { path: { character_id: characterId } },
         body: { discipline: power.discipline, power: power.power, values },
       }),
     );
-    client.setQueryData(["power-choices", characterId], data);
-    await client.invalidateQueries({ queryKey: ["play", characterId] });
-    setEditing(false);
-  });
+  }, [["power-choices", characterId], ["play", characterId]], { done: () => setEditing(false) });
   return (
     <div className="mt-1 rounded-md border border-ash/70 px-2 py-1.5 text-xs" aria-label={`${power.power} choices`}>
       <p>

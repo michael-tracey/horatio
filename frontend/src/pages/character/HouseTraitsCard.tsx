@@ -90,8 +90,7 @@ function ApplyForm({ characterId, offer, onDone }: { characterId: string; offer:
         body: { house_trait_id: offer.id, free, counts_toward_limit: counts, reason: reason.trim() },
       }),
     );
-    onDone();
-  });
+  }, [["sheet", characterId]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-2 rounded-md border border-ash p-2"
@@ -145,8 +144,7 @@ function RemoveForm({ characterId, trait, onDone }: { characterId: string; trait
         body: { reason: reason.trim() },
       }),
     );
-    onDone();
-  });
+  }, [["sheet", characterId]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-2 rounded-md border border-ash p-2"

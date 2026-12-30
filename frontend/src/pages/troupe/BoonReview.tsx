@@ -148,8 +148,7 @@ function NoteAction({ troupeId, boon, doing, onDone }: { troupeId: string; boon:
     else if (doing === "reject") await unwrap(api.POST("/api/troupes/{troupe_id}/boons/{boon_id}/reject", { ...path, body: { reason: note } }));
     else await unwrap(api.POST("/api/troupes/{troupe_id}/boons/{boon_id}/flags", { ...path, body: { note } }));
     toast({ message: doing === "accept" ? `Accepted: ${owes(boon)}.` : doing === "reject" ? `Not accepted: ${owes(boon)}.` : `Flagged: ${owes(boon)}.` });
-    onDone();
-  });
+  }, [["boon", troupeId, boon.id], ["troupe-boons", troupeId]], { done: onDone });
   return (
     <form
       aria-label={`${what.label}: ${owes(boon)}`}

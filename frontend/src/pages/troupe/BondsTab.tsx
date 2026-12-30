@@ -582,8 +582,7 @@ function NewDrinkForm({
     toast({
       message: `${bond.thrall.name} to ${bond.regnant.name}: ${levelName(bond.level).toLowerCase()}.`,
     });
-    onDone();
-  });
+  }, [["troupe-bonds", troupeId]], { done: onDone });
   return (
     <form
       aria-label="Record a drink"
@@ -644,8 +643,7 @@ function EnterForm({
         body: { thrall: t, regnant: r, level, night, reason, override },
       }),
     );
-    onDone();
-  });
+  }, [["troupe-bonds", troupeId]], { done: onDone });
   return (
     <form
       aria-label="Enter a bond"
@@ -737,8 +735,7 @@ function DrinkForm({
     toast({
       message: `${after.thrall.name} to ${after.regnant.name}: ${levelName(after.level).toLowerCase()}.`,
     });
-    onDone();
-  });
+  }, [["troupe-bonds", troupeId]], { done: onDone });
   return (
     <form
       aria-label={`Add a drink: ${bond.thrall.name} from ${bond.regnant.name}`}
@@ -782,8 +779,7 @@ function MeetingForm({
         body: meeting,
       }),
     );
-    onDone();
-  });
+  }, [["troupe-bonds", troupeId]], { done: onDone });
   return (
     <form
       aria-label={`Log a meeting: ${bond.thrall.name} and ${bond.regnant.name}`}
@@ -828,8 +824,7 @@ function BreakForm({
         body: { reason },
       }),
     );
-    onDone();
-  });
+  }, [["troupe-bonds", troupeId]], { done: onDone });
   return (
     <form
       aria-label={`Break ${bond.thrall.name}'s bond to ${bond.regnant.name}`}
@@ -887,8 +882,7 @@ function FadeForm({
         body: { fades_on: ends, reason },
       }),
     );
-    onDone();
-  });
+  }, [["troupe-bonds", troupeId]], { done: onDone });
   return (
     <form
       aria-label={`Edit the fade of ${bond.thrall.name}'s bond to ${bond.regnant.name}`}
@@ -966,8 +960,7 @@ function EntryRow({
         body: { night, note },
       }),
     );
-    setDoing(null);
-  });
+  }, [["troupe-bonds", troupeId]], { done: () => setDoing(null) });
   const remove = useAction(async () => {
     await unwrap(
       api.POST(
@@ -975,8 +968,7 @@ function EntryRow({
         { ...path, body: { reason } },
       ),
     );
-    setDoing(null);
-  });
+  }, [["troupe-bonds", troupeId]], { done: () => setDoing(null) });
   const told = SOURCES.find((s) => s.value === e.source)?.label.toLowerCase();
   const what =
     e.kind === "entered"

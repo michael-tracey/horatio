@@ -152,12 +152,19 @@ function AskForTroupe() {
   const toast = useToast();
   // The troupe starts in the asker's time zone, or this device's (#1211).
   const { zone } = useDates();
-  const ask = useAction(async () => {
-    await unwrap(api.POST("/api/troupe-requests", { body: { ...form, time_zone: zone } }));
-    setForm((now) => keepTyped(now, form, blank));
-    setOpen(false);
-    toast({ message: "Request sent to the custodian" });
-  });
+  const ask = useAction(
+    async (sent: typeof form) => {
+      await unwrap(api.POST("/api/troupe-requests", { body: { ...sent, time_zone: zone } }));
+      toast({ message: "Request sent to the custodian" });
+    },
+    [["troupe-requests"]],
+    {
+      done: (_, sent) => {
+        setForm((now) => keepTyped(now, sent, blank));
+        setOpen(false);
+      },
+    },
+  );
   if (!open)
     return (
       <p className="text-sm text-mist">
@@ -180,7 +187,7 @@ function AskForTroupe() {
         className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          ask.mutate(undefined);
+          ask.mutate(form);
         }}
       >
         <p className="text-sm text-mist">

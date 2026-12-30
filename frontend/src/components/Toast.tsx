@@ -62,14 +62,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((t: ToastIn) => setToast({ ...t, id: ++next.current, lift: clearance(), host: openDialog() }), []);
   const { pathname } = useLocation();
   useEffect(() => setToast(null), [pathname]);
-  // A dialog that closes as the toast comes (a form's Save) or while it shows hands it back to the page.
+  // A dialog that closes as the toast comes (a form's Save) or while it shows hands it back to the page,
+  // as does one that goes without closing, with the row it is in (Remove, once the list is read again).
   const host = toast?.host;
   useEffect(() => {
     if (!host) return;
     const back = () => setToast((now) => (now?.host === host ? { ...now, host: null } : now));
-    if (!host.open) back();
+    if (!host.open || !host.isConnected) back();
     host.addEventListener("close", back);
-    return () => host.removeEventListener("close", back);
+    const gone = new MutationObserver(() => !host.isConnected && back());
+    gone.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      host.removeEventListener("close", back);
+      gone.disconnect();
+    };
   }, [host]);
   return (
     <ToastContext.Provider value={show}>

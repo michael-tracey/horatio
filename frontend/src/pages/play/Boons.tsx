@@ -162,18 +162,26 @@ function Report({ characterId, name, boons, online }: { characterId: string; nam
   const someoneElse = draft.who === SOMEONE_ELSE;
   const other = boons.characters.find((c) => c.id === draft.who);
   const otherName = someoneElse ? draft.other.trim() : (other?.name ?? "");
+  // What was changed since is there for the next.
+  const next = (sent: Draft) =>
+    setDraft((now) => ({ ...keepTyped(now, sent, fresh(today)), reason: sinceSent(now.reason, sent.reason), conditions: sinceSent(now.conditions, sent.conditions) }));
   const report = useAction(
-    async (body: PlayBoonIn) => {
+    async ({ body, typed }: { body: PlayBoonIn; typed: Draft }) => {
       const after = await unwrap(api.POST("/api/characters/{character_id}/play-boons", { params: { path: { character_id: characterId } }, body }));
       // Held for review (#687): it shows among the reports waiting.
       const waiting = (b: PlayBoonsOut) => (b.reports ?? []).filter((r) => r.state === "pending").length;
       const waits = waiting(after) > waiting(boons);
       toast({ message: reportedText(name, otherName, body.direction, body.kind, body.count ?? 1, boons.troupe_name, waits, boons.approver ?? "staff") });
-      // What was changed since is there for the next.
-      setDraft((now) => ({ ...keepTyped(now, draft, fresh(today)), reason: sinceSent(now.reason, draft.reason), conditions: sinceSent(now.conditions, draft.conditions) }));
-      if (!formOnly) setOpen(false);
+      if (formOnly) next(typed);
     },
     [["play-boons", characterId]],
+    {
+      done: (_, { typed }) => {
+        if (formOnly) return;
+        next(typed);
+        setOpen(false);
+      },
+    },
   );
 
   if (!boons.can_report) return <p className="text-sm text-mist">{name} isn&apos;t in play in {boons.troupe_name}, so reports no boons.</p>;
@@ -189,14 +197,17 @@ function Report({ characterId, name, boons, online }: { characterId: string; nam
     e.preventDefault();
     if (!ready || !online) return;
     report.mutate({
-      other: someoneElse ? { name: otherName } : { character_id: draft.who, name: "" },
-      direction: draft.direction,
-      kind: draft.kind,
-      made_on: draft.madeOn,
-      reason: draft.reason,
-      conditions: draft.conditions,
-      notify_on_trade: draft.notify,
-      count: draft.count,
+      body: {
+        other: someoneElse ? { name: otherName } : { character_id: draft.who, name: "" },
+        direction: draft.direction,
+        kind: draft.kind,
+        made_on: draft.madeOn,
+        reason: draft.reason,
+        conditions: draft.conditions,
+        notify_on_trade: draft.notify,
+        count: draft.count,
+      },
+      typed: draft,
     });
   };
   const meaning = KINDS.find((k) => k.value === draft.kind)?.meaning;

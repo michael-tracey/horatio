@@ -213,8 +213,7 @@ function ApologyBoon({ character, troupeId, held }: { character: StatusCharacter
     if (!wronged) return;
     await unwrap(api.POST("/api/characters/{character_id}/apology-boon", { ...path, body: { held_id: held.id, wronged, made_on: night, reason } }));
     toast({ message: `Registered ${offer.words} owed by ${character.name}.` });
-    setOpen(false);
-  });
+  }, [["apology-boon", character.id]], { done: () => setOpen(false) });
   if (!ledger.data) return null;
   const characters = ledger.data.characters;
   if (!open) {
@@ -347,8 +346,7 @@ export function AddStatus({
     };
     if (submit) await submit(body);
     else await unwrap(api.POST("/api/characters/{character_id}/status", { params: { path: { character_id: character.id } }, body }));
-    onDone();
-  });
+  }, [["status", character.id]], { done: onDone });
   const ready = !!name && (!!patronId || !!patronText.trim()) && (!asStaff || !!reason.trim()) && (!full || !!giveUp);
   const dates = useDates();
   const outside = atGame ? null : jurisdictionText(character.name, status.jurisdiction, dates.day);
@@ -480,8 +478,7 @@ function Suppress({ character, onDone }: { character: StatusCharacter; onDone: (
   const [reason, setReason] = useState("");
   const suppress = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/status/suppress", { params: { path: { character_id: character.id } }, body: { kind, reason } }));
-    onDone();
-  });
+  }, [["status", character.id]], { done: onDone });
   return (
     <form
       aria-label="Suppress fleeting status"

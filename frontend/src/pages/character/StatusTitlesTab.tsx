@@ -416,8 +416,7 @@ function SectDatesForm({ character, status, onDone }: { character: CharacterOut;
         body: { joined_on: joined || null, former_sect: former || null, left_on: former ? left || null : null, reason },
       }),
     );
-    onDone();
-  });
+  }, [["status", character.id]], { done: onDone });
   return (
     <form
       aria-label="Sect dates"

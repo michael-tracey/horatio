@@ -163,11 +163,10 @@ export function LocationForm({
 
   const save = useAction(async () => {
     const body = bodyOf(d);
-    const saved = location
+    return location
       ? await unwrap(api.PATCH("/api/locations/{location_id}", { params: { path: { location_id: location.id } }, body: body as LocationIn }))
       : await unwrap(api.POST("/api/troupes/{troupe_id}/locations", { params: { path: { troupe_id: troupeId } }, body: { ...body, details_shown: false } }));
-    onSaved(saved, saved.warnings);
-  });
+  }, location ? [["locations", troupeId], ["location", location.id]] : [], { done: (saved) => onSaved(saved, saved.warnings) });
 
   return (
     <form

@@ -148,6 +148,9 @@ export function SwitchOnButton({
   );
 }
 
+/** What says whether it is on: asked again before the offer to switch it on closes. */
+const ON = [["custodian-access"]];
+
 /** Switching custodian access on: a reason, which `initialReason` can start, and their
  * second step again (their password, with none set up). For an hour from its last use. */
 export function SwitchOn({ onDone, initialReason = "" }: { onDone?: () => void; initialReason?: string }) {
@@ -163,8 +166,7 @@ export function SwitchOn({ onDone, initialReason = "" }: { onDone?: () => void; 
 
   const give = useAction(async () => {
     await unwrap(api.POST("/api/custodian-access", { body: withPassword ? { reason, password } : { reason, code } }));
-    onDone?.();
-  });
+  }, ON, { done: () => onDone?.() });
   const passkey = useAction(async () => {
     const optionsJSON = await unwrap(api.POST("/api/custodian-access/passkey/options"));
     let credential;
@@ -174,8 +176,7 @@ export function SwitchOn({ onDone, initialReason = "" }: { onDone?: () => void; 
       throw passkeyProblem(error);
     }
     await unwrap(api.POST("/api/custodian-access", { body: { reason, credential: credential as never } }));
-    onDone?.();
-  });
+  }, ON, { done: () => onDone?.() });
 
   return (
     <form

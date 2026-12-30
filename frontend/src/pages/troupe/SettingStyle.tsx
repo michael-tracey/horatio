@@ -470,8 +470,7 @@ function EntryEditor({
         }),
       );
     }
-    onDone();
-  });
+  }, [["setting", troupeId]], { done: onDone });
   const label = kind === "note" ? "The note, in Markdown" : "Description, in Markdown";
   return (
     <form
@@ -536,8 +535,7 @@ function Remove({ troupeId, entry, what, onDone }: { troupeId: string; entry: Se
         params: { path: { troupe_id: troupeId, entry_id: e.id } },
       }),
     );
-    onDone();
-  });
+  }, [["setting", troupeId]], { done: onDone });
   return (
     <Dialog title={`Remove ${what}?`} open={entry !== null} onClose={onDone}>
       <p className="text-sm">Players will no longer read it.</p>

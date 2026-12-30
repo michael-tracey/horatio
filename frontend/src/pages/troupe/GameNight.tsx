@@ -471,7 +471,6 @@ function AwardCard({ night }: { night: GameNight }) {
           },
         }),
       );
-      setConfirming(false);
       toast({
         message:
           (plain ? `Awarded ${amount} XP to ${plural(done.characters)}.` : `Awarded ${done.total} XP in all to ${plural(done.characters)}.`) +
@@ -482,6 +481,7 @@ function AwardCard({ night }: { night: GameNight }) {
       });
     },
     [["game-night", night.id]],
+    { done: () => setConfirming(false) },
   );
   const guidance = (
     <p className="text-xs text-mist">

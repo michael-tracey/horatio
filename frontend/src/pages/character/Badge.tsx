@@ -73,8 +73,7 @@ export function BadgeNote({ character, troupeId, onDone }: { character: Pick<Cha
   const text = typed ?? note.data?.note ?? "";
   const save = useAction(async () => {
     await unwrap(api.PUT("/api/characters/{character_id}/visible-note", { ...path, body: { note: text } }));
-    onDone();
-  });
+  }, [["visible-note", character.id], ["badge", character.id]], { done: onDone });
   const noted = new Set((note.data?.note ?? "").split("\n").filter(Boolean));
   const fromSheet = (badge.data?.badges[0]?.visible ?? []).filter((v) => !noted.has(v));
 

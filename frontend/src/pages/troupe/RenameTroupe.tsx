@@ -90,8 +90,7 @@ export function RenameTroupe({ troupe, onDone }: { troupe: TroupeOut; onDone: ()
     const body = { name: name.trim(), ...(made && keep ? { abbreviation: troupe.abbreviation } : {}) };
     await unwrap(api.PATCH("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupe.id } }, body }));
     toast({ message: `Renamed ${troupe.name} to ${name.trim()}.` });
-    onDone();
-  });
+  }, [["troupe", troupe.id], ["troupes", "management"]], { done: onDone });
   const changed = !!name.trim() && name.trim() !== troupe.name;
   const taken = changed ? sameName(name, troupe, others.data ?? []) : null;
   return (

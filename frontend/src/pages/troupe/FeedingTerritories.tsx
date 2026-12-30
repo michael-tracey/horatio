@@ -92,21 +92,27 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
   // The territory whose holders through time are shown (#1638).
   const [past, setPast] = useState<string | null>(null);
   const toast = useToast();
-  const save = useAction(async ({ id, draft }: { id: string | null; draft: TerritoryDraft }) => {
-    const body = bodyOf(draft);
-    const saved = id
-      ? await unwrap(api.PUT("/api/troupes/{troupe_id}/feeding-territories/{territory_id}", { params: { path: { troupe_id: troupeId, territory_id: id } }, body }))
-      : await unwrap(api.POST("/api/troupes/{troupe_id}/feeding-territories", { ...path, body }));
-    // Changed since: it stays open, on the one just saved.
-    setEditing((now) => now && kept(now, { id, draft }, null) && { ...now, id: saved.id });
-    toast({ message: id ? `Saved ${draft.name}.` : `Added ${draft.name}.` });
-  });
+  const save = useAction(
+    async ({ id, draft }: { id: string | null; draft: TerritoryDraft }) => {
+      const body = bodyOf(draft);
+      const saved = id
+        ? await unwrap(api.PUT("/api/troupes/{troupe_id}/feeding-territories/{territory_id}", { params: { path: { troupe_id: troupeId, territory_id: id } }, body }))
+        : await unwrap(api.POST("/api/troupes/{troupe_id}/feeding-territories", { ...path, body }));
+      toast({ message: id ? `Saved ${draft.name}.` : `Added ${draft.name}.` });
+      return saved;
+    },
+    [["feeding-territories", troupeId]],
+    {
+      done: (saved, sent) =>
+        // Changed since: it stays open, on the one just saved.
+        setEditing((now) => now && kept(now, sent, null) && { ...now, id: saved.id }),
+    },
+  );
   const remove = useAction(async (t: TerritoryOut) => {
     await unwrap(api.DELETE("/api/troupes/{troupe_id}/feeding-territories/{territory_id}", { params: { path: { troupe_id: troupeId, territory_id: t.id } } }));
-    setEditing(null);
     restore.reset();
     toast({ message: `${t.name} is off the list.`, action: { label: "Undo", onClick: () => restore.mutate(t) } });
-  });
+  }, [["feeding-territories", troupeId]], { done: () => setEditing(null) });
   const restore = useAction(async (t: TerritoryOut) => {
     await unwrap(api.POST("/api/troupes/{troupe_id}/feeding-territories/{territory_id}/restore", { params: { path: { troupe_id: troupeId, territory_id: t.id } } }));
     toast({ message: `${t.name} is back on the list.` });

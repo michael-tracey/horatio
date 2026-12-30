@@ -32,12 +32,10 @@ export function AgencyPortrait({ agency }: { agency: AgencyOut }) {
     }
     // The form goes as it is: multipart, with the browser's own boundary.
     await unwrap(api.POST("/api/agencies/{agency_id}/portrait", { ...path, body: form as never, bodySerializer: (body: unknown) => body as FormData }));
-    setStep({ kind: "choose" });
-  });
+  }, [["agencies"]], { done: () => setStep({ kind: "choose" }) });
   const move = useAction(async (crop: Crop) => {
     await unwrap(api.PUT("/api/agencies/{agency_id}/portrait/crop", { ...path, body: crop }));
-    setStep({ kind: "choose" });
-  });
+  }, [["agencies"]], { done: () => setStep({ kind: "choose" }) });
   const remove = useAction(() => unwrap(api.DELETE("/api/agencies/{agency_id}/portrait", path)));
 
   if (step.kind === "new") {

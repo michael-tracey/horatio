@@ -173,33 +173,40 @@ function Ask({ characterId, found, onClose }: { characterId: string; found: Char
     setVictory("");
     setTarget("");
   };
-  const ask = useAction(async () => {
-    const path = { params: { path: { character_id: characterId } } };
-    if (kind === "custom") {
-      await unwrap(api.POST("/api/characters/{character_id}/quest-requests", { ...path, body: { objective, reason, companions } }));
-    } else {
-      const infiltrate = harm === "infiltrate";
-      await unwrap(
-        api.POST("/api/characters/{character_id}/location-requests", {
-          ...path,
-          body: {
-            kind,
-            ...place,
-            location_id: locationId || null,
-            quality,
-            detail,
-            negative: kind === "undermine" && !infiltrate ? harm : "",
-            victory: infiltrate ? victory : "",
-            target,
-            reason,
-          },
-        }),
-      );
-    }
-    reset();
-    onClose();
-    toast({ message: "Quest request sent to the storytellers" });
-  });
+  const ask = useAction(
+    async () => {
+      const path = { params: { path: { character_id: characterId } } };
+      if (kind === "custom") {
+        await unwrap(api.POST("/api/characters/{character_id}/quest-requests", { ...path, body: { objective, reason, companions } }));
+      } else {
+        const infiltrate = harm === "infiltrate";
+        await unwrap(
+          api.POST("/api/characters/{character_id}/location-requests", {
+            ...path,
+            body: {
+              kind,
+              ...place,
+              location_id: locationId || null,
+              quality,
+              detail,
+              negative: kind === "undermine" && !infiltrate ? harm : "",
+              victory: infiltrate ? victory : "",
+              target,
+              reason,
+            },
+          }),
+        );
+      }
+      toast({ message: "Quest request sent to the storytellers" });
+    },
+    [["character-quests", characterId]],
+    {
+      done: () => {
+        reset();
+        onClose();
+      },
+    },
+  );
   const when = found.cycle_name ? ` in ${found.cycle_name}` : " until the next downtime cycle";
   const own = held.data?.locations ?? [];
   const wanted = held.data?.qualities.find((q) => q.name === quality);

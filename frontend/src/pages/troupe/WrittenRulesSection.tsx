@@ -63,8 +63,7 @@ export function WrittenRulesSection({ troupeId, canEdit }: { troupeId: string; c
   );
   const remove = useRulesAction(async (rule: WrittenRuleOut) => {
     await unwrap(api.DELETE("/api/troupes/{troupe_id}/written-rules/{rule_id}", { params: { path: { troupe_id: troupeId, rule_id: rule.id } } }));
-    setDeleting(null);
-  });
+  }, [["written-rules", troupeId]], { done: () => setDeleting(null) });
   const publish = useRulesAction((show: boolean) => unwrap(api.PUT("/api/troupes/{troupe_id}/written-rules-public", { ...path, body: { public: show } })));
   const loaded = useLoaded(written);
   if (loaded.instead) return loaded.instead;
@@ -193,8 +192,7 @@ function RuleEditor({ troupeId, rule, sections, onDone }: { troupeId: string; ru
     } else {
       await unwrap(api.POST("/api/troupes/{troupe_id}/written-rules", { params: { path: { troupe_id: troupeId } }, body }));
     }
-    onDone();
-  });
+  }, [["written-rules", troupeId]], { done: onDone });
 
   return (
     <form

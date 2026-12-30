@@ -125,11 +125,10 @@ function Totals({ totals }: { totals: Standings["totals"] }) {
 function Weights({ troupeId, weights, defaults }: { troupeId: string; weights: BoonWeightsIn; defaults: boolean }) {
   const toast = useToast();
   const [editing, setEditing] = useState<Record<keyof BoonWeightsIn, string> | null>(null);
-  const save = useAction(async (next: BoonWeightsIn) => {
+  const save = useAction(async ({ next }: { next: BoonWeightsIn; typed: typeof editing }) => {
     await unwrap(api.PUT("/api/troupes/{troupe_id}/boon-weights", { params: { path: { troupe_id: troupeId } }, body: next }));
-    setEditing((now) => kept(now, editing, null));
     toast({ message: "The boon weights are saved." });
-  });
+  }, [["boon-standings", troupeId]], { done: (_, { typed }) => setEditing((now) => kept(now, typed, null)) });
   const start = (from: BoonWeightsIn) =>
     setEditing({
       trivial: String(from.trivial),
@@ -154,11 +153,14 @@ function Weights({ troupeId, weights, defaults }: { troupeId: string; weights: B
           onSubmit={(e) => {
             e.preventDefault();
             save.mutate({
-              trivial: Number(editing.trivial),
-              minor: Number(editing.minor),
-              major: Number(editing.major),
-              blood: Number(editing.blood),
-              life: Number(editing.life),
+              next: {
+                trivial: Number(editing.trivial),
+                minor: Number(editing.minor),
+                major: Number(editing.major),
+                blood: Number(editing.blood),
+                life: Number(editing.life),
+              },
+              typed: editing,
             });
           }}
         >

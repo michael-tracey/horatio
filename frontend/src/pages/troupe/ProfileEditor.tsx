@@ -299,16 +299,13 @@ function PortraitEditor({ profile, onDone }: { profile: TroupeProfileOut; onDone
     }
     // The form goes as it is: multipart, with the browser's own boundary.
     await unwrap(api.POST("/api/troupes/{troupe_id}/portrait", { ...path, body: form as never, bodySerializer: (body: unknown) => body as FormData }));
-    onDone();
-  });
+  }, [["troupe-profile", profile.id]], { done: onDone });
   const move = useAction(async (crop: Crop) => {
     await unwrap(api.PUT("/api/troupes/{troupe_id}/portrait/crop", { ...path, body: crop }));
-    onDone();
-  });
+  }, [["troupe-profile", profile.id]], { done: onDone });
   const remove = useAction(async () => {
     await unwrap(api.DELETE("/api/troupes/{troupe_id}/portrait", path));
-    onDone();
-  });
+  }, [["troupe-profile", profile.id]], { done: onDone });
 
   if (step.kind === "new") {
     return (

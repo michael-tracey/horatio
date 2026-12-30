@@ -54,8 +54,7 @@ export function GivePanel({
   });
   const give = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/give", { params: { path: { character_id: character.id } }, body }));
-    onClose();
-  });
+  }, [["sheet", character.id]], { done: onClose });
   const choose = (t: TraitOut) => {
     setName(t.name);
     setDetail("");

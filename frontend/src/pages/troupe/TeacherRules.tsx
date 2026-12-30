@@ -216,8 +216,7 @@ function TeacherRuleEditor({ troupeId, editing, onClose }: { troupeId: string; e
     if (!body) return;
     if (editing === "new") await unwrap(api.POST("/api/troupes/{troupe_id}/teacher-rules", { params: { path: { troupe_id: troupeId } }, body }));
     else await unwrap(api.PUT("/api/troupes/{troupe_id}/teacher-rules/{rule_id}", { params: { path: { troupe_id: troupeId, rule_id: editing.id } }, body }));
-    onClose();
-  });
+  }, [["teacher-rules", troupeId]], { done: onClose });
   const splats = ["vampire", ...(troupe.data?.allowed_splats ?? []).filter((s) => s !== "vampire")];
   const cat = catalogue.data;
   const problem = "problem" in built ? built.problem : preview.data?.problem;

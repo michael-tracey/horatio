@@ -192,8 +192,7 @@ function AwardXp({ troupeId, entry, onDone }: { troupeId: string; entry: RosterE
         body: { amount: amount ?? sessionXp, reason },
       }),
     );
-    onDone();
-  });
+  }, [["roster", troupeId]], { done: onDone });
   return (
     <form
       className="flex flex-col gap-3"

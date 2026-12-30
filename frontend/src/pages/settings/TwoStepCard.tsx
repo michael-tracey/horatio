@@ -223,10 +223,10 @@ export function TwoStepCard({ onDone, title = "Two-step sign-in", children }: { 
       } catch (error) {
         throw replaceProblem(error, old.name);
       }
-      setAsking(null);
       toast({ message: `${old.name} replaced. It signs you in alone now, with no password.` });
     },
     [TWO_STEP],
+    { done: () => setAsking(null) },
   );
   const confirm = useAction(async () => {
     const made = await unwrap(api.POST("/api/two-step/app/confirm", { body: { code } }));
@@ -243,11 +243,13 @@ export function TwoStepCard({ onDone, title = "Two-step sign-in", children }: { 
       } else if (asked.what === "codes") setCodes((await unwrap(api.POST("/api/two-step/recovery-codes", { body }))).recovery_codes);
       else if (asked.what === "app") await unwrap(api.POST("/api/two-step/app/remove", { body }));
       else await unwrap(api.POST("/api/two-step/passkeys/{passkey_id}/remove", { params: { path: { passkey_id: asked.id } }, body }));
-      setAsking(null);
       setPassword("");
+      // What comes next is shown at once: the app's key to scan, or the new codes.
+      if (asked.what === "setup" || asked.what === "codes") setAsking(null);
       if (asked.what === "passkey" || asked.what === "app") toast({ message: asked.what === "app" ? "Authenticator app turned off." : `${asked.name} removed.` });
     },
     [TWO_STEP, ["me"]],
+    { done: (_, asked) => setAsking((now) => (now === asked ? null : now)) },
   );
 
   const passwordForm = (asked: Asking, s: TwoStep) => {

@@ -13,8 +13,7 @@ export function CharacterPronouns({ character, onDone }: { character: CharacterO
   const [pronouns, setPronouns] = useState(character.pronouns ?? "");
   const save = useAction(async () => {
     await unwrap(api.PUT("/api/characters/{character_id}/pronouns", { params: { path: { character_id: character.id } }, body: { pronouns } }));
-    onDone();
-  });
+  }, [["character", character.id]], { done: onDone });
 
   return (
     <Card title={`${character.name}'s pronouns`} className="mb-6">

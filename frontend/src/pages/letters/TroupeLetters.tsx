@@ -134,8 +134,7 @@ function QueueRow({ letter: l, canDecide, delivery }: { letter: StaffLetterOut; 
     await staffAct(l.id, action, withNote ? note : "");
     // What was typed since is there for the next note.
     if (withNote) setNote((now) => sinceSent(now, note));
-    setNoting(null);
-  });
+  }, [["letters", "troupe"]], { done: () => setNoting(null) });
   const run = (action: StaffAction, withNote = false) => act.mutate({ action, withNote });
   const named = `${l.sender_name}'s letter “${l.subject || "(No subject)"}”`;
   const going = goesOutWords(l, delivery, (at) => dates.dateTime(at));

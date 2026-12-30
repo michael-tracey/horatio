@@ -186,8 +186,7 @@ function OwnForm({ troupeId, quality, onDone }: { troupeId: string; quality: Own
     } else {
       await unwrap(api.POST("/api/troupes/{troupe_id}/location-qualities", { params: { path: { troupe_id: troupeId } }, body }));
     }
-    onDone();
-  });
+  }, [["location-catalogue", troupeId]], { done: onDone });
   return (
     <form
       aria-label={quality ? `Edit ${quality.name}` : "Add a location quality"}

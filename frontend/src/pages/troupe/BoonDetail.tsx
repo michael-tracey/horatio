@@ -418,8 +418,7 @@ function EditForm({ troupeId, boon, characters, onDone }: { troupeId: string; bo
         },
       }),
     );
-    onDone();
-  });
+  }, [["boon", troupeId, boon.id], ["troupe-boons", troupeId]], { done: onDone });
   return (
     <form
       aria-label={`Edit: ${owes(boon)}`}
@@ -509,8 +508,7 @@ function MoveForm({
         }),
       );
     }
-    onDone();
-  });
+  }, [["boon", troupeId, boon.id], ["troupe-boons", troupeId]], { done: onDone });
   return (
     <form
       aria-label={pass ? `Pass on: ${owes(boon)}` : `Trade: ${owes(boon)}`}
@@ -558,8 +556,7 @@ function SettleForm({ troupeId, boon, onDone }: { troupeId: string; boon: BoonOu
         body: { how, note },
       }),
     );
-    onDone();
-  });
+  }, [["boon", troupeId, boon.id], ["troupe-boons", troupeId]], { done: onDone });
   return (
     <form
       aria-label={`Settle: ${owes(boon)}`}
@@ -627,8 +624,7 @@ function NoteForm({ troupeId, boon, action, onDone }: { troupeId: string; boon: 
           body: { note },
         }),
       );
-    onDone();
-  });
+  }, [["boon", troupeId, boon.id], ["troupe-boons", troupeId]], { done: onDone });
   return (
     <form
       aria-label={`${ACTION_LABELS[action]}: ${owes(boon)}`}

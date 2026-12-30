@@ -240,14 +240,12 @@ function TitleActions({ troupeId, title, data, held }: { troupeId: string; title
   const target = { params: { path: { troupe_id: troupeId, name: title.name } } };
   const change = useAction(async (t: TitleForm) => {
     await unwrap(api.PUT("/api/troupes/{troupe_id}/titles/{name}", { ...target, body: { sect: t.sect, status: t.status, unique: t.unique } }));
-    close();
-  });
-  // Said and closed before the list is asked again, which takes the row away.
+  }, [["titles", troupeId]], { done: close });
+  // Said at once, and closed once the list is asked again, which takes the row away.
   const remove = useAction(async () => {
     await unwrap(api.DELETE("/api/troupes/{troupe_id}/titles/{name}", target));
     toast({ message: `${title.name} removed.` });
-    close();
-  });
+  }, [["titles", troupeId]], { done: close });
   const take = useAction(async (holder: { character_id: string; character_name: string }) => {
     const roster = await client.fetchQuery(rosterQuery(troupeId));
     const entry = roster.find((e) => e.character_id === holder.character_id);
@@ -368,13 +366,12 @@ function PassTitle({ troupeId, title, moving = false, onDone }: { troupeId: stri
     .sort((a, b) => a.character_name.localeCompare(b.character_name));
   const pass = useAction(async () => {
     const giving = entries.find((e) => e.character_id === to);
-    if (!giving) return;
+    if (!giving) throw new Error("They aren't on the troupe's list of characters.");
     await setTitles(troupeId, giving.character_id, [...giving.titles, title.name]);
     const taking = moving ? entries.find((e) => e.character_id === from) : undefined;
     if (taking) await setTitles(troupeId, taking.character_id, taking.titles.filter((n) => n !== title.name));
     toast({ message: taking ? `${title.name} moved from ${taking.character_name} to ${giving.character_name}.` : `${title.name} given to ${giving.character_name}.` });
-    onDone();
-  });
+  }, [["titles", troupeId]], { done: onDone });
   const loaded = useLoaded(roster);
   if (loaded.instead) return loaded.instead;
   return (

@@ -37,8 +37,7 @@ export function AssignNpc({ troupeId, npcId, npcName, holding = [], onDone }: { 
     await unwrap(api.POST("/api/troupes/{troupe_id}/npc-assignments", { params: { path: { troupe_id: troupeId } }, body: { character_id: npcId, user_id: chosen } }));
     const who = [...(people.data?.narrators ?? []), ...(people.data?.players ?? [])].find((p) => p.user_id === chosen);
     toast({ message: `Assigned ${npcName} to @${who?.handle ?? "them"}.` });
-    onDone();
-  });
+  }, [["roster", troupeId], ["npc-assignments", troupeId]], { done: onDone });
   const loaded = useLoaded(people);
   if (loaded.instead) return loaded.instead;
   const narrators = loaded.data.narrators.filter((p) => !holding.includes(p.user_id));
@@ -141,8 +140,7 @@ export function TakeBackAssignments({ troupeId, entries, onDone }: { troupeId: s
   const takeBack = useAction(async () => {
     await unwrap(api.POST("/api/troupes/{troupe_id}/npc-assignments/take-back", { params: { path: { troupe_id: troupeId } }, body: { ids: chosen.map(({ a }) => a.id) } }));
     toast({ message: chosen.length === 1 ? "Took back 1 assignment." : `Took back ${chosen.length} assignments.` });
-    onDone();
-  });
+  }, [["roster", troupeId]], { done: onDone });
   if (!all.length) return <Empty>None of the NPCs selected is assigned to anyone.</Empty>;
   return (
     <div className="flex flex-col gap-3">
