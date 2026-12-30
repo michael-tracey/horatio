@@ -139,6 +139,12 @@ export function WriteLetter({
             body: { troupe_id: fields.troupeId, reply_to_id: replyTo ?? null, ...body(send) },
           }),
         ));
+    // Its own page has the draft as saved: it isn't asked for again (`answered`).
+    if (!send) {
+      const key = ["letters", "letter", letter.id];
+      await client.cancelQueries({ queryKey: key });
+      client.setQueryData(key, letter);
+    }
     // A draft leaves the page as soon as the server has it, unless more was typed meanwhile.
     if (!send && latest.current) {
       if (JSON.stringify(latest.current) === JSON.stringify(written)) finish(letter, false);
