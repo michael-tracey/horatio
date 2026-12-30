@@ -2010,7 +2010,8 @@ test("taps still waiting for a character that has moved to someone else are said
   const moved = await custodian.page.request.post(`/api/characters/${id}/move`, { headers: { "X-Horatio": "1" }, data: { handle: heir.handle, reason: "The player asked" } });
   expect(moved.status(), await moved.text()).toBe(204);
   const taps = `**/api/characters/${id}/play/taps`;
-  await p.route(taps, (route) => route.fulfill({ status: 503, json: { detail: "Down for a moment." } }));
+  const trouble = [taps, "**/api/characters"];
+  for (const url of trouble) await p.route(url, (route) => route.fulfill({ status: 503, json: { detail: "Down for a moment." } }));
   const failed = p.waitForResponse((r) => r.url().endsWith("/play/taps") && r.status() === 503);
   await p.context().setOffline(false);
   await failed;
@@ -2020,7 +2021,12 @@ test("taps still waiting for a character that has moved to someone else are said
   expect(await waiting()).not.toBeNull();
 
   // The server answers: it says so once, by the name the player knew, and nothing of where it went.
-  await p.unroute(taps);
+  // The list comes first, and what is kept of the character goes from the phone meanwhile.
+  for (const url of trouble) await p.unroute(url);
+  await p.route(`**/api/characters/${id}/play`, async (route) => {
+    await new Promise((go) => setTimeout(go, 1500));
+    await route.continue();
+  });
   await p.reload();
   await expect(lost).toContainText("You can no longer open Thistledown's Play View, so 1 tap waiting on this device couldn't be saved.");
   await expect(lost).not.toContainText("stucktap");
