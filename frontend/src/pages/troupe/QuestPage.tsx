@@ -68,8 +68,7 @@ function Overview({ quest: q, troupeId }: { quest: QuestOut; troupeId: string })
   });
   const save = useAction(async (draft: QuestDraft) => {
     await unwrap(api.PUT("/api/quests/{quest_id}", { ...path, body: draft }));
-    setEditing((now) => kept(now, draft, null));
-  });
+  }, [["quest", q.id]], { done: (_, sent) => setEditing((now) => kept(now, sent, null)) });
   const assign = useAction((value: string) =>
     unwrap(api.PUT("/api/quests/{quest_id}/assignment", { ...path, body: value === "any" ? { any_narrator: true } : { any_narrator: false, user_id: value || null } })),
   );
@@ -78,8 +77,7 @@ function Overview({ quest: q, troupeId }: { quest: QuestOut; troupeId: string })
   const send = useAction(() => unwrap(api.POST("/api/quests/{quest_id}/send", path)));
   const close = useAction(async (note: string) => {
     await unwrap(api.POST("/api/quests/{quest_id}/close", { ...path, body: { note } }));
-    setClosing(null);
-  });
+  }, [["quest", q.id]], { done: () => setClosing(null) });
   const draftOf = (): QuestDraft => ({
     name: q.name,
     objective: q.objective,
@@ -381,8 +379,7 @@ function Scenarios({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCha
         },
       }),
     );
-    setEditing((now) => kept(now, scenarios, null));
-  });
+  }, [["quest", q.id]], { done: (_, sent) => setEditing((now) => kept(now, sent, null)) });
   const next = q.scenarios.find((s) => s.result !== "passed");
   return (
     <Card

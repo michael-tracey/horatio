@@ -257,12 +257,11 @@ function LocationActions({ location: l, troupeId, locations, catalogue, questsOn
   const [open, setOpen] = useState<Opened | null>(null);
   const close = () => setOpen(null);
   const toast = useToast();
-  // Said and closed before the list is asked again, which takes the row away.
+  // Said at once, and closed once the list is asked again, which takes the row away.
   const remove = useAction(async () => {
     await unwrap(api.DELETE("/api/locations/{location_id}", { params: { path: { location_id: l.id } } }));
     toast({ message: `${l.name} removed.` });
-    close();
-  });
+  }, [["locations", troupeId]], { done: close });
   return (
     <>
       <ActionMenu label={`Actions for ${l.name}`} variant="ghost">

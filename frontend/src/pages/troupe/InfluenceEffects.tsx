@@ -140,8 +140,7 @@ function ResolveForm({ entry, onDone }: { entry: InfluenceEntryOut; onDone: () =
         body: { levels, activity: block ? (activity ?? plan.data?.activity) : null },
       }),
     );
-    onDone();
-  });
+  }, [["influence-log"]], { done: onDone });
 
   const loaded = useLoaded(plan);
   if (loaded.instead) return loaded.instead;
@@ -285,8 +284,7 @@ function BlockForm({ troupeId, onDone }: { troupeId: string; onDone: () => void 
         },
       }),
     );
-    onDone();
-  });
+  }, [["influence-effects", troupeId]], { done: onDone });
   return (
     <form
       aria-label="Record a block"

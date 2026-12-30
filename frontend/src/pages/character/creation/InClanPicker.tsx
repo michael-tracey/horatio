@@ -62,8 +62,7 @@ export function InClanPicker({ character, sheet, catalogue }: { character: Chara
   const swapIn = useAction(async (from: string) => {
     const out = await unwrap(api.POST("/api/characters/{character_id}/cart", { ...path, body: { changes: swap(from, wanted!), dry_run: false } }));
     if (!out.applied) throw new Error(out.lines.map((l) => l.refused).filter(Boolean).join(" "));
-    setWanted(null);
-  });
+  }, [["sheet", character.id]], { done: () => setWanted(null) });
 
   // The choices wait until the server has said what it refuses: a tap before then would
   // be sent as a plain choice, and fail, instead of offering the swaps. Meanwhile, and

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import type { CharacterListOut, Me } from "../api/types";
-import { clearDevice, rememberTaps, tapsOf, tapsWaiting, waitingTaps } from "./keep";
+import { clearDevice, keepTaps, rememberTaps, tapsWaiting, waitingTaps } from "./keep";
 import { keepNotepad, waitingNotepads } from "../pages/play/notepad";
 import { usePlay } from "../pages/play/usePlay";
 import { useSendWaiting } from "./Offline";
@@ -84,8 +84,8 @@ function open() {
 }
 
 const waits = (id: string, taps: string[], name: string, who = ME) => {
-  localStorage.setItem(`horatio.play.${id}`, JSON.stringify(taps.map((t) => ({ id: t }))));
-  rememberTaps(id, { who, name });
+  keepTaps(id, who, taps.map((t) => ({ id: t })));
+  rememberTaps(id, who, name);
 };
 /** It has moved: the server knows nothing of it for this person any more. */
 const gone = (status: number) => Object.assign(failing, { [PLAY]: status, [TAPS]: status, [NOTEPAD]: status });
@@ -99,10 +99,10 @@ describe("taps waiting for a character no longer theirs (#1747)", () => {
     open();
     await waitFor(() => expect(said()).toBe("You can no longer open Rosa's Play View, so 2 taps waiting on this device couldn't be saved."));
     // Not before.
-    expect(tapsWaiting()).toBe(2);
+    expect(tapsWaiting(ME)).toBe(2);
     fireEvent.click(await screen.findByRole("button", { name: "OK" }));
     expect(said()).toBeNull();
-    expect(tapsWaiting()).toBe(0);
+    expect(tapsWaiting(ME)).toBe(0);
     // Nor is its name left behind, or anything said again.
     expect(JSON.stringify({ ...localStorage })).not.toContain("Rosa");
     cleanup();
@@ -117,7 +117,7 @@ describe("taps waiting for a character no longer theirs (#1747)", () => {
     open();
     await waitFor(() => expect(said()).toContain("1 tap waiting"));
     cleanup();
-    expect(tapsWaiting()).toBe(1);
+    expect(tapsWaiting(ME)).toBe(1);
     open();
     await waitFor(() => expect(said()).toContain("Rosa's Play View, so 1 tap waiting on this device"));
   });
@@ -129,7 +129,7 @@ describe("taps waiting for a character no longer theirs (#1747)", () => {
     open();
     await waitFor(() => expect(screen.getAllByText(/couldn't be saved\.$/)).toHaveLength(2));
     fireEvent.click(await screen.findByRole("button", { name: "Close" }));
-    expect(tapsWaiting()).toBe(0);
+    expect(tapsWaiting(ME)).toBe(0);
   });
 
   it("are looked at as the list comes without it, while the app is open", async () => {
@@ -161,7 +161,7 @@ describe("taps waiting for a character no longer theirs (#1747)", () => {
     await settled();
     expect(sent).toHaveBeenCalled();
     expect(said()).toBeNull();
-    expect(tapsWaiting()).toBe(1);
+    expect(tapsWaiting(ME)).toBe(1);
   });
 
   it("wait while it is still on their list, or two-step sign-in is needed", async () => {
@@ -178,7 +178,7 @@ describe("taps waiting for a character no longer theirs (#1747)", () => {
     open();
     await settled();
     expect(said()).toBeNull();
-    expect(tapsWaiting()).toBe(1);
+    expect(tapsWaiting(ME)).toBe(1);
   });
 
   it("are neither sent nor spoken of to someone else who signs in on the device", async () => {
@@ -188,13 +188,13 @@ describe("taps waiting for a character no longer theirs (#1747)", () => {
     await settled();
     expect(sent).not.toHaveBeenCalled();
     expect(said()).toBeNull();
-    expect(tapsWaiting()).toBe(1);
+    expect(tapsWaiting("22222222-2222-4222-8222-222222222222")).toBe(1);
   });
 
   it("send if it is theirs again by the time the device asks", async () => {
     waits(ROSA, ["a"], "Rosa");
     open();
-    await waitFor(() => expect(tapsWaiting()).toBe(0));
+    await waitFor(() => expect(tapsWaiting(ME)).toBe(0));
     expect(said()).toBeNull();
     expect(JSON.stringify({ ...localStorage })).not.toContain("Rosa");
   });
@@ -249,7 +249,7 @@ describe("a notepad waiting for a character no longer theirs (#1762)", () => {
     // One dialog says both; the taps have been told of.
     expect(said()).toContain("1 tap waiting");
     await press("Close");
-    expect(tapsWaiting()).toBe(0);
+    expect(tapsWaiting(ME)).toBe(0);
     expect(waitingNotepads()).toHaveLength(1);
     // Not over and over meanwhile.
     act(() => client.setQueryData(["characters"], []));
@@ -329,13 +329,8 @@ describe("a notepad waiting for a character no longer theirs (#1762)", () => {
 });
 
 function PlayView() {
-  const { sync, tap } = usePlay(ROSA);
-  return (
-    <>
-      <p>{sync.error ?? `${sync.waiting} waiting`}</p>
-      <button onClick={() => tap({ kind: "note", note: "Mine" })}>Tap</button>
-    </>
-  );
+  const { sync } = usePlay(ROSA);
+  return <p>{sync.error ?? `${sync.waiting} waiting`}</p>;
 }
 
 describe("taps the Play View sends (#1747)", () => {
@@ -350,43 +345,6 @@ describe("taps the Play View sends (#1747)", () => {
     );
     return client;
   }
-  const OTHER = "22222222-2222-4222-8222-222222222222";
-  /** Whose the server was told each tap sent was, and what it said. */
-  const told = () => vi.mocked(api.POST).mock.calls.map(([, init]) => init as unknown as { headers?: Record<string, string>; body: { taps: { id: string }[] } }).map((i) => [i.headers?.["X-Horatio-For"], i.body.taps.map((t) => t.id)]);
-
-  it("go as their maker's, and wait for them once someone else has signed in (#1785)", async () => {
-    Object.assign(failing, { [TAPS]: 401, [PLAY]: 503 });
-    rememberTaps(ROSA, { who: ME, name: "Rosa" });
-    const client = openPlay();
-    await settled();
-    expect(told()).toEqual([[ME, ["a"]]]);
-    expect(screen.getByText("1 waiting")).toBeTruthy();
-    // The page hears who is signed in now: none of it is theirs.
-    act(() => client.setQueryData(["me"], { ...person!, id: OTHER }));
-    expect(await screen.findByText("0 waiting")).toBeTruthy();
-    await settled();
-    expect(told()).toHaveLength(1);
-    expect(waitingTaps()).toEqual([{ characterId: ROSA, taps: [expect.objectContaining({ id: "a" })] }]);
-    expect(tapsOf(ROSA)?.who).toBe(ME);
-  });
-
-  it("are the person's own alone, while another's wait on the device (#1785)", async () => {
-    Object.assign(failing, { [TAPS]: 503, [PLAY]: 503 });
-    rememberTaps(ROSA, { who: OTHER, name: "Rosa" });
-    openPlay();
-    await settled();
-    expect(sent).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Tap" }));
-    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
-    await settled();
-    expect(told()[0]![0]).toBe(ME);
-    expect(told()[0]![1]).toHaveLength(1);
-    expect(told()[0]![1]).not.toContain("a");
-    // Theirs waits on the page, and the other's stays as it was.
-    expect(screen.getByText("1 waiting")).toBeTruthy();
-    expect(waitingTaps()).toEqual([{ characterId: ROSA, taps: [expect.objectContaining({ id: "a" })] }]);
-    expect(tapsOf(ROSA)?.who).toBe(OTHER);
-  });
 
   it("wait when they are refused only for want of two-step sign-in", async () => {
     gone(403);
@@ -394,13 +352,54 @@ describe("taps the Play View sends (#1747)", () => {
     openPlay();
     await settled();
     expect(screen.getByText("1 waiting")).toBeTruthy();
-    expect(tapsWaiting()).toBe(1);
+    expect(tapsWaiting(ME)).toBe(1);
+  });
+
+  it("are only the person's own: what someone else left waiting there is neither shown, sent nor lost (#1782)", async () => {
+    const other = "22222222-2222-4222-8222-222222222222";
+    keepTaps(ROSA, other, [{ id: "theirs" }]);
+    rememberTaps(ROSA, other, "Rosa");
+    Object.assign(failing, { [PLAY]: "no answer", [TAPS]: "no answer" });
+    openPlay();
+    await waitFor(() => expect(sent).toHaveBeenCalled());
+    expect(screen.getByText("1 waiting")).toBeTruthy();
+    const posted = vi.mocked(api.POST).mock.calls.map(([, init]) => (init as unknown as { body: { taps: { id: string }[] } }).body.taps.map((t) => t.id));
+    expect(posted).toEqual([["a"]]);
+    expect(waitingTaps(other)).toEqual([{ characterId: ROSA, name: "Rosa", taps: [{ id: "theirs" }] }]);
+  });
+
+  it("wait for whoever made them if someone else signs in meanwhile, in another tab (#1782)", async () => {
+    Object.assign(failing, { [PLAY]: "no answer", [TAPS]: "no answer" });
+    const client = openPlay();
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+    delete failing[TAPS];
+    act(() => void client.setQueryData(["me"], { ...person!, id: "22222222-2222-4222-8222-222222222222" }));
+    act(() => void window.dispatchEvent(new Event("online")));
+    await settled();
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(tapsWaiting(ME)).toBe(1);
+  });
+
+  it("are sent as their maker's, and wait when the server says someone else is signed in, before the page has heard (#1785)", async () => {
+    Object.assign(failing, { [PLAY]: "no answer", [TAPS]: 401 });
+    const told = () => vi.mocked(api.POST).mock.calls.map(([, init]) => (init as unknown as { headers?: object }).headers);
+    openPlay();
+    await settled();
+    expect(told()).toEqual([{ "X-Horatio-For": ME }]);
+    expect(screen.getByText("1 waiting")).toBeTruthy();
+    cleanup();
+    // So are those sent from any other screen.
+    open();
+    await settled();
+    expect(told()).toEqual([{ "X-Horatio-For": ME }, { "X-Horatio-For": ME }]);
+    expect(said()).toBeNull();
+    expect(tapsWaiting(ME)).toBe(1);
   });
 
   it("are said to be lost there when the character is refused them", async () => {
     gone(403);
     openPlay();
     expect(await screen.findByText("Some taps could not be saved: The server said 403.")).toBeTruthy();
-    expect(tapsWaiting()).toBe(0);
+    expect(tapsWaiting(ME)).toBe(0);
   });
 });

@@ -107,6 +107,7 @@ export function CartPanel({
     const result = await post(character.id, lines, false);
     if (result.applied) {
       cart.clear();
+      // At once, unlike a form (#1776): kept open, it would shut on whatever was begun next.
       onSpent?.();
       const net = totals(result).net;
       const waits = result.lines.some((l) => l.needs_approval);
@@ -340,17 +341,25 @@ export function FinishCreation({
   onFinished?: () => void;
 }) {
   const [asking, setAsking] = useState(false);
-  const finish = useAction(async (withCart: "apply" | "drop" | null) => {
-    if (withCart === "apply") {
-      const result = await post(character.id, cart.lines, false);
-      const refused = result.lines.find((l) => l.refused)?.refused;
-      if (!result.applied) throw new Error(`Nothing was applied: ${refused ?? "a change was refused"}`);
-      cart.clear();
-    }
-    await unwrap(api.POST("/api/characters/{character_id}/creation/complete", { params: { path: { character_id: character.id } } }));
-    if (withCart === "drop") cart.clear();
-    setAsking(false);
-  }, [["character", character.id]], { done: () => onFinished?.() });
+  const finish = useAction(
+    async (withCart: "apply" | "drop" | null) => {
+      if (withCart === "apply") {
+        const result = await post(character.id, cart.lines, false);
+        const refused = result.lines.find((l) => l.refused)?.refused;
+        if (!result.applied) throw new Error(`Nothing was applied: ${refused ?? "a change was refused"}`);
+        cart.clear();
+      }
+      await unwrap(api.POST("/api/characters/{character_id}/creation/complete", { params: { path: { character_id: character.id } } }));
+      if (withCart === "drop") cart.clear();
+    },
+    [["character", character.id]],
+    {
+      done: () => {
+        setAsking(false);
+        onFinished?.();
+      },
+    },
+  );
   const done = (withCart: "apply" | "drop" | null) => finish.mutate(withCart);
   const pending = cart.lines.length > 0;
   return (

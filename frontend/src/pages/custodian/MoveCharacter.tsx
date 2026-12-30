@@ -43,8 +43,7 @@ export function MoveCharacter({
   });
   const move = useRulesAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/move", { params: { path: { character_id: characterId } }, body: { handle, reason } }));
-    onDone();
-  });
+  }, [["character", characterId], ["player", playerId]], { done: onDone });
 
   if (review.data) {
     return (

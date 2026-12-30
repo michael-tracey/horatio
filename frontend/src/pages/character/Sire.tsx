@@ -37,8 +37,7 @@ export function CharacterSire({ character, sire, onDone }: { character: Characte
           ? { character_id: null, name, clan, secret }
           : { character_id: null, name: "", clan: "", secret };
     await unwrap(api.PUT("/api/characters/{character_id}/sire", { params: { path: { character_id: character.id } }, body }));
-    onDone();
-  });
+  }, [["sire", character.id]], { done: onDone });
   const ready = kind !== "linked" || !!linked;
 
   return (

@@ -75,16 +75,13 @@ function PictureEditor({ character, onDone }: { character: CharacterOut; onDone:
         bodySerializer: (body: unknown) => body as FormData,
       }),
     );
-    onDone();
-  });
+  }, [["character", character.id]], { done: onDone });
   const move = useAction(async (crop: Crop) => {
     await unwrap(api.PUT("/api/characters/{character_id}/picture/crop", { ...path, body: crop }));
-    onDone();
-  });
+  }, [["character", character.id]], { done: onDone });
   const remove = useAction(async () => {
     await unwrap(api.DELETE("/api/characters/{character_id}/picture", path));
-    onDone();
-  });
+  }, [["character", character.id]], { done: onDone });
 
   if (picture.data && !picture.data.available) {
     return <Notice>Pictures are not set up here. On the server they are kept in the directory HORATIO_UPLOAD_DIR names.</Notice>;

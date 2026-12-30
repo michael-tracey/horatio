@@ -14,8 +14,7 @@ export function InfluenceLookback({ troupeId, canEdit }: { troupeId: string; can
   const [days, setDays] = useState<number | null>(null);
   const save = useAction(async (value: number) => {
     await unwrap(api.PUT("/api/troupes/{troupe_id}/influence-lookback", { ...path, body: { days: value } }));
-    setDays((now) => kept(now, value, null));
-  });
+  }, [["troupe", troupeId]], { done: (_, value) => setDays((now) => kept(now, value, null)) });
   if (!troupe.data) return null;
   const now = troupe.data.influence_lookback_days;
   return (

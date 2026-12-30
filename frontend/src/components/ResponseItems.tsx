@@ -156,8 +156,7 @@ function AddQuality({ item, editing, save, onDone }: { item: WorkItemOut; editin
   const [detail, setDetail] = useState(was?.detail ?? "");
   const send = useAction(async () => {
     await save({ quality: { item_id: itemId, name, detail } });
-    onDone();
-  });
+  }, [["responses"], ["mine"]], { done: onDone });
   const heldLoaded = useLoaded(held);
   const rulesLoaded = useLoaded(rules);
   if (heldLoaded.instead) return heldLoaded.instead;

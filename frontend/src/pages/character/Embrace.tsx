@@ -157,13 +157,11 @@ function EmbraceForm({ character, catalogue, onClose }: { character: CharacterOu
   });
   const embrace = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/embrace", { params: { path: { character_id: character.id } }, body: { ...body, embraced_on: when, note } }));
-    onClose();
-  });
+  }, [["embrace", character.id]], { done: onClose });
   const died = useAction(async () => {
     const sireName = draft.sire.kind === "linked" ? (draft.sire.choice?.name ?? "") : draft.sire.name;
     await unwrap(api.POST("/api/characters/{character_id}/embrace/died", { params: { path: { character_id: character.id } }, body: { embraced_on: when, sire_name: sireName, note } }));
-    onClose();
-  });
+  }, [["embrace", character.id]], { done: onClose });
   const p = missing ? undefined : plan.data;
   const name = PAGES[page] ?? PAGES[0];
   const last = page === PAGES.length - 1;

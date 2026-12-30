@@ -152,7 +152,7 @@ describe("a kept character", () => {
     const list = record().queries.find((q) => q.queryKey[0] === "characters")?.state.data as CharacterListOut[];
     expect(list.map((c) => c.name)).toEqual(["Bram"]);
     // Its taps wait on, for the Play View to say what became of them.
-    expect(tapsWaiting()).toBe(1);
+    expect(tapsWaiting(ME)).toBe(1);
     // Nor does anything written later bring it back.
     await settled();
     expect((await openedLater())("play", ROSA)).toBe(false);
@@ -221,7 +221,7 @@ describe("a kept character", () => {
       </QueryClientProvider>,
     );
     await waitFor(() => expect(record().characters.map((c) => c.name)).toEqual(["Bram"]));
-    expect(tapsWaiting()).toBe(1);
+    expect(tapsWaiting(ME)).toBe(1);
   });
 
   it("is said to have its taps lost though its copy goes from the device while that is asked (#1747)", async () => {
@@ -255,7 +255,7 @@ describe("a kept character", () => {
     await waitFor(() => expect(record().characters.map((c) => c.name)).toEqual(["Bram"]));
     refuse();
     expect(await screen.findByText(/You can no longer open Rosa's Play View/)).toBeTruthy();
-    expect(tapsWaiting()).toBe(1);
+    expect(tapsWaiting(ME)).toBe(1);
   });
 
   it("keeps the rest when only one part of it is refused", async () => {

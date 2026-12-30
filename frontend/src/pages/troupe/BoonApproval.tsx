@@ -24,8 +24,7 @@ export function ApprovalKinds({ troupeId, kinds, onSaved }: { troupeId: string; 
   const save = useAction(async (next: BoonKind[]) => {
     const done = await unwrap(api.PUT("/api/troupes/{troupe_id}/boon-auto-accept", { params: { path: { troupe_id: troupeId } }, body: { kinds: next } }));
     toast({ message: `Saved. ${approvalSummary(done.auto_accept)}` });
-    onSaved?.();
-  });
+  }, [["boon-review", troupeId]], { done: () => onSaved?.() });
   const changed = ticked.length !== kinds.length || ticked.some((k) => !kinds.includes(k));
   return (
     <form
@@ -244,8 +243,7 @@ function Refuse({ troupeId, boon, onClose }: { troupeId: string; boon: BoonOut; 
       api.POST("/api/troupes/{troupe_id}/boons/{boon_id}/reject", { params: { path: { troupe_id: troupeId, boon_id: boon.id } }, body: { reason } }),
     );
     toast({ message: `Not accepted: ${owes(boon)}.` });
-    onClose();
-  });
+  }, [["boon-review", troupeId]], { done: onClose });
   return (
     <form
       aria-label={`Don't accept: ${owes(boon)}`}

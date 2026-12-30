@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { keepNotepad } from "../pages/play/notepad";
+import { keepTaps } from "./keep";
 import { unsentHere } from "./unsent";
 
 const ROSA = "0193f1c2-7a6b-7c3d-8e9f-0a1b2c3d4e5f";
@@ -41,6 +42,13 @@ describe("what signing out would lose (#1770)", () => {
   it("is a notepad kept before it was known whose it was, which signing out clears", () => {
     localStorage.setItem(`horatio.play.notepad.${ROSA}`, "Owes Mara");
     expect(unsentHere(ME)).toBe("what you wrote in a notepad hasn't been saved");
+  });
+
+  it("is never someone else's taps (#1782)", () => {
+    keepTaps(ROSA, OTHER, [{ id: "theirs" }]);
+    expect(unsentHere(ME)).toBeNull();
+    taps(1);
+    expect(unsentHere(ME)).toBe("1 tap hasn't been sent");
   });
 
   it("is never an emptied notepad, or someone else's", () => {

@@ -311,8 +311,7 @@ function CompletionXp({ cycle }: { cycle: CycleOut }) {
   const [amount, setAmount] = useState(cycle.completion_xp);
   const save = useAction(async () => {
     await unwrap(api.PATCH("/api/cycles/{cycle_id}", { params: { path: { cycle_id: cycle.id } }, body: { completion_xp: amount } }));
-    setEditing(false);
-  });
+  }, [["cycle", cycle.id]], { done: () => setEditing(false) });
   const changeable = cycle.status === "draft" || cycle.status === "open";
   if (!editing) {
     return (

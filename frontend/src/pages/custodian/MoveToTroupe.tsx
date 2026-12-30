@@ -37,8 +37,7 @@ export function MoveToTroupe({ characterId, characterName, onDone }: { character
   const move = useRulesAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/move-to-troupe", { ...path, body: { reason } }));
     toast({ message: `${characterName} is an NPC of ${preview.data?.home_troupe?.name ?? "its troupe"} now.` });
-    onDone();
-  });
+  }, [["character", characterId]], { done: onDone });
   const loaded = useLoaded(preview);
   if (loaded.instead) return loaded.instead;
   const p = loaded.data;

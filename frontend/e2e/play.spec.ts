@@ -2017,7 +2017,7 @@ test("taps still waiting for a character that has moved to someone else are said
   await failed;
   const lost = p.getByRole("dialog", { name: "Taps that couldn't be saved" });
   await expect(lost).toBeHidden();
-  const waiting = () => p.evaluate((of) => localStorage.getItem(`horatio.play.${of}`), id);
+  const waiting = () => p.evaluate((of) => Object.entries(localStorage).find(([key]) => key.startsWith(`horatio.play.${of}`))?.[1] ?? null, id);
   expect(await waiting()).not.toBeNull();
 
   // The server answers: it says so once, by the name the player knew, and nothing of where it went.
@@ -2142,7 +2142,7 @@ test("a page left open never sends its taps or notepad as whoever signed in sinc
   await refused;
   const kept = await p.evaluate(() => JSON.stringify({ ...localStorage }));
   expect(kept).toContain(words);
-  expect(kept).toContain(`horatio.play.${id}"`);
+  expect(kept).toContain(`horatio.play.${id}.`);
   await expect(p.getByText(/couldn't save|could not be saved/i)).toHaveCount(0);
   expect((await (await heir.page.request.get(`/api/characters/${id}/play/notepad`)).json()).text).toBe("");
   expect(await willpower()).toEqual(before);
@@ -2192,6 +2192,51 @@ test("signing out asks about a notepad not yet saved, and leaves one someone els
   await leaving.getByRole("button", { name: "Sign out anyway" }).click();
   await expect(landed).toBeVisible();
   expect(await words()).toBe(false);
+});
+
+test("signing out asks nothing about taps someone else made on the same phone, and leaves them to be sent when they sign in again (#1782)", async ({ browser }) => {
+  const guest = await person(browser, "othertap-guest");
+  const { page: p, email } = await person(browser, "ownertap-play");
+  const id = await builtVampire(p, "Smoulderwick", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  const willpower = async () => (await (await p.request.get(`/api/characters/${id}/play`)).json()).willpower;
+  const { value: before } = await willpower();
+
+  // The server is in trouble, so a tap waits on the phone; then their session ends.
+  const taps = "**/play/taps";
+  await p.route(taps, (route) => route.fulfill({ status: 503, json: { detail: "Down for a moment." } }));
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
+  await expect(p.getByRole("status").filter({ hasText: /Saving|Saved|Offline/ })).toContainText("1 tap waiting");
+  const headers = { "X-Horatio": "1" };
+  const signIn = async (login: string) => {
+    const signed = await p.request.post("/api/auth/login", { headers, data: { login, password: PASSWORD } });
+    expect(signed.status(), await signed.text()).toBeLessThan(300);
+    await p.goto("/characters");
+    await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
+  };
+  const waiting = () => p.evaluate((of) => Object.keys(localStorage).filter((key) => key.startsWith(`horatio.play.${of}`)).length, id);
+  expect((await p.request.post("/api/auth/logout", { headers })).ok()).toBe(true);
+
+  // Someone else signs in with the server well again: nothing of it is sent, or asked as they sign out.
+  await p.unroute(taps);
+  let sent = 0;
+  p.on("request", (request) => {
+    if (request.url().endsWith("/play/taps")) sent += 1;
+  });
+  await signIn(guest.email);
+  await (await topBar(p)).getByRole("button", { name: "Sign out" }).click();
+  await expect(p.getByRole("heading", { name: "Welcome to Horatio", level: 1 })).toBeVisible();
+  expect(sent).toBe(0);
+  expect(await waiting()).toBe(1);
+
+  // Whoever made it signs in again, and it goes.
+  await signIn(email);
+  await expect.poll(waiting).toBe(0);
+  expect((await willpower()).value).toBe(before - 1);
 });
 
 test("online only, nothing is kept: with no signal, the app says it needs a connection (#502)", async ({ browser }) => {

@@ -251,8 +251,7 @@ function PriceEditor({ troupeId, splat, data, editing, onClose }: { troupeId: st
         }),
       );
     }
-    onClose();
-  });
+  }, [["costs", troupeId]], { done: onClose });
 
   const target = { category, trait: trait || null, condition };
   const { replaces, stillApplies } = overlaps(target, data.costs);

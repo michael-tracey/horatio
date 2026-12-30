@@ -54,8 +54,7 @@ export function ReportDrinkForm({
       }),
     );
     toast({ message: reportedText(done.outcome, done.level ?? null, side === "thrall" ? name : otherName) });
-    onDone();
-  });
+  }, [["bonds", characterId]], { done: onDone });
   if (!troupe) return null;
   return (
     <form
@@ -161,8 +160,7 @@ export function ReportMeetingForm({
       }),
     );
     toast({ message: done.outcome === "recorded" ? "Meeting recorded." : "Sent to the storytellers to approve." });
-    onDone();
-  });
+  }, [["bonds", characterId]], { done: onDone });
   return (
     <form
       aria-label={`Log a meeting with ${other}`}

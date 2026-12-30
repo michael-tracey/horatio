@@ -219,16 +219,23 @@ function Correct({ characterId, entry }: { characterId: string; entry: XpEntryOu
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(gives);
   const [reason, setReason] = useState("");
-  const correct = useAction(async () => {
-    await unwrap(
-      api.POST("/api/characters/{character_id}/xp/{entry_id}/correction", {
-        params: { path: { character_id: characterId, entry_id: entry.id } },
-        body: { amount, reason },
-      }),
-    );
-    setOpen(false);
-    setReason((now) => sinceSent(now, reason));
-  });
+  const correct = useAction(
+    async (sent: { amount: number; reason: string }) => {
+      await unwrap(
+        api.POST("/api/characters/{character_id}/xp/{entry_id}/correction", {
+          params: { path: { character_id: characterId, entry_id: entry.id } },
+          body: sent,
+        }),
+      );
+    },
+    [["xp", characterId]],
+    {
+      done: (_, sent) => {
+        setOpen(false);
+        setReason((now) => sinceSent(now, sent.reason));
+      },
+    },
+  );
   if (!open) {
     return (
       <button
@@ -249,7 +256,7 @@ function Correct({ characterId, entry }: { characterId: string; entry: XpEntryOu
       className="mt-2 flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        correct.mutate(undefined);
+        correct.mutate({ amount, reason });
       }}
     >
       <label className="flex items-center gap-2 text-xs text-mist">

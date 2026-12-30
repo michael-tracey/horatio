@@ -14,8 +14,7 @@ export function RenameCharacter({ character, asCustodian, onDone }: { character:
   const [name, setName] = useState(character.name);
   const rename = useAction(async () => {
     await unwrap(api.PATCH("/api/characters/{character_id}", { params: { path: { character_id: character.id } }, body: { name } }));
-    onDone();
-  });
+  }, [["character", character.id]], { done: onDone });
   const hint = asCustodian
     ? "As custodian you can rename any character at any time. Its player and the storytellers of their troupes are told."
     : character.kind === "npc"

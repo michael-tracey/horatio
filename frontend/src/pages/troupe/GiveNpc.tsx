@@ -85,8 +85,7 @@ export function GiveToPlayer({ npcId, npcName, troupeId, onDone }: { npcId: stri
   const give = useAction(async () => {
     await unwrap(api.POST("/api/characters/{character_id}/give-to-player", { ...path, body: { handle, carried_xp: xp, carried_reason: reason } }));
     toast({ message: `${npcName} is @${review.data?.to_player?.handle ?? handle}'s now.` });
-    onDone();
-  });
+  }, [["character", npcId], ["roster", troupeId]], { done: onDone });
 
   if (review.data) {
     const p = review.data;

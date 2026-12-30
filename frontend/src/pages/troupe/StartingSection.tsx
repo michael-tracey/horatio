@@ -221,8 +221,7 @@ function StartingEditor({ troupeId, splat, category, onClose }: { troupeId: stri
         },
       }),
     );
-    onClose();
-  });
+  }, [["starting", troupeId]], { done: onClose });
   const name = category.name.toLowerCase();
 
   return (

@@ -114,8 +114,8 @@ export function EquipmentEditor({
         }),
       );
     }
-    onDone(draft.name.trim());
-  });
+    return draft.name.trim();
+  }, [["troupe-equipment", troupeId], ["character-equipment"], ["responses"], ["mine"]], { done: onDone });
   const keep = useAction(async () => {
     const { staff_note: _, uses: _uses, unit: _unit, ...fields } = checked;
     const saved = await unwrap(api.POST("/api/troupes/{troupe_id}/equipment/templates", { params: { path: { troupe_id: troupeId } }, body: { ...fields, splat } }));
