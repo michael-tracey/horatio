@@ -2,7 +2,8 @@ import type { FormEvent } from "react";
 import { DateInput } from "../../components/DateInput";
 import { Button, Field, Input } from "../../components/ui";
 import { useDraft } from "../../draft";
-import { datesBody, datesDraft, endedNote, today, type DatesDraft } from "./mapEdit";
+import { useTroupeDay } from "../../troupeDay";
+import { datesBody, datesDraft, endedNote, type DatesDraft } from "./mapEdit";
 import { ToolIcon } from "./mapParts";
 import type { Saver } from "./PlacePicture";
 
@@ -33,12 +34,13 @@ export function DateFields({ value, onChange, claim = false }: { value: DatesDra
   );
 }
 
-type Place = { name: string; starts_on?: string | null; ends_on?: string | null; fade_days?: number | null };
+type Place = { troupe_id: string; name: string; starts_on?: string | null; ends_on?: string | null; fade_days?: number | null };
 
 /** A pin's or a location's dates, saved together with Undo. */
 export function DatesForm<T>({ place, change, changes, hint }: { place: Place; change: (body: DatesIn) => Promise<T>; changes: Saver<T>; hint?: string }) {
   const saved = datesDraft(place);
   const [draft, setDraft, settle] = useDraft(saved);
+  const today = useTroupeDay(place.troupe_id);
   const was = datesBody(saved);
   const now = datesBody(draft);
   const save = (e: FormEvent) => {

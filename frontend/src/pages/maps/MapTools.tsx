@@ -11,6 +11,7 @@ import { DomainAreaPanel, DomainEditorsSection, NewDomainTerritory, PointActions
 import { editsDomain, mayEditArea } from "./domainEdit";
 import { SIZES, TerritoryFields, territoryReady } from "../troupe/FeedingTerritories";
 import { useLoaded } from "../../loaded";
+import { useTroupeDay } from "../../troupeDay";
 import { claimantBody, claimantDraft, ClaimantFields, type ClaimantDraft } from "./ClaimantFields";
 import { overlapNote, samePoint, snapTo, snapWords, thereNow, type Reach, type Snap } from "./borders";
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
@@ -37,7 +38,6 @@ import {
   pinChoices,
   pinIn,
   sectsUnsaid,
-  today,
   type DatesDraft,
   type Editing,
   type MapAreaChange,
@@ -623,6 +623,7 @@ function NewArea({
   const newTerritory = territory && draft.territory_new;
   const holderChanged = newTerritory || !listedHolder || !sameHolder(listedHolder, draft.holder);
   // By its dates, on the map once it is saved: what isn't overlaps nothing there.
+  const today = useTroupeDay(troupeId);
   const on = today();
   const thereSoon = (!draft.starts_on || draft.starts_on <= on) && (!draft.ends_on || draft.ends_on > on);
   const ready = !territory || ((draft.territory_new ? !!draft.new_name.trim() : !!draft.territory_id) && holderReady(draft.holder));
@@ -712,6 +713,7 @@ function AreaPanel({
   const draft = { ...saved, ...edits };
   const unsaved = (Object.keys(edits) as (keyof AreaDraft)[]).some((k) => (k === "holder" ? !sameHolder(edits.holder!, saved.holder) : edits[k] !== saved[k]));
   const { day } = useDates();
+  const today = useTroupeDay(troupeId);
   const name = area.name || "Unnamed";
   const link = recordLink({ what: "area", area }, troupeId, true);
   const dates = placeDates({ what: "area", area }, day);
