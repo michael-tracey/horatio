@@ -154,8 +154,11 @@ export function lostWith(key: QueryKey): "character" | "itself" | null {
   return CHARACTER.has(what) || TROUPE.has(what) ? "itself" : null;
 }
 
-/** Taps waiting to be sent are kept as `horatio.play.<character id>` (play/tracker.ts). */
-const QUEUE = /^horatio\.play\.[0-9a-f-]{36}$/;
+/** Taps waiting to be sent are kept as `horatio.play.<character id>.<person's id>`, so whoever else signs in
+ * on the device never shows, sends or loses them (#1782). Any from before that are under the character
+ * alone, with whose they are beside them (#1747), or not: nobody can say, so they are anyone's. */
+const QUEUED = "horatio.play.";
+const QUEUE = /^horatio\.play\.([0-9a-f-]{36})(?:\.([0-9a-f-]{36}))?$/;
 /** What else the Play View has kept about a character on the device: its reference and
  * equipment (before #502), the modifiers set on it, its notepad not yet saved (#1410),
  * and a feeding under way; and the ticks on a scene's fight a reload left to send (#1597), and whose waiting taps are (#1747). */
@@ -169,70 +172,94 @@ function keysOf(storage: Storage | undefined): string[] {
   }
 }
 
-/** The taps waiting on this device, by character, as the Play View keeps them. */
-export function waitingTaps(storage: Storage | undefined = globalThis.localStorage): { characterId: string; taps: { id: string }[] }[] {
-  return keysOf(storage)
-    .filter((k) => QUEUE.test(k))
-    .flatMap((k) => {
-      try {
-        const parsed: unknown = JSON.parse(storage?.getItem(k) ?? "[]");
-        const taps = Array.isArray(parsed) ? (parsed as { id: string }[]).filter((t) => t && typeof t.id === "string") : [];
-        return taps.length ? [{ characterId: k.slice("horatio.play.".length), taps }] : [];
-      } catch {
-        return [];
-      }
-    });
-}
-
-/** Who made the taps waiting for a character, and its name as they knew it (#1747). */
-export type TapsOf = { who: string; name: string };
+/** The character's name as whoever made the taps waiting for it knew it (#1747), kept beside them. */
 const TAPS_OF = "horatio.play.taps.";
 
-/** Whose the taps waiting for a character are, or null if that wasn't kept. */
-export function tapsOf(characterId: string, storage: Storage | undefined = globalThis.localStorage): TapsOf | null {
+/** What a person's own taps are kept under, and their record: with nobody known, the character alone. */
+const under = (characterId: string, who: string | null) => characterId + (who ? `.${who}` : "");
+
+function tapsIn(storage: Storage | undefined, key: string): { id: string }[] {
   try {
-    const { who, name } = (JSON.parse(read(storage, TAPS_OF + characterId) ?? "{}") ?? {}) as Partial<TapsOf>;
+    const parsed: unknown = JSON.parse(read(storage, key) ?? "[]");
+    return Array.isArray(parsed) ? (parsed as { id: string }[]).filter((t) => t && typeof t.id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function tapsOf(storage: Storage | undefined, key: string): { who: string; name: string } | null {
+  try {
+    const { who, name } = (JSON.parse(read(storage, TAPS_OF + key) ?? "{}") ?? {}) as { who?: unknown; name?: unknown };
     return typeof who === "string" && typeof name === "string" ? { who, name } : null;
   } catch {
     return null;
   }
 }
 
-/** Kept beside a character's taps while any wait, and gone with the last of them: `null` is none.
- * What is there stands, as the taps may be from before someone else signed in here. */
-export function rememberTaps(characterId: string, of: TapsOf | null, storage: Storage | undefined = globalThis.localStorage): void {
-  if (!of) write(storage, TAPS_OF + characterId, null);
-  else if (!tapsOf(characterId, storage)) write(storage, TAPS_OF + characterId, JSON.stringify(of));
+/** Whether what is kept under the character alone is this person's, or nobody's that is known. */
+function theirsBefore(characterId: string, who: string | null, storage: Storage | undefined): boolean {
+  const of = tapsOf(storage, characterId);
+  return !of || of.who === who;
 }
 
-/** Taps the server has, or never will, gone from what waits on the device; any made since stay. */
-export function dropSent(characterId: string, sent: string[], storage: Storage | undefined = globalThis.localStorage): void {
-  const key = `horatio.play.${characterId}`;
-  try {
-    const parsed: unknown = JSON.parse(storage?.getItem(key) ?? "[]");
-    const left = Array.isArray(parsed) ? parsed.filter((t: { id?: string }) => !sent.includes(t?.id ?? "")) : [];
-    write(storage, key, left.length ? JSON.stringify(left) : null);
-    if (!left.length) rememberTaps(characterId, null, storage);
-  } catch {
-    // Nothing readable there.
+/** The taps this person has waiting for a character, oldest first. */
+export function tapsKept(characterId: string, who: string | null, storage: Storage | undefined = globalThis.localStorage): { id: string }[] {
+  const before = theirsBefore(characterId, who, storage) ? tapsIn(storage, QUEUED + characterId) : [];
+  return who ? [...before, ...tapsIn(storage, QUEUED + under(characterId, who))] : before;
+}
+
+/** Keeps them as they are now: none is nothing kept, nor the character's name. */
+export function keepTaps(characterId: string, who: string | null, taps: { id: string }[], storage: Storage | undefined = globalThis.localStorage): void {
+  const before = theirsBefore(characterId, who, storage);
+  if (!who && !before) return;
+  if (who && before) {
+    const of = tapsOf(storage, characterId);
+    write(storage, QUEUED + characterId, null);
+    write(storage, TAPS_OF + characterId, null);
+    if (of) rememberTaps(characterId, who, of.name, storage);
   }
+  write(storage, QUEUED + under(characterId, who), taps.length ? JSON.stringify(taps) : null);
+  if (!taps.length) write(storage, TAPS_OF + under(characterId, who), null);
 }
 
-/** How many taps are waiting on this device to be sent, for every character. */
-export function tapsWaiting(storage: Storage | undefined = globalThis.localStorage): number {
-  return waitingTaps(storage).reduce((n, q) => n + q.taps.length, 0);
+/** The character's name, kept beside a person's taps for it while any wait. */
+export function rememberTaps(characterId: string, who: string, name: string, storage: Storage | undefined = globalThis.localStorage): void {
+  write(storage, TAPS_OF + under(characterId, who), JSON.stringify({ who, name }));
 }
 
-/** Whose a notepad not yet saved is, by its key (pages/play/notepad.ts). */
-const NOTEPAD_OF = /^horatio\.play\.notepad\.[0-9a-f-]{36}\.([0-9a-f-]{36})$/;
+/** The taps this person has waiting on this device, by character, with its name where that was kept. */
+export function waitingTaps(who: string | null, storage: Storage | undefined = globalThis.localStorage): { characterId: string; name: string | null; taps: { id: string }[] }[] {
+  const characters = new Set(keysOf(storage).flatMap((key) => QUEUE.exec(key)?.[1] ?? []));
+  return [...characters].flatMap((characterId) => {
+    const taps = tapsKept(characterId, who, storage);
+    const of = tapsOf(storage, under(characterId, who)) ?? tapsOf(storage, characterId);
+    return taps.length ? [{ characterId, name: of && of.who === who ? of.name : null, taps }] : [];
+  });
+}
 
-/** At sign-out: the taps waiting and anything kept about a character go, but for a notepad
- * someone other than `who` hasn't saved yet: it waits for them (#1770). The app
+/** Taps the server has, or never will, gone from what this person has waiting; any made since stay. */
+export function dropSent(characterId: string, who: string | null, sent: string[], storage: Storage | undefined = globalThis.localStorage): void {
+  keepTaps(characterId, who, tapsKept(characterId, who, storage).filter((t) => !sent.includes(t.id)), storage);
+}
+
+/** How many taps this person has waiting on this device to be sent, for every character. */
+export function tapsWaiting(who: string | null, storage: Storage | undefined = globalThis.localStorage): number {
+  return waitingTaps(who, storage).reduce((n, q) => n + q.taps.length, 0);
+}
+
+/** What waits on the device for one person: their taps, whose those are, and a notepad not yet saved (pages/play/notepad.ts). */
+const ONE_PERSONS = /^horatio\.play\.(?:(?:notepad|taps)\.)?[0-9a-f-]{36}\.([0-9a-f-]{36})$/;
+/** Taps, or whose they are, from before each person had their own. */
+const BEFORE = /^horatio\.play\.(?:taps\.)?([0-9a-f-]{36})$/;
+
+/** At sign-out: the taps waiting and anything kept about a character go, but for what someone
+ * other than `who` has waiting, taps (#1782) or a notepad (#1770): it waits for them. The app
  * loads no one's answers as it opens. The person's choice stays, so signing in again
  * on their own phone keeps their characters again; it holds nothing about them. */
 export function clearDevice(storage: Storage | undefined = globalThis.localStorage, who: string | null = null): void {
   for (const key of keysOf(storage)) {
-    const of = NOTEPAD_OF.exec(key)?.[1];
+    const before = BEFORE.exec(key)?.[1];
+    const of = ONE_PERSONS.exec(key)?.[1] ?? (before && tapsOf(storage, before)?.who);
     if (who && of && of !== who) continue;
     if (QUEUE.test(key) || CHARACTER_DATA.test(key)) write(storage, key, null);
   }

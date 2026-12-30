@@ -8,7 +8,7 @@ import { Button, ErrorText, Textarea } from "../components/ui";
 import { useDates } from "../dates";
 import { SIGNED_OUT, useMe } from "../hooks";
 import { isNoAnswer, useOnline } from "./connection";
-import { dropSent, keeping, keepsQuery, markAsked, mineOf, setKeeping, setKeptFor, tapsOf, tapsWaiting, waitingTaps, wasAsked, type Keeping } from "./keep";
+import { dropSent, keeping, keepsQuery, markAsked, mineOf, setKeeping, setKeptFor, tapsWaiting, waitingTaps, wasAsked, type Keeping } from "./keep";
 import { unsentHere } from "./unsent";
 import { notepadSaved, waitingNotepads } from "../pages/play/notepad";
 import { stopPushHere } from "./push";
@@ -176,7 +176,7 @@ export function OfflineStrip() {
   if (online) return null;
   const parts = ["Offline"];
   if (on && kept?.refreshedAt) parts.push(`your characters as of ${dates.time(new Date(kept.refreshedAt))}`);
-  const waiting = tapsWaiting();
+  const waiting = tapsWaiting(me.data?.id ?? null);
   if (waiting) parts.push(tapsText(waiting));
   return (
     <p aria-label="Connection" className="border-b border-blood/40 bg-blood/10 px-4 py-1.5 text-center text-xs text-parchment">
@@ -244,20 +244,17 @@ export function useSendWaiting(): ReactNode {
     const refused = (error: unknown) => error instanceof ApiError && [403, 404, 410].includes(error.status);
 
     const send = async () => {
-      for (const { characterId, taps } of waitingTaps()) {
+      for (const { characterId, name: kept, taps } of waitingTaps(id)) {
         if (stopped) return;
-        // Made by someone else signed in here before: they wait for them.
-        const of = tapsOf(characterId);
-        if (of && of.who !== id) continue;
         const ids = taps.map((t) => t.id);
         try {
           await unwrap(api.POST("/api/characters/{character_id}/play/taps", { params: { path: { character_id: characterId } }, body: { taps: taps as Tap[] } }));
-          dropSent(characterId, ids);
+          dropSent(characterId, id, ids);
           say(characterId, "", { taps: [] });
         } catch (error) {
           // Left for the Play View, which says what went wrong, unless there is none for them any more.
           if (!refused(error)) continue;
-          const name = await leftThem(characterId, of?.name);
+          const name = await leftThem(characterId, kept);
           if (name && !stopped) say(characterId, name, { taps: ids });
         }
       }
@@ -291,7 +288,7 @@ export function useSendWaiting(): ReactNode {
     const unsubscribe = client.getQueryCache().subscribe((event) => {
       if (event.type !== "updated" || event.action.type !== "success" || event.query.queryKey[0] !== "characters") return;
       const list = client.getQueryData<CharacterListOut[]>(["characters"]);
-      const mine = [...waitingTaps().filter((w) => tapsOf(w.characterId)?.who === id), ...waitingNotepads().filter((w) => w.who === id && !leftWaiting.current.has(`${id}.${w.characterId}`))];
+      const mine = [...waitingTaps(id).filter((w) => w.name), ...waitingNotepads().filter((w) => w.who === id && !leftWaiting.current.has(`${id}.${w.characterId}`))];
       if (list && mine.some((w) => !list.some((c) => c.id === w.characterId))) run();
     });
     return () => {
@@ -303,7 +300,7 @@ export function useSendWaiting(): ReactNode {
   const words = told.some((l) => l.notepad);
   const read = (letGo: boolean) => {
     for (const l of told) {
-      dropSent(l.characterId, l.taps);
+      dropSent(l.characterId, id ?? null, l.taps);
       if (l.notepad && letGo) notepadSaved(l.characterId, l.notepad.who, l.notepad.text);
       else if (l.notepad) leftWaiting.current.add(`${id}.${l.characterId}`);
     }

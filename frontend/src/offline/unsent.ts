@@ -4,10 +4,10 @@ import { tapsWaiting } from "./keep";
 /**
  * What signing out would lose, as words that end a sentence: "2 taps haven't been sent and what
  * you wrote in Rosa's notepad hasn't been saved" (#1770). Null for nothing. A notepad emptied
- * has no words to lose, and someone else's stays on the device.
+ * has no words to lose, and what someone else has waiting stays on the device.
  */
 export function unsentHere(who: string | null): string | null {
-  const taps = tapsWaiting();
+  const taps = tapsWaiting(who);
   const notepads = waitingNotepads().filter((n) => (n.who === null || n.who === who) && n.text.trim());
   const [one] = notepads;
   const where = notepads.length > 1 ? `${notepads.length} notepads` : one?.name ? `${one.name}'s notepad` : "a notepad";

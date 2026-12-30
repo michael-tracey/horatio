@@ -45,7 +45,9 @@ export function usePlay(characterId: string) {
   const loaded = useLoaded(asked);
   const view = { data: loaded.data, isPending: asked.isPending, fetchStatus: asked.fetchStatus, error: asked.error };
   const refused = !loaded.data && asked.data !== undefined;
-  const [queue, setQueue] = useState<Tap[]>(() => loadQueue(characterId));
+  // Whoever opened it: the taps made here are theirs, though the session ends or someone else signs in meanwhile (#1782).
+  const [who] = useState(() => client.getQueryData<Me | null>(["me"])?.id ?? null);
+  const [queue, setQueue] = useState<Tap[]>(() => loadQueue(characterId, who));
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,14 +57,12 @@ export function usePlay(characterId: string) {
   const latest = useRef(queue);
   latest.current = queue;
 
-  useEffect(() => saveQueue(characterId, queue), [characterId, queue]);
-  // Whose the taps are, and on whom, for as long as any wait: said if they can never be sent (#1747).
-  const who = client.getQueryData<Me | null>(["me"])?.id;
+  useEffect(() => saveQueue(characterId, who, queue), [characterId, who, queue]);
+  // On whom the taps are, for as long as any wait: said if they can never be sent (#1747).
   const name = loaded.data?.character_name;
   const none = queue.length === 0;
   useEffect(() => {
-    if (none) rememberTaps(characterId, null);
-    else if (who && name) rememberTaps(characterId, { who, name });
+    if (!none && who && name) rememberTaps(characterId, who, name);
   }, [characterId, none, who, name]);
 
   useEffect(() => {
@@ -91,6 +91,9 @@ export function usePlay(characterId: string) {
   const flush = useCallback(async () => {
     const batch = latest.current;
     if (busy.current || batch.length === 0) return;
+    // Someone else has signed in, in another tab say: they wait for whoever made them.
+    const now = client.getQueryData<Me | null>(["me"]);
+    if (who && now && now.id !== who) return;
     busy.current = true;
     setSending(true);
     try {

@@ -4,7 +4,7 @@ import { ApiError } from "../api/client";
 import type { CharacterListOut } from "../api/types";
 import { catalogueKey } from "../catalogue";
 import { keepNotepad, waitingNotepads } from "../pages/play/notepad";
-import { keeping, keptTroupes, recordKey, scenesKey, setKeeping, setKeptFor, tapsWaiting } from "./keep";
+import { keeping, keepTaps, keptTroupes, recordKey, rememberTaps, scenesKey, setKeeping, setKeptFor, tapsWaiting, waitingTaps } from "./keep";
 import { memoryShelf, type Shelf } from "./shelf";
 import { BUILD } from "../build";
 import {
@@ -476,9 +476,30 @@ describe("removing and signing out", () => {
     await forget(client, ME, shelf);
     expect(shelf.items.has(recordKey(ME))).toBe(false);
     expect(shelf.items.has(recordKey(OTHER))).toBe(true);
-    expect(tapsWaiting()).toBe(0);
+    expect(tapsWaiting(ME)).toBe(0);
     expect(client.getQueryData(["play", ROSA])).toBeUndefined();
     expect(client.getQueryData(["me"])).toBeNull();
+  });
+
+  it("signing out clears the person's own taps, and leaves those someone else has waiting (#1782)", async () => {
+    keepTaps(ROSA, ME, [{ id: "mine" }]);
+    rememberTaps(ROSA, ME, "Rosa");
+    keepTaps(ROSA, OTHER, [{ id: "theirs" }]);
+    rememberTaps(ROSA, OTHER, "Rosa");
+    await forget(signedIn(), ME, memoryShelf());
+    expect(waitingTaps(ME)).toEqual([]);
+    expect(waitingTaps(OTHER)).toEqual([{ characterId: ROSA, name: "Rosa", taps: [{ id: "theirs" }] }]);
+    expect(Object.keys(localStorage).filter((key) => key.includes(ME) && key.startsWith("horatio.play."))).toEqual([]);
+  });
+
+  it("signing out leaves someone else's taps kept as they were before each person had their own (#1782)", async () => {
+    localStorage.setItem(`horatio.play.${ROSA}`, JSON.stringify([{ id: "theirs" }]));
+    localStorage.setItem(`horatio.play.taps.${ROSA}`, JSON.stringify({ who: OTHER, name: "Rosa" }));
+    expect(waitingTaps(ME)).toEqual([]);
+    await forget(signedIn(), ME, memoryShelf());
+    expect(waitingTaps(OTHER)).toEqual([{ characterId: ROSA, name: "Rosa", taps: [{ id: "theirs" }] }]);
+    await forget(signedIn(OTHER), OTHER, memoryShelf());
+    expect(Object.keys(localStorage).filter((key) => key.startsWith("horatio.play."))).toEqual([]);
   });
 
   it("signing out clears the person's own notepads, and leaves one someone else hasn't saved yet (#1770)", async () => {

@@ -1,5 +1,6 @@
 import type { InfluenceDetailsIn, ItemTapIn, OnOtherIn, PlayLogEntry, PlayView, TapIn, TemporaryDerangementIn } from "../../api/types";
 import { TYPE_NAMES } from "../../influence";
+import { keepTaps, tapsKept } from "../../offline/keep";
 import { USE, useText } from "../../production";
 import { applyEquip, describeEquip, EQUIP } from "./equipped";
 import { derangementsLeast } from "./lifted";
@@ -669,26 +670,14 @@ export function incapacitated(view: PlayView): boolean {
 
 // --- The queue of taps not yet sent, kept on the device ------------------------
 
-const key = (characterId: string) => `horatio.play.${characterId}`;
-
-/** Taps waiting to be sent for a character; empty if the browser keeps nothing. */
-export function loadQueue(characterId: string, storage: Storage | undefined = globalThis.localStorage): Tap[] {
-  try {
-    const raw = storage?.getItem(key(characterId));
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? (parsed as Tap[]).filter((t) => t && typeof t.id === "string") : [];
-  } catch {
-    return [];
-  }
+/** The taps a person has waiting to be sent for a character; empty if the browser keeps nothing. */
+export function loadQueue(characterId: string, who: string | null, storage: Storage | undefined = globalThis.localStorage): Tap[] {
+  return tapsKept(characterId, who, storage) as Tap[];
 }
 
-export function saveQueue(characterId: string, taps: Tap[], storage: Storage | undefined = globalThis.localStorage): void {
-  try {
-    if (taps.length) storage?.setItem(key(characterId), JSON.stringify(taps));
-    else storage?.removeItem(key(characterId));
-  } catch {
-    // Private windows and full storage keep nothing; the taps stay in memory.
-  }
+/** Private windows and full storage keep nothing; the taps stay in memory. */
+export function saveQueue(characterId: string, who: string | null, taps: Tap[], storage: Storage | undefined = globalThis.localStorage): void {
+  keepTaps(characterId, who, taps, storage);
 }
 
 /** The queue once a batch has been sent: what was sent is gone, newer taps stay. */
