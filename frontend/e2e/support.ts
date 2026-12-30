@@ -9,6 +9,17 @@ import { expect, test, type Browser, type BrowserContextOptions, type Locator, t
 
 export const run = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 export const PASSWORD = "a long enough password";
+
+/**
+ * What writes a day so many from now, or before it with a negative number, as the API does:
+ * "2026-12-21". It counts from the moment it was made, so a test that spans midnight goes on
+ * with the days it began with (#1746). Days are UTC's, as for a troupe with no time zone.
+ */
+export function daysFromNow(): (n: number) => string {
+  const began = Date.now();
+  return (n) => new Date(began + n * 86_400_000).toISOString().slice(0, 10);
+}
+
 export const shots = (name: string) => ({ path: `test-results/screens/${test.info().project.name}-${name}.png`, fullPage: true });
 
 /**

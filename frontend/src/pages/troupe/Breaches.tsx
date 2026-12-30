@@ -7,16 +7,10 @@ import { DateInput } from "../../components/DateInput";
 import { Button, Card, ErrorText, Field, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useTroupeDay } from "../../troupeDay";
 import { Warnings } from "./LocationForm";
 import { breachText, outcomeText } from "./locations";
 import { WhoPicker } from "./WhoPicker";
-
-/** Today on this device, as a date input's value. */
-function today(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 /**
  * A location's breaches of Elysium (MET: VTM p. 386, #1381), for its staff: recording
@@ -68,7 +62,9 @@ function RecordBreach({ location, catalogue, onDone }: { location: LocationDetai
   const characters = catalogue.characters.map((c) => ({ id: c.id, name: c.name, kind: c.kind, in_troupe: true }));
   const [who, setWho] = useState("");
   const [name, setName] = useState("");
-  const [on, setOn] = useState(today);
+  const today = useTroupeDay(location.troupe_id);
+  const [chosen, setOn] = useState<string | null>(null);
+  const on = chosen ?? today();
   const [isPublic, setPublic] = useState(false);
   const [story, setStory] = useState("");
   const [confirmed, confirming] = useConfirm();

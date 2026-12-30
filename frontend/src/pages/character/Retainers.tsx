@@ -8,6 +8,8 @@ import { Button, ErrorText, Input, Select } from "../../components/ui";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { useTroupeDay } from "../../troupeDay";
+import { homeOf } from "./characterTrail";
 import { pageLabel } from "../../components/TraitInfo";
 import {
   backText,
@@ -155,15 +157,15 @@ function RetainerLine({
         <span className="text-blood-bright">
           {" "}
           · {LOST_WORDS[r.lost]?.toLowerCase()}
-          {r.lost_on ? ` ${dates.date(r.lost_on)}` : ""}
+          {r.lost_on ? ` ${dates.day(r.lost_on)}` : ""}
         </span>
       )}
       {r.upkeep && <span className="text-mist"> · upkeep {r.upkeep}</span>}
       <NpcLinks retainer={r} />
-      {backText(r, dates.date) && <p className="text-xs text-blood-bright">{backText(r, dates.date)}</p>}
-      {neglectText(r, dates.date) && (
+      {backText(r, dates.day) && <p className="text-xs text-blood-bright">{backText(r, dates.day)}</p>}
+      {neglectText(r, dates.day) && (
         <p className="text-xs text-blood-bright">
-          {neglectText(r, dates.date)}
+          {neglectText(r, dates.day)}
           {onClear && r.id && (
             <button type="button" className="ml-2 text-gold underline" aria-label={`Clear the neglect of ${retainerName(r)}`} onClick={() => onClear(r.id!)}>
               Clear
@@ -173,9 +175,9 @@ function RetainerLine({
       )}
       {growthText(r) && <p className="text-xs text-mist">{growthText(r)}</p>}
       {benefitsOverText(r) && <p className="text-xs text-blood-bright">{benefitsOverText(r)}</p>}
-      {followersText(r, dates.date) && (
+      {followersText(r, dates.day) && (
         <p className="text-xs text-mist">
-          {followersText(r, dates.date)}
+          {followersText(r, dates.day)}
           {onFollower && r.id && r.followers && (
             <>
               <Button
@@ -304,6 +306,7 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
   const data = useRetainers(character.id);
   const [d, setDraft] = useState(first);
   const dates = useDates();
+  const today = useTroupeDay(homeOf(character));
   const can_link = !!data.data?.can_link;
   const npcs = useQuery({
     queryKey: ["npcs", character.home_troupe_id],
@@ -383,7 +386,7 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
       {d.animal && <Benefits draft={d} label={label} catalogue={data.data?.animal_benefits ?? []} onChange={change} />}
       <Input aria-label={`About ${label}`} value={d.description} onChange={(e) => change({ description: e.target.value })} placeholder="Who they are, what they do" className="min-h-7 py-0.5 text-xs" />
       <div className="flex flex-wrap items-center gap-1.5">
-        <Select aria-label={`Status of ${label}`} value={d.lost} onChange={(e) => change({ lost: e.target.value, lost_on: e.target.value ? d.lost_on || new Date().toISOString().slice(0, 10) : "" })} className="min-h-7 w-32 py-0.5 text-xs">
+        <Select aria-label={`Status of ${label}`} value={d.lost} onChange={(e) => change({ lost: e.target.value, lost_on: e.target.value ? d.lost_on || today() : "" })} className="min-h-7 w-32 py-0.5 text-xs">
           <option value="">Serving</option>
           <option value="released">Released</option>
           <option value="killed">Killed</option>
@@ -402,7 +405,7 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
           </Select>
         )}
       </div>
-      {d.lost && <p className="text-mist">{d.lost_on ? `${LOST_WORDS[d.lost]} ${dates.date(d.lost_on)}. ` : ""}{LOST_NOTE}</p>}
+      {d.lost && <p className="text-mist">{d.lost_on ? `${LOST_WORDS[d.lost]} ${dates.day(d.lost_on)}. ` : ""}{LOST_NOTE}</p>}
       <div className="flex flex-wrap items-center gap-1.5">
         <Button type="submit" className="min-h-7 px-2 py-0.5 text-xs" disabled={save.isPending || !d.name.trim()}>
           Save Retainer

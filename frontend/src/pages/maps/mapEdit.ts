@@ -21,12 +21,6 @@ export type Point = [number, number];
 /** A shape has at least this many points (horatio.maps.FEWEST_POINTS). */
 export const FEWEST_POINTS = 3;
 
-/** Today on this device, as the API writes a day: "2026-12-21". */
-export function today(now: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 /** Something on the map that has ended by the troupe's own clock (#1637), a claim or anything else: kept as history, and off the map until staff show it. */
 export function isPast(thing: Pick<MapAreaOut | MapPinOut | MapStoryOut, "when">): boolean {
   return thing.when === "ended";

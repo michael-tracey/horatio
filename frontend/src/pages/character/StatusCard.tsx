@@ -14,6 +14,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea }
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useLoaded } from "../../loaded";
+import { useTroupeDay } from "../../troupeDay";
 import { WhoPicker } from "../troupe/WhoPicker";
 import { capText, derivedLines, endingText, heldText, jurisdictionText, NO_RULES_YET, outsiderText, suppressedText, takenText, typeOrder } from "./status";
 
@@ -180,7 +181,7 @@ function HeldRow({ character, status, held }: { character: StatusCharacter; stat
       </span>
       {held.ending && <span className="text-xs text-gold">{endingText(held.ending, dates.day)}.</span>}
       <ErrorText error={remove.error} />
-      {status.staff && apologyFor(held.name) && <ApologyBoon character={character} held={held} />}
+      {status.staff && apologyFor(held.name) && <ApologyBoon character={character} troupeId={status.troupe_id} held={held} />}
     </Line>
   );
 }
@@ -191,7 +192,7 @@ function HeldRow({ character, status, held }: { character: StatusCharacter; stat
  * was wronged: the status's patron unless staff say otherwise. Shown only where staff
  * keep a ledger for the character.
  */
-function ApologyBoon({ character, held }: { character: StatusCharacter; held: HeldOut }) {
+function ApologyBoon({ character, troupeId, held }: { character: StatusCharacter; troupeId: string | null; held: HeldOut }) {
   const offer = apologyFor(held.name)!;
   const toast = useToast();
   const path = { params: { path: { character_id: character.id } } };
@@ -203,7 +204,9 @@ function ApologyBoon({ character, held }: { character: StatusCharacter; held: He
   const [open, setOpen] = useState(false);
   const [who, setWho] = useState("");
   const [name, setName] = useState("");
-  const [night, setNight] = useState(today());
+  const today = useTroupeDay(troupeId);
+  const [chosen, setNight] = useState<string | null>(null);
+  const night = chosen ?? today();
   const [reason, setReason] = useState("");
   const register = useAction(async () => {
     const wronged = partyIn(who, name);
@@ -296,13 +299,6 @@ function Unresolved({ character, status, name }: { character: StatusCharacter; s
   );
 }
 
-/** Today on this device, as a date input's value: "2026-10-27". */
-function today(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 /**
  * Adding a fleeting or negative status, naming its patron. On the sheet it goes to the
  * character's status; at a game (`submit`, `atGame`) to the Play View, which keeps it
@@ -325,7 +321,9 @@ export function AddStatus({
   const [patronId, setPatronId] = useState<string | null>(null);
   const [patronText, setPatronText] = useState("");
   const [place, setPlace] = useState("");
-  const [givenOn, setGivenOn] = useState(today);
+  const today = useTroupeDay(status.troupe_id);
+  const [chosenDay, setGivenOn] = useState<string | null>(null);
+  const givenOn = chosenDay ?? today();
   const [story, setStory] = useState("");
   const [reason, setReason] = useState("");
   const [giveUp, setGiveUp] = useState("");

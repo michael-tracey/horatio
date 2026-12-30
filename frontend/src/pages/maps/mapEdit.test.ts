@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapAreaOut, MapPinOut } from "../../api/types";
-import { added, areaDetails, covers, datesBody, datesDraft, domainHolding, endedNote, areaIn, dropPoint, endsOn, isPast, movePoint, onPicture, pastOn, pinChoices, pinIn, today, viewBox, withPast, type Point } from "./mapEdit";
+import { added, areaDetails, covers, datesBody, datesDraft, domainHolding, endedNote, areaIn, dropPoint, endsOn, isPast, movePoint, onPicture, pastOn, pinChoices, pinIn, viewBox, withPast, type Point } from "./mapEdit";
 
 const claim = (over: Partial<MapAreaOut> = {}): MapAreaOut => ({
   id: "c1",
@@ -26,10 +26,6 @@ const claim = (over: Partial<MapAreaOut> = {}): MapAreaOut => ({
 });
 
 describe("the staff's map tools' parts (#1522)", () => {
-  it("writes today as the API does", () => {
-    expect(today(new Date(2026, 11, 1))).toBe("2026-12-01");
-  });
-
   it("finds past claims: ended, not current, and not later than today", () => {
     expect(isPast(claim())).toBe(false);
     expect(isPast(claim({ ends_on: "2026-12-21", current: false, when: "ended" }))).toBe(true);
