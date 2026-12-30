@@ -1978,6 +1978,63 @@ test("a character kept on the phone stops opening with no signal once the phone 
   await p.context().setOffline(false);
 });
 
+test("taps still waiting for a character that has moved to someone else are said to be lost, wherever the player is, and only then go (#1747)", async ({ browser }) => {
+  const custodian = await person(browser, "stucktap-cust");
+  makeCustodian(custodian.email);
+  const heir = await person(browser, "stucktap-heir");
+  const { page: p } = await person(browser, "stucktap-play", { serviceWorkers: "allow", storageState: { cookies: [], origins: [] } });
+  const question = p.getByRole("dialog", { name: "Your own phone?" });
+  const id = await builtVampire(p, "Thistledown", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  await question.getByRole("button", { name: "Yes, keep them here" }).click();
+  await expect(question).toBeHidden();
+  await p.goto("/account/device");
+  await p.getByRole("button", { name: "Update now" }).click();
+  await expect(p.getByRole("group", { name: "Kept on this device" })).toContainText("Kept here now: Thistledown");
+  await p.evaluate(async () => void (await navigator.serviceWorker.ready));
+
+  // At a game with no signal, a tap waits, and the player goes on to their characters.
+  await p.goto(`/play/characters/${id}`);
+  await expect(p.getByRole("heading", { name: "Thistledown" })).toBeVisible();
+  await p.context().setOffline(true);
+  await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
+  await expect(p.getByRole("status").filter({ hasText: /Saving|Saved|Offline/ })).toContainText("Offline, 1 tap waiting");
+  await p.goto("/characters");
+  await expect(p.getByLabel("Connection")).toContainText("1 tap waiting to send");
+
+  // Meanwhile it moves to another player. The server is in trouble as the signal comes back: the tap waits.
+  await custodian.page.reload();
+  const moved = await custodian.page.request.post(`/api/characters/${id}/move`, { headers: { "X-Horatio": "1" }, data: { handle: heir.handle, reason: "The player asked" } });
+  expect(moved.status(), await moved.text()).toBe(204);
+  const taps = `**/api/characters/${id}/play/taps`;
+  await p.route(taps, (route) => route.fulfill({ status: 503, json: { detail: "Down for a moment." } }));
+  const failed = p.waitForResponse((r) => r.url().endsWith("/play/taps") && r.status() === 503);
+  await p.context().setOffline(false);
+  await failed;
+  const lost = p.getByRole("dialog", { name: "Taps that couldn't be saved" });
+  await expect(lost).toBeHidden();
+  const waiting = () => p.evaluate((of) => localStorage.getItem(`horatio.play.${of}`), id);
+  expect(await waiting()).not.toBeNull();
+
+  // The server answers: it says so once, by the name the player knew, and nothing of where it went.
+  await p.unroute(taps);
+  await p.reload();
+  await expect(lost).toContainText("You can no longer open Thistledown's Play View, so 1 tap waiting on this device couldn't be saved.");
+  await expect(lost).not.toContainText("stucktap");
+  expect(await waiting()).not.toBeNull();
+  await p.screenshot(shots("taps-lost"));
+  await lost.getByRole("button", { name: "OK" }).click();
+  await expect(lost).toBeHidden();
+  expect(await waiting()).toBeNull();
+  await p.reload();
+  await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
+  await expect(p.getByText("Thistledown")).toHaveCount(0);
+  await expect(lost).toBeHidden();
+});
+
 test("online only, nothing is kept: with no signal, the app says it needs a connection (#502)", async ({ browser }) => {
   // A browser that answered "No, online only" (the suite's), with the service worker.
   const { page: p } = await person(browser, "offline-borrow", { serviceWorkers: "allow" });

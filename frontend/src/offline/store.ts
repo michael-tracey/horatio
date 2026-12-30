@@ -266,6 +266,18 @@ async function isRefusal(client: QueryClient, error: unknown): Promise<boolean> 
 }
 
 /**
+ * Whether an error is certainly the server's word that a character isn't there for this person, for
+ * letting go of taps, which nothing can bring back (#1747): not while who they are can't be had,
+ * they are signed out, someone else is signed in, or two-step sign-in is needed.
+ */
+export async function surelyRefused(userId: string, error: unknown): Promise<boolean> {
+  if (!nothingThere(error)) return false;
+  if ((error as ApiError).status !== 403) return true;
+  const me = await fetchMe().catch(() => null);
+  return me?.id === userId && !me.two_step_needed;
+}
+
+/**
  * The server refused an answer. If it is kept here it goes from the device at once, before the
  * signal can: a character no longer theirs with all that is kept of it, a scene that is gone, or
  * all of a troupe's scenes for someone no longer on its staff. A fault of the server's or no
